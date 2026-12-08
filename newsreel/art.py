@@ -7,7 +7,6 @@ direito livre (o YouTube põe a duração ali). Sem logo. Cada variante B/C sobr
 from __future__ import annotations
 
 import hashlib
-import json
 import shutil
 import subprocess
 from html import escape
@@ -61,7 +60,9 @@ def thumbs(episode: Path):
         lines = spec.get('lines') or []
         words = sum(len(l.split()) for l in lines)
         if not lines or words > maxw: raise SystemExit(f'Miniatura {vid}: {words} palavras (de 1 a {maxw}).')
-        inner = (f'<div class="tw">{_lines_html(lines, 960, 150)}{f"<div class=sup>{escape(spec.get("support", ""))}</div>" if spec.get("support") else ""}</div>'
+        sup = spec.get('support') or ''
+        sup_html = f'<div class=sup>{escape(sup)}</div>' if sup else ''
+        inner = (f'<div class="tw">{_lines_html(lines, 960, 150)}{sup_html}</div>'
                  f'<div class="obj">{sc.icon(spec.get("icon", "lucide:sparkles"), 420, spec.get("accent", "#55CEED"))}</div>')
         out = folder / 'deliverables' / f'{stem}-thumb-{vid}.png'
         _shoot(folder, f'thumb-{vid}', _page(1920, 1080, inner, THUMB_CSS), out)

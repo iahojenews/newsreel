@@ -479,7 +479,7 @@ LAYOUT = {
     'short': dict(W=1080, H=1920, hd=dict(width=900, lines=2, base=72), min_types=5, css="""
 #cam{position:absolute;left:70px;top:400px;width:880px;height:800px;perspective:1500px}
 .hd{left:60px;width:960px;top:238px;text-align:center}
-.logo{position:absolute;left:70px;top:112px;height:64px}.src{position:absolute;left:70px;top:186px;font-size:27px;font-weight:650;color:#AEBBE0;visibility:hidden;opacity:0}
+.logo{position:absolute;left:70px;top:112px;height:64px}.src{position:absolute;left:70px;top:186px;font-size:27px;font-weight:650;color:#AEBBE0;right:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
 #disc{position:absolute;left:-90px;top:1010px;width:1200px;height:330px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.28),rgba(85,206,237,.05) 70%,transparent)}
 #disc i{position:absolute;inset:40px 110px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:80px 250px;border-color:rgba(255,122,217,.5)}
 .cap{position:absolute;left:70px;width:940px;top:1268px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}
@@ -489,7 +489,7 @@ LAYOUT = {
     'episode': dict(W=1920, H=1080, hd=dict(width=820, lines=3, base=70), min_types=8, css="""
 #cam{position:absolute;left:1000px;top:150px;width:880px;height:800px;perspective:1500px;transform:scale(.94);transform-origin:50% 0}
 .hd{left:96px;top:300px;width:840px;text-align:left;font-size:70px;line-height:1.1}
-.logo{position:absolute;left:96px;top:72px;height:56px}.src{position:absolute;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;visibility:hidden;opacity:0}
+.logo{position:absolute;left:96px;top:72px;height:56px}.src{position:absolute;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
 #disc{position:absolute;left:930px;top:820px;width:1020px;height:250px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.26),rgba(85,206,237,.05) 70%,transparent)}
 #disc i{position:absolute;inset:34px 100px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:70px 230px;border-color:rgba(255,122,217,.5)}
 .cap{position:absolute;left:96px;width:1728px;top:880px;text-align:center;white-space:nowrap;font:700 44px/1.2 DISP;visibility:hidden;opacity:0;text-shadow:0 4px 18px rgba(2,4,24,.9)}

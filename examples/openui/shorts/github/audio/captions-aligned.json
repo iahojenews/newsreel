@@ -1,0 +1,1322 @@
+[
+  {
+    "start": 0.0,
+    "end": 2.24,
+    "text": "1.300 estrelas num dia.",
+    "words": [
+      {
+        "text": "1.300",
+        "start": 0.0,
+        "end": 0.98
+      },
+      {
+        "text": "estrelas",
+        "start": 0.98,
+        "end": 1.7
+      },
+      {
+        "text": "num",
+        "start": 1.7,
+        "end": 1.82
+      },
+      {
+        "text": "dia.",
+        "start": 1.82,
+        "end": 2.24
+      }
+    ],
+    "turn_id": "o-01"
+  },
+  {
+    "start": 2.5,
+    "end": 3.88,
+    "text": "É o projeto que faz a IA",
+    "words": [
+      {
+        "text": "É",
+        "start": 2.5,
+        "end": 2.62
+      },
+      {
+        "text": "o",
+        "start": 2.62,
+        "end": 2.72
+      },
+      {
+        "text": "projeto",
+        "start": 2.72,
+        "end": 3.02
+      },
+      {
+        "text": "que",
+        "start": 3.02,
+        "end": 3.3
+      },
+      {
+        "text": "faz",
+        "start": 3.3,
+        "end": 3.52
+      },
+      {
+        "text": "a",
+        "start": 3.52,
+        "end": 3.7
+      },
+      {
+        "text": "IA",
+        "start": 3.7,
+        "end": 3.88
+      }
+    ],
+    "turn_id": "o-01"
+  },
+  {
+    "start": 3.88,
+    "end": 6.34,
+    "text": "responder com telas, e não com texto.",
+    "words": [
+      {
+        "text": "responder",
+        "start": 3.88,
+        "end": 4.32
+      },
+      {
+        "text": "com",
+        "start": 4.32,
+        "end": 4.72
+      },
+      {
+        "text": "telas,",
+        "start": 4.72,
+        "end": 5.2
+      },
+      {
+        "text": "e",
+        "start": 5.2,
+        "end": 5.54
+      },
+      {
+        "text": "não",
+        "start": 5.54,
+        "end": 5.68
+      },
+      {
+        "text": "com",
+        "start": 5.68,
+        "end": 6.04
+      },
+      {
+        "text": "texto.",
+        "start": 6.04,
+        "end": 6.34
+      }
+    ],
+    "turn_id": "o-01"
+  },
+  {
+    "start": 6.58,
+    "end": 7.9,
+    "text": "Ele se chama OpenUI.",
+    "words": [
+      {
+        "text": "Ele",
+        "start": 6.58,
+        "end": 6.68
+      },
+      {
+        "text": "se",
+        "start": 6.68,
+        "end": 6.9
+      },
+      {
+        "text": "chama",
+        "start": 6.9,
+        "end": 7.14
+      },
+      {
+        "text": "OpenUI.",
+        "start": 7.14,
+        "end": 7.9
+      }
+    ],
+    "turn_id": "o-02"
+  },
+  {
+    "start": 8.28,
+    "end": 10.06,
+    "text": "É um padrão aberto e grátis, em",
+    "words": [
+      {
+        "text": "É",
+        "start": 8.28,
+        "end": 8.4
+      },
+      {
+        "text": "um",
+        "start": 8.4,
+        "end": 8.5
+      },
+      {
+        "text": "padrão",
+        "start": 8.5,
+        "end": 8.76
+      },
+      {
+        "text": "aberto",
+        "start": 8.76,
+        "end": 9.12
+      },
+      {
+        "text": "e",
+        "start": 9.12,
+        "end": 9.28
+      },
+      {
+        "text": "grátis,",
+        "start": 9.28,
+        "end": 9.72
+      },
+      {
+        "text": "em",
+        "start": 9.72,
+        "end": 10.06
+      }
+    ],
+    "turn_id": "o-02"
+  },
+  {
+    "start": 10.06,
+    "end": 11.58,
+    "text": "alta no GitHub nesta segunda.",
+    "words": [
+      {
+        "text": "alta",
+        "start": 10.06,
+        "end": 10.26
+      },
+      {
+        "text": "no",
+        "start": 10.26,
+        "end": 10.46
+      },
+      {
+        "text": "GitHub",
+        "start": 10.46,
+        "end": 10.76
+      },
+      {
+        "text": "nesta",
+        "start": 10.76,
+        "end": 11.16
+      },
+      {
+        "text": "segunda.",
+        "start": 11.16,
+        "end": 11.58
+      }
+    ],
+    "turn_id": "o-02"
+  },
+  {
+    "start": 11.9,
+    "end": 14.0,
+    "text": "Hoje, você faz uma pergunta ao chatbot",
+    "words": [
+      {
+        "text": "Hoje,",
+        "start": 11.9,
+        "end": 12.18
+      },
+      {
+        "text": "você",
+        "start": 12.46,
+        "end": 12.68
+      },
+      {
+        "text": "faz",
+        "start": 12.68,
+        "end": 12.86
+      },
+      {
+        "text": "uma",
+        "start": 12.86,
+        "end": 13.06
+      },
+      {
+        "text": "pergunta",
+        "start": 13.06,
+        "end": 13.3
+      },
+      {
+        "text": "ao",
+        "start": 13.3,
+        "end": 13.6
+      },
+      {
+        "text": "chatbot",
+        "start": 13.6,
+        "end": 14.0
+      }
+    ],
+    "turn_id": "o-03"
+  },
+  {
+    "start": 14.0,
+    "end": 15.4,
+    "text": "e recebe um paredão de texto.",
+    "words": [
+      {
+        "text": "e",
+        "start": 14.0,
+        "end": 14.18
+      },
+      {
+        "text": "recebe",
+        "start": 14.18,
+        "end": 14.42
+      },
+      {
+        "text": "um",
+        "start": 14.42,
+        "end": 14.56
+      },
+      {
+        "text": "paredão",
+        "start": 14.56,
+        "end": 14.78
+      },
+      {
+        "text": "de",
+        "start": 14.78,
+        "end": 14.98
+      },
+      {
+        "text": "texto.",
+        "start": 14.98,
+        "end": 15.4
+      }
+    ],
+    "turn_id": "o-03"
+  },
+  {
+    "start": 15.66,
+    "end": 19.74,
+    "text": "Com o OpenUI, a inteligência artificial monta",
+    "words": [
+      {
+        "text": "Com",
+        "start": 15.66,
+        "end": 15.9
+      },
+      {
+        "text": "o",
+        "start": 15.9,
+        "end": 16.16
+      },
+      {
+        "text": "OpenUI,",
+        "start": 16.16,
+        "end": 16.94
+      },
+      {
+        "text": "a",
+        "start": 17.54,
+        "end": 17.9
+      },
+      {
+        "text": "inteligência",
+        "start": 17.9,
+        "end": 18.32
+      },
+      {
+        "text": "artificial",
+        "start": 18.32,
+        "end": 19.04
+      },
+      {
+        "text": "monta",
+        "start": 19.04,
+        "end": 19.74
+      }
+    ],
+    "turn_id": "o-04"
+  },
+  {
+    "start": 19.74,
+    "end": 23.92,
+    "text": "a resposta com peças: gráfico, tabela, formulário",
+    "words": [
+      {
+        "text": "a",
+        "start": 19.74,
+        "end": 19.84
+      },
+      {
+        "text": "resposta",
+        "start": 19.84,
+        "end": 20.18
+      },
+      {
+        "text": "com",
+        "start": 20.18,
+        "end": 20.58
+      },
+      {
+        "text": "peças:",
+        "start": 20.58,
+        "end": 21.02
+      },
+      {
+        "text": "gráfico,",
+        "start": 21.48,
+        "end": 22.08
+      },
+      {
+        "text": "tabela,",
+        "start": 22.62,
+        "end": 22.94
+      },
+      {
+        "text": "formulário",
+        "start": 23.44,
+        "end": 23.92
+      }
+    ],
+    "turn_id": "o-04"
+  },
+  {
+    "start": 23.92,
+    "end": 24.52,
+    "text": "e botão.",
+    "words": [
+      {
+        "text": "e",
+        "start": 23.92,
+        "end": 24.16
+      },
+      {
+        "text": "botão.",
+        "start": 24.16,
+        "end": 24.52
+      }
+    ],
+    "turn_id": "o-04"
+  },
+  {
+    "start": 24.86,
+    "end": 26.92,
+    "text": "Um exemplo. Você pede a troca de um",
+    "words": [
+      {
+        "text": "Um exemplo.",
+        "start": 24.86,
+        "end": 25.24
+      },
+      {
+        "text": "Você",
+        "start": 25.66,
+        "end": 25.88
+      },
+      {
+        "text": "pede",
+        "start": 25.88,
+        "end": 26.12
+      },
+      {
+        "text": "a",
+        "start": 26.12,
+        "end": 26.3
+      },
+      {
+        "text": "troca",
+        "start": 26.3,
+        "end": 26.54
+      },
+      {
+        "text": "de",
+        "start": 26.54,
+        "end": 26.7
+      },
+      {
+        "text": "um",
+        "start": 26.7,
+        "end": 26.92
+      }
+    ],
+    "turn_id": "o-05"
+  },
+  {
+    "start": 26.92,
+    "end": 28.44,
+    "text": "tênis no WhatsApp de uma loja.",
+    "words": [
+      {
+        "text": "tênis",
+        "start": 26.92,
+        "end": 27.18
+      },
+      {
+        "text": "no",
+        "start": 27.18,
+        "end": 27.34
+      },
+      {
+        "text": "WhatsApp",
+        "start": 27.34,
+        "end": 27.64
+      },
+      {
+        "text": "de",
+        "start": 27.64,
+        "end": 27.92
+      },
+      {
+        "text": "uma",
+        "start": 27.92,
+        "end": 28.1
+      },
+      {
+        "text": "loja.",
+        "start": 28.1,
+        "end": 28.44
+      }
+    ],
+    "turn_id": "o-05"
+  },
+  {
+    "start": 28.9,
+    "end": 30.82,
+    "text": "E em vez de texto, chega um cartão",
+    "words": [
+      {
+        "text": "E em",
+        "start": 28.9,
+        "end": 29.26
+      },
+      {
+        "text": "vez",
+        "start": 29.26,
+        "end": 29.38
+      },
+      {
+        "text": "de",
+        "start": 29.38,
+        "end": 29.52
+      },
+      {
+        "text": "texto,",
+        "start": 29.52,
+        "end": 29.84
+      },
+      {
+        "text": "chega",
+        "start": 30.2,
+        "end": 30.36
+      },
+      {
+        "text": "um",
+        "start": 30.36,
+        "end": 30.52
+      },
+      {
+        "text": "cartão",
+        "start": 30.52,
+        "end": 30.82
+      }
+    ],
+    "turn_id": "o-06"
+  },
+  {
+    "start": 30.82,
+    "end": 32.34,
+    "text": "com o pedido e um botão para",
+    "words": [
+      {
+        "text": "com",
+        "start": 30.82,
+        "end": 31.02
+      },
+      {
+        "text": "o",
+        "start": 31.02,
+        "end": 31.220000000000002
+      },
+      {
+        "text": "pedido",
+        "start": 31.220000000000002,
+        "end": 31.42
+      },
+      {
+        "text": "e",
+        "start": 31.42,
+        "end": 31.74
+      },
+      {
+        "text": "um",
+        "start": 31.74,
+        "end": 31.88
+      },
+      {
+        "text": "botão",
+        "start": 31.88,
+        "end": 32.14
+      },
+      {
+        "text": "para",
+        "start": 32.14,
+        "end": 32.34
+      }
+    ],
+    "turn_id": "o-06"
+  },
+  {
+    "start": 32.34,
+    "end": 33.12,
+    "text": "escolher o tamanho.",
+    "words": [
+      {
+        "text": "escolher",
+        "start": 32.34,
+        "end": 32.64
+      },
+      {
+        "text": "o",
+        "start": 32.64,
+        "end": 32.78
+      },
+      {
+        "text": "tamanho.",
+        "start": 32.78,
+        "end": 33.12
+      }
+    ],
+    "turn_id": "o-06"
+  },
+  {
+    "start": 33.42,
+    "end": 37.1,
+    "text": "Funciona no WhatsApp, no Slack, no Teams",
+    "words": [
+      {
+        "text": "Funciona",
+        "start": 33.42,
+        "end": 33.9
+      },
+      {
+        "text": "no",
+        "start": 33.9,
+        "end": 34.14
+      },
+      {
+        "text": "WhatsApp,",
+        "start": 34.14,
+        "end": 34.76
+      },
+      {
+        "text": "no",
+        "start": 35.34,
+        "end": 35.44
+      },
+      {
+        "text": "Slack,",
+        "start": 35.44,
+        "end": 35.96
+      },
+      {
+        "text": "no",
+        "start": 36.44,
+        "end": 36.54
+      },
+      {
+        "text": "Teams",
+        "start": 36.54,
+        "end": 37.1
+      }
+    ],
+    "turn_id": "o-07"
+  },
+  {
+    "start": 37.1,
+    "end": 39.6,
+    "text": "e em aplicativos de iPhone e Android.",
+    "words": [
+      {
+        "text": "e",
+        "start": 37.1,
+        "end": 37.62
+      },
+      {
+        "text": "em",
+        "start": 37.62,
+        "end": 37.76
+      },
+      {
+        "text": "aplicativos",
+        "start": 37.76,
+        "end": 38.34
+      },
+      {
+        "text": "de",
+        "start": 38.34,
+        "end": 38.52
+      },
+      {
+        "text": "iPhone",
+        "start": 38.52,
+        "end": 38.84
+      },
+      {
+        "text": "e",
+        "start": 38.84,
+        "end": 39.22
+      },
+      {
+        "text": "Android.",
+        "start": 39.22,
+        "end": 39.6
+      }
+    ],
+    "turn_id": "o-07"
+  },
+  {
+    "start": 39.906333333333336,
+    "end": 41.94,
+    "text": "O endereço do projeto está na tela,",
+    "words": [
+      {
+        "text": "O",
+        "start": 39.906333333333336,
+        "end": 40.04
+      },
+      {
+        "text": "endereço",
+        "start": 40.04,
+        "end": 40.5
+      },
+      {
+        "text": "do",
+        "start": 40.5,
+        "end": 40.64
+      },
+      {
+        "text": "projeto",
+        "start": 40.64,
+        "end": 40.98
+      },
+      {
+        "text": "está",
+        "start": 40.98,
+        "end": 41.3
+      },
+      {
+        "text": "na",
+        "start": 41.3,
+        "end": 41.42
+      },
+      {
+        "text": "tela,",
+        "start": 41.42,
+        "end": 41.94
+      }
+    ],
+    "turn_id": "o-08"
+  },
+  {
+    "start": 41.94,
+    "end": 43.78,
+    "text": "e o link está na descrição.",
+    "words": [
+      {
+        "text": "e",
+        "start": 41.94,
+        "end": 42.18
+      },
+      {
+        "text": "o",
+        "start": 42.18,
+        "end": 42.36
+      },
+      {
+        "text": "link",
+        "start": 42.36,
+        "end": 42.6
+      },
+      {
+        "text": "está",
+        "start": 42.6,
+        "end": 43.1
+      },
+      {
+        "text": "na",
+        "start": 43.1,
+        "end": 43.26
+      },
+      {
+        "text": "descrição.",
+        "start": 43.26,
+        "end": 43.78
+      }
+    ],
+    "turn_id": "o-08"
+  },
+  {
+    "start": 44.12,
+    "end": 46.16,
+    "text": "Para começar, abra a página de testes",
+    "words": [
+      {
+        "text": "Para",
+        "start": 44.12,
+        "end": 44.28
+      },
+      {
+        "text": "começar,",
+        "start": 44.28,
+        "end": 44.72
+      },
+      {
+        "text": "abra",
+        "start": 44.98,
+        "end": 45.16
+      },
+      {
+        "text": "a",
+        "start": 45.16,
+        "end": 45.4
+      },
+      {
+        "text": "página",
+        "start": 45.4,
+        "end": 45.54
+      },
+      {
+        "text": "de",
+        "start": 45.54,
+        "end": 45.8
+      },
+      {
+        "text": "testes",
+        "start": 45.8,
+        "end": 46.16
+      }
+    ],
+    "turn_id": "o-09"
+  },
+  {
+    "start": 46.16,
+    "end": 47.88,
+    "text": "do site e descreva uma tela.",
+    "words": [
+      {
+        "text": "do",
+        "start": 46.16,
+        "end": 46.3
+      },
+      {
+        "text": "site",
+        "start": 46.3,
+        "end": 46.68
+      },
+      {
+        "text": "e",
+        "start": 46.68,
+        "end": 46.9
+      },
+      {
+        "text": "descreva",
+        "start": 46.9,
+        "end": 47.32
+      },
+      {
+        "text": "uma",
+        "start": 47.32,
+        "end": 47.52
+      },
+      {
+        "text": "tela.",
+        "start": 47.52,
+        "end": 47.88
+      }
+    ],
+    "turn_id": "o-09"
+  },
+  {
+    "start": 48.18,
+    "end": 49.88,
+    "text": "Ela aparece montada na hora.",
+    "words": [
+      {
+        "text": "Ela",
+        "start": 48.18,
+        "end": 48.36
+      },
+      {
+        "text": "aparece",
+        "start": 48.36,
+        "end": 48.78
+      },
+      {
+        "text": "montada",
+        "start": 48.78,
+        "end": 49.38
+      },
+      {
+        "text": "na",
+        "start": 49.38,
+        "end": 49.62
+      },
+      {
+        "text": "hora.",
+        "start": 49.62,
+        "end": 49.88
+      }
+    ],
+    "turn_id": "o-09"
+  },
+  {
+    "start": 50.22,
+    "end": 52.06,
+    "text": "Agora, as 2 ressalvas.",
+    "words": [
+      {
+        "text": "Agora,",
+        "start": 50.22,
+        "end": 50.66
+      },
+      {
+        "text": "as",
+        "start": 50.92,
+        "end": 51.24
+      },
+      {
+        "text": "2",
+        "start": 51.24,
+        "end": 51.46
+      },
+      {
+        "text": "ressalvas.",
+        "start": 51.46,
+        "end": 52.06
+      }
+    ],
+    "turn_id": "o-10"
+  },
+  {
+    "start": 52.7,
+    "end": 54.78,
+    "text": "É ferramenta para quem programa, e a",
+    "words": [
+      {
+        "text": "É",
+        "start": 52.7,
+        "end": 53.0
+      },
+      {
+        "text": "ferramenta",
+        "start": 53.0,
+        "end": 53.48
+      },
+      {
+        "text": "para",
+        "start": 53.48,
+        "end": 53.64
+      },
+      {
+        "text": "quem",
+        "start": 53.64,
+        "end": 53.8
+      },
+      {
+        "text": "programa,",
+        "start": 53.8,
+        "end": 54.22
+      },
+      {
+        "text": "e",
+        "start": 54.22,
+        "end": 54.66
+      },
+      {
+        "text": "a",
+        "start": 54.66,
+        "end": 54.78
+      }
+    ],
+    "turn_id": "o-10"
+  },
+  {
+    "start": 54.78,
+    "end": 56.24,
+    "text": "documentação está em inglês.",
+    "words": [
+      {
+        "text": "documentação",
+        "start": 54.78,
+        "end": 55.36
+      },
+      {
+        "text": "está",
+        "start": 55.36,
+        "end": 55.7
+      },
+      {
+        "text": "em",
+        "start": 55.7,
+        "end": 55.78
+      },
+      {
+        "text": "inglês.",
+        "start": 55.78,
+        "end": 56.24
+      }
+    ],
+    "turn_id": "o-10"
+  },
+  {
+    "start": 56.46,
+    "end": 58.1,
+    "text": "E o código é grátis, mas a",
+    "words": [
+      {
+        "text": "E",
+        "start": 56.46,
+        "end": 56.54
+      },
+      {
+        "text": "o",
+        "start": 56.54,
+        "end": 56.66
+      },
+      {
+        "text": "código",
+        "start": 56.66,
+        "end": 56.88
+      },
+      {
+        "text": "é",
+        "start": 56.88,
+        "end": 57.14
+      },
+      {
+        "text": "grátis,",
+        "start": 57.14,
+        "end": 57.56
+      },
+      {
+        "text": "mas",
+        "start": 57.8,
+        "end": 57.94
+      },
+      {
+        "text": "a",
+        "start": 57.94,
+        "end": 58.1
+      }
+    ],
+    "turn_id": "o-11"
+  },
+  {
+    "start": 58.1,
+    "end": 60.88,
+    "text": "inteligência artificial por trás cobra à parte,",
+    "words": [
+      {
+        "text": "inteligência",
+        "start": 58.1,
+        "end": 58.5
+      },
+      {
+        "text": "artificial",
+        "start": 58.5,
+        "end": 59.0
+      },
+      {
+        "text": "por",
+        "start": 59.0,
+        "end": 59.26
+      },
+      {
+        "text": "trás",
+        "start": 59.26,
+        "end": 59.74
+      },
+      {
+        "text": "cobra",
+        "start": 59.74,
+        "end": 60.12
+      },
+      {
+        "text": "à",
+        "start": 60.12,
+        "end": 60.38
+      },
+      {
+        "text": "parte,",
+        "start": 60.38,
+        "end": 60.88
+      }
+    ],
+    "turn_id": "o-11"
+  },
+  {
+    "start": 61.1,
+    "end": 62.22,
+    "text": "pela chave de quem usa.",
+    "words": [
+      {
+        "text": "pela",
+        "start": 61.1,
+        "end": 61.28
+      },
+      {
+        "text": "chave",
+        "start": 61.28,
+        "end": 61.58
+      },
+      {
+        "text": "de",
+        "start": 61.58,
+        "end": 61.74
+      },
+      {
+        "text": "quem",
+        "start": 61.74,
+        "end": 61.94
+      },
+      {
+        "text": "usa.",
+        "start": 61.94,
+        "end": 62.22
+      }
+    ],
+    "turn_id": "o-11"
+  },
+  {
+    "start": 62.46,
+    "end": 63.76,
+    "text": "E o projeto não tem moeda nem",
+    "words": [
+      {
+        "text": "E",
+        "start": 62.46,
+        "end": 62.58
+      },
+      {
+        "text": "o",
+        "start": 62.58,
+        "end": 62.6
+      },
+      {
+        "text": "projeto",
+        "start": 62.6,
+        "end": 62.9
+      },
+      {
+        "text": "não",
+        "start": 62.9,
+        "end": 63.12
+      },
+      {
+        "text": "tem",
+        "start": 63.12,
+        "end": 63.32
+      },
+      {
+        "text": "moeda",
+        "start": 63.32,
+        "end": 63.54
+      },
+      {
+        "text": "nem",
+        "start": 63.54,
+        "end": 63.76
+      }
+    ],
+    "turn_id": "o-12"
+  },
+  {
+    "start": 63.76,
+    "end": 65.84,
+    "text": "token. Se alguém oferecer, é golpe.",
+    "words": [
+      {
+        "text": "token.",
+        "start": 63.76,
+        "end": 64.08
+      },
+      {
+        "text": "Se",
+        "start": 64.34,
+        "end": 64.48
+      },
+      {
+        "text": "alguém",
+        "start": 64.48,
+        "end": 64.64
+      },
+      {
+        "text": "oferecer,",
+        "start": 64.64,
+        "end": 65.2
+      },
+      {
+        "text": "é",
+        "start": 65.48,
+        "end": 65.6
+      },
+      {
+        "text": "golpe.",
+        "start": 65.6,
+        "end": 65.84
+      }
+    ],
+    "turn_id": "o-12"
+  },
+  {
+    "start": 66.14,
+    "end": 67.44,
+    "text": "Salve este vídeo e mostre para o",
+    "words": [
+      {
+        "text": "Salve",
+        "start": 66.14,
+        "end": 66.3
+      },
+      {
+        "text": "este",
+        "start": 66.3,
+        "end": 66.5
+      },
+      {
+        "text": "vídeo",
+        "start": 66.5,
+        "end": 66.76
+      },
+      {
+        "text": "e",
+        "start": 66.76,
+        "end": 67.04
+      },
+      {
+        "text": "mostre",
+        "start": 67.04,
+        "end": 67.22
+      },
+      {
+        "text": "para",
+        "start": 67.22,
+        "end": 67.42
+      },
+      {
+        "text": "o",
+        "start": 67.42,
+        "end": 67.44
+      }
+    ],
+    "turn_id": "o-12"
+  },
+  {
+    "start": 67.44,
+    "end": 67.86,
+    "text": "seu time.",
+    "words": [
+      {
+        "text": "seu",
+        "start": 67.44,
+        "end": 67.58
+      },
+      {
+        "text": "time.",
+        "start": 67.58,
+        "end": 67.86
+      }
+    ],
+    "turn_id": "o-12"
+  },
+  {
+    "start": 68.24,
+    "end": 70.94,
+    "text": "E lembra: 1.300 estrelas num dia, para a",
+    "words": [
+      {
+        "text": "E lembra:",
+        "start": 68.24,
+        "end": 68.58
+      },
+      {
+        "text": "1.300",
+        "start": 68.78,
+        "end": 69.34
+      },
+      {
+        "text": "estrelas",
+        "start": 69.34,
+        "end": 70.04
+      },
+      {
+        "text": "num",
+        "start": 70.04,
+        "end": 70.18
+      },
+      {
+        "text": "dia,",
+        "start": 70.18,
+        "end": 70.5
+      },
+      {
+        "text": "para",
+        "start": 70.5,
+        "end": 70.8
+      },
+      {
+        "text": "a",
+        "start": 70.8,
+        "end": 70.94
+      }
+    ],
+    "turn_id": "o-13"
+  },
+  {
+    "start": 70.94,
+    "end": 73.5,
+    "text": "inteligência artificial responder com telas de verdade.",
+    "words": [
+      {
+        "text": "inteligência",
+        "start": 70.94,
+        "end": 71.32
+      },
+      {
+        "text": "artificial",
+        "start": 71.32,
+        "end": 71.88
+      },
+      {
+        "text": "responder",
+        "start": 71.88,
+        "end": 72.34
+      },
+      {
+        "text": "com",
+        "start": 72.34,
+        "end": 72.64
+      },
+      {
+        "text": "telas",
+        "start": 72.64,
+        "end": 72.98
+      },
+      {
+        "text": "de",
+        "start": 72.98,
+        "end": 73.08
+      },
+      {
+        "text": "verdade.",
+        "start": 73.08,
+        "end": 73.5
+      }
+    ],
+    "turn_id": "o-13"
+  }
+]

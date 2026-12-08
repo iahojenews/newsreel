@@ -17,3 +17,8 @@ episodes/
 data/
 *.mp4
 *.wav
+# saídas geradas a partir dos exemplos
+examples/**/deliverables/
+examples/**/video/
+# áudio do exemplo real (CC BY-NC 4.0, ver examples/LICENSE-MEDIA.md)
+!examples/openui/shorts/github/audio/final.wav

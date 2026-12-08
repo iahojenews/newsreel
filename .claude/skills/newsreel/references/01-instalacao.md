@@ -34,6 +34,10 @@ O VoxCPM2 imita a voz de um áudio de referência. Sem referência (`voice.refer
 - Salve em `brand/voice/reference.wav` (a pasta não vai para o Git).
 - Teste com a demonstração abaixo e ouça. Se sair arrastado, regrave mais animado; se sair com chiado, regrave em lugar mais silencioso. `voice.speed` acelera ou desacelera tudo (1.0 = como gravado).
 
+## Teste rápido (sem o modelo de voz)
+
+`nr demo` renderiza um Short real já narrado (`examples/openui`) e grava o MP4 em `episodes/demo-openui/`. Confere fontes, HyperFrames, FFmpeg e o master de áudio em 2 a 4 minutos. Se passar, o problema de uma edição real estará na voz ou no roteiro, não no render.
+
 ## Teste (demonstração)
 
 ```

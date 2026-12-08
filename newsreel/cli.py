@@ -75,11 +75,40 @@ def produce(unit: Path, draft=False, skip_tts=False):
     return dict(ok=True, steps=steps, note='Confira quadros do MP4 e o campo "heard" de audio/voice-check.json antes de publicar.')
 
 
+FREE_FONTS = {'Sora': 'ofl/sora/Sora%5Bwght%5D.ttf', 'Manrope': 'ofl/manrope/Manrope%5Bwght%5D.ttf'}
+
+
+def ensure_fonts():
+    """Baixa as fontes livres padrão (OFL, Google Fonts) se faltarem."""
+    import urllib.request
+    FONTS.mkdir(parents=True, exist_ok=True)
+    for fam in {cfg('brand.fonts.display'), cfg('brand.fonts.body')}:
+        if fam in FREE_FONTS and not list(FONTS.glob(f'{fam}*.ttf')):
+            base = 'https://github.com/google/fonts/raw/main/' + FREE_FONTS[fam]
+            urllib.request.urlretrieve(base, FONTS / f'{fam}.ttf')
+            urllib.request.urlretrieve(base.rsplit('/', 1)[0] + '/OFL.txt', FONTS / f'{fam}-OFL.txt')
+
+
+def demo(draft=False):
+    """Short real com a narração pronta: testa cenas e render sem baixar o modelo de voz."""
+    import shutil
+    from . import scenes
+    ensure_fonts()
+    src = ROOT / 'examples' / 'openui'; dst = episodes_dir() / 'demo-openui'
+    if not dst.exists(): shutil.copytree(src, dst)
+    unit = dst / 'shorts' / 'github' / 'short.json'
+    _, rep = scenes.build(unit)
+    r = scenes.render(unit, draft)
+    return dict(ok=True, video=r['video'], build=rep, master=r,
+                next='Abra o MP4. Para produzir com a sua voz: references/01-instalacao.md §Teste.')
+
+
 def main(argv=None):
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
     p = argparse.ArgumentParser(prog='newsreel', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('doctor', help='confere instalação e configuração')
+    a = sub.add_parser('demo', help='renderiza um Short real de exemplo (sem modelo de voz)'); a.add_argument('--draft', action='store_true')
     a = sub.add_parser('init', help='cria (ou retoma) a edição'); a.add_argument('--today', help='AAAA-MM-DD; padrão: regra da rotina noturna')
     a.add_argument('--coverage'); a.add_argument('--kind', default='diario'); a.add_argument('--suffix', default='')
     a = sub.add_parser('short-init', help='cria o manifesto de um Short'); a.add_argument('--episode', type=Path, required=True); a.add_argument('--slug', required=True); a.add_argument('--stories', nargs='+', required=True)
@@ -103,6 +132,7 @@ def main(argv=None):
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
+    if c == 'demo': return out(demo(x.draft))
     from . import manifest as m
     if c == 'init':
         return out(m.init_edition(x.today or m.resolve_today(), x.coverage, x.kind, x.suffix))
