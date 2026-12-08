@@ -1,101 +1,101 @@
 {
-  "schema_version": 1,
-  "format": "episode",
-  "status": "example",
-  "edition_kind": "diario",
-  "timezone": "America/Sao_Paulo",
-  "language": "pt-BR",
-  "run_date": "2026-12-08",
-  "coverage_date": "2026-12-07",
-  "publication_date": "2026-12-08",
-  "historical_reprocess": false,
-  "window_start": "2026-12-07T00:00:00-03:00",
-  "window_end": "2026-12-08T00:00:00-03:00",
-  "title": "Exemplo real: Short de repositório em alta (OpenUI)",
-  "summary": "Short publicado de verdade, com a narração já sintetizada: roda sem o modelo de voz.",
-  "sources": [
-    {
-      "id": "gh-trending",
-      "title": "Trending repositories on GitHub today (since=daily)",
-      "publisher": "GitHub",
-      "screen_label": "GitHub Trending · 07/12/2026",
-      "url": "https://github.com/trending?since=daily",
-      "kind": "primary",
-      "published_at": null,
-      "accessed_at": "2026-12-07T23:25:00-03:00"
-    },
-    {
-      "id": "gh-repo",
-      "title": "thesysdev/openui",
-      "publisher": "GitHub · OpenUI",
-      "screen_label": "GitHub · OpenUI",
-      "url": "https://github.com/thesysdev/openui",
-      "kind": "primary",
-      "published_at": null,
-      "accessed_at": "2026-12-07T23:25:00-03:00"
-    },
-    {
-      "id": "openui-site",
-      "title": "OpenUI Playground",
-      "publisher": "OpenUI",
-      "screen_label": "openui.com · playground",
-      "url": "https://www.openui.com/playground",
-      "kind": "primary",
-      "published_at": null,
-      "accessed_at": "2026-12-07T23:25:00-03:00"
-    }
-  ],
-  "stories": [
-    {
-      "id": "openui",
-      "kind": "repo",
-      "title": "OpenUI: a IA responde com telas em vez de texto",
-      "included": true,
-      "important": true,
-      "event_key": "github:thesysdev/openui:trending-daily:2026-12-07",
-      "event_date": "2026-12-07",
-      "date_status": "verified",
-      "date_evidence": {
-        "source_id": "gh-trending",
-        "explanation": "GitHub Trending diário lido em 07/12/2026: 1.306 estrelas no dia."
-      },
-      "source_ids": [
-        "gh-trending",
-        "gh-repo",
-        "openui-site"
-      ],
-      "summary": "Padrão aberto (MIT) de interface generativa em alta no GitHub Trending de 07/12/2026.",
-      "selection_reason": "Repositório em alta no GitHub Trending do dia, útil para quem constrói produtos com IA."
-    }
-  ],
-  "script_turns": [],
-  "chapters": [],
-  "shorts": [
-    {
-      "slug": "github"
-    }
-  ],
-  "legal_notice": "Este vídeo foi produzido com apoio de inteligência artificial.",
-  "youtube": {
-    "title": "OpenUI: a IA responde com telas",
-    "title_variants": [],
-    "tags": []
+ "schema_version": 1,
+ "format": "episode",
+ "status": "example",
+ "edition_kind": "daily",
+ "timezone": "America/Sao_Paulo",
+ "language": "pt-BR",
+ "run_date": "2026-12-08",
+ "coverage_date": "2026-12-07",
+ "publication_date": "2026-12-08",
+ "historical_reprocess": false,
+ "window_start": "2026-12-07T00:00:00-03:00",
+ "window_end": "2026-12-08T00:00:00-03:00",
+ "title": "Exemplo real: Short de repositório em alta (OpenUI)",
+ "summary": "Short publicado de verdade, com a narração já sintetizada: roda sem o modelo de voz.",
+ "sources": [
+  {
+   "id": "gh-trending",
+   "title": "Trending repositories on GitHub today (since=daily)",
+   "publisher": "GitHub",
+   "screen_label": "GitHub Trending · 07/12/2026",
+   "url": "https://github.com/trending?since=daily",
+   "kind": "primary",
+   "published_at": null,
+   "accessed_at": "2026-12-07T23:25:00-03:00"
   },
-  "thumbnail": {
-    "lines": [
-      "TELAS",
-      "NA HORA"
-    ],
-    "support": "",
-    "icon": "lucide:layout-dashboard"
+  {
+   "id": "gh-repo",
+   "title": "thesysdev/openui",
+   "publisher": "GitHub · OpenUI",
+   "screen_label": "GitHub · OpenUI",
+   "url": "https://github.com/thesysdev/openui",
+   "kind": "primary",
+   "published_at": null,
+   "accessed_at": "2026-12-07T23:25:00-03:00"
   },
-  "thumbnail_variants": [],
-  "outputs": {
-    "video": "deliverables/openui.mp4",
-    "thumbnail": "deliverables/openui-thumb-A.png",
-    "description": "deliverables/openui-descricao.txt",
-    "captions": "deliverables/openui.srt",
-    "qa": "deliverables/QA.md",
-    "sources": "sources.json"
+  {
+   "id": "openui-site",
+   "title": "OpenUI Playground",
+   "publisher": "OpenUI",
+   "screen_label": "openui.com · playground",
+   "url": "https://www.openui.com/playground",
+   "kind": "primary",
+   "published_at": null,
+   "accessed_at": "2026-12-07T23:25:00-03:00"
   }
+ ],
+ "stories": [
+  {
+   "id": "openui",
+   "kind": "repo",
+   "title": "OpenUI: a IA responde com telas em vez de texto",
+   "included": true,
+   "important": true,
+   "event_key": "github:thesysdev/openui:trending-daily:2026-12-07",
+   "event_date": "2026-12-07",
+   "date_status": "verified",
+   "date_evidence": {
+    "source_id": "gh-trending",
+    "explanation": "GitHub Trending diário lido em 07/12/2026: 1.306 estrelas no dia."
+   },
+   "source_ids": [
+    "gh-trending",
+    "gh-repo",
+    "openui-site"
+   ],
+   "summary": "Padrão aberto (MIT) de interface generativa em alta no GitHub Trending de 07/12/2026.",
+   "selection_reason": "Repositório em alta no GitHub Trending do dia, útil para quem constrói produtos com IA."
+  }
+ ],
+ "script_turns": [],
+ "chapters": [],
+ "shorts": [
+  {
+   "slug": "github"
+  }
+ ],
+ "legal_notice": "Este vídeo foi produzido com apoio de inteligência artificial.",
+ "youtube": {
+  "title": "OpenUI: a IA responde com telas",
+  "title_variants": [],
+  "tags": []
+ },
+ "thumbnail": {
+  "lines": [
+   "TELAS",
+   "NA HORA"
+  ],
+  "support": "",
+  "icon": "lucide:layout-dashboard"
+ },
+ "thumbnail_variants": [],
+ "outputs": {
+  "video": "deliverables/openui.mp4",
+  "thumbnail": "deliverables/openui-thumb-A.png",
+  "description": "deliverables/openui-description.txt",
+  "captions": "deliverables/openui.srt",
+  "qa": "deliverables/QA.md",
+  "sources": "sources.json"
+ }
 }

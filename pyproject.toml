@@ -5,17 +5,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "newsreel"
 version = "0.1.0"
-description = "Canal diário de notícias em vídeo produzido localmente: voz, cenas, render e publicação conduzidos por um agente."
+description = "A daily AI news video channel produced on your machine by an agent: voice, scenes, render and publishing, in the language you choose."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10,<3.13"
 dependencies = ["numpy>=1.26", "tzdata; platform_system == 'Windows'"]
-keywords = ["ai-news", "video-automation", "tts", "ffmpeg", "youtube", "shorts", "claude-code"]
+keywords = ["ai-news", "video-automation", "youtube-shorts", "tts", "ffmpeg", "claude-code", "youtube", "tiktok", "podcast"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: MIT License",
   "Topic :: Multimedia :: Video",
+  "Natural Language :: English",
   "Natural Language :: Portuguese (Brazilian)",
+  "Development Status :: 3 - Alpha",
+  "Operating System :: OS Independent",
 ]
 
 [project.optional-dependencies]
@@ -28,9 +31,14 @@ newsreel = "newsreel.cli:main"
 
 [project.urls]
 Repository = "https://github.com/iahojenews/newsreel"
+Issues = "https://github.com/iahojenews/newsreel/issues"
+Changelog = "https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["newsreel"]
+
+[tool.setuptools.package-data]
+newsreel = ["locales/*.json"]
 
 [tool.ruff]
 line-length = 160

@@ -1,5 +1,5 @@
-# Ambiente .venv-tts: síntese de voz VoxCPM2 (separado porque fixa versões próprias de torch/transformers).
-# Com GPU NVIDIA, instale antes o torch com CUDA (https://pytorch.org/get-started/locally/).
+# .venv-tts environment: VoxCPM2 voice synthesis (separate because it pins its own torch/transformers versions).
+# With an NVIDIA GPU, install torch with CUDA first (https://pytorch.org/get-started/locally/).
 voxcpm==2.0.3
 soundfile
 numpy

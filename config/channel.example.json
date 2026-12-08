@@ -1,16 +1,16 @@
 {
   "channel": {
-    "name": "Meu Canal de IA",
-    "handle": "@meucanal",
-    "promise": "IA explicada sem tecnicês, todo dia",
-    "language": "pt-BR",
-    "timezone": "America/Sao_Paulo",
-    "audience": "adultos que usam IA no trabalho e querem decidir o que vale a pena"
+    "name": "My AI Channel",
+    "handle": "@mychannel",
+    "promise": "AI explained without jargon, every day",
+    "language": "en-US",
+    "timezone": "America/New_York",
+    "audience": "adults who use AI at work and want to decide what is worth it"
   },
   "host": {
-    "name": "Narrador",
-    "role": "narrador (nunca especialista)",
-    "tone": "amigável, didático, leve, sem piadinhas"
+    "name": "Narrator",
+    "role": "narrator (never an expert)",
+    "tone": "friendly, clear, light, no jokes"
   },
   "voice": {
     "engine": "voxcpm",
@@ -39,19 +39,19 @@
       "display": "Sora",
       "body": "Manrope"
     },
-    "follow_line": "Siga para entender a IA de cada dia",
+    "follow_line": "",
     "music": ""
   },
   "editorial": {
     "coverage": "yesterday",
     "beats": [
-      "modelos e produtos",
-      "pesquisa",
-      "infraestrutura e chips",
-      "negócios",
-      "governo e sociedade",
-      "seu país",
-      "projetos abertos"
+      "models and products",
+      "research",
+      "infrastructure and chips",
+      "business",
+      "government and society",
+      "your country",
+      "open projects"
     ],
     "max_duration_seconds": 900,
     "deep_stories": [
@@ -60,23 +60,18 @@
     ],
     "repo_segment": true,
     "min_words": {
-      "principal": 1000,
+      "lead": 1000,
       "news": 600,
       "repo": 400,
-      "especial": 1800
+      "special": 1800
     },
     "title_chars": [
       30,
       50
     ],
     "thumbnail_max_words": 3,
-    "forbidden_closings": [
-      "recapitulando",
-      "para resumir",
-      "por último",
-      "então é isso"
-    ],
-    "legal_notice": "Este vídeo foi produzido com apoio de inteligência artificial, incluindo voz e recursos visuais sintéticos. As fontes estão na descrição."
+    "forbidden_closings": [],
+    "legal_notice": ""
   },
   "shorts": {
     "enabled": true,
@@ -87,7 +82,7 @@
   "links": {
     "shortener": "none",
     "short_domain": "",
-    "utm_source": "meucanal",
+    "utm_source": "mychannel",
     "description_max_chars": 2000
   },
   "schedule": {
@@ -111,7 +106,7 @@
         "privacy": "schedule"
       },
       "studio_url": "https://studio.youtube.com/",
-      "category": "Ciência e tecnologia",
+      "category": "Science & Technology",
       "made_for_kids": false,
       "altered_content": true,
       "notify_episode": true,
@@ -125,26 +120,45 @@
     },
     "tiktok": {
       "enabled": false,
+      "publish_via": "browser",
       "upload_url": "https://www.tiktok.com/tiktokstudio/upload",
+      "api": {
+        "token": "~/.newsreel/tiktok-token.json",
+        "privacy": "SELF_ONLY",
+        "cover_ms": 1000
+      },
       "slots_weekday": [
+        "19:00",
         "12:00",
-        "18:00",
         "20:30"
       ],
       "slots_weekend": [
-        "10:00",
-        "19:00"
+        "19:00",
+        "10:00"
       ],
       "hashtags": [
-        "#IA",
-        "#inteligenciaartificial"
+        "#AI",
+        "#ArtificialIntelligence"
       ]
     },
     "substack": {
       "enabled": false,
       "publication_url": "",
+      "rss_url": "",
       "season_is_year": true,
       "episode_is_day_of_year": true
+    },
+    "directories": {
+      "apple_podcasts": {
+        "id": "",
+        "url": ""
+      },
+      "spotify": {
+        "url": ""
+      },
+      "amazon_music": {
+        "url": ""
+      }
     }
   },
   "paths": {

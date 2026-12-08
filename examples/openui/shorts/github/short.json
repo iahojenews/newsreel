@@ -1,528 +1,528 @@
 {
-  "schema_version": 1,
-  "format": "short",
-  "slug": "github",
-  "parent": "../../episode.json",
-  "run_date": "2026-12-08",
-  "coverage_date": "2026-12-07",
-  "language": "pt-BR",
-  "title": "1.300 estrelas num dia: a IA que responde com telas",
-  "caption": "O OpenUI, em alta no GitHub, faz a IA responder com telas em vez de texto.",
-  "story_ids": [
+ "schema_version": 1,
+ "format": "short",
+ "slug": "github",
+ "parent": "../../episode.json",
+ "run_date": "2026-12-08",
+ "coverage_date": "2026-12-07",
+ "language": "pt-BR",
+ "title": "1.300 estrelas num dia: a IA que responde com telas",
+ "caption": "O OpenUI, em alta no GitHub, faz a IA responder com telas em vez de texto.",
+ "story_ids": [
+  "openui"
+ ],
+ "source_ids": [
+  "gh-trending",
+  "gh-repo",
+  "openui-site"
+ ],
+ "cover": {
+  "lines": [
+   "1.300",
+   "ESTRELAS"
+  ],
+  "icon": "lucide:star"
+ },
+ "legal_notice": "",
+ "duration_seconds": 73.69077083333333,
+ "published_example": "https://youtube.com/shorts/g1D_6sFN7t4",
+ "script_turns": [
+  {
+   "id": "o-01",
+   "story_ids": [
     "openui"
-  ],
-  "source_ids": [
-    "gh-trending",
-    "gh-repo",
-    "openui-site"
-  ],
-  "cover": {
-    "lines": [
-      "1.300",
-      "ESTRELAS"
-    ],
-    "icon": "lucide:star"
-  },
-  "legal_notice": "",
-  "duration_seconds": 73.69077083333333,
-  "published_example": "https://youtube.com/shorts/g1D_6sFN7t4",
-  "script_turns": [
+   ],
+   "source_ids": [
+    "gh-trending"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "1.300 estrelas num dia. É o projeto que faz a IA responder com telas, e não com texto.",
+   "voice_text": "Mil e trezentas estrelas num dia. É o projeto que faz a IA responder com telas, e não com texto.",
+   "start": 0,
+   "duration": 6.416854166666667,
+   "scenes": [
     {
-      "id": "o-01",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-trending"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "1.300 estrelas num dia. É o projeto que faz a IA responder com telas, e não com texto.",
-      "voice_text": "Mil e trezentas estrelas num dia. É o projeto que faz a IA responder com telas, e não com texto.",
-      "start": 0,
-      "duration": 6.416854166666667,
-      "scenes": [
-        {
-          "type": "counter",
-          "title": "*1.306* estrelas num dia",
-          "icon": "lucide:star",
-          "name": "OpenUI",
-          "sub": "GitHub Trending",
-          "to": "1.306",
-          "label": "estrelas num dia",
-          "on": [
-            "1.300"
-          ],
-          "beats": [
-            "projeto",
-            "telas"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-02",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-trending"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Ele se chama OpenUI. É um padrão aberto e grátis, em alta no GitHub nesta segunda.",
-      "voice_text": "Ele se chama OpenUI. É um padrão aberto e grátis, em alta no GitHub nesta segunda.",
-      "start": 6.526854166666666,
-      "duration": 5.2160625,
-      "scenes": [
-        {
-          "type": "price",
-          "title": "Aberto *e grátis*",
-          "items": [
-            {
-              "label": "Preço",
-              "value": "grátis",
-              "tone": "good"
-            },
-            {
-              "label": "Licença",
-              "value": "aberta",
-              "tone": "info"
-            }
-          ],
-          "on": [
-            "grátis",
-            "GitHub"
-          ],
-          "beats": [
-            "OpenUI"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-03",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Hoje, você faz uma pergunta ao chatbot e recebe um paredão de texto.",
-      "voice_text": "Hoje, você faz uma pergunta ao chatbot e recebe um paredão de texto.",
-      "start": 11.852916666666667,
-      "duration": 3.6668333333333334,
-      "scenes": [
-        {
-          "type": "device",
-          "title": "Hoje: *paredão*",
-          "name": "chatbot",
-          "items": [
-            {
-              "icon": "lucide:message-circle",
-              "label": "Pergunta"
-            },
-            {
-              "icon": "lucide:align-left",
-              "label": "Paredão"
-            }
-          ],
-          "on": [
-            "pergunta",
-            "paredão"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-04",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Com o OpenUI, a inteligência artificial monta a resposta com peças: gráfico, tabela, formulário e botão.",
-      "voice_text": "Com o OpenUI, a inteligência artificial monta a resposta com peças: gráfico, tabela, formulário e botão.",
-      "start": 15.62975,
-      "duration": 8.991083333333334,
-      "scenes": [
-        {
-          "type": "merge",
-          "title": "A IA *monta a tela*",
-          "into": "Tela",
-          "items": [
-            {
-              "icon": "lucide:bar-chart-3",
-              "label": "Gráfico",
-              "ui": "board"
-            },
-            {
-              "icon": "lucide:table",
-              "label": "Tabela",
-              "ui": "table"
-            }
-          ],
-          "on": [
-            "monta",
-            "gráfico",
-            "tabela"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-05",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Um exemplo. Você pede a troca de um tênis no WhatsApp de uma loja.",
-      "voice_text": "Um exemplo. Você pede a troca de um tênis no WhatsApp de uma loja.",
-      "start": 24.730833333333333,
-      "duration": 3.8205625,
-      "scenes": [
-        {
-          "type": "flow",
-          "title": "No *WhatsApp*",
-          "items": [
-            {
-              "icon": "lucide:message-circle",
-              "label": "Pede troca"
-            },
-            {
-              "icon": "lucide:smartphone",
-              "label": "WhatsApp"
-            }
-          ],
-          "on": [
-            "troca",
-            "WhatsApp"
-          ],
-          "beats": [
-            "Um exemplo"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-06",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "E em vez de texto, chega um cartão com o pedido e um botão para escolher o tamanho.",
-      "voice_text": "E em vez de texto, chega um cartão com o pedido e um botão para escolher o tamanho.",
-      "start": 28.661395833333334,
-      "duration": 4.592708333333333,
-      "scenes": [
-        {
-          "type": "replace",
-          "title": "Chega *um cartão*",
-          "icon": "lucide:credit-card",
-          "name": "Cartão",
-          "items": [
-            {
-              "icon": "lucide:align-left",
-              "label": "Texto"
-            }
-          ],
-          "on": [
-            "texto",
-            "cartão"
-          ],
-          "beats": [
-            "tamanho"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-07",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Funciona no WhatsApp, no Slack, no Teams e em aplicativos de iPhone e Android.",
-      "voice_text": "Funciona no WhatsApp, no Slack, no Teams e em aplicativos de iPhone e Android.",
-      "start": 33.364104166666664,
-      "duration": 6.432229166666667,
-      "scenes": [
-        {
-          "type": "network",
-          "title": "Onde *funciona*",
-          "icon": "lucide:messages-square",
-          "name": "OpenUI",
-          "items": [
-            {
-              "icon": "lucide:message-circle",
-              "label": "WhatsApp"
-            },
-            {
-              "icon": "lucide:hash",
-              "label": "Slack"
-            },
-            {
-              "icon": "lucide:users",
-              "label": "Teams"
-            }
-          ],
-          "on": [
-            "WhatsApp",
-            "Slack",
-            "Teams"
-          ],
-          "beats": [
-            "Android"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-08",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "O endereço do projeto está na tela, e o link está na descrição.",
-      "voice_text": "O endereço do projeto está na tela, e o link está na descrição.",
-      "start": 39.906333333333336,
-      "duration": 4.0883125,
-      "scenes": [
-        {
-          "type": "terminal",
-          "title": "Endereço *do projeto*",
-          "name": "Endereço do projeto",
-          "lines": [
-            {
-              "text": "github.com/thesysdev/openui"
-            },
-            {
-              "text": "link na descrição",
-              "tone": "good"
-            }
-          ],
-          "on": [
-            "endereço",
-            "descrição"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-09",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "openui-site"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Para começar, abra a página de testes do site e descreva uma tela. Ela aparece montada na hora.",
-      "voice_text": "Para começar, abra a página de testes do site e descreva uma tela. Ela aparece montada na hora.",
-      "start": 44.104645833333336,
-      "duration": 5.8908125,
-      "scenes": [
-        {
-          "type": "device",
-          "title": "Página *de testes*",
-          "name": "openui.com",
-          "items": [
-            {
-              "icon": "lucide:globe",
-              "label": "Testes"
-            },
-            {
-              "icon": "lucide:layout-dashboard",
-              "label": "A tela"
-            }
-          ],
-          "on": [
-            "testes",
-            "montada"
-          ],
-          "beats": [
-            "descreva"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-10",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "Agora, as 2 ressalvas. É ferramenta para quem programa, e a documentação está em inglês.",
-      "voice_text": "Agora, as duas ressalvas. É ferramenta para quem programa, e a documentação está em inglês.",
-      "start": 50.10545833333333,
-      "duration": 6.190375,
-      "scenes": [
-        {
-          "type": "split",
-          "title": "*2 ressalvas*",
-          "left": {
-            "icon": "lucide:code",
-            "label": "Quem programa",
-            "value": "é para",
-            "tone": "info"
-          },
-          "right": {
-            "icon": "lucide:languages",
-            "label": "Idioma",
-            "value": "inglês",
-            "tone": "warn"
-          },
-          "on": [
-            "programa",
-            "inglês"
-          ],
-          "beats": [
-            "ressalvas"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-11",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "E o código é grátis, mas a inteligência artificial por trás cobra à parte, pela chave de quem usa.",
-      "voice_text": "E o código é grátis, mas a inteligência artificial por trás cobra à parte, pela chave de quem usa.",
-      "start": 56.405833333333334,
-      "duration": 5.93225,
-      "scenes": [
-        {
-          "type": "price",
-          "title": "Código grátis, *IA paga*",
-          "items": [
-            {
-              "label": "Código",
-              "value": "grátis",
-              "tone": "good"
-            },
-            {
-              "label": "Modelo de IA",
-              "value": "cobra",
-              "tone": "warn"
-            }
-          ],
-          "on": [
-            "grátis",
-            "chave"
-          ],
-          "beats": [
-            "cobra"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-12",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-repo"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "E o projeto não tem moeda nem token. Se alguém oferecer, é golpe. Salve este vídeo e mostre para o seu time.",
-      "voice_text": "E o projeto não tem moeda nem token. Se alguém oferecer, é golpe. Salve este vídeo e mostre para o seu time.",
-      "start": 62.44808333333334,
-      "duration": 5.5315,
-      "scenes": [
-        {
-          "type": "switches",
-          "title": "Token? *Golpe*",
-          "items": [
-            {
-              "icon": "lucide:coins",
-              "label": "Token oficial"
-            }
-          ],
-          "on": [
-            "token"
-          ],
-          "beats": [
-            "golpe",
-            "Salve"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "o-13",
-      "story_ids": [
-        "openui"
-      ],
-      "source_ids": [
-        "gh-trending"
-      ],
-      "emotion": "neutra",
-      "pause_after_ms": 0,
-      "text": "E lembra: 1.300 estrelas num dia, para a inteligência artificial responder com telas de verdade.",
-      "voice_text": "E lembra: mil e trezentas estrelas num dia, para a inteligência artificial responder com telas de verdade.",
-      "start": 68.08958333333334,
-      "duration": 5.6011875,
-      "scenes": [
-        {
-          "type": "counter",
-          "title": "*1.306* estrelas num dia",
-          "icon": "lucide:star",
-          "name": "OpenUI",
-          "sub": "GitHub Trending",
-          "to": "1.306",
-          "label": "estrelas num dia",
-          "at": "E lembra",
-          "on": [
-            "1.300"
-          ],
-          "beats": [
-            "dia",
-            "telas"
-          ]
-        }
-      ]
+     "type": "counter",
+     "title": "*1.306* estrelas num dia",
+     "icon": "lucide:star",
+     "name": "OpenUI",
+     "sub": "GitHub Trending",
+     "to": "1.306",
+     "label": "estrelas num dia",
+     "on": [
+      "1.300"
+     ],
+     "beats": [
+      "projeto",
+      "telas"
+     ]
     }
-  ],
-  "youtube": {},
-  "tiktok": {},
-  "outputs": {
-    "video": "openui-short.mp4",
-    "cover": "openui-short-capa.png",
-    "captions": "openui-short.srt",
-    "description": "openui-short-descricao.txt"
+   ]
+  },
+  {
+   "id": "o-02",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-trending"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Ele se chama OpenUI. É um padrão aberto e grátis, em alta no GitHub nesta segunda.",
+   "voice_text": "Ele se chama OpenUI. É um padrão aberto e grátis, em alta no GitHub nesta segunda.",
+   "start": 6.526854166666666,
+   "duration": 5.2160625,
+   "scenes": [
+    {
+     "type": "price",
+     "title": "Aberto *e grátis*",
+     "items": [
+      {
+       "label": "Preço",
+       "value": "grátis",
+       "tone": "good"
+      },
+      {
+       "label": "Licença",
+       "value": "aberta",
+       "tone": "info"
+      }
+     ],
+     "on": [
+      "grátis",
+      "GitHub"
+     ],
+     "beats": [
+      "OpenUI"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-03",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Hoje, você faz uma pergunta ao chatbot e recebe um paredão de texto.",
+   "voice_text": "Hoje, você faz uma pergunta ao chatbot e recebe um paredão de texto.",
+   "start": 11.852916666666667,
+   "duration": 3.6668333333333334,
+   "scenes": [
+    {
+     "type": "device",
+     "title": "Hoje: *paredão*",
+     "name": "chatbot",
+     "items": [
+      {
+       "icon": "lucide:message-circle",
+       "label": "Pergunta"
+      },
+      {
+       "icon": "lucide:align-left",
+       "label": "Paredão"
+      }
+     ],
+     "on": [
+      "pergunta",
+      "paredão"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-04",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Com o OpenUI, a inteligência artificial monta a resposta com peças: gráfico, tabela, formulário e botão.",
+   "voice_text": "Com o OpenUI, a inteligência artificial monta a resposta com peças: gráfico, tabela, formulário e botão.",
+   "start": 15.62975,
+   "duration": 8.991083333333334,
+   "scenes": [
+    {
+     "type": "merge",
+     "title": "A IA *monta a tela*",
+     "into": "Tela",
+     "items": [
+      {
+       "icon": "lucide:bar-chart-3",
+       "label": "Gráfico",
+       "ui": "board"
+      },
+      {
+       "icon": "lucide:table",
+       "label": "Tabela",
+       "ui": "table"
+      }
+     ],
+     "on": [
+      "monta",
+      "gráfico",
+      "tabela"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-05",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Um exemplo. Você pede a troca de um tênis no WhatsApp de uma loja.",
+   "voice_text": "Um exemplo. Você pede a troca de um tênis no WhatsApp de uma loja.",
+   "start": 24.730833333333333,
+   "duration": 3.8205625,
+   "scenes": [
+    {
+     "type": "flow",
+     "title": "No *WhatsApp*",
+     "items": [
+      {
+       "icon": "lucide:message-circle",
+       "label": "Pede troca"
+      },
+      {
+       "icon": "lucide:smartphone",
+       "label": "WhatsApp"
+      }
+     ],
+     "on": [
+      "troca",
+      "WhatsApp"
+     ],
+     "beats": [
+      "Um exemplo"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-06",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "E em vez de texto, chega um cartão com o pedido e um botão para escolher o tamanho.",
+   "voice_text": "E em vez de texto, chega um cartão com o pedido e um botão para escolher o tamanho.",
+   "start": 28.661395833333334,
+   "duration": 4.592708333333333,
+   "scenes": [
+    {
+     "type": "replace",
+     "title": "Chega *um cartão*",
+     "icon": "lucide:credit-card",
+     "name": "Cartão",
+     "items": [
+      {
+       "icon": "lucide:align-left",
+       "label": "Texto"
+      }
+     ],
+     "on": [
+      "texto",
+      "cartão"
+     ],
+     "beats": [
+      "tamanho"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-07",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Funciona no WhatsApp, no Slack, no Teams e em aplicativos de iPhone e Android.",
+   "voice_text": "Funciona no WhatsApp, no Slack, no Teams e em aplicativos de iPhone e Android.",
+   "start": 33.364104166666664,
+   "duration": 6.432229166666667,
+   "scenes": [
+    {
+     "type": "network",
+     "title": "Onde *funciona*",
+     "icon": "lucide:messages-square",
+     "name": "OpenUI",
+     "items": [
+      {
+       "icon": "lucide:message-circle",
+       "label": "WhatsApp"
+      },
+      {
+       "icon": "lucide:hash",
+       "label": "Slack"
+      },
+      {
+       "icon": "lucide:users",
+       "label": "Teams"
+      }
+     ],
+     "on": [
+      "WhatsApp",
+      "Slack",
+      "Teams"
+     ],
+     "beats": [
+      "Android"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-08",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "O endereço do projeto está na tela, e o link está na descrição.",
+   "voice_text": "O endereço do projeto está na tela, e o link está na descrição.",
+   "start": 39.906333333333336,
+   "duration": 4.0883125,
+   "scenes": [
+    {
+     "type": "terminal",
+     "title": "Endereço *do projeto*",
+     "name": "Endereço do projeto",
+     "lines": [
+      {
+       "text": "github.com/thesysdev/openui"
+      },
+      {
+       "text": "link na descrição",
+       "tone": "good"
+      }
+     ],
+     "on": [
+      "endereço",
+      "descrição"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-09",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "openui-site"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Para começar, abra a página de testes do site e descreva uma tela. Ela aparece montada na hora.",
+   "voice_text": "Para começar, abra a página de testes do site e descreva uma tela. Ela aparece montada na hora.",
+   "start": 44.104645833333336,
+   "duration": 5.8908125,
+   "scenes": [
+    {
+     "type": "device",
+     "title": "Página *de testes*",
+     "name": "openui.com",
+     "items": [
+      {
+       "icon": "lucide:globe",
+       "label": "Testes"
+      },
+      {
+       "icon": "lucide:layout-dashboard",
+       "label": "A tela"
+      }
+     ],
+     "on": [
+      "testes",
+      "montada"
+     ],
+     "beats": [
+      "descreva"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-10",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "Agora, as 2 ressalvas. É ferramenta para quem programa, e a documentação está em inglês.",
+   "voice_text": "Agora, as duas ressalvas. É ferramenta para quem programa, e a documentação está em inglês.",
+   "start": 50.10545833333333,
+   "duration": 6.190375,
+   "scenes": [
+    {
+     "type": "split",
+     "title": "*2 ressalvas*",
+     "left": {
+      "icon": "lucide:code",
+      "label": "Quem programa",
+      "value": "é para",
+      "tone": "info"
+     },
+     "right": {
+      "icon": "lucide:languages",
+      "label": "Idioma",
+      "value": "inglês",
+      "tone": "warn"
+     },
+     "on": [
+      "programa",
+      "inglês"
+     ],
+     "beats": [
+      "ressalvas"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-11",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "E o código é grátis, mas a inteligência artificial por trás cobra à parte, pela chave de quem usa.",
+   "voice_text": "E o código é grátis, mas a inteligência artificial por trás cobra à parte, pela chave de quem usa.",
+   "start": 56.405833333333334,
+   "duration": 5.93225,
+   "scenes": [
+    {
+     "type": "price",
+     "title": "Código grátis, *IA paga*",
+     "items": [
+      {
+       "label": "Código",
+       "value": "grátis",
+       "tone": "good"
+      },
+      {
+       "label": "Modelo de IA",
+       "value": "cobra",
+       "tone": "warn"
+      }
+     ],
+     "on": [
+      "grátis",
+      "chave"
+     ],
+     "beats": [
+      "cobra"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-12",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-repo"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "E o projeto não tem moeda nem token. Se alguém oferecer, é golpe. Salve este vídeo e mostre para o seu time.",
+   "voice_text": "E o projeto não tem moeda nem token. Se alguém oferecer, é golpe. Salve este vídeo e mostre para o seu time.",
+   "start": 62.44808333333334,
+   "duration": 5.5315,
+   "scenes": [
+    {
+     "type": "switches",
+     "title": "Token? *Golpe*",
+     "items": [
+      {
+       "icon": "lucide:coins",
+       "label": "Token oficial"
+      }
+     ],
+     "on": [
+      "token"
+     ],
+     "beats": [
+      "golpe",
+      "Salve"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-13",
+   "story_ids": [
+    "openui"
+   ],
+   "source_ids": [
+    "gh-trending"
+   ],
+   "emotion": "neutral",
+   "pause_after_ms": 0,
+   "text": "E lembra: 1.300 estrelas num dia, para a inteligência artificial responder com telas de verdade.",
+   "voice_text": "E lembra: mil e trezentas estrelas num dia, para a inteligência artificial responder com telas de verdade.",
+   "start": 68.08958333333334,
+   "duration": 5.6011875,
+   "scenes": [
+    {
+     "type": "counter",
+     "title": "*1.306* estrelas num dia",
+     "icon": "lucide:star",
+     "name": "OpenUI",
+     "sub": "GitHub Trending",
+     "to": "1.306",
+     "label": "estrelas num dia",
+     "at": "E lembra",
+     "on": [
+      "1.300"
+     ],
+     "beats": [
+      "dia",
+      "telas"
+     ]
+    }
+   ]
   }
+ ],
+ "youtube": {},
+ "tiktok": {},
+ "outputs": {
+  "video": "openui-short.mp4",
+  "cover": "openui-short-cover.png",
+  "captions": "openui-short.srt",
+  "description": "openui-short-description.txt"
+ }
 }

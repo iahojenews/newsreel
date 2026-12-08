@@ -1,60 +1,117 @@
 import unittest
 
-from newsreel import checks
-from newsreel.manifest import with_utm, link_problems
-from newsreel.util import cfg
+from newsreel import checks, i18n
+from newsreel.manifest import link_problems, with_utm
+from newsreel.util import cfg, norm_words
 
 
-class FalaNatural(unittest.TestCase):
-    def test_frase_curta_passa(self):
-        hard, soft = checks.check_sentence('A empresa lançou um modelo novo hoje.')
+class NaturalSpeechPortuguese(unittest.TestCase):
+    def setUp(self):
+        i18n.use('pt-BR')
+
+    def test_short_sentence_passes(self):
+        hard, _ = checks.check_sentence('A empresa lançou um modelo novo hoje.')
         self.assertEqual(hard, [])
 
-    def test_conectivo_escrito_reprova(self):
+    def test_written_connective_fails(self):
         hard, _ = checks.check_sentence('Entretanto, o modelo ainda erra.')
         self.assertTrue(hard)
 
-    def test_parenteses_reprova(self):
+    def test_parentheses_fail(self):
         hard, _ = checks.check_sentence('O modelo (versão dois) saiu.')
         self.assertTrue(hard)
 
-    def test_frase_longa_reprova(self):
+    def test_long_sentence_fails(self):
         hard, _ = checks.check_sentence(' '.join(['palavra'] * 30) + '.')
         self.assertTrue(hard)
 
 
-class TextoDaVoz(unittest.TestCase):
+class NaturalSpeechEnglish(unittest.TestCase):
+    def setUp(self):
+        i18n.use('en-US')
+
+    def test_short_sentence_passes(self):
+        hard, soft = checks.check_sentence('The company released a new model today.')
+        self.assertEqual((hard, soft), ([], []))
+
+    def test_written_connective_fails(self):
+        hard, _ = checks.check_sentence('Furthermore, the model still makes mistakes.')
+        self.assertTrue(hard)
+
+    def test_passive_with_agent_is_flagged(self):
+        _, soft = checks.check_sentence('The model was released by the lab.')
+        self.assertTrue(any('passive' in s for s in soft))
+
+    def test_counts_numbers_in_words(self):
+        self.assertEqual(checks.count_numbers('It costs twenty dollars and has three plans and 5 seats.'), 3)
+
+
+class VoiceTextPortuguese(unittest.TestCase):
+    def setUp(self):
+        i18n.use('pt-BR')
+
     def turn(self, **kw):
         t = dict(id='t1', text='A empresa lançou dois modelos.', voice_text='Olha, a empresa lançou dois modelos.',
-                 emotion='curiosidade', pause_after_ms=200)
+                 emotion='curious', pause_after_ms=200)
         t.update(kw); return t
 
-    def test_voz_fiel_passa(self):
+    def test_faithful_voice_passes(self):
         errs, fill = checks.check_voice_turn(self.turn())
         self.assertEqual(errs, []); self.assertEqual(fill, 1)
 
-    def test_numero_trocado_reprova(self):
+    def test_changed_number_fails(self):
         errs, _ = checks.check_voice_turn(self.turn(voice_text='A empresa lançou três modelos.'))
         self.assertTrue(errs)
 
-    def test_emocao_invalida_reprova(self):
-        errs, _ = checks.check_voice_turn(self.turn(emotion='raiva'))
+    def test_invalid_emotion_fails(self):
+        errs, _ = checks.check_voice_turn(self.turn(emotion='angry'))
         self.assertTrue(errs)
 
-    def test_sem_voice_text_reprova(self):
+    def test_missing_voice_text_fails(self):
         errs, _ = checks.check_voice_turn(self.turn(voice_text=None))
         self.assertTrue(errs)
+
+
+class VoiceTextEnglish(unittest.TestCase):
+    def setUp(self):
+        i18n.use('en')
+
+    def test_contraction_matches_full_form(self):
+        t = dict(id='t1', text='It is not free.', voice_text="It's not free.", emotion='neutral', pause_after_ms=100)
+        self.assertEqual(checks.check_voice_turn(t), ([], 0))
+
+    def test_changed_number_fails(self):
+        t = dict(id='t1', text='They launched two models.', voice_text='They launched three models.', emotion='neutral', pause_after_ms=100)
+        self.assertTrue(checks.check_voice_turn(t)[0])
+
+
+class Locales(unittest.TestCase):
+    def test_shipped_locales_have_the_same_keys(self):
+        en, pt = i18n.load('en'), i18n.load('pt-BR')
+        for part in ('speech', 'voice', 'labels', 'defaults'):
+            self.assertEqual(set(en[part]), set(pt[part]), part)
+
+    def test_region_falls_back_to_language(self):
+        self.assertEqual(i18n.load('en-GB')['name'], 'English')
+
+    def test_unknown_language_is_a_clear_error(self):
+        with self.assertRaises(SystemExit):
+            i18n.load('xx-YY')
+
+    def test_percent_word_follows_language(self):
+        i18n.use('en'); self.assertIn('percent', norm_words('40%'))
+        i18n.use('pt-BR'); self.assertIn('cento', norm_words('40%'))
 
 
 class Links(unittest.TestCase):
     def test_utm(self):
         src = cfg('links.utm_source')
         if not src:
-            self.skipTest('links.utm_source vazio')
-        url = with_utm('https://exemplo.com/a?x=1')
+            self.skipTest('links.utm_source is empty')
+        url = with_utm('https://example.com/a?x=1')
         self.assertIn(f'utm_source={src}', url)
         self.assertEqual(link_problems(url), [])
-        self.assertTrue(link_problems('veja https://exemplo.com/b'))
+        self.assertTrue(link_problems('see https://example.com/b'))
 
 
 if __name__ == '__main__':

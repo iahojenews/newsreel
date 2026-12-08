@@ -1,13 +1,17 @@
 ---
-name: Problema
-about: Algo não funcionou
+name: Bug
+about: Something did not work
 labels: bug
 ---
 
-**Comando que rodou**
+**Command you ran**
 
-**O que aconteceu (saída/erro)**
+**What happened (output/error)**
 
-**Saída de `newsreel doctor`**
+**Output of `newsreel doctor`**
 
-**Sistema** (Windows/macOS/Linux, versão do Python, GPU)
+**System** (Windows/macOS/Linux, Python version, GPU, Docker or local)
+
+**Delivery language** (`channel.language`)
+
+Do not paste tokens, `client_secret.json` or a `config/channel.json` with personal data.

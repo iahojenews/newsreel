@@ -1,16 +1,16 @@
-"""Conferência da voz, legendas alinhadas e master de loudness (ambiente .venv).
+"""Voice check, aligned captions and loudness master (.venv environment).
 
-voice-check: a síntese às vezes embaralha uma palavra, quase sempre a primeira da fala, e o erro muda
-com a semente. Cada fala isolada é transcrita com o Whisper `small` e comparada com o roteiro (início =
-3 primeiras palavras; fala inteira = cobertura das palavras). Com --fix, as falas reprovadas ganham
-outra semente e são sintetizadas de novo, por até 4 rodadas. O relatório guarda o hash de final.wav.
-Mesmo aprovado, leia o campo `heard` de todas as falas: a transcrição pega troca de sentido
-("um agente" ouvido como "a gente") que a nota não pega.
+voice-check: synthesis sometimes garbles a word, usually the first one of a turn, and the error changes
+with the seed. Each turn is transcribed on its own with Whisper `small` and compared to the script
+(onset = first 3 words; whole = word coverage). With --fix, failed turns get a new seed and are
+synthesized again, for up to 4 rounds. The report stores the hash of final.wav.
+Even when it passes, read the `heard` field of every turn: the transcript catches meaning changes
+(a word heard as a similar-sounding one) that the score misses.
 
-captions: transcreve o final.wav com tempos por palavra, alinha ao texto do roteiro (a grafia certa fica
-na legenda) e grava audio/captions-aligned.json e o .srt.
+captions: transcribes final.wav with word timings, aligns it to the script text (the right spelling
+goes into the caption) and writes audio/captions-aligned.json and the .srt.
 
-master: leva o MP4 a -14 LUFS integrados com true peak <= -1 dBTP (ganho constante + limitador).
+master: brings the MP4 to -14 LUFS integrated with true peak <= -1 dBTP (constant gain + limiter).
 """
 from __future__ import annotations
 
@@ -24,16 +24,20 @@ import warnings
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from . import i18n
 from .util import MODELS, ROOT, cfg, norm_words, read, tool, venv_python, write
 
 ONSET_MIN, WHOLE_MIN, ROUNDS = .80, .80, 4
-NUMW = set('zero um uma dois duas tres quatro cinco seis sete oito nove dez onze doze treze quatorze catorze quinze dezesseis dezessete dezoito '
-           'dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem cento duzentos trezentos quatrocentos quinhentos '
-           'seiscentos setecentos oitocentos novecentos mil milhao milhoes bilhao bilhoes e por cento'.split())
+
+
+def numw():
+    """Number words of the delivery language (left out of the whole-turn score: digits vs words)."""
+    from .checks import number_words
+    return number_words() | set(norm_words(' '.join(i18n.L()['speech']['number_glue'])))
 
 
 def lang():
-    return (cfg('channel.language') or 'pt').split('-')[0]
+    return i18n.L().get('whisper') or i18n.L()['code'].split('-')[0]
 
 
 def whisper_model(size):
@@ -53,7 +57,8 @@ def _cov(exp, heard):
 
 
 def _plain(ws):
-    return [w for w in ws if not w.isdigit() and w not in NUMW]
+    n = numw()
+    return [w for w in ws if not w.isdigit() and w not in n]
 
 
 def score(variants, heard):
@@ -65,7 +70,7 @@ def score(variants, heard):
 
 def check_voice(unit: Path, model=None):
     warnings.filterwarnings('ignore')
-    d = read(unit); aud = unit.parent / 'audio'; rep = read(aud / 'report.json')
+    d = read(unit); i18n.use(d); aud = unit.parent / 'audio'; rep = read(aud / 'report.json')
     mixes = {t['turn_id']: t['mix'] for t in rep['turns']}
     model = model or whisper_model('small'); rows = []
     for t in d['script_turns']:
@@ -74,7 +79,7 @@ def check_voice(unit: Path, model=None):
         rows.append(dict(turn_id=t['id'], seed=t.get('seed'), onset=onset, whole=whole, heard=heard, expected=t.get('caption_text', t['text']),
                          ok=onset >= ONSET_MIN and whole >= WHOLE_MIN))
     final = aud / 'final.wav'
-    out = dict(method='Whisper small em cada fala isolada', thresholds=dict(onset=ONSET_MIN, whole=WHOLE_MIN),
+    out = dict(method='Whisper small on each isolated turn', thresholds=dict(onset=ONSET_MIN, whole=WHOLE_MIN),
                audio_sha256=hashlib.sha256(final.read_bytes()).hexdigest(), failed=[r['turn_id'] for r in rows if not r['ok']], turns=rows)
     out['pass'] = not out['failed']; write(aud / 'voice-check.json', out)
     return out, model
@@ -88,26 +93,26 @@ def voice_check(unit: Path, fix=False):
         seeds = {t['id']: t.get('seed', 0) for t in read(unit)['script_turns']}
         for tid in res['failed']:
             ov[tid] = int(ov.get(tid, seeds[tid])) + 7919
-        write(ovp, ov); print(f'rodada {rnd}: regravando {res["failed"]}', flush=True)
+        write(ovp, ov); print(f'round {rnd}: re-synthesizing {res["failed"]}', flush=True)
         run_tts(unit, quiet=True); res, model = check_voice(unit, model)
     return dict(pass_=res['pass'], failed=res['failed'], rounds=rnd, worst=sorted(res['turns'], key=lambda r: r['onset'])[:3])
 
 
 def run_tts(unit: Path, quiet=False):
     py = venv_python('.venv-tts')
-    if not py: raise SystemExit('Ambiente .venv-tts ausente: rode o instalador.')
+    if not py: raise SystemExit('Missing .venv-tts environment: run the installer.')
     kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if quiet else {}
     subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, check=True, **kw)
 
 
-# ---------------- legendas ----------------
+# ---------------- captions ----------------
 def _n(t):
     return ''.join(norm_words(t))
 
 
 def align(text, rec, start, end):
     exp = text.split()
-    if not exp or not rec: raise SystemExit(f'Sem palavras reconhecidas entre {start:.1f}s e {end:.1f}s')
+    if not exp or not rec: raise SystemExit(f'No recognized words between {start:.1f}s and {end:.1f}s')
     m = SequenceMatcher(None, [_n(x) for x in exp], [_n(x['word']) for x in rec], autojunk=False)
     words, matched, pending = [], 0, []
     for op, i, j, a, b in m.get_opcodes():
@@ -123,7 +128,7 @@ def align(text, rec, start, end):
                 words.append(dict(text=' '.join(pending + [x]) if not k else x, start=l + (r - l) * k / (j - i), end=l + (r - l) * (k + 1) / (j - i)))
             pending = []
     if pending and words: words[-1]['text'] += ' ' + ' '.join(pending)
-    if matched / len(exp) < .55: raise SystemExit(f'Fala e transcrição não batem ({matched}/{len(exp)} palavras): confira o áudio. Texto: {text[:80]}')
+    if matched / len(exp) < .55: raise SystemExit(f'Turn and transcript do not match ({matched}/{len(exp)} words): check the audio. Text: {text[:80]}')
     return words
 
 
@@ -133,7 +138,7 @@ def stamp(s):
 
 
 def captions(unit: Path):
-    unit = unit.resolve(); d = read(unit); aud = unit.parent / 'audio'
+    unit = unit.resolve(); d = read(unit); i18n.use(d); aud = unit.parent / 'audio'
     model = whisper_model('base')
     prompt = '. '.join(x for x in [cfg('channel.name', ''), cfg('host.name', '')] + list(cfg('voice.pronunciations') or {}) if x)
     res = model.transcribe(str(aud / 'final.wav'), language=lang(), word_timestamps=True, fp16=False, initial_prompt=prompt[:800])
@@ -178,7 +183,7 @@ def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
         i1, tp1 = loud(tmp)
         if tp1 <= max_tp and abs(i1 - target) <= .5: break
     else:
-        raise SystemExit(f'Master não convergiu: {i1:.2f} LUFS, {tp1:.2f} dBTP')
+        raise SystemExit(f'Master did not converge: {i1:.2f} LUFS, {tp1:.2f} dBTP')
     tmp.replace(mp4); raw.unlink(missing_ok=True)
     info = dict(target_lufs=target, input_lufs=round(i0, 2), gain_db=round(gain, 2), output_lufs=round(i1, 2), output_tp=round(tp1, 2))
     write(report, info); return info

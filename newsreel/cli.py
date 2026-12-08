@@ -1,6 +1,6 @@
-"""newsreel: produção diária de episódio + Shorts de notícias com voz e vídeo gerados na máquina.
+"""newsreel: a daily news episode + Shorts, with voice and video generated on your machine.
 
-Uso: python -m newsreel <comando> [...]   (no ambiente .venv; veja `python -m newsreel -h`)
+Usage: python -m newsreel <command> [...]   (in the .venv environment; see `python -m newsreel -h`)
 """
 from __future__ import annotations
 
@@ -23,25 +23,29 @@ def doctor():
     rows = []
     def chk(name, okv, hint=''):
         rows.append(dict(item=name, ok=bool(okv), hint='' if okv else hint))
-    chk('config/channel.json', CONFIG.exists(), 'copie config/channel.example.json e edite')
+    chk('config/channel.json', CONFIG.exists(), 'copy config/channel.example.json and edit it')
     for t in ('ffmpeg', 'ffprobe', 'node'):
         try: tool(t); chk(t, True)
-        except FileNotFoundError: chk(t, False, 'rode install/install.ps1 ou install.sh')
-    chk('.venv (vídeo, Whisper)', venv_python('.venv'), 'instalador cria')
-    chk('.venv-tts (VoxCPM)', venv_python('.venv-tts'), 'instalador cria (precisa de ~8 GB de disco)')
+        except FileNotFoundError: chk(t, False, 'run install/install.ps1 or install.sh')
+    chk('.venv (video, Whisper)', venv_python('.venv'), 'the installer creates it')
+    chk('.venv-tts (VoxCPM)', venv_python('.venv-tts'), 'the installer creates it (needs ~8 GB of disk)')
     chk('engine/ HyperFrames', (ENGINE / 'node_modules/hyperframes/bin/hyperframes.mjs').exists(), 'cd engine && npm ci')
-    chk('engine/ ícones', (ENGINE / 'node_modules/@iconify-json/lucide/icons.json').exists(), 'cd engine && npm ci')
+    chk('engine/ icons', (ENGINE / 'node_modules/@iconify-json/lucide/icons.json').exists(), 'cd engine && npm ci')
     for f in ('display', 'body'):
-        fam = cfg(f'brand.fonts.{f}'); chk(f'fonte {fam}', list(FONTS.glob(f'{fam}*.ttf')), f'coloque {fam}*.ttf em brand/fonts/')
+        fam = cfg(f'brand.fonts.{f}'); chk(f'font {fam}', list(FONTS.glob(f'{fam}*.ttf')), f'put {fam}*.ttf in brand/fonts/ (or run newsreel demo)')
     ref = cfg('voice.reference_wav')
-    chk('referência de voz', not ref or project_path(ref).exists(), f'grave {ref} (ver references/voz.md) ou deixe vazio para voz sem clonagem')
-    logo = project_path(cfg('brand.logo') or 'brand/logo.svg'); chk('logo', logo.exists(), 'sem logo, o nome do canal vira texto')
-    chk('modelo VoxCPM local', (MODELS / 'voxcpm/config.json').exists(), 'opcional: baixado do Hugging Face no primeiro uso')
-    return dict(ready=all(r['ok'] for r in rows if r['item'] not in ('logo', 'modelo VoxCPM local')), checks=rows)
+    chk('voice reference', not ref or project_path(ref).exists(), f'record {ref} (see references/voice.md) or leave it empty for a voice without cloning')
+    logo = project_path(cfg('brand.logo') or 'brand/logo.svg'); chk('logo', logo.exists(), 'without a logo, the channel name is drawn as text')
+    chk('local VoxCPM model', (MODELS / 'voxcpm/config.json').exists(), 'optional: downloaded from Hugging Face on first use')
+    try:
+        from . import i18n; loc = i18n.L(); chk(f'delivery language {loc["code"]}', True)
+    except SystemExit as e:
+        chk('delivery language', False, str(e))
+    return dict(ready=all(r['ok'] for r in rows if r['item'] not in ('logo', 'local VoxCPM model')), checks=rows)
 
 
 def split_upload(file: Path, name: str, clean=False):
-    """Partes de 9 MiB para enviar arquivos grandes pela extensão do navegador (limite de 10 MB por chamada)."""
+    """9 MiB parts to send large files through the browser extension (10 MB limit per call)."""
     base = Path.home() / '.newsreel' / 'upload-parts' / name
     if clean: shutil.rmtree(base, ignore_errors=True); return {'removed': str(base)}
     shutil.rmtree(base, ignore_errors=True); base.mkdir(parents=True)
@@ -53,33 +57,33 @@ def split_upload(file: Path, name: str, clean=False):
 
 
 def produce(unit: Path, draft=False, skip_tts=False):
-    """Cadeia completa de uma unidade (episódio ou Short) depois do roteiro aprovado."""
+    """Full chain for one unit (episode or Short) after the script is approved."""
     from . import audio, checks, scenes
     d = read(unit); steps = []
     for k in ('speech', 'voice-text'):
         r = checks.run(k, unit); steps.append({k: r['ok']})
-        if not r['ok']: return dict(ok=False, steps=steps, stop=f'check-{k} reprovado', report=r)
-    if d.get('format') != 'short' and d.get('edition_kind', 'diario') == 'diario' and cfg('editorial.repo_segment'):
+        if not r['ok']: return dict(ok=False, steps=steps, stop=f'check-{k} failed', report=r)
+    if d.get('format') != 'short' and d.get('edition_kind', 'daily') == 'daily' and cfg('editorial.repo_segment'):
         r = checks.run('depth', unit); steps.append({'depth': r['ok']})
-        if not r['ok']: return dict(ok=False, steps=steps, stop='check-depth reprovado', report=r['reprova'])
+        if not r['ok']: return dict(ok=False, steps=steps, stop='check-depth failed', report=r['fail'])
     if not skip_tts: audio.run_tts(unit); steps.append({'tts': True})
     v = audio.voice_check(unit, fix=True); steps.append({'voice_check': v['pass_']})
-    if not v['pass_']: return dict(ok=False, steps=steps, stop='voz reprovada: reescreva o começo das falas', voice=v)
+    if not v['pass_']: return dict(ok=False, steps=steps, stop='voice check failed: rewrite the start of the failed turns', voice=v)
     if d.get('format') == 'short':
         secs = read(unit)['duration_seconds']
         if not cfg('shorts.min_seconds') - 1 <= secs <= cfg('shorts.max_seconds'):
-            return dict(ok=False, steps=steps, stop=f'narração do Short com {secs:.0f}s (faixa {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
+            return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s (range {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
     steps.append({'captions': audio.captions(unit)})
     project, rep = scenes.build(unit); steps.append({'build': rep})
     steps.append({'render': scenes.render(unit, draft)})
-    return dict(ok=True, steps=steps, note='Confira quadros do MP4 e o campo "heard" de audio/voice-check.json antes de publicar.')
+    return dict(ok=True, steps=steps, note='Check frames of the MP4 and the "heard" field of audio/voice-check.json before publishing.')
 
 
 FREE_FONTS = {'Sora': 'ofl/sora/Sora%5Bwght%5D.ttf', 'Manrope': 'ofl/manrope/Manrope%5Bwght%5D.ttf'}
 
 
 def ensure_fonts():
-    """Baixa as fontes livres padrão (OFL, Google Fonts) se faltarem."""
+    """Downloads the default free fonts (OFL, Google Fonts) if missing."""
     import urllib.request
     FONTS.mkdir(parents=True, exist_ok=True)
     for fam in {cfg('brand.fonts.display'), cfg('brand.fonts.body')}:
@@ -90,7 +94,7 @@ def ensure_fonts():
 
 
 def demo(draft=False):
-    """Short real com a narração pronta: testa cenas e render sem baixar o modelo de voz."""
+    """A real Short with its narration ready: tests scenes and render without the voice model."""
     import shutil
     from . import scenes
     ensure_fonts()
@@ -100,39 +104,42 @@ def demo(draft=False):
     _, rep = scenes.build(unit)
     r = scenes.render(unit, draft)
     return dict(ok=True, video=r['video'], build=rep, master=r,
-                next='Abra o MP4. Para produzir com a sua voz: references/01-instalacao.md §Teste.')
+                next='Open the MP4. To produce with your own voice: docs/quickstart.md.')
 
 
 def main(argv=None):
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
     p = argparse.ArgumentParser(prog='newsreel', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
-    sub.add_parser('doctor', help='confere instalação e configuração')
-    a = sub.add_parser('demo', help='renderiza um Short real de exemplo (sem modelo de voz)'); a.add_argument('--draft', action='store_true')
-    a = sub.add_parser('init', help='cria (ou retoma) a edição'); a.add_argument('--today', help='AAAA-MM-DD; padrão: regra da rotina noturna')
-    a.add_argument('--coverage'); a.add_argument('--kind', default='diario'); a.add_argument('--suffix', default='')
-    a = sub.add_parser('short-init', help='cria o manifesto de um Short'); a.add_argument('--episode', type=Path, required=True); a.add_argument('--slug', required=True); a.add_argument('--stories', nargs='+', required=True)
-    for name, h in (('history', 'compara as pautas com as edições anteriores'), ('links', 'destinos com UTM para encurtar'),
-                    ('check-speech', 'fala natural'), ('check-voice-text', 'texto da voz'), ('check-depth', 'profundidade e dossiê'),
-                    ('tts', 'sintetiza a voz'), ('captions', 'legendas alinhadas'), ('build', 'monta as cenas'), ('thumbs', 'miniaturas A/B/C'),
-                    ('description', 'descrição do vídeo'), ('article', 'artigo do podcast'), ('cover', 'capa do Short ou do podcast')):
+    sub.add_parser('doctor', help='checks installation and configuration')
+    a = sub.add_parser('demo', help='renders a real example Short (no voice model needed)'); a.add_argument('--draft', action='store_true')
+    a = sub.add_parser('init', help='creates (or resumes) the edition'); a.add_argument('--today', help='YYYY-MM-DD; default: the night-routine rule')
+    a.add_argument('--coverage'); a.add_argument('--kind', default='daily', choices=['daily', 'weekly', 'explainer', 'special']); a.add_argument('--suffix', default='')
+    a = sub.add_parser('short-init', help='creates the manifest of a Short'); a.add_argument('--episode', type=Path, required=True); a.add_argument('--slug', required=True); a.add_argument('--stories', nargs='+', required=True)
+    for name, h in (('history', 'compares stories with previous editions'), ('links', 'UTM targets to shorten'),
+                    ('check-speech', 'natural speech'), ('check-voice-text', 'voice text'), ('check-depth', 'depth and dossier'),
+                    ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'),
+                    ('description', 'video description'), ('article', 'podcast article'), ('cover', 'Short or podcast cover')):
         a = sub.add_parser(name, help=h); a.add_argument('unit', type=Path)
         if name == 'cover': a.add_argument('--podcast', action='store_true')
-    a = sub.add_parser('voice-check', help='confere cada fala sintetizada'); a.add_argument('unit', type=Path); a.add_argument('--fix', action='store_true')
-    a = sub.add_parser('render', help='MP4 + master -14 LUFS'); a.add_argument('unit', type=Path); a.add_argument('--draft', action='store_true')
-    a = sub.add_parser('snapshot', help='quadro do projeto em um instante'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
-    a = sub.add_parser('produce', help='checagens + voz + conferência + legendas + cenas + render'); a.add_argument('unit', type=Path)
+    a = sub.add_parser('voice-check', help='checks each synthesized turn'); a.add_argument('unit', type=Path); a.add_argument('--fix', action='store_true')
+    a = sub.add_parser('render', help='MP4 + -14 LUFS master'); a.add_argument('unit', type=Path); a.add_argument('--draft', action='store_true')
+    a = sub.add_parser('snapshot', help='project frame at a moment'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
+    a = sub.add_parser('produce', help='checks + voice + voice check + captions + scenes + render'); a.add_argument('unit', type=Path)
     a.add_argument('--draft', action='store_true'); a.add_argument('--skip-tts', action='store_true')
-    a = sub.add_parser('validate', help='validação (use --release antes de publicar)'); a.add_argument('unit', type=Path); a.add_argument('--release', action='store_true')
-    sub.add_parser('related', help='Shorts sem "Vídeo relacionado"')
-    a = sub.add_parser('utm', help='acrescenta utm_source a URLs'); a.add_argument('urls', nargs='+')
-    a = sub.add_parser('split-upload', help='partes de 9 MiB para envio pelo navegador'); a.add_argument('--file', type=Path); a.add_argument('--name', required=True); a.add_argument('--clean', action='store_true')
-    a = sub.add_parser('publish-youtube', help='envia ao YouTube pela API (platforms.youtube.publish_via = api)'); a.add_argument('unit', type=Path)
-    a.add_argument('--privacy', choices=['schedule', 'private', 'public'], help='padrão: platforms.youtube.api.privacy'); a.add_argument('--dry-run', action='store_true')
+    a = sub.add_parser('validate', help='validation (use --release before publishing)'); a.add_argument('unit', type=Path); a.add_argument('--release', action='store_true')
+    sub.add_parser('related', help='Shorts without "Related video"')
+    a = sub.add_parser('utm', help='adds utm_source to URLs'); a.add_argument('urls', nargs='+')
+    a = sub.add_parser('split-upload', help='9 MiB parts for browser upload'); a.add_argument('--file', type=Path); a.add_argument('--name', required=True); a.add_argument('--clean', action='store_true')
+    a = sub.add_parser('publish-youtube', help='uploads to YouTube through the API (platforms.youtube.publish_via = api)'); a.add_argument('unit', type=Path)
+    a.add_argument('--privacy', choices=['schedule', 'private', 'public'], help='default: platforms.youtube.api.privacy'); a.add_argument('--dry-run', action='store_true')
+    sub.add_parser('locales', help='delivery languages available')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
     if c == 'demo': return out(demo(x.draft))
+    if c == 'locales':
+        from . import i18n; return out({'available': i18n.available(), 'active': i18n.L()['code']})
     from . import manifest as m
     if c == 'init':
         return out(m.init_edition(x.today or m.resolve_today(), x.coverage, x.kind, x.suffix))

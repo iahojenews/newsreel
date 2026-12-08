@@ -1,24 +1,91 @@
 {
-  "schema_version": 1, "format": "episode", "status": "demo", "edition_kind": "diario",
-  "timezone": "America/Sao_Paulo", "language": "pt-BR",
-  "run_date": "2026-01-02", "coverage_date": "2026-01-01", "publication_date": "2026-01-02",
-  "historical_reprocess": false, "window_start": "2026-01-01T00:00:00-03:00", "window_end": "2026-01-02T00:00:00-03:00",
-  "title": "Demonstração do newsreel", "summary": "Edição de demonstração: testa voz, cenas e render sem notícia real.",
-  "sources": [
-    {"id": "hf", "title": "HyperFrames: HTML rendered to video", "publisher": "GitHub", "screen_label": "GitHub · heygen-com/hyperframes",
-     "url": "https://github.com/heygen-com/hyperframes", "kind": "primary", "published_at": null, "accessed_at": "2026-01-02"},
-    {"id": "vox", "title": "VoxCPM: tokenizer-free TTS", "publisher": "GitHub", "screen_label": "GitHub · OpenBMB/VoxCPM",
-     "url": "https://github.com/OpenBMB/VoxCPM", "kind": "primary", "published_at": null, "accessed_at": "2026-01-02"}
+ "schema_version": 1,
+ "format": "episode",
+ "status": "demo",
+ "edition_kind": "daily",
+ "timezone": "America/New_York",
+ "language": "en-US",
+ "run_date": "2026-01-02",
+ "coverage_date": "2026-01-01",
+ "publication_date": "2026-01-02",
+ "historical_reprocess": false,
+ "window_start": "2026-01-01T00:00:00-05:00",
+ "window_end": "2026-01-02T00:00:00-05:00",
+ "title": "newsreel demo",
+ "summary": "Demo edition: tests voice, scenes and render without real news.",
+ "sources": [
+  {
+   "id": "hf",
+   "title": "HyperFrames: HTML rendered to video",
+   "publisher": "GitHub",
+   "screen_label": "GitHub · heygen-com/hyperframes",
+   "url": "https://github.com/heygen-com/hyperframes",
+   "kind": "primary",
+   "published_at": null,
+   "accessed_at": "2026-01-02"
+  },
+  {
+   "id": "vox",
+   "title": "VoxCPM: tokenizer-free TTS",
+   "publisher": "GitHub",
+   "screen_label": "GitHub · OpenBMB/VoxCPM",
+   "url": "https://github.com/OpenBMB/VoxCPM",
+   "kind": "primary",
+   "published_at": null,
+   "accessed_at": "2026-01-02"
+  }
+ ],
+ "stories": [
+  {
+   "id": "demo",
+   "kind": "repo",
+   "title": "How the video is made",
+   "included": true,
+   "important": true,
+   "event_key": "demo:newsreel",
+   "event_date": "2026-01-01",
+   "date_status": "verified",
+   "date_evidence": {
+    "source_id": "hf",
+    "explanation": "demo"
+   },
+   "source_ids": [
+    "hf",
+    "vox"
+   ],
+   "summary": "Engine demo.",
+   "selection_reason": "installation test"
+  }
+ ],
+ "script_turns": [],
+ "chapters": [],
+ "shorts": [],
+ "legal_notice": "This video was made with the help of artificial intelligence.",
+ "outputs": {
+  "video": "deliverables/demo.mp4",
+  "thumbnail": "deliverables/demo-thumb-A.png",
+  "description": "deliverables/demo-description.txt",
+  "captions": "deliverables/demo.srt",
+  "qa": "deliverables/QA.md",
+  "sources": "sources.json"
+ },
+ "thumbnail": {
+  "lines": [
+   "ON YOUR",
+   "MACHINE"
   ],
-  "stories": [
-    {"id": "demo", "kind": "repo", "title": "Como o vídeo é feito", "included": true, "important": true, "event_key": "demo:newsreel",
-     "event_date": "2026-01-01", "date_status": "verified", "date_evidence": {"source_id": "hf", "explanation": "demonstração"},
-     "source_ids": ["hf", "vox"], "summary": "Demonstração do motor.", "selection_reason": "teste da instalação"}
-  ],
-  "script_turns": [], "chapters": [], "shorts": [],
-  "legal_notice": "Este vídeo foi produzido com apoio de inteligência artificial.",
-  "outputs": {"video": "deliverables/demo.mp4", "thumbnail": "deliverables/demo-thumb-A.png", "description": "deliverables/demo-descricao.txt",
-              "captions": "deliverables/demo.srt", "qa": "deliverables/QA.md", "sources": "sources.json"},
-  "thumbnail": {"lines": ["NA SUA", "MÁQUINA"], "support": "voz, cenas e render locais", "icon": "lucide:clapperboard"},
-  "thumbnail_variants": [{"id": "A", "hypothesis": "controle"}, {"id": "B", "hypothesis": "objeto diferente", "icon": "lucide:mic"}]
+  "support": "local voice, scenes and render",
+  "icon": "lucide:clapperboard"
+ },
+ "thumbnail_variants": [
+  {
+   "id": "A",
+   "hypothesis": "control"
+  },
+  {
+   "id": "B",
+   "hypothesis": "different object",
+   "icon": "lucide:mic"
+  }
+ ]
 }

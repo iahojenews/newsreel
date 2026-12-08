@@ -1,0 +1,54 @@
+# Scenes
+
+No text slides: each turn shows an object that does what the sentence says, and each action lands on the spoken word. The engine (`newsreel/scenes.py`) builds the 16:9 episode (object on the right, headline on the left) and the 9:16 Short (object in the center, big captions at the bottom) from the same script format.
+
+## Format
+
+```json
+{"id": "t07", "text": "The free plan went from one hundred to twenty messages.", "story_ids": ["s-news"], "source_ids": ["s1"],
+ "scenes": [{"type": "strike", "title": "Free got *smaller*", "at": "plan", "on": ["hundred", "twenty"],
+             "before": {"value": "100", "label": "messages before"}, "after": {"value": "20", "label": "messages now"}}]}
+```
+- `at`: word where the scene enters (default: start of the turn). `on`: words, in order, that trigger each action. `beats`: up to 2 words with a camera accent.
+- A word that is not spoken (according to the transcript) fails the build. Use words the transcript spells the same way as the script.
+- A turn without `scenes` keeps the previous scene. The first turn needs a scene.
+- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode).
+- The turn's `source_ids` become the on-screen credit (the locale's "Source: ..." label) until the source changes. Every turn about an important story has a source.
+- Numbers in `to`, `value` and `pct` use the delivery language's separators (`1,300` and `$8.90` in English; `1.300` and `R$ 8,90` in pt-BR).
+
+## Types
+
+Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the sentence means:
+
+| The sentence is about... | Type |
+|---|---|
+| a number that is a result | `counter` (`reveal: true` shows the number only when said) |
+| several things becoming one | `merge` |
+| something replacing others | `replace` |
+| things going into a computer | `device` |
+| turning off, blocking, permissions | `switches` |
+| prices, plans, values | `price` |
+| reach in people or devices, percentage | `phones` |
+| two sides, before and after side by side | `split` |
+| commands, addresses, dates, versions | `terminal` |
+| comparing sizes | `towers` |
+| one coordinating many | `network` |
+| step by step, a process | `flow` |
+| a value that changed | `strike` |
+| pros and cons, weight on each side | `weigh` |
+| opening, CTA, legal notice | `brand` |
+
+## Rules the build checks
+
+- At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`.
+- Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail.
+- Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
+- Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.
+
+## Inspection
+
+The manifest does not prove the pixels. Before rendering, `nr snapshot <unit> --at <s>` in the middle of each scene of the first 2 minutes and at each story change; after rendering, extract frames from the MP4 (`ffmpeg -ss <s> -i video.mp4 -frames:v 1 frame.png`). Look for cut text, a missing source credit, a wrong number during the animation, an object that contradicts the sentence.
+
+## Creating a new type
+
+When a story needs an object no type shows: write a function `def name(p, s, t, e, js)` in `scenes.py` following the existing ones (the object's HTML + a GSAP animation pinned to `s['marks']`), register it in `SCENES` and `SOUND`, and test with `nr build` + `nr snapshot`. Use only palette colors (the reference ones in the code are swapped for the channel's). No `Math.random`, `Date.now` or timers: everything is a function of timeline time.

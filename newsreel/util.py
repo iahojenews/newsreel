@@ -1,4 +1,4 @@
-"""Caminhos, configuração e utilidades comuns."""
+"""Paths, configuration and shared helpers."""
 from __future__ import annotations
 
 import copy
@@ -16,8 +16,8 @@ PKG = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('NEWSREEL_ROOT', PKG.parent)).resolve()
 CONFIG = ROOT / 'config' / 'channel.json'
 EXAMPLE = ROOT / 'config' / 'channel.example.json'
-ENGINE = ROOT / 'engine'               # node_modules do HyperFrames, GSAP e ícones
-MODELS = ROOT / 'models'               # pesos do Whisper e do VoxCPM
+ENGINE = ROOT / 'engine'               # node_modules for HyperFrames, GSAP and icons
+MODELS = ROOT / 'models'               # Whisper and VoxCPM weights
 FONTS = ROOT / 'brand' / 'fonts'
 
 
@@ -39,7 +39,7 @@ def _merge(base, over):
 
 @lru_cache(None)
 def config():
-    """Configuração do canal: config/channel.json sobre os padrões do exemplo."""
+    """Channel configuration: config/channel.json on top of the example defaults."""
     base = read(EXAMPLE)
     return _merge(base, read(CONFIG)) if CONFIG.exists() else base
 
@@ -67,7 +67,7 @@ def data_dir():
 
 
 def venv_python(name):
-    """Python de um ambiente do projeto (.venv ou .venv-tts), no Windows ou no Unix."""
+    """Python of a project environment (.venv or .venv-tts), on Windows or Unix."""
     base = ROOT / name
     for rel in ('Scripts/python.exe', 'bin/python'):
         if (base / rel).exists():
@@ -77,7 +77,7 @@ def venv_python(name):
 
 @lru_cache(None)
 def tool(name):
-    """Caminho de ffmpeg/ffprobe/node/npx. Respeita NEWSREEL_<NOME>."""
+    """Path to ffmpeg/ffprobe/node/npx. Honors NEWSREEL_<NAME>."""
     env = os.environ.get('NEWSREEL_' + name.upper())
     if env:
         return env
@@ -89,7 +89,7 @@ def tool(name):
         hits = sorted(winget.glob(f'*FFmpeg*/**/bin/{name}.exe'))
         if hits:
             return str(hits[-1])
-    raise FileNotFoundError(f'{name} não encontrado no PATH. Rode o instalador (install/) ou defina NEWSREEL_{name.upper()}.')
+    raise FileNotFoundError(f'{name} not found on PATH. Run the installer (install/) or set NEWSREEL_{name.upper()}.')
 
 
 def run(cmd, **kw):
@@ -108,9 +108,10 @@ def duration(path):
 
 
 def norm_words(s):
-    """Minúsculas, sem acento e sem pontuação, como lista de palavras."""
+    """Lowercase words without accents or punctuation; "%" becomes the delivery language's word for it."""
+    from .i18n import L
     s = unicodedata.normalize('NFKD', str(s).lower())
-    s = ''.join(c for c in s if not unicodedata.combining(c)).replace('%', ' por cento ')
+    s = ''.join(c for c in s if not unicodedata.combining(c)).replace('%', f' {L()["percent_words"]} ')
     return re.sub(r'[^a-z0-9 ]+', ' ', s).split()
 
 

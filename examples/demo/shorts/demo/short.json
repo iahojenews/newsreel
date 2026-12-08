@@ -1,31 +1,197 @@
 {
-  "schema_version": 1, "format": "short", "slug": "demo", "parent": "../../episode.json",
-  "run_date": "2026-01-02", "coverage_date": "2026-01-01", "language": "pt-BR",
-  "title": "Um vídeo de notícias feito na sua máquina", "caption": "Demonstração do newsreel: voz, cenas e render locais.",
-  "story_ids": ["demo"], "source_ids": ["hf", "vox"],
-  "cover": {"lines": ["FEITO NA", "SUA MÁQUINA"], "icon": "lucide:clapperboard"},
-  "legal_notice": "",
-  "outputs": {"video": "demo-short.mp4", "cover": "demo-short-capa.png", "captions": "demo-short.srt", "description": "demo-short-descricao.txt"},
-  "script_turns": [
-    {"id": "d1", "story_ids": ["demo"], "source_ids": ["vox"], "emotion": "curiosidade", "pause_after_ms": 200,
-     "text": "Três programas abertos fazem este vídeo inteiro.",
-     "voice_text": "Olha, três programas abertos fazem este vídeo inteiro.",
-     "scenes": [{"type": "counter", "title": "*3* programas abertos", "on": ["vídeo"], "icon": "lucide:boxes", "name": "newsreel", "sub": "tudo local", "to": "3", "label": "programas abertos"}]},
-    {"id": "d2", "story_ids": ["demo"], "source_ids": ["vox"], "emotion": "confianca", "pause_after_ms": 150,
-     "text": "Primeiro, a voz sai do roteiro, fala por fala.",
-     "voice_text": "Primeiro, a voz sai do roteiro, fala por fala.",
-     "scenes": [{"type": "flow", "title": "Roteiro vira *voz*", "on": ["voz", "roteiro", "fala"], "items": [{"icon": "lucide:file-text", "label": "Roteiro"}, {"icon": "lucide:mic", "label": "Voz"}, {"icon": "lucide:check", "label": "Conferida"}]}]},
-    {"id": "d3", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "confianca", "pause_after_ms": 150,
-     "text": "Depois, cada cena entra na palavra certa.",
-     "voice_text": "Depois, cada cena entra na palavra certa.",
-     "scenes": [{"type": "terminal", "title": "A cena segue a *fala*", "on": ["cena", "palavra"], "name": "newsreel build", "lines": [{"text": "cena entra em 2,4 s", "tone": "info"}, {"text": "github.com/heygen-com/hyperframes", "tone": "good"}]}]},
-    {"id": "d4", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "surpresa", "pause_after_ms": 150,
-     "text": "No fim, o vídeo sai pronto, sem nuvem paga.",
-     "voice_text": "No fim, o vídeo sai pronto, sem nuvem paga.",
-     "scenes": [{"type": "strike", "title": "Sem *nuvem paga*", "on": ["pronto", "nuvem"], "before": {"value": "nuvem paga", "label": "antes"}, "after": {"value": "sua máquina", "label": "agora"}}]},
-    {"id": "d5", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "leveza", "pause_after_ms": 0,
-     "text": "Você liga o que quiser, quando quiser.",
-     "voice_text": "Você liga o que quiser, quando quiser.",
-     "scenes": [{"type": "switches", "title": "Você *decide*", "on": ["liga", "quiser"], "items": [{"icon": "lucide:youtube", "label": "Vídeo"}, {"icon": "lucide:smartphone", "label": "Shorts"}]}]}
-  ]
+ "schema_version": 1,
+ "format": "short",
+ "slug": "demo",
+ "parent": "../../episode.json",
+ "run_date": "2026-01-02",
+ "coverage_date": "2026-01-01",
+ "language": "en-US",
+ "title": "A news video made on your machine",
+ "caption": "newsreel demo: local voice, scenes and render.",
+ "story_ids": [
+  "demo"
+ ],
+ "source_ids": [
+  "hf",
+  "vox"
+ ],
+ "cover": {
+  "lines": [
+   "MADE ON",
+   "YOUR MACHINE"
+  ],
+  "icon": "lucide:clapperboard"
+ },
+ "legal_notice": "",
+ "outputs": {
+  "video": "demo-short.mp4",
+  "cover": "demo-short-cover.png",
+  "captions": "demo-short.srt",
+  "description": "demo-short-description.txt"
+ },
+ "script_turns": [
+  {
+   "id": "d1",
+   "story_ids": [
+    "demo"
+   ],
+   "source_ids": [
+    "vox"
+   ],
+   "emotion": "curious",
+   "pause_after_ms": 200,
+   "text": "Three open programs make this whole video.",
+   "voice_text": "Look, three open programs make this whole video.",
+   "scenes": [
+    {
+     "type": "counter",
+     "title": "*3* open programs",
+     "on": [
+      "video"
+     ],
+     "icon": "lucide:boxes",
+     "name": "newsreel",
+     "sub": "all local",
+     "to": "3",
+     "label": "open programs"
+    }
+   ]
+  },
+  {
+   "id": "d2",
+   "story_ids": [
+    "demo"
+   ],
+   "source_ids": [
+    "vox"
+   ],
+   "emotion": "confident",
+   "pause_after_ms": 150,
+   "text": "First, the voice comes from the script, turn by turn.",
+   "voice_text": "First, the voice comes from the script, turn by turn.",
+   "scenes": [
+    {
+     "type": "flow",
+     "title": "Script becomes *voice*",
+     "on": [
+      "voice",
+      "script",
+      "turn"
+     ],
+     "items": [
+      {
+       "icon": "lucide:file-text",
+       "label": "Script"
+      },
+      {
+       "icon": "lucide:mic",
+       "label": "Voice"
+      },
+      {
+       "icon": "lucide:check",
+       "label": "Checked"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d3",
+   "story_ids": [
+    "demo"
+   ],
+   "source_ids": [
+    "hf"
+   ],
+   "emotion": "confident",
+   "pause_after_ms": 150,
+   "text": "Then, each scene enters on the right word.",
+   "voice_text": "Then, each scene enters on the right word.",
+   "scenes": [
+    {
+     "type": "terminal",
+     "title": "The scene follows the *voice*",
+     "on": [
+      "scene",
+      "word"
+     ],
+     "name": "newsreel build",
+     "lines": [
+      {
+       "text": "scene enters at 2.4 s",
+       "tone": "info"
+      },
+      {
+       "text": "github.com/heygen-com/hyperframes",
+       "tone": "good"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d4",
+   "story_ids": [
+    "demo"
+   ],
+   "source_ids": [
+    "hf"
+   ],
+   "emotion": "surprised",
+   "pause_after_ms": 150,
+   "text": "In the end, the video is ready, with no paid cloud.",
+   "voice_text": "In the end, the video is ready, with no paid cloud.",
+   "scenes": [
+    {
+     "type": "strike",
+     "title": "No *paid cloud*",
+     "on": [
+      "ready",
+      "cloud"
+     ],
+     "before": {
+      "value": "paid cloud",
+      "label": "before"
+     },
+     "after": {
+      "value": "your machine",
+      "label": "now"
+     }
+    }
+   ]
+  },
+  {
+   "id": "d5",
+   "story_ids": [
+    "demo"
+   ],
+   "source_ids": [
+    "hf"
+   ],
+   "emotion": "light",
+   "pause_after_ms": 0,
+   "text": "You turn on what you want, when you want.",
+   "voice_text": "You turn on what you want, when you want.",
+   "scenes": [
+    {
+     "type": "switches",
+     "title": "You *decide*",
+     "on": [
+      "turn",
+      "want"
+     ],
+     "items": [
+      {
+       "icon": "lucide:youtube",
+       "label": "Video"
+      },
+      {
+       "icon": "lucide:smartphone",
+       "label": "Shorts"
+      }
+     ]
+    }
+   ]
+  }
+ ]
 }

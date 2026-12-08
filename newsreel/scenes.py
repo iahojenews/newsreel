@@ -1,34 +1,35 @@
-"""Motor de cenas: objetos em 3D que fazem o que a narração diz, cada ação presa à palavra falada.
+"""Scene engine: 3D objects that do what the narration says, each action pinned to a spoken word.
 
-O mesmo motor monta o episódio (1920x1080: objeto à direita, título à esquerda) e o Short (1080x1920:
-objeto no centro, legenda grande embaixo). O resultado é um projeto HyperFrames (HTML com timeline GSAP
-pausada) que o `newsreel render` transforma em MP4.
+The same engine builds the episode (1920x1080: object on the right, headline on the left) and the Short
+(1080x1920: object in the center, big captions at the bottom). The result is a HyperFrames project (HTML
+with a paused GSAP timeline) that `newsreel render` turns into an MP4.
 
-Cada fala do roteiro pode ter `scenes`; uma fala sem `scenes` continua a cena anterior:
-  {"id": "t03", "text": "Foram oitenta mil estrelas num dia.", "source_ids": ["s1"],
-   "scenes": [{"type": "counter", "title": "*80 mil* estrelas num dia", "at": "Foram", "on": ["estrelas"],
-               "icon": "lucide:star", "name": "dono/repo", "to": "80 mil", "label": "estrelas no GitHub"}]}
-`at` = palavra em que a cena entra (padrão: início da fala). `on` = palavras, em ordem, que disparam cada
-ação do objeto. `beats` (até 2) = palavras com ênfase de câmera. `*trecho*` no título ganha o destaque.
-Palavra que não é falada reprova o build, assim como mais de MAX_GAP segundos sem ação.
+Each script turn may have `scenes`; a turn without `scenes` keeps the previous scene:
+  {"id": "t03", "text": "It got eighty thousand stars in one day.", "source_ids": ["s1"],
+   "scenes": [{"type": "counter", "title": "*80 thousand* stars in a day", "at": "It", "on": ["stars"],
+               "icon": "lucide:star", "name": "owner/repo", "to": "80 thousand", "label": "GitHub stars"}]}
+`at` = word where the scene enters (default: start of the turn). `on` = words, in order, that trigger
+each action of the object. `beats` (up to 2) = words with a camera accent. `*part*` in the title is
+highlighted. A word that is not spoken fails the build, and so does more than MAX_GAP seconds without action.
 
-Tipos (número de palavras em `on`):
-  counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  cartão com contador
-  merge    (n+1) items: [{icon,label,ui: text|board|table}], into              janelas que se fundem
-  replace  (n+1) items: [{icon,label}], icon, name                             itens que dão lugar ao herói
-  device   (n)   items: [{icon,label}], name                                   arquivos que entram no notebook
-  switches (n)   items: [{icon,label}]                                         chaves que desligam
-  price    (n)   items: [{label,value,note,tone: good|warn|bad|info}]          etiquetas que giram e revelam
-  phones   (n+1) items: [{icon,label}], pct, pct_label                         celulares + anel de %
-  split    (2–3) left/right: {icon,label,value,tone} [, badge]                 documento que se parte em dois
-  terminal (n)   name, lines: [{text,tone}]                                    terminal que digita (endereços, datas, versões)
-  towers   (n)   items: [{value,label,icon}]                                   torres que crescem
-  network  (n)   icon, name, items: [{icon,label}]                             um vira equipe
-  flow     (n)   items: [{icon,label}]                                         ficha que percorre etapas
-  strike   (2)   before: {value,label}, after: {value,label}                   valor riscado que vira outro
-  weigh    (2–3) left/right: {icon,label,n}, icon, name                        balança que pende
-  brand    (0)   title, sub                                                    logo do canal (abertura, CTA, aviso)
-Ícones: qualquer nome Iconify instalado (lucide:*, tabler:*, simple-icons:*).
+Types (number of words in `on`):
+  counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  card with a counter
+  merge    (n+1) items: [{icon,label,ui: text|board|table}], into              windows that merge
+  replace  (n+1) items: [{icon,label}], icon, name                             items that make way for the hero
+  device   (n)   items: [{icon,label}], name                                   files that go into a laptop
+  switches (n)   items: [{icon,label}]                                         switches that turn off
+  price    (n)   items: [{label,value,note,tone: good|warn|bad|info}]          tags that flip and reveal
+  phones   (n+1) items: [{icon,label}], pct, pct_label                         phones + a % ring
+  split    (2–3) left/right: {icon,label,value,tone} [, badge]                 a document that splits in two
+  terminal (n)   name, lines: [{text,tone}]                                    a terminal that types (addresses, dates, versions)
+  towers   (n)   items: [{value,label,icon}]                                   towers that grow
+  network  (n)   icon, name, items: [{icon,label}]                             one becomes a team
+  flow     (n)   items: [{icon,label}]                                         a token that moves through steps
+  strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
+  weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
+  brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
+Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
+Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
 import json, math, random, re, shutil, subprocess, unicodedata, wave
 from functools import lru_cache
@@ -37,11 +38,12 @@ from pathlib import Path
 
 import numpy as np
 
+from . import i18n
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
 W, H, CTA, MAX_GAP = 1080, 1920, 2.6, 3.6
 CX, CY, BW, BH = 510, 800, 880, 800
-# paleta original de referência: as cores abaixo são trocadas pelas do canal em recolor()
+# reference palette: these colors are swapped for the channel's in recolor()
 CYAN, GOLD, PINK, MINT, RED, INK, SOFT = '#55CEED', '#F2C66D', '#FF7AD9', '#83DAB2', '#FF8A8A', '#F7F8FC', '#AEBBE0'
 TONE = dict(good=MINT, warn=GOLD, bad=RED, info=CYAN)
 SOUND = dict(counter='rise', merge='thud', replace='thud', device='drop', switches='click', price='flip', phones='chime',
@@ -60,7 +62,7 @@ def textw(s, size, fam='display'):
 @lru_cache(None)
 def _iconset(prefix):
     f = ENGINE / 'node_modules' / '@iconify-json' / prefix / 'icons.json'
-    if not f.exists(): raise SystemExit(f'Conjunto de ícones {prefix} não instalado (rode o instalador).')
+    if not f.exists(): raise SystemExit(f'Icon set {prefix} not installed (run the installer).')
     return json.loads(f.read_text(encoding='utf-8'))
 
 
@@ -68,7 +70,7 @@ def icon(name, size=64, color='currentColor'):
     prefix, key = name.split(':', 1); s = _iconset(prefix); seen = 0
     while key not in s['icons']:
         alias = s.get('aliases', {}).get(key)
-        if not alias or seen > 5: raise SystemExit(f'Ícone inexistente: {name}')
+        if not alias or seen > 5: raise SystemExit(f'Unknown icon: {name}')
         key = alias['parent']; seen += 1
     ic = s['icons'][key]; w = ic.get('width', s.get('width', 24)); h = ic.get('height', s.get('height', 24))
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{size}" height="{size * h / w:g}">{ic["body"].replace("currentColor", color)}</svg>'
@@ -87,18 +89,18 @@ def norm(s):
 
 
 def find(words, phrase, after, where):
-    """Instante em que `phrase` começa a ser falada, depois de `after`."""
+    """Moment `phrase` starts being spoken, after `after`."""
     target = norm(phrase)
     toks = [(n, w['start']) for w in words for n in norm(w['text'])]
     for i in range(len(toks) - len(target) + 1):
         if toks[i][1] >= after - .01 and [t[0] for t in toks[i:i + len(target)]] == target:
             return toks[i][1]
-    raise SystemExit(f'{where}: "{phrase}" não é falado nesta fala depois de {after:.2f}s. Fala: {" ".join(t[0] for t in toks)}')
+    raise SystemExit(f'{where}: "{phrase}" is not spoken in this turn after {after:.2f}s. Turn: {" ".join(t[0] for t in toks)}')
 
 
 def resolve(spec, turns, aligned, zero_first=True):
-    """Roteiro + fala medida -> cenas com `t` (entrada) e `marks` (ações), em segundos.
-    `zero_first`: no Short, a 1ª cena começa no quadro 0; no episódio, começa no início da fala."""
+    """Script + measured speech -> scenes with `t` (entry) and `marks` (actions), in seconds.
+    `zero_first`: in a Short the 1st scene starts at frame 0; in the episode, at the start of the turn."""
     out = []
     for turn, line in zip(turns, spec['lines']):
         words = [w for c in aligned if c.get('turn_id') == turn['id'] for w in c['words']]
@@ -109,10 +111,10 @@ def resolve(spec, turns, aligned, zero_first=True):
             marks, cur = [], t
             for phrase in sc.get('on', []):
                 cur = find(words, phrase, cur, where); marks.append(round(cur, 3)); cur += .01
-            beats = sorted(round(find(words, ph, t, where), 3) for ph in sc.get('beats', []))  # 02/12: ênfase de câmera numa palavra
-            if len(beats) > 2: raise SystemExit(f'{where}: no máximo 2 palavras em "beats" por cena; use "on" para as ações do objeto.')
+            beats = sorted(round(find(words, ph, t, where), 3) for ph in sc.get('beats', []))  # camera accent on a word
+            if len(beats) > 2: raise SystemExit(f'{where}: at most 2 words in "beats" per scene; use "on" for the object\'s actions.')
             out.append({**{k: v for k, v in sc.items() if k not in ('at', 'on', 'beats')}, 't': round(t, 3), 'marks': marks, 'beat_marks': beats}); prev = max(cur, t + .01)
-    if not out: raise SystemExit('O roteiro não tem cenas.')
+    if not out: raise SystemExit('The script has no scenes.')
     if zero_first: out[0]['t'] = 0.0
     return out
 
@@ -122,10 +124,10 @@ def gaps(scenes, speech):
     return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a > MAX_GAP]
 
 
-# ---------- peças ----------
+# ---------- pieces ----------
 def size(text, avail, base, low=26):
     s = base if textw(text, base) <= avail else int(avail / max(textw(text, 1), 1e-6))
-    if s < low: raise SystemExit(f'Texto longo demais para a cena ({s}px < {low}px): {text!r}. Encurte.')
+    if s < low: raise SystemExit(f'Text too long for the scene ({s}px < {low}px): {text!r}. Shorten it.')
     return s
 
 
@@ -142,15 +144,17 @@ def ico(name, s=72, color=INK):
 
 
 def number(v):
-    """'80 mil' -> (80, '', ' mil'); 'US$ 8,90' -> (8.9, 'US$ ', ''). None se não houver número."""
-    m = re.search(r'\d[\d.]*(?:,\d+)?', v)
+    """'80 thousand' -> (80, '', ' thousand', 0, False); '$8.90' -> (8.9, '$', '', 2, False), with the
+    delivery language's separators (pt-BR: 'R$ 8,90', '1.300'). None if there is no number."""
+    loc = i18n.L(); dec_s, th_s = loc['decimal'], loc['thousands']
+    m = re.search(r'\d[\d' + re.escape(th_s) + r']*(?:' + re.escape(dec_s) + r'\d+)?', v)
     if not m: return None
-    raw = m.group(0); dec = len(raw.split(',')[1]) if ',' in raw else 0
-    return float(raw.replace('.', '').replace(',', '.')), v[:m.start()], v[m.end():], dec, '.' in raw
+    raw = m.group(0); dec = len(raw.split(dec_s)[1]) if dec_s in raw else 0
+    return float(raw.replace(th_s, '').replace(dec_s, '.')), v[:m.start()], v[m.end():], dec, th_s in raw
 
 
 class Js(list):
-    first = False  # 01/12: na 1ª cena, o que entra em 0 s já nasce visível (o 1º quadro vira prévia no feed)
+    first = False  # in the 1st scene, what enters at 0 s is already visible (the 1st frame becomes the feed preview)
 
     def f(self, sel, a, b, t, d=.6, ease='E'):
         if self.first and t < .2 and a.get('opacity', 1) < 1: a = dict(a, opacity=1, y=a.get('y', 0) * .15, z=a.get('z', 0) * .3, rotationY=a.get('rotationY', 0) * .4, rotationX=a.get('rotationX', 0) * .2)
@@ -161,11 +165,11 @@ class Js(list):
         self.append(f'tl.to("{sel}",{{...{json.dumps(dict(b, duration=d))},ease:{ease}}},{max(t, 0):.3f});')
 
     def pulse(self, sel, t, k=1.18):
-        """Destaque de algo que já está na tela (fromTo aplicaria a escala inicial antes da hora)."""
+        """Accent on something already on screen (fromTo would apply the start scale too early)."""
         self.append(f'tl.to("{sel}",{{scale:{k},duration:.1,ease:"power2.out"}},{t:.3f}).to("{sel}",{{scale:1,duration:.32,ease:B}},{t + .1:.3f});')
 
     def count(self, sel, value, t, d=1.1, start=0):
-        if len(re.findall(r'\d[\d.,]*', value)) > 1: return  # 01/12: faixa (60 a 90 dias) não conta, para não exibir um valor falso no caminho
+        if len(re.findall(r'\d[\d.,]*', value)) > 1: return  # a range (60 to 90 days) does not count up, so no false value shows on the way
         n = number(value)
         if not n: return
         v, pre, suf, dec, dots = n
@@ -183,15 +187,15 @@ class Js(list):
 
 
 def mk(m, k, t, end):
-    """k-ésima marca; se o roteiro não deu marcas suficientes, reprova (nada de tempo inventado)."""
-    if k >= len(m): raise SystemExit(f'Cena que entra em {t:.2f}s precisa de pelo menos {k + 1} palavra(s) em "on".')
+    """k-th mark; if the script did not give enough marks, fail (no invented timing)."""
+    if k >= len(m): raise SystemExit(f'Scene entering at {t:.2f}s needs at least {k + 1} word(s) in "on".')
     return m[k]
 
 
 POP = dict(opacity=1, scale=1, y=0, z=0, rotationX=0, rotationY=0)
 
 
-# ---------- cenas: devolvem HTML; registram a animação em js ----------
+# ---------- scenes: return HTML; register the animation in js ----------
 def counter(p, s, t, e, js):
     m = s['marks']; a = mk(m, 0, t, e); v = s['to']
     h = box(f'{p}c', 60, 120, 760, 500,
@@ -200,10 +204,10 @@ def counter(p, s, t, e, js):
             f'{txt(s["label"], 660, 46, f"color:{SOFT};margin-top:22px", id_=p + "l")}')
     js.f(f'#{p}c', dict(rotationY=-34, rotationX=14, z=150) if t == 0 else dict(rotationY=-38, rotationX=14, z=-300), dict(rotationY=8, rotationX=4, z=0), t, 1.5 if not t else .9)
     i0 = 1.5 if not t else .9; js.to(f'#{p}c', dict(rotationY=-8, rotationX=2), t + i0, max(e - t - i0, .4), '"sine.inOut"')
-    if s.get('reveal') and t:  # 02/12: o número só aparece quando é falado (1ª palavra de `on`)
+    if s.get('reveal') and t:  # the number only appears when spoken (1st word of `on`)
         js.f(f'#{p}n', dict(opacity=0), dict(opacity=1), a - .05, .2); js.count(f'#{p}n', v, a - .05, .9)
     else:
-        t and js.count(f'#{p}n', v, t + .15, max(min(a - t, 1.6), .6))  # na abertura o número já nasce verdadeiro: o 1º quadro vira prévia no feed
+        t and js.count(f'#{p}n', v, t + .15, max(min(a - t, 1.6), .6))  # at the opening the number is already true: the 1st frame becomes the feed preview
     js.pulse(f'#{p}pill', a, 1.08)
     h += js.burst(p, 440, 390, a, GOLD, p)
     if not t:
@@ -296,9 +300,9 @@ def price(p, s, t, e, js):
         h += box(q, 60 + 40 * (k % 2), y0 + k * (ch + 36), 740, ch,
                  f'<div class="tag"><div class="hole"></div><div>{txt(i["label"], 560, 42, f"color:{SOFT}")}{txt(i["value"], 560, 108, f"color:{c}", "num", q + "v")}{txt(i["note"], 560, 38) if i.get("note") else ""}</div></div>', 'card', f'border-color:{c}')
         js.f(f'#{q}', dict(opacity=0, rotationY=-120, z=-300, transformOrigin='0% 50%'), dict(opacity=1, rotationY=(-1) ** k * 8, z=0), a - .12 if k else t + .05, .7, 'B')
-        if not k: js.f(f'#{q}v', dict(opacity=0), dict(opacity=1), a, .2)  # a etiqueta entra com a cena; o valor só aparece quando é dito
+        if not k: js.f(f'#{q}v', dict(opacity=0), dict(opacity=1), a, .2)  # the label enters with the scene; the value only appears when said
         js.pulse(f'#{q}v', a + .25, 1.12)
-        if k: js.to(f'#{p}g', dict(y=(n - 1 - k) * (ch + 36) / 2), a - .15, .5)  # a pilha sobe para dar lugar à próxima
+        if k: js.to(f'#{p}g', dict(y=(n - 1 - k) * (ch + 36) / 2), a - .15, .5)  # the stack moves up to make room for the next one
         if k: js.to(f'#{p}t{k - 1}', dict(z=-160, rotationY=0), a - .1, .5)
         if number(i['value']): js.count(f'#{q}v', i['value'], a, .6)
     js.append(f'tl.set("#{p}g",{{y:{(n - 1) * (ch + 36) / 2:.0f}}},0);')
@@ -411,7 +415,7 @@ SCENES = {f.__name__: f for f in (counter, merge, replace, device, switches, pri
 
 
 def brand(p, s, t, e, js):
-    """Logo do canal + título curto (abertura, CTA no meio, aviso legal). Não precisa de `on`."""
+    """Channel logo + short title (opening, mid-video CTA, legal notice). Needs no `on`."""
     h = box(f'{p}b', 90, 170, 700, 460, f'<div class="cc"><img class="blogo" src="assets/logo.svg">'
             f'{txt(s.get("sub", ""), 600, 44, f"color:{SOFT};margin-top:40px") if s.get("sub") else ""}</div>', 'card hot')
     js.f(f'#{p}b', dict(opacity=0, scale=.7, rotationX=-30, z=-300), dict(opacity=1, scale=1, rotationX=0, z=0), t, .8, 'B')
@@ -421,7 +425,7 @@ def brand(p, s, t, e, js):
 
 SCENES['brand'] = brand
 
-# ---------- cores do canal ----------
+# ---------- channel colors ----------
 def _rgb(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def _hex(c): return '#%02X%02X%02X' % tuple(max(0, min(255, round(x))) for x in c)
 def _mix(a, b, t): a, b = _rgb(a), _rgb(b); return _hex([a[i] + (b[i] - a[i]) * t for i in range(3)])
@@ -448,7 +452,7 @@ def recolor(html):
     return re.sub(r'rgba\((\d+,\d+,\d+)', lambda m: 'rgba(' + rgba.get(m.group(1), m.group(1)), html)
 
 
-# ---------- página ----------
+# ---------- page ----------
 PIECES_CSS = """
 .sc{position:absolute;inset:0;visibility:hidden;opacity:0;transform-style:preserve-3d}.sc>*{position:absolute}
 .hd{position:absolute;font:800 72px/1.12 DISP;letter-spacing:-.03em;visibility:hidden;opacity:0;text-wrap:balance}
@@ -522,7 +526,7 @@ def headline(hid, text, width=900, lines=2, base=72):
                 out = out[:-8] + f'{escape(w)}</span> '; continue
             out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
     plain = text.replace('*', '')
-    if textw(plain, base) > lines * width: raise SystemExit(f'Título da cena longo demais ({lines} linhas no máximo): {plain!r}')
+    if textw(plain, base) > lines * width: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
     return f'<div class="hd" id="{hid}">{out}</div>'
 
 
@@ -608,7 +612,7 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
 # ---------- montagem ----------
 def font_file(family):
     hits = sorted(FONTS.glob(f'{family}*.ttf'))
-    if not hits: raise SystemExit(f'Fonte {family} não encontrada em {FONTS} (rode o instalador ou troque brand.fonts).')
+    if not hits: raise SystemExit(f'Font {family} not found in {FONTS} (run the installer or change brand.fonts).')
     return hits[0]
 
 
@@ -622,7 +626,7 @@ def logo_svg():
 
 def hf_cli():
     cli = ENGINE / 'node_modules' / 'hyperframes' / 'bin' / 'hyperframes.mjs'
-    if not cli.exists(): raise SystemExit('HyperFrames não instalado em engine/ (rode o instalador).')
+    if not cli.exists(): raise SystemExit('HyperFrames is not installed in engine/ (run the installer).')
     return [tool('node'), str(cli)]
 
 
@@ -636,15 +640,15 @@ def hf(project, args, log):
 
 
 def build(unit: Path):
-    """Projeto HyperFrames da unidade em <unidade>/video/project. Reprova cena parada, palavra não falada e texto grande."""
-    unit = unit.resolve(); d = read(unit); fmt = 'short' if d.get('format') == 'short' else 'episode'
+    """HyperFrames project of the unit in <unit>/video/project. Fails idle stretches, unspoken words and oversized text."""
+    unit = unit.resolve(); d = read(unit); i18n.use(d); fmt = 'short' if d.get('format') == 'short' else 'episode'
     L = LAYOUT[fmt]; Wd, Hd = L['W'], L['H']
     aligned = read(unit.parent / 'audio' / 'captions-aligned.json')
     turns = d['script_turns']
-    if not turns[0].get('scenes'): raise SystemExit('A primeira fala precisa de "scenes".')
+    if not turns[0].get('scenes'): raise SystemExit('The first turn needs "scenes".')
     if fmt == 'episode' and (unit.parent / 'script' / 'natural-speech.json').exists():
         from .checks import digest
-        if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('O roteiro mudou depois de check-speech; rode de novo.')
+        if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('The script changed after check-speech; run it again.')
     scenes = []
     for t in turns:
         if t.get('scenes'): scenes += resolve(dict(lines=[t]), [t], aligned, zero_first=False)
@@ -652,13 +656,13 @@ def build(unit: Path):
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
     bad = gaps(scenes, speech)
-    if bad: raise SystemExit(f'Trechos com mais de {MAX_GAP}s sem ação (início, duração): {bad}. Acrescente uma cena ou palavras em "on".')
+    if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     types = {s['type'] for s in scenes} - {'brand'}
     need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
-    if len(types) < need: raise SystemExit(f'Use pelo menos {need} tipos de cena diferentes ({len(types)} agora).')
+    if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
     if fmt == 'episode':
         same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand']
-        if same: raise SystemExit(f'Cenas seguidas do mesmo tipo: {same}')
+        if same: raise SystemExit(f'Consecutive scenes of the same type: {same}')
     project = unit.parent / 'video' / 'project'
     if not (project / 'hyperframes.json').exists():
         project.parent.mkdir(parents=True, exist_ok=True); hf(project.parent, ['init', project.name, '--skip-skills'], 'init.log')
@@ -676,7 +680,7 @@ def build(unit: Path):
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
     body, heads = stage(js, scenes, speech, L['hd'])
-    # crédito da fonte de cada fala (fica até a próxima fala com fontes)
+    # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
     srcs, last = '', None
@@ -686,7 +690,7 @@ def build(unit: Path):
         if label == last: continue
         last = label
         if label:
-            srcs += f'<div class="src" id="src{i}">Fonte: {escape(label)}</div>'
+            srcs += f'<div class="src" id="src{i}">{escape(i18n.label("source", label=label))}</div>'
             js.append(f'tl.set("#src{i}",{{autoAlpha:1}},{t["start"]:.3f});')
         nxt = next((u['start'] for u in turns[i + 1:] if ' · '.join(dict.fromkeys(pubs[x] for x in (u.get('source_ids') or []) if x in pubs)) != label), duration)
         if label: js.append(f'tl.set("#src{i}",{{autoAlpha:0}},{nxt:.3f});')
@@ -704,14 +708,14 @@ def build(unit: Path):
                 if n + 1 < len(g): js.append(f'tl.to("#c{i}w{n}",{{color:"{INK}",duration:.12}},{g[n + 1]["start"]:.3f});')
     end = ''
     if fmt == 'short':
-        follow = escape(cfg('brand.follow_line') or f'Siga {cfg("channel.name")}')
+        follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
         end = f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
         js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:B}},{speech});')
-    code = ('const tl=gsap.timeline({paused:true}),E="power3.out",B="back.out(1.5)";const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,".");return p.join(",")};'
+    code = ('const tl=gsap.timeline({paused:true}),E="power3.out",B="back.out(1.5)";const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
             + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
     for bad_js in ('Math.random', 'Date.now', 'requestAnimationFrame', 'setTimeout', 'setInterval'):
-        if bad_js in code: raise SystemExit(f'Animação fora da timeline ({bad_js}).')
-    lang = escape(cfg('channel.language') or 'pt-BR')
+        if bad_js in code: raise SystemExit(f'Animation outside the timeline ({bad_js}).')
+    lang = escape(i18n.L()['code'])
     html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30">'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
@@ -734,7 +738,7 @@ def snapshot(project, at, out):
 def render(unit: Path, draft=False):
     from .audio import master
     unit = unit.resolve(); d = read(unit); project = unit.parent / 'video' / 'project'
-    if not (project / 'index.html').exists(): raise SystemExit('Rode "newsreel build" antes.')
+    if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
     out = unit.parent / d['outputs']['video']; out.parent.mkdir(parents=True, exist_ok=True)
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
     hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')

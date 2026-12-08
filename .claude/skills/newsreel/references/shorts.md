@@ -1,40 +1,40 @@
 # Shorts
 
-Um Short **exclusivo** para cada notícia do episódio e um para o repositório. Não é recorte do episódio: roteiro próprio, que entrega a notícia inteira sozinho, em `shorts.min_seconds`–`shorts.max_seconds` (61–90 s por padrão; o TikTok só paga vídeo com mais de 1 minuto).
+One **exclusive** Short for each news story of the episode and one for the repository. It is not a cut of the episode: its own script, which delivers the whole story on its own, in `shorts.min_seconds`–`shorts.max_seconds` (61–90 s by default; TikTok only pays videos over 1 minute).
 
-## Criar e produzir
+## Create and produce
 
 ```
-nr short-init --episode episodes/<data>/episode.json --slug noticia-1 --stories s-noticia
-(escreva title, caption, source_ids, cover e script_turns em shorts/noticia-1/short.json)
-nr produce episodes/<data>/shorts/noticia-1/short.json
-nr cover episodes/<data>/shorts/noticia-1/short.json
-nr description episodes/<data>/shorts/noticia-1/short.json
-nr validate episodes/<data>/shorts/noticia-1/short.json --release
+nr short-init --episode episodes/<date>/episode.json --slug news-1 --stories s-news
+(write title, caption, source_ids, cover and script_turns in shorts/news-1/short.json)
+nr produce episodes/<date>/shorts/news-1/short.json
+nr cover episodes/<date>/shorts/news-1/short.json
+nr description episodes/<date>/shorts/news-1/short.json
+nr validate episodes/<date>/shorts/news-1/short.json --release
 ```
-Slugs: `noticia-1`, `noticia-2`, ..., `github`. Não sintetize Shorts enquanto o episódio renderiza.
+Slugs: `news-1`, `news-2`, ..., `github`. Do not synthesize Shorts while the episode renders.
 
-## Roteiro
+## Script
 
-1. **Primeira palavra:** um número que é *resultado* do que aconteceu ("Trinta e cinco de trezentos e vinte e dois...") ou um contraste. Número que só enumera categorias ("3 níveis") não segura.
-2. O que aconteceu: quem, o quê, quando, o dado principal.
-3. Prova, antes e depois, como funciona.
-4. As 2 ressalvas que mudam a decisão.
-5. Uma ação concreta e, se for verdade, um motivo para salvar.
-6. Final que conversa com a abertura (o vídeo recomeça bem em loop).
+1. **First word:** a number that is a *result* of what happened ("Thirty-five out of three hundred twenty-two...") or a contrast. A number that only counts categories ("3 levels") does not hold attention.
+2. What happened: who, what, when, the main figure.
+3. Proof, before and after, how it works.
+4. The 2 caveats that change the decision.
+5. One concrete action and, if true, a reason to save it.
+6. An ending that talks to the opening (the video loops well).
 
-Mesmos fatos verificados do episódio. Mesmas conferências de fala natural e de voz. Sem citar uma plataforma específica (o mesmo Short vai para YouTube, TikTok e Reels); o fim mostra o logo e `brand.follow_line`.
+The same verified facts as the episode. The same natural-speech and voice checks. Never name a specific platform (the same Short goes to YouTube, TikTok and Reels); the end shows the logo and `brand.follow_line`.
 
-No Short do repositório, mostre `github.com/<dono>/<nome>` numa cena `terminal` por pelo menos 3 s e diga que o link está na descrição.
+In the repository Short, show `github.com/<owner>/<name>` in a `terminal` scene for at least 3 s and say the link is in the description.
 
-## Variedade
+## Variety
 
-Formato, primeira cena e sequência de tipos mudam entre os Shorts do dia e em relação ao dia anterior (produção em série parece conteúdo repetitivo para as plataformas). Pelo menos `video.min_scene_types_short` tipos por Short.
+Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.
 
-## Capa
+## Cover
 
-`cover` no `short.json`: `lines` (até 3 palavras grandes) e `icon`. `nr cover` gera a capa 1080x1920 usada no TikTok e como miniatura no YouTube.
+`cover` in `short.json`: `lines` (up to 3 big words) and `icon`. `nr cover` makes the 1080x1920 cover used on TikTok and as the YouTube thumbnail.
 
-## Teste
+## Test
 
-Quem só viu o Short consegue contar a notícia a outra pessoa?
+Can someone who only saw the Short tell the story to another person?

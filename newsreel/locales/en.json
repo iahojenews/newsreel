@@ -1,0 +1,206 @@
+{
+ "name": "English",
+ "whisper": "en",
+ "decimal": ".",
+ "thousands": ",",
+ "percent_words": "percent",
+ "speech": {
+  "written_markers": [
+   "furthermore",
+   "moreover",
+   "nevertheless",
+   "nonetheless",
+   "notwithstanding",
+   "henceforth",
+   "heretofore",
+   "aforementioned",
+   "whereby",
+   "wherein",
+   "therein",
+   "thereof",
+   "in terms of",
+   "it is (?:important|worth|interesting) to (?:note|mention|highlight)",
+   "it should be noted",
+   "in order to",
+   "with regard to",
+   "with respect to",
+   "in regard to",
+   "respectively",
+   "utili[sz]e[sd]?",
+   "hence",
+   "thus",
+   "in conclusion",
+   "to summari[sz]e",
+   "in summary",
+   "vis-[àa]-vis",
+   "prior to",
+   "subsequent(?:ly)? to"
+  ],
+  "openers": [
+   "according to",
+   "based on",
+   "despite ",
+   "after ",
+   "following ",
+   "in light of",
+   "as for ",
+   "during ",
+   "in addition to",
+   "regarding ",
+   "in the case of",
+   "compared to",
+   "beyond "
+  ],
+  "number_words": [
+   "two",
+   "three",
+   "four",
+   "five",
+   "six",
+   "seven",
+   "eight",
+   "nine",
+   "ten",
+   "eleven",
+   "twelve",
+   "thirteen",
+   "fourteen",
+   "fifteen",
+   "sixteen",
+   "seventeen",
+   "eighteen",
+   "nineteen",
+   "twenty",
+   "thirty",
+   "forty",
+   "fifty",
+   "sixty",
+   "seventy",
+   "eighty",
+   "ninety",
+   "hundred",
+   "thousand",
+   "million",
+   "millions",
+   "billion",
+   "billions",
+   "trillion",
+   "trillions"
+  ],
+  "number_glue": [
+   "and",
+   "percent",
+   "point"
+  ],
+  "passive": "\\b(was|were|is|are|be|been|being|will be|would be)\\s+\\w+(ed|en)\\b[^.]*\\bby\\b",
+  "chain": {
+   "pattern": "\\bof\\b",
+   "max": 3,
+   "words": "of"
+  },
+  "adverb_suffix": "ly",
+  "enclitic": null
+ },
+ "voice": {
+  "fillers": [
+   "look",
+   "so",
+   "well",
+   "now",
+   "and",
+   "but",
+   "okay",
+   "right",
+   "see",
+   "yeah"
+  ],
+  "expand_raw": [
+   [
+    "\\bwon't\\b",
+    "will not"
+   ],
+   [
+    "\\bcan't\\b",
+    "cannot"
+   ],
+   [
+    "n't\\b",
+    " not"
+   ],
+   [
+    "'re\\b",
+    " are"
+   ],
+   [
+    "'ll\\b",
+    " will"
+   ],
+   [
+    "'ve\\b",
+    " have"
+   ],
+   [
+    "\\bi'm\\b",
+    "i am"
+   ],
+   [
+    "'d\\b",
+    " would"
+   ],
+   [
+    "\\b(it|that|there|what|here|he|she|who)'s\\b",
+    "\\1 is"
+   ]
+  ],
+  "contractions": {
+   "gonna": "going to",
+   "wanna": "want to",
+   "gotta": "got to"
+  },
+  "number_words_extra": [
+   "zero",
+   "one",
+   "first",
+   "second",
+   "third",
+   "half",
+   "double",
+   "percent"
+  ],
+  "ambiguous_number_words": [
+   "one",
+   "second"
+  ]
+ },
+ "boilerplate": [
+  "subscrib",
+  "notification bell",
+  "in the comments",
+  "in the description",
+  "link below"
+ ],
+ "link_in_description": "description",
+ "labels": {
+  "source": "Source: {label}",
+  "chapters": "Chapters",
+  "sources": "Sources",
+  "full_episode": "Full episode: {url}",
+  "all_sources": "All sources",
+  "sources_inline": "Sources:",
+  "on_youtube": "On YouTube:",
+  "episode": "EPISODE",
+  "season_tag": "S{year} · EP {day}",
+  "follow": "Follow {channel}"
+ },
+ "defaults": {
+  "forbidden_closings": [
+   "to recap",
+   "to sum up",
+   "in summary",
+   "that's it for today",
+   "that's all for today"
+  ],
+  "legal_notice": "This video was made with the help of artificial intelligence, including a synthetic voice and visuals. Sources are in the description.",
+  "follow_line": "Follow to understand AI, one day at a time"
+ }
+}

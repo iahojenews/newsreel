@@ -1,4 +1,4 @@
-# Opcional: publicação no YouTube pela API (platforms.youtube.publish_via = "api").
+# Optional: publishing through the YouTube Data API (platforms.youtube.publish_via = "api").
 google-api-python-client>=2.150
 google-auth-oauthlib>=1.2
 google-auth-httplib2>=0.2

@@ -1,8 +1,8 @@
-"""Edição: datas, criação do manifesto, links com UTM, descrição e validação.
+"""Edition: dates, manifest creation, UTM links, description and validation.
 
-Uma "unidade" é o que vira um vídeo: o episódio (`<edição>/episode.json`, format=episode) ou um Short
-(`<edição>/shorts/<slug>/short.json`, format=short). Os dois usam o mesmo formato de falas
-(`script_turns`), então voz, conferência, legendas, cenas e render são os mesmos comandos.
+A "unit" is whatever becomes one video: the episode (`<edition>/episode.json`, format=episode) or a
+Short (`<edition>/shorts/<slug>/short.json`, format=short). Both use the same turn format
+(`script_turns`), so voice, voice check, captions, scenes and render are the same commands.
 """
 from __future__ import annotations
 
@@ -14,38 +14,39 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
+from . import i18n
 from .util import cfg, episodes_dir, probe, read, write
 
 KINDS_DATED = ('news', 'repo', 'paper', 'tool')
-EDITION_KINDS = ('diario', 'semana', 'explica', 'especial')
+EDITION_KINDS = ('daily', 'weekly', 'explainer', 'special')
 
 
-# ---------------- datas ----------------
-def window(today: str, coverage: str | None = None):
+# ---------------- dates ----------------
+def window(today: str, coverage: str | None = None, tz: str | None = None):
     run = date.fromisoformat(today)
     target = date.fromisoformat(coverage) if coverage else run - timedelta(days=1)
     if target >= run:
-        raise ValueError('A cobertura deve ser anterior ao dia da execução.')
-    zone = ZoneInfo(cfg('channel.timezone'))
+        raise ValueError('Coverage must be before the run day.')
+    zone = ZoneInfo(tz or cfg('channel.timezone'))
     return run, target, datetime.combine(target, time.min, zone), datetime.combine(target + timedelta(days=1), time.min, zone)
 
 
 def resolve_today(now: datetime | None = None):
-    """Rotina noturna: entre 12h e 23h59 a edição é a de amanhã; de madrugada, a de hoje."""
+    """Night routine: from noon to 23:59 the edition is tomorrow's; after midnight, today's."""
     now = now or datetime.now(ZoneInfo(cfg('channel.timezone')))
     return (now.date() + timedelta(days=1) if now.hour >= 12 else now.date()).isoformat()
 
 
-def init_edition(today: str, coverage: str | None = None, kind: str = 'diario', suffix: str = ''):
+def init_edition(today: str, coverage: str | None = None, kind: str = 'daily', suffix: str = ''):
     if kind not in EDITION_KINDS:
-        raise ValueError(f'kind deve ser um de {EDITION_KINDS}')
+        raise ValueError(f'kind must be one of {EDITION_KINDS}')
     run, target, start, end = window(today, coverage)
     folder = episodes_dir() / (target.isoformat() + (f'-{suffix}' if suffix else ''))
     manifest = folder / 'episode.json'
     if manifest.exists():
         old = read(manifest)
         if old.get('coverage_date') != target.isoformat():
-            raise ValueError('A pasta existente contém outra data de cobertura.')
+            raise ValueError('The existing folder holds another coverage date.')
         return {'action': 'resume', 'episode': str(manifest), 'status': old.get('status')}
     for part in ('research', 'script', 'audio', 'video', 'deliverables', 'shorts'):
         (folder / part).mkdir(parents=True, exist_ok=True)
@@ -58,14 +59,14 @@ def init_edition(today: str, coverage: str | None = None, kind: str = 'diario', 
         'max_duration_seconds': cfg('editorial.max_duration_seconds'),
         'title': '', 'summary': '', 'description_intro': '',
         'sources': [], 'stories': [], 'script_turns': [], 'chapters': [],
-        'legal_notice': cfg('editorial.legal_notice'),
+        'legal_notice': i18n.setting('editorial.legal_notice'),
         'youtube': {'title': '', 'title_variants': [], 'pinned_comment': '', 'end_screen': {'video_id': ''}, 'tags': []},
         'thumbnail': {'lines': [], 'support': '', 'icon': 'lucide:sparkles'}, 'thumbnail_variants': [],
         'shorts': [], 'performance_changes': [], 'distribution_pending': [],
         'qa': {k: {'status': 'pending', 'method': '', 'notes': ''}
                for k in ('fact_check', 'visual_review', 'audio_review', 'editorial_review')},
         'outputs': {'video': f'deliverables/{stem}.mp4', 'thumbnail': f'deliverables/{stem}-thumb-A.png',
-                    'description': f'deliverables/{stem}-descricao.txt', 'captions': f'deliverables/{stem}.srt',
+                    'description': f'deliverables/{stem}-description.txt', 'captions': f'deliverables/{stem}.srt',
                     'qa': 'deliverables/QA.md', 'sources': 'sources.json'},
     })
     return {'action': 'created', 'episode': str(manifest), 'coverage_date': target.isoformat(),
@@ -84,7 +85,7 @@ def init_short(episode: Path, slug: str, story_ids: list[str]):
         'run_date': ep['run_date'], 'coverage_date': ep['coverage_date'], 'language': ep.get('language'),
         'title': '', 'caption': '', 'story_ids': story_ids, 'source_ids': [], 'script_turns': [],
         'legal_notice': '', 'tiktok': {}, 'youtube': {},
-        'outputs': {'video': f'{stem}.mp4', 'cover': f'{stem}-capa.png', 'captions': f'{stem}.srt', 'description': f'{stem}-descricao.txt'},
+        'outputs': {'video': f'{stem}.mp4', 'cover': f'{stem}-cover.png', 'captions': f'{stem}.srt', 'description': f'{stem}-description.txt'},
     })
     return {'action': 'created', 'short': str(path)}
 
@@ -95,7 +96,7 @@ def slug_channel():
 
 
 def load_unit(path: Path):
-    """Manifesto da unidade + o do episódio (fontes e pautas vêm dele no caso do Short)."""
+    """The unit's manifest plus the episode's (a Short takes sources and stories from it)."""
     path = Path(path).resolve()
     d = read(path)
     if d.get('format') == 'short':
@@ -129,7 +130,7 @@ def link_problems(text):
         if is_short(url):
             continue
         if src and f'utm_source={src}' not in url:
-            bad.append(f'{url} (sem utm_source={src})')
+            bad.append(f'{url} (no utm_source={src})')
     return bad
 
 
@@ -143,11 +144,11 @@ def links_pending(ep):
     for sid in used_sources(ep):
         s = srcs[sid]; target = with_utm(s['url'])
         ok = (not need_short) or (is_short(s.get('short_url')) and s.get('short_target') == target)
-        out.append({'id': sid, 'destino': target, 'short_url': s.get('short_url'), 'ok': ok})
+        out.append({'id': sid, 'target': target, 'short_url': s.get('short_url'), 'ok': ok})
     return {'ok': all(o['ok'] for o in out), 'shortener': cfg('links.shortener'), 'links': out}
 
 
-# ---------------- descrição ----------------
+# ---------------- description ----------------
 def stamp(seconds):
     total = int(seconds); h, rest = divmod(total, 3600); m, s = divmod(rest, 60)
     return f'{h:02d}:{m:02d}:{s:02d}' if h else f'{m:02d}:{s:02d}'
@@ -158,7 +159,7 @@ def source_link(s):
 
 
 def description(path: Path):
-    d, ep, _ = load_unit(path)
+    d, ep, _ = load_unit(path); i18n.use(d)
     srcs = {s['id']: s for s in ep['sources']}
     limit = cfg('links.description_max_chars', 2000)
     if d.get('format') == 'short':
@@ -166,19 +167,19 @@ def description(path: Path):
         text = [d.get('caption') or d.get('title', ''), '']
         text += [f'{srcs[i].get("description_label") or srcs[i]["publisher"]}: {source_link(srcs[i])}' for i in ids]
         if (ep.get('youtube') or {}).get('url'):
-            text += ['', f'Episódio completo: {with_utm(ep["youtube"]["url"])}']
+            text += ['', i18n.label('full_episode', url=with_utm(ep['youtube']['url']))]
     else:
         if not ep.get('chapters') or ep['chapters'][0].get('start') != 0:
-            raise ValueError('Defina capítulos com os tempos reais do vídeo, começando em zero.')
-        text = [(ep.get('description_intro') or ep.get('summary', '')).strip(), '', 'Capítulos']
+            raise ValueError('Set chapters with the real video times, starting at zero.')
+        text = [(ep.get('description_intro') or ep.get('summary', '')).strip(), '', i18n.label('chapters')]
         text += [f'{stamp(c["start"])} {c["title"]}' for c in ep['chapters']]
-        text += ['', 'Fontes'] + [f'{srcs[i].get("description_label") or srcs[i]["publisher"]}: {source_link(srcs[i])}' for i in used_sources(ep)]
+        text += ['', i18n.label('sources')] + [f'{srcs[i].get("description_label") or srcs[i]["publisher"]}: {source_link(srcs[i])}' for i in used_sources(ep)]
         text += ['', ep['legal_notice']]
     body = '\n'.join(text).strip() + '\n'
     if len(body) > limit:
-        raise ValueError(f'Descrição com {len(body)} caracteres; limite {limit}. Use rótulos curtos (description_label) e só as fontes que aparecem.')
+        raise ValueError(f'Description has {len(body)} characters; limit {limit}. Use short labels (description_label) and only the sources shown on screen.')
     if '<' in body or '>' in body:
-        raise ValueError('O YouTube não aceita < ou > na descrição.')
+        raise ValueError('YouTube does not accept < or > in the description.')
     out = path.parent / d['outputs']['description']; out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(body, encoding='utf-8')
     if d.get('format') != 'short':
@@ -186,7 +187,7 @@ def description(path: Path):
     return {'description': str(out), 'chars': len(body)}
 
 
-# ---------------- validação ----------------
+# ---------------- validation ----------------
 def http_url(v):
     p = urlsplit(v) if isinstance(v, str) else None
     return bool(p) and p.scheme in ('http', 'https') and bool(p.netloc) and not p.username
@@ -197,7 +198,7 @@ def sha(path):
 
 
 def validate(path: Path, release=False):
-    path = Path(path).resolve(); d, ep, ep_path = load_unit(path); folder = path.parent
+    path = Path(path).resolve(); d, ep, ep_path = load_unit(path); folder = path.parent; i18n.use(d)
     errors = []
 
     def err(code, msg):
@@ -207,135 +208,135 @@ def validate(path: Path, release=False):
     sources = {s.get('id'): s for s in ep.get('sources', [])}
     stories = {s.get('id'): s for s in ep.get('stories', [])}
     selected = {k: s for k, s in stories.items() if s.get('included')}
-    cov = ep.get('coverage_date'); kind = ep.get('edition_kind', 'diario')
+    cov = ep.get('coverage_date'); kind = ep.get('edition_kind', 'daily')
 
-    # datas e apuração (sempre no episódio)
+    # dates and research (always on the episode)
     try:
-        run, target, begin, end = window(ep['run_date'], cov)
-        if target != run - timedelta(days=1) and not ep.get('historical_reprocess') and kind == 'diario':
-            raise ValueError('Cobertura anterior a ontem sem historical_reprocess.')
+        run, target, begin, end = window(ep['run_date'], cov, ep.get('timezone'))
+        if target != run - timedelta(days=1) and not ep.get('historical_reprocess') and kind == 'daily':
+            raise ValueError('Coverage before yesterday without historical_reprocess.')
         if ep.get('window_start') != begin.isoformat() or ep.get('window_end') != end.isoformat():
-            raise ValueError('Janela não corresponde ao dia civil de cobertura.')
+            raise ValueError('Window does not match the civil coverage day.')
     except (KeyError, ValueError, TypeError) as exc:
         err('dates', str(exc))
     for sid, s in sources.items():
-        if not http_url(s.get('url')): err('source_url', f'URL inválida: {sid}')
-        if not s.get('publisher') or not s.get('title') or not s.get('accessed_at'): err('source_metadata', f'Fonte sem título, publicador ou acesso: {sid}')
+        if not http_url(s.get('url')): err('source_url', f'Invalid URL: {sid}')
+        if not s.get('publisher') or not s.get('title') or not s.get('accessed_at'): err('source_metadata', f'Source without title, publisher or accessed_at: {sid}')
     if not any(s.get('kind') != 'context' for s in selected.values()):
-        err('empty_edition', 'Nenhuma pauta elegível incluída.')
+        err('empty_edition', 'No eligible story included.')
     for sid, s in selected.items():
-        if not s.get('title') or not s.get('summary') or not s.get('selection_reason'): err('story_metadata', f'Pauta sem título, resumo ou motivo: {sid}')
-        if not s.get('source_ids') or any(x not in sources for x in s['source_ids']): err('story_source', f'Pauta sem fontes válidas: {sid}')
-        if not s.get('event_key'): err('event_key', f'Pauta sem event_key (necessário para o histórico): {sid}')
+        if not s.get('title') or not s.get('summary') or not s.get('selection_reason'): err('story_metadata', f'Story without title, summary or selection_reason: {sid}')
+        if not s.get('source_ids') or any(x not in sources for x in s['source_ids']): err('story_source', f'Story without valid sources: {sid}')
+        if not s.get('event_key'): err('event_key', f'Story without event_key (needed for the history): {sid}')
         k = s.get('kind')
         if k == 'context':
-            if not s.get('anchor_story_ids') or any(a not in selected for a in s['anchor_story_ids']): err('context_anchor', f'Contexto sem pauta-âncora incluída: {sid}')
+            if not s.get('anchor_story_ids') or any(a not in selected for a in s['anchor_story_ids']): err('context_anchor', f'Context without an included anchor story: {sid}')
             continue
         if k == 'explainer':
-            if kind == 'diario': err('story_kind', f'explainer só em edição semana, explica ou especial: {sid}')
+            if kind == 'daily': err('story_kind', f'explainer only in weekly, explainer or special editions: {sid}')
             continue
-        if k not in KINDS_DATED: err('story_kind', f'Tipo desconhecido: {sid}'); continue
-        if s.get('event_date') != cov or s.get('date_status') != 'verified': err('event_date', f'Evento fora da cobertura ou data não verificada: {sid}')
+        if k not in KINDS_DATED: err('story_kind', f'Unknown kind: {sid}'); continue
+        if s.get('event_date') != cov or s.get('date_status') != 'verified': err('event_date', f'Event outside the coverage day or date not verified: {sid}')
         if s.get('event_at'):
             try:
                 inst = datetime.fromisoformat(s['event_at'].replace('Z', '+00:00'))
-                if inst.tzinfo is None or inst.astimezone(ZoneInfo(cfg('channel.timezone'))).date().isoformat() != cov: raise ValueError('fora do dia ou sem fuso')
+                if inst.tzinfo is None or inst.astimezone(ZoneInfo(ep.get('timezone') or cfg('channel.timezone'))).date().isoformat() != cov: raise ValueError('outside the day or without a time zone')
             except (TypeError, ValueError) as exc:
                 err('event_date', f'{sid}: event_at {exc}')
         ev = s.get('date_evidence') or {}
-        if ev.get('source_id') not in s.get('source_ids', []) or not ev.get('explanation'): err('date_evidence', f'Sem evidência da data: {sid}')
+        if ev.get('source_id') not in s.get('source_ids', []) or not ev.get('explanation'): err('date_evidence', f'No date evidence: {sid}')
 
-    # falas
+    # turns
     turns = d.get('script_turns', [])
     ids = [t.get('id') for t in turns]
-    if len(set(ids)) != len(ids) or not all(ids): err('turn_id', 'IDs de fala ausentes ou repetidos.')
+    if len(set(ids)) != len(ids) or not all(ids): err('turn_id', 'Missing or repeated turn IDs.')
     for t in turns:
-        if not str(t.get('text', '')).strip(): err('turn_text', f'Fala vazia: {t.get("id")}')
-        if any(x not in selected for x in t.get('story_ids', [])): err('turn_story', f'Fala usa pauta não incluída: {t.get("id")}')
-        if any(x not in sources for x in t.get('source_ids', [])): err('turn_source', f'Fala cita fonte inexistente: {t.get("id")}')
+        if not str(t.get('text', '')).strip(): err('turn_text', f'Empty turn: {t.get("id")}')
+        if any(x not in selected for x in t.get('story_ids', [])): err('turn_story', f'Turn uses a story that is not included: {t.get("id")}')
+        if any(x not in sources for x in t.get('source_ids', [])): err('turn_source', f'Turn cites a source that does not exist: {t.get("id")}')
         low = str(t.get('text', '')).casefold()
-        for x in cfg('editorial.forbidden_closings', []):
-            if x in low: err('closing_phrase', f'Frase de despedida proibida ("{x}"): {t.get("id")}')
+        for x in i18n.setting('editorial.forbidden_closings', []):
+            if x.casefold() in low: err('closing_phrase', f'Forbidden sign-off phrase ("{x}"): {t.get("id")}')
 
     if not release:
         return {'ok': not errors, 'errors': errors}
 
-    # ---- entrega ----
+    # ---- delivery ----
     audio = folder / 'audio'
     vc = audio / 'voice-check.json'; final = audio / 'final.wav'
-    if not vc.exists(): err('voice_check', 'Falta audio/voice-check.json: rode "newsreel voice-check --fix".')
+    if not vc.exists(): err('voice_check', 'Missing audio/voice-check.json: run "newsreel voice-check --fix".')
     else:
         rep = read(vc)
-        if not rep.get('pass'): err('voice_check', f'Falas reprovadas na conferência da voz: {rep.get("failed")}')
-        elif not final.exists() or rep.get('audio_sha256') != sha(final): err('voice_check', 'voice-check.json é de outro áudio; rode de novo.')
-    for name, label in (('natural-speech.json', 'fala natural'),):
+        if not rep.get('pass'): err('voice_check', f'Turns failed the voice check: {rep.get("failed")}')
+        elif not final.exists() or rep.get('audio_sha256') != sha(final): err('voice_check', 'voice-check.json belongs to another audio file; run it again.')
+    for name, label in (('natural-speech.json', 'natural speech'),):
         f = folder / 'script' / name
-        if not f.exists() or not read(f).get('ok'): err('speech', f'Conferência de {label} ausente ou reprovada (newsreel check-speech).')
+        if not f.exists() or not read(f).get('ok'): err('speech', f'{label.capitalize()} check missing or failed (newsreel check-speech).')
     out = d.get('outputs', {})
     video = folder / out.get('video', '_')
-    if not video.is_file(): err('output_missing', 'Vídeo ausente.')
+    if not video.is_file(): err('output_missing', 'Video missing.')
     else:
         info = probe(video); dur = float(info['format']['duration'])
         v = next(s for s in info['streams'] if s['codec_type'] == 'video'); a = next((s for s in info['streams'] if s['codec_type'] == 'audio'), {})
         want = (1080, 1920) if d.get('format') == 'short' else (1920, 1080)
         if (v.get('width'), v.get('height')) != want or v.get('codec_name') != 'h264' or a.get('codec_name') != 'aac':
-            err('video_format', f'Vídeo precisa ser {want[0]}x{want[1]} H.264/AAC.')
+            err('video_format', f'Video must be {want[0]}x{want[1]} H.264/AAC.')
         if d.get('format') == 'short':
             lo, hi = cfg('shorts.min_seconds'), cfg('shorts.max_seconds') + 6
-            if not lo <= dur <= hi: err('short_duration', f'Short com {dur:.1f}s; faixa {lo}–{hi}s.')
+            if not lo <= dur <= hi: err('short_duration', f'Short is {dur:.1f}s; range {lo}–{hi}s.')
         elif dur > cfg('editorial.max_duration_seconds') + .5:
-            err('video_duration', f'Vídeo com {dur:.0f}s; limite {cfg("editorial.max_duration_seconds")}s.')
+            err('video_duration', f'Video is {dur:.0f}s; limit {cfg("editorial.max_duration_seconds")}s.')
         m = folder / 'video' / 'master.json'
-        if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Áudio sem master (newsreel render faz isso).')
+        if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Audio not mastered (newsreel render does it).')
     if d.get('format') == 'short':
-        if not (folder / out.get('cover', '_')).is_file(): err('cover', 'Capa do Short ausente (newsreel cover).')
+        if not (folder / out.get('cover', '_')).is_file(): err('cover', 'Short cover missing (newsreel cover).')
         desc = folder / out.get('description', '_')
         if desc.is_file():
             for p in link_problems(desc.read_text(encoding='utf-8')): err('description_link', p)
-        else: err('output_missing', 'Descrição do Short ausente.')
+        else: err('output_missing', 'Short description missing.')
         return {'ok': not errors, 'errors': errors}
 
-    # só episódio
+    # episode only
     if not turns or turns[-1].get('text', '').strip() != str(ep.get('legal_notice', '')).strip():
-        err('legal', 'A última fala deve ser o aviso legal.')
+        err('legal', 'The last turn must be the legal notice.')
     yt = ep.get('youtube') or {}
     lo, hi = cfg('editorial.title_chars')
     for t in [yt.get('title')] + list(yt.get('title_variants') or []):
-        if not t or not lo <= len(t) <= hi: err('title_length', f'Título com {len(t or "")} caracteres (faixa {lo}–{hi}): {t!r}')
+        if not t or not lo <= len(t) <= hi: err('title_length', f'Title has {len(t or "")} characters (range {lo}–{hi}): {t!r}')
     if cfg('platforms.youtube.ab_test') == 'title_and_thumbnail':
         tv, th = yt.get('title_variants') or [], ep.get('thumbnail_variants') or []
-        if len(tv) != 3 or len(set(tv)) != 3: err('ab_titles', 'Teste A/B: 3 títulos diferentes em youtube.title_variants.')
+        if len(tv) != 3 or len(set(tv)) != 3: err('ab_titles', 'A/B test: 3 different titles in youtube.title_variants.')
         hyps = [str(v.get('hypothesis', '')).strip().casefold() for v in th]
-        if len(th) != 3 or not all(hyps) or len(set(hyps)) != 3: err('ab_thumbs', 'Teste A/B: 3 thumbnail_variants com hipóteses diferentes.')
+        if len(th) != 3 or not all(hyps) or len(set(hyps)) != 3: err('ab_thumbs', 'A/B test: 3 thumbnail_variants with different hypotheses.')
         reg = folder / 'video' / 'thumbnail-variants.json'
-        if not reg.exists(): err('ab_registry', 'Falta video/thumbnail-variants.json (newsreel thumbs).')
+        if not reg.exists(): err('ab_registry', 'Missing video/thumbnail-variants.json (newsreel thumbs).')
         else:
             for row in read(reg)['variants']:
                 f = folder / row['file']
-                if not f.is_file() or sha(f) != row['sha256']: err('ab_stale', f'Miniatura {row["id"]} ausente ou alterada; gere de novo.')
-                if row['words'] > cfg('editorial.thumbnail_max_words'): err('ab_words', f'Miniatura {row["id"]} com {row["words"]} palavras.')
+                if not f.is_file() or sha(f) != row['sha256']: err('ab_stale', f'Thumbnail {row["id"]} missing or changed; generate it again.')
+                if row['words'] > cfg('editorial.thumbnail_max_words'): err('ab_words', f'Thumbnail {row["id"]} has {row["words"]} words.')
     for key in ('thumbnail', 'description', 'captions', 'qa', 'sources'):
-        if not (folder / out.get(key, '_')).is_file(): err('output_missing', f'Saída ausente: {key}')
+        if not (folder / out.get(key, '_')).is_file(): err('output_missing', f'Output missing: {key}')
     desc = folder / out.get('description', '_')
     if desc.is_file():
         body = desc.read_text(encoding='utf-8')
         for sid in used_sources(ep):
-            if source_link(sources[sid]) not in body: err('description_source', f'Descrição sem o link de {sid}')
+            if source_link(sources[sid]) not in body: err('description_source', f'Description lacks the link for {sid}')
         for p in link_problems(body): err('description_link', p)
-    if kind == 'diario' and cfg('editorial.repo_segment'):
+    if kind == 'daily' and cfg('editorial.repo_segment'):
         dossier = folder / 'script' / 'depth.json'
-        if not dossier.exists() or not read(dossier).get('ok'): err('depth', 'Conferência de profundidade ausente ou reprovada (newsreel check-depth).')
+        if not dossier.exists() or not read(dossier).get('ok'): err('depth', 'Depth check missing or failed (newsreel check-depth).')
     ch = ep.get('chapters') or []
     if not ch or ch[0].get('start') != 0 or any(not finite(c.get('start')) for c in ch) or [c['start'] for c in ch] != sorted(c['start'] for c in ch):
-        err('chapters', 'Capítulos precisam começar em zero e crescer.')
+        err('chapters', 'Chapters must start at zero and increase.')
     for k in ('fact_check', 'visual_review', 'editorial_review'):
         q = ep.get('qa', {}).get(k, {})
-        if q.get('status') != 'pass' or not q.get('method') or not q.get('notes'): err('qa_pending', f'Revisão pendente: qa.{k}')
+        if q.get('status') != 'pass' or not q.get('method') or not q.get('notes'): err('qa_pending', f'Review pending: qa.{k}')
     return {'ok': not errors, 'errors': errors}
 
 
 def related_pending():
-    """Shorts publicados sem 'Vídeo relacionado' apontando para o episódio da mesma edição."""
+    """Published Shorts whose 'Related video' does not point to the same edition's episode."""
     pending = []
     for m in sorted(episodes_dir().glob('*/episode.json')):
         ep = read(m); eid = (ep.get('youtube') or {}).get('video_id')

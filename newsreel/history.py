@@ -1,8 +1,8 @@
-"""Histórico editorial: índice das pautas já publicadas e barreira contra repetição.
+"""Editorial history: an index of published stories and a barrier against repeats.
 
-Uma pauta repete outra quando tem o mesmo `event_key` ou uma fonte (URL canônica) em comum.
-Continuidade é permitida só com `follow_up` documentado: as referências anteriores e o fato novo
-do dia de cobertura, com fonte.
+A story repeats another when it has the same `event_key` or shares a source (canonical URL).
+A follow-up is allowed only with a documented `follow_up`: the previous references and the new fact
+from the coverage day, with a source.
 """
 from __future__ import annotations
 
@@ -62,6 +62,6 @@ def check(manifest: Path):
                                            and f.get('event_date') == d.get('coverage_date') for f in facts)
             ok_refs = bool(prev) and prev <= refs.keys() and dup <= prev
             if not (ok_refs and ok_facts and fu.get('why_material')):
-                errors.append(f'{s["id"]}: já coberta em {sorted(dup)}; continuidade exige follow_up com fato novo de hoje e fonte.')
+                errors.append(f'{s["id"]}: already covered in {sorted(dup)}; a follow-up needs follow_up with a new fact from today and a source.')
     return {'ok': not errors, 'errors': errors, 'matches': matches,
-            'note': 'Comparação por event_key e URL. Leia também os títulos do histórico: a mesma notícia com outra manchete passa por aqui.'}
+            'note': 'Compared by event_key and URL. Also read the titles in the history: the same news under another headline gets past this check.'}

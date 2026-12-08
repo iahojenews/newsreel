@@ -1,5 +1,5 @@
-# Licença da mídia dos exemplos
+# License of the example media
 
-O áudio (`examples/openui/shorts/github/audio/final.wav`), as legendas alinhadas e a animação `docs/demo.gif` vêm de um Short publicado pelo canal IA Hoje e estão sob a licença **Creative Commons Atribuição-NãoComercial 4.0 Internacional (CC BY-NC 4.0)**: https://creativecommons.org/licenses/by-nc/4.0/deed.pt_BR
+The audio (`examples/openui/shorts/github/audio/final.wav`), the aligned captions, the animation `docs/demo.gif` and the frame `docs/img/demo-frame.png` come from a Short published by the IA Hoje channel and are licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**: https://creativecommons.org/licenses/by-nc/4.0/
 
-Você pode usá-los para testar e estudar o newsreel, com atribuição. Não republique o áudio nem o vídeo num canal ou perfil, e não use a voz como referência para clonagem. O código do repositório segue sob MIT (`LICENSE`).
+You may use them to test and study newsreel, with attribution. Do not republish the audio or the video on a channel or profile, and do not use the voice as a cloning reference. The repository's code is under MIT (`LICENSE`).

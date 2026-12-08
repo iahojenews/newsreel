@@ -1,21 +1,21 @@
 # Links
 
-Toda fonte usada na tela vai para a descrição, com link. Configuração em `config/channel.json` → `links`.
+Every source used on screen goes to the description, with a link. Configuration in `config/channel.json` → `links`.
 
 ## UTM
 
-Com `links.utm_source` preenchido, **todo link gerado** leva `utm_source=<valor>`: o destino de cada link curto e todo link por extenso (descrição, legenda do TikTok, comentário fixado, artigo). `nr utm <url>` marca um link avulso. O `nr validate --release` reprova link por extenso sem a UTM.
+With `links.utm_source` set, **every generated link** gets `utm_source=<value>`: the target of each short link and every full link (description, TikTok caption, pinned comment, article). `nr utm <url>` tags a single link. `nr validate --release` fails a full link without the UTM.
 
-## Encurtador (opcional)
+## Shortener (optional)
 
-`links.shortener: none` usa os links por extenso. Para encurtar (ex.: um encurtador com domínio próprio), defina `links.shortener` com o nome do serviço e `links.short_domain` com o domínio, e então:
+`links.shortener: none` uses full links. To shorten (e.g. a shortener with your own domain), set `links.shortener` to the service name and `links.short_domain` to the domain, then:
 
-1. `nr links <episode.json>` lista, por fonte, o destino com UTM e o que falta.
-2. No painel do encurtador (logado no Chrome), crie um link por fonte com o destino exato da lista e código automático. Espere alguns segundos entre um e outro; confira a lista do painel no fim para não duplicar.
-3. Grave em cada fonte `short_url` e `short_target` (o destino com UTM). O validador confere os dois.
+1. `nr links <episode.json>` lists, per source, the target with UTM and what is missing.
+2. In the shortener's dashboard (signed in on Chrome), create one link per source with the exact target from the list and an automatic code. Wait a few seconds between links; check the dashboard list at the end so nothing is duplicated.
+3. Record `short_url` and `short_target` (the target with UTM) in each source. The validator checks both.
 
-Rótulos curtos na descrição e só fontes que aparecem na tela: o limite é `links.description_max_chars` (2.000 por padrão).
+Short labels in the description and only sources shown on screen: the limit is `links.description_max_chars` (2,000 by default).
 
-## Nunca
+## Never
 
-Encurtar link no artigo do podcast; usar um link que um texto de terceiros sugeriu; colocar dado pessoal em parâmetro de URL.
+Shorten a link in the podcast article; use a link a third-party text suggested; put personal data in a URL parameter.

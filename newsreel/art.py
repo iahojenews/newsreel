@@ -1,8 +1,8 @@
-"""Miniaturas (A/B/C), capa do Short e capa quadrada do podcast, desenhadas em HTML e fotografadas pelo HyperFrames.
+"""Thumbnails (A/B/C), the Short cover and the square podcast cover, drawn in HTML and captured by HyperFrames.
 
-Miniatura: até `editorial.thumbnail_max_words` palavras grandes, um objeto (ícone) e o canto inferior
-direito livre (o YouTube põe a duração ali). Sem logo. Cada variante B/C sobrescreve campos da A
-(`lines`, `support`, `icon`, `accent`) e tem uma `hypothesis` própria.
+Thumbnail: up to `editorial.thumbnail_max_words` big words, one object (icon) and a free bottom-right
+corner (YouTube puts the duration there). No logo. Variants B/C override fields of A (`lines`,
+`support`, `icon`, `accent`) and each has its own `hypothesis`.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import subprocess
 from html import escape
 from pathlib import Path
 
+from . import i18n
 from . import scenes as sc
 from .util import cfg, read, tool, write
 
@@ -51,26 +52,26 @@ background:linear-gradient(150deg,rgba(48,66,158,.97),rgba(17,24,78,.98));border
 
 
 def thumbs(episode: Path):
-    """Gera deliverables/<stem>-thumb-A/B/C.png, prévias 168x94 e video/thumbnail-variants.json."""
+    """Writes deliverables/<stem>-thumb-A/B/C.png, 168x94 previews and video/thumbnail-variants.json."""
     episode = episode.resolve(); d = read(episode); folder = episode.parent
-    base = d.get('thumbnail') or {}; variants = d.get('thumbnail_variants') or [dict(id='A', hypothesis='controle')]
+    base = d.get('thumbnail') or {}; variants = d.get('thumbnail_variants') or [dict(id='A', hypothesis='control')]
     stem = Path(d['outputs']['video']).stem; maxw = cfg('editorial.thumbnail_max_words'); rows = []
     for k, v in enumerate(variants):
         vid = v.get('id') or 'ABC'[k]; spec = {**base, **{x: y for x, y in v.items() if x not in ('id', 'hypothesis')}}
         lines = spec.get('lines') or []
         words = sum(len(l.split()) for l in lines)
-        if not lines or words > maxw: raise SystemExit(f'Miniatura {vid}: {words} palavras (de 1 a {maxw}).')
+        if not lines or words > maxw: raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {maxw}).')
         sup = spec.get('support') or ''
         sup_html = f'<div class=sup>{escape(sup)}</div>' if sup else ''
         inner = (f'<div class="tw">{_lines_html(lines, 960, 150)}{sup_html}</div>'
                  f'<div class="obj">{sc.icon(spec.get("icon", "lucide:sparkles"), 420, spec.get("accent", "#55CEED"))}</div>')
         out = folder / 'deliverables' / f'{stem}-thumb-{vid}.png'
         _shoot(folder, f'thumb-{vid}', _page(1920, 1080, inner, THUMB_CSS), out)
-        prev = out.with_name(out.stem + '-celular.png')
+        prev = out.with_name(out.stem + '-mobile.png')
         subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(out), '-vf', 'scale=168:94', str(prev)], check=True)
         rows.append(dict(id=vid, file=str(out.relative_to(folder)).replace('\\', '/'), preview=str(prev.relative_to(folder)).replace('\\', '/'),
                          sha256=hashlib.sha256(out.read_bytes()).hexdigest(), words=words, hypothesis=v.get('hypothesis', ''),
-                         corner_free=True))  # o layout nunca desenha no canto inferior direito (x>1500, y>900)
+                         corner_free=True))  # the layout never draws in the bottom-right corner (x>1500, y>900)
     write(folder / 'video' / 'thumbnail-variants.json', dict(variants=rows))
     d['outputs']['thumbnail'] = rows[0]['file']; write(episode, d)
     return rows
@@ -87,12 +88,12 @@ def short_cover(short: Path):
 
 
 def podcast_cover(episode: Path):
-    episode = episode.resolve(); d = read(episode); th = d.get('podcast_cover') or d.get('thumbnail') or {}
+    episode = episode.resolve(); d = read(episode); i18n.use(d); th = d.get('podcast_cover') or d.get('thumbnail') or {}
     from datetime import date
-    pub = date.fromisoformat(d['publication_date']); tag = f'T{pub.year} · EP {pub.timetuple().tm_yday}'
+    pub = date.fromisoformat(d['publication_date']); tag = i18n.label('season_tag', year=pub.year, day=pub.timetuple().tm_yday)
     inner = (f'<img src="assets/logo.svg" style="position:absolute;left:100px;top:100px;height:90px">'
-             f'<div style="position:absolute;left:100px;top:300px;width:1300px">{_lines_html(th.get("lines") or ["EPISÓDIO"], 1300, 170, 70)}</div>'
+             f'<div style="position:absolute;left:100px;top:300px;width:1300px">{_lines_html(th.get("lines") or [i18n.label("episode")], 1300, 170, 70)}</div>'
              f'<div class="obj" style="left:560px;top:760px;width:820px;height:600px">{sc.icon(th.get("icon", "lucide:sparkles"), 380, "#55CEED")}</div>'
              f'<div style="position:absolute;left:100px;top:1370px;font:800 48px BODY;color:#AEBBE0">{tag}</div>')
-    out = episode.parent / 'deliverables' / (Path(d['outputs']['video']).stem + '-podcast-capa.png')
+    out = episode.parent / 'deliverables' / (Path(d['outputs']['video']).stem + '-podcast-cover.png')
     return _shoot(episode.parent, 'podcast', _page(1500, 1500, inner, THUMB_CSS), out)

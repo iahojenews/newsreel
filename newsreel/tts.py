@@ -1,12 +1,12 @@
-"""Síntese da voz fala a fala com VoxCPM2, com cache, semente por fala e timeline medida.
+"""Turn-by-turn voice synthesis with VoxCPM2, with a cache, a seed per turn and a measured timeline.
 
-Roda no ambiente .venv-tts:  .venv-tts/<python> -m newsreel.tts --unit <episode.json|short.json>
-(o comando `newsreel tts` chama este módulo no ambiente certo).
+Runs in the .venv-tts environment:  .venv-tts/<python> -m newsreel.tts --unit <episode.json|short.json>
+(the `newsreel tts` command calls this module in the right environment).
 
-Cada fala usa `voice_text` (como se fala) quando existe, a emoção como instrução de estilo entre
-parênteses (não é falada) e a pausa `pause_after_ms` depois dela. As pronúncias de
-`voice.pronunciations` trocam a grafia só na entrada da síntese; a legenda continua com a grafia certa.
-A semente de cada fala pode ser trocada em `audio/seed-overrides.json` (o voice-check faz isso).
+Each turn uses `voice_text` (how it is said) when present, the emotion as a style instruction in
+parentheses (not spoken) and the `pause_after_ms` pause after it. `voice.pronunciations` replaces a
+spelling only in the synthesis input; the caption keeps the right spelling.
+Each turn's seed can be overridden in `audio/seed-overrides.json` (the voice check does that).
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def trim(audio, rate):
     hop = max(1, int(rate * .005)); pad = np.pad(audio, (0, (-len(audio)) % hop))
     energy = np.sqrt(np.mean(pad.reshape(-1, hop) ** 2, axis=1))
     active = np.flatnonzero(energy > max(.001, float(energy.max()) * .008))
-    if not len(active): raise RuntimeError('Fala sem sinal de voz')
+    if not len(active): raise RuntimeError('Turn has no voice signal')
     a = max(0, int(active[0] * hop - rate * .03)); b = min(len(audio), int((active[-1] + 1) * hop + rate * .04))
     return audio[a:b]
 
@@ -47,11 +47,11 @@ def synthesize(unit: Path):
     from voxcpm import VoxCPM
 
     unit = unit.resolve(); d = read(unit); turns = d['script_turns']
-    assert turns, 'Roteiro vazio'
+    assert turns, 'Empty script'
     out = unit.parent / 'audio'; out.mkdir(exist_ok=True)
     ref = cfg('voice.reference_wav'); ref = project_path(ref) if ref else None
     if ref and not ref.exists():
-        raise SystemExit(f'Referência de voz {ref} não existe. Grave a sua (ver references/voz.md) ou apague voice.reference_wav.')
+        raise SystemExit(f'Voice reference {ref} does not exist. Record yours (see references/voice.md) or clear voice.reference_wav.')
     ref_hash = hashlib.sha256(ref.read_bytes()).hexdigest() if ref else None
     speed, cfg_v, steps = float(cfg('voice.speed')), float(cfg('voice.cfg')), int(cfg('voice.steps'))
     pron = cfg('voice.pronunciations') or {}
@@ -77,7 +77,7 @@ def synthesize(unit: Path):
             if ref: kw['reference_wav_path'] = str(ref)
             with torch.inference_mode():
                 audio = np.asarray(model.generate(**kw), dtype=np.float32)
-            assert len(audio) and np.isfinite(audio).all(), f'Áudio inválido em {t["id"]}'
+            assert len(audio) and np.isfinite(audio).all(), f'Invalid audio in {t["id"]}'
             sf.write(raw, audio, sr); write(out / f'{key}.json', params)
         audio, rate = sf.read(raw, dtype='float32'); sr = rate
         trimmed = out / f'{key}-trim.wav'; sf.write(trimmed, trim(audio, rate), rate)

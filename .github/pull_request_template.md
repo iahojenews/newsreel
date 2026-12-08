@@ -1,6 +1,8 @@
-**O que muda**
+**What changes**
 
-**Como testei** (`python -m unittest`, `newsreel demo`, render de um episódio...)
+**How I tested** (`python -m unittest discover -s tests -t .`, `ruff check newsreel tests`, `newsreel demo`, an episode render...)
 
-- [ ] Regra nova: código + guia + teste no mesmo PR
-- [ ] Sem dado pessoal, token ou mídia de terceiros
+- [ ] New rule: code + guide + test in the same PR
+- [ ] New delivery language: locale file + tests (see `.claude/skills/newsreel/references/languages.md`)
+- [ ] No personal data, token or third-party media
+- [ ] CHANGELOG.md updated under "Unreleased"
