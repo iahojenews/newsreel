@@ -98,6 +98,8 @@ def main(argv=None):
     sub.add_parser('related', help='Shorts sem "Vídeo relacionado"')
     a = sub.add_parser('utm', help='acrescenta utm_source a URLs'); a.add_argument('urls', nargs='+')
     a = sub.add_parser('split-upload', help='partes de 9 MiB para envio pelo navegador'); a.add_argument('--file', type=Path); a.add_argument('--name', required=True); a.add_argument('--clean', action='store_true')
+    a = sub.add_parser('publish-youtube', help='envia ao YouTube pela API (platforms.youtube.publish_via = api)'); a.add_argument('unit', type=Path)
+    a.add_argument('--privacy', choices=['schedule', 'private', 'public'], help='padrão: platforms.youtube.api.privacy'); a.add_argument('--dry-run', action='store_true')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -134,6 +136,8 @@ def main(argv=None):
         from . import article; r = article.build(x.unit); return out(r, r['ok'])
     if c == 'validate': r = m.validate(x.unit, x.release); return out(r, r['ok'])
     if c == 'related': r = m.related_pending(); return out(r, r['ok'])
+    if c == 'publish-youtube':
+        from . import youtube_api; r = youtube_api.publish(x.unit, x.privacy, x.dry_run); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
 
 

@@ -2,6 +2,10 @@
 
 Os mesmos Shorts, no TikTok Studio (`platforms.tiktok.upload_url`), na conta logada no Chrome. Liga com `platforms.tiktok.enabled`.
 
+## Navegador ou API
+
+O newsreel publica no TikTok pelo navegador. Existe a Content Posting API oficial, mas ela exige um app registrado no portal de desenvolvedores do TikTok, e até o app passar pela auditoria os posts saem só como privados. Se você tiver um app auditado, contribua com um publicador no mesmo molde de `newsreel/youtube_api.py`.
+
 ## Monetização (confira no app; as regras mudam)
 
 O programa de recompensas do TikTok paga só vídeo com **mais de 1 minuto**, original, numa conta pessoal elegível, com mínimos de seguidores e de visualizações nos últimos 30 dias. Por isso os Shorts têm 61–90 s desde o primeiro dia: o acervo já vale quando a conta entrar.

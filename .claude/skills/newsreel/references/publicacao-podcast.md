@@ -15,6 +15,8 @@ nr cover episodes/<data>/episode.json --podcast     (capa quadrada 1500x1500, "T
 nr article episodes/<data>/episode.json             (deliverables/<stem>-article.html e -article.json)
 ```
 
+Não há API pública do Substack para criar posts: a publicação é pelo navegador. Em plataformas de podcast com API ou feed RSS próprio, o `deliverables/<stem>-article.json` e o MP4 já trazem tudo de que um publicador precisa.
+
 ## Publicar (Substack, conferido; outras plataformas são parecidas)
 
 1. Painel de podcast → **Novo episódio**. Envie o MP4 em partes pelo `input[type=file]` que aceita `video/*` (mesmo método do YouTube). Espere o processamento.

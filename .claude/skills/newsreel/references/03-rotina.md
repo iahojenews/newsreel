@@ -54,8 +54,8 @@ Um Short exclusivo por notícia e um pelo repositório, conforme [shorts.md](sho
 ## Etapa 6 — Publicação
 
 Só com tudo aprovado e com a autorização de publicar (pedido do dono ou rotina autorizada):
-1. Episódio no YouTube, programado, com notificação; teste A/B; tela final; legendas ([publicacao-youtube.md](publicacao-youtube.md)).
-2. Shorts no YouTube, sem notificação, em horários espaçados; depois no TikTok em horários próprios ([publicacao-tiktok.md](publicacao-tiktok.md)).
+1. Episódio no YouTube, programado, com notificação; teste A/B; tela final; legendas ([publicacao-youtube.md](publicacao-youtube.md)). Com `platforms.youtube.publish_via: api`, envie com `nr publish-youtube` e faça pelo navegador só o que ficou em `distribution_pending`.
+2. Shorts no YouTube (pelo navegador ou `nr publish-youtube`), sem notificação, em horários espaçados; depois no TikTok em horários próprios ([publicacao-tiktok.md](publicacao-tiktok.md)).
 3. Podcast/newsletter, se ligado: `nr cover --podcast`, `nr article`, mesmo MP4 e mesmo horário do YouTube ([publicacao-podcast.md](publicacao-podcast.md)).
 4. Grave IDs, URLs e horários no manifesto; apague as partes temporárias (`nr split-upload --name <x> --clean`).
 
