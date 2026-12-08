@@ -7,7 +7,7 @@
 | | With PyPI | Today (clone + installer) |
 |---|---|---|
 | Python package and CLI | `pip install newsreel` | `pip install -e .` from the clone |
-| Render engine (HyperFrames, Node 20+, Chrome) | **not included**: needs `engine/package.json` and `npm ci` | `install/install.*` does it |
+| Render engine (HyperFrames, Node 22.19+, Chrome) | **not included**: needs `engine/package.json` and `npm ci` | `install/install.*` does it |
 | Voice model (VoxCPM2, ~4 GB, separate venv) | not included | installer downloads it |
 | Claude Code skill (`.claude/skills/newsreel`) | not included: the agent reads it from the project folder | in the clone |
 | Examples and demo media | would bloat the wheel (CC BY-NC media) | in the clone |

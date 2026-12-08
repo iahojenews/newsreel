@@ -6,7 +6,7 @@
 |---|---|---|
 | System | Windows 10/11, macOS 13+ or Linux | tested on Windows 11 and Ubuntu (CI) |
 | Python | 3.10 to 3.12 | two environments: `.venv` (video and Whisper) and `.venv-tts` (voice) |
-| Node.js | 20+ | for HyperFrames |
+| Node.js | 22.19+ | for HyperFrames |
 | FFmpeg | 6+ | `ffmpeg` and `ffprobe` on PATH |
 | Disk | ~15 GB | voice models (~5 GB), PyTorch, the render's Chrome |
 | Memory | 16 GB | the voice loads the whole model; with 8 GB, close the browser before synthesis |

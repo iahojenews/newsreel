@@ -6,7 +6,7 @@ The demo renders a **real, published Short** (the OpenUI story) from its finishe
 
 ## Locally
 
-Needs Python 3.10–3.12, Node.js 20+ and FFmpeg.
+Needs Python 3.10–3.12, Node.js 22.19+ and FFmpeg.
 
 ```bash
 python -m venv .venv

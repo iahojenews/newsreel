@@ -28,7 +28,7 @@ Everything runs locally, with open tools and no paid API:
 
 ## Run the demo in 5 minutes
 
-Needs Python 3.10–3.12, Node.js 20+ and FFmpeg. The demo renders a **real, published Short** from its finished narration, so it does not download the voice model.
+Needs Python 3.10–3.12, Node.js 22.19+ and FFmpeg. The demo renders a **real, published Short** from its finished narration, so it does not download the voice model.
 
 ```bash
 git clone https://github.com/iahojenews/newsreel.git && cd newsreel

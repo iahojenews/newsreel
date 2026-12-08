@@ -4,7 +4,7 @@ From clone to your first episode. Budget an afternoon: most of it is downloads a
 
 ## 1. Install
 
-You need Python 3.10–3.12, Node.js 20+, FFmpeg and ~15 GB of disk (details in the [install guide](../.claude/skills/newsreel/references/01-install.md)).
+You need Python 3.10–3.12, Node.js 22.19+, FFmpeg and ~15 GB of disk (details in the [install guide](../.claude/skills/newsreel/references/01-install.md)).
 
 ```bash
 git clone https://github.com/iahojenews/newsreel.git

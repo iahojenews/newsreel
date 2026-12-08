@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # newsreel installer for macOS and Linux.
 # Usage, from the repository root:   bash install/install.sh [--skip-tts]
-# Prerequisites: python3 (3.10–3.12), node 20+, ffmpeg, git. On macOS: brew install python@3.12 node ffmpeg
+# Prerequisites: python3 (3.10–3.12), node 22.19+, ffmpeg, git. On macOS: brew install python@3.12 node ffmpeg
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 SKIP_TTS=0; [ "${1:-}" = "--skip-tts" ] && SKIP_TTS=1

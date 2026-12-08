@@ -19,6 +19,15 @@ def out(x, ok=True):
     return 0 if ok else 1
 
 
+NODE_MIN = (22, 19)  # hyperframes' engines.node
+
+
+def node_ok(version):
+    """'v22.19.0' -> True; anything unreadable -> False."""
+    try: return tuple(int(x) for x in version.lstrip('v').split('.')[:2]) >= NODE_MIN
+    except ValueError: return False
+
+
 def doctor():
     rows = []
     def chk(name, okv, hint=''):
@@ -27,6 +36,11 @@ def doctor():
     for t in ('ffmpeg', 'ffprobe', 'node'):
         try: tool(t); chk(t, True)
         except FileNotFoundError: chk(t, False, 'run install/install.ps1 or install.sh')
+    try:
+        import subprocess
+        v = subprocess.run([tool('node'), '--version'], capture_output=True, text=True).stdout.strip()
+        chk(f'node {v} >= {NODE_MIN[0]}.{NODE_MIN[1]}', node_ok(v), 'HyperFrames needs a newer Node.js: install the current LTS')
+    except (FileNotFoundError, OSError): pass
     chk('.venv (video, Whisper)', venv_python('.venv'), 'the installer creates it')
     chk('.venv-tts (VoxCPM)', venv_python('.venv-tts'), 'the installer creates it (needs ~8 GB of disk)')
     chk('engine/ HyperFrames', (ENGINE / 'node_modules/hyperframes/bin/hyperframes.mjs').exists(), 'cd engine && npm ci')

@@ -6,7 +6,7 @@
 #   docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
 #
 # Optional: --build-arg WITH_WHISPER=1 adds Whisper (voice check and captions, CPU).
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 ARG WITH_WHISPER=0
 ENV DEBIAN_FRONTEND=noninteractive \

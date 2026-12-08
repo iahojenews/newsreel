@@ -21,6 +21,9 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 - `platforms.substack.rss_url` and `platforms.directories` added to the config; TikTok slots in the example start at 19:00.
 - `.gitignore` now ignores the whole `brand/` folder.
 
+### Fixed
+- The documented Node.js requirement was 20+, but HyperFrames 0.10.23 needs **22.19+**; the docs, installer notes and Docker image now say so, and `newsreel doctor` checks the version.
+
 **Migrating from 0.1.0:** a channel in Portuguese sets `"language": "pt-BR"` and renames the manifest values above (`check-voice-text` names any old emotion it finds); `forbidden_closings` and `legal_notice` can be left empty to use the locale's defaults.
 
 ## [0.1.0] — 2026-12-08
