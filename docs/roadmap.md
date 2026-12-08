@@ -4,12 +4,16 @@ Ideas, not promises. Each item is (or will be) a GitHub issue; the ones marked *
 
 ## Next
 
-- **More delivery languages.** Spanish first (`newsreel/locales/es.json`), then others the voice model speaks. **good first issue** for anyone fluent: copy `en.json`, translate the word lists and labels, add a test. See the [languages guide](../.claude/skills/newsreel/references/languages.md).
-- **`newsreel locales --check`.** Fail when a locale is missing a key that `en.json` has, and run it in CI. **good first issue.**
-- **Audio-only podcast file.** `newsreel podcast-audio <episode>` writing `<stem>.m4a` (AAC 128 kbps, same loudness) for hosts that want audio only. **good first issue.**
-- **More podcast directories in `podcast-check`.** Podcast Index has a public API (free key) that also covers apps without their own lookup. **good first issue.**
-- **Docker image on GHCR**, built and pushed by CI on each tag.
-- **PyPI**: the steps in [pypi.md](pypi.md) (engine setup command, project template, trusted publishing).
+Nothing queued here right now — see the open [issues](https://github.com/iahojenews/newsreel/issues) for what is next.
+
+## Done
+
+- **More delivery languages.** Spanish (`es`) ships now; see the [languages guide](../.claude/skills/newsreel/references/languages.md).
+- **`newsreel locales --check`.** Fails when a locale is missing a key that `en.json` has, and runs in CI.
+- **Audio-only podcast file.** `newsreel podcast-audio <episode>` writes `<stem>.m4a` (AAC 128k, same loudness) for hosts that want audio only.
+- **More podcast directories in `podcast-check`.** Podcast Index is checked when `platforms.directories.podcast_index.feed_id` is set.
+- **Docker image on GHCR**, built and pushed by CI on each tag (`ghcr.io/iahojenews/newsreel`).
+- **PyPI**: the steps in [pypi.md](pypi.md) are done (engine setup command, project template, trusted publishing); what is left is the one-time setup on PyPI and the first tag.
 
 ## Later
 
