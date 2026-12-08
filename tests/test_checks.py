@@ -46,6 +46,26 @@ class NaturalSpeechEnglish(unittest.TestCase):
         self.assertEqual(checks.count_numbers('It costs twenty dollars and has three plans and 5 seats.'), 3)
 
 
+class NaturalSpeechSpanish(unittest.TestCase):
+    def setUp(self):
+        i18n.use('es')
+
+    def test_short_sentence_passes(self):
+        hard, soft = checks.check_sentence('La empresa lanzó un modelo nuevo hoy.')
+        self.assertEqual((hard, soft), ([], []))
+
+    def test_written_connective_fails(self):
+        hard, _ = checks.check_sentence('Sin embargo, el modelo todavía comete errores.')
+        self.assertTrue(hard)
+
+    def test_passive_with_agent_is_flagged(self):
+        _, soft = checks.check_sentence('El modelo fue lanzado por el laboratorio.')
+        self.assertTrue(any('passive' in s for s in soft))
+
+    def test_counts_numbers_in_words(self):
+        self.assertEqual(checks.count_numbers('Cuesta veinte dólares y tiene tres planes y 5 puestos.'), 3)
+
+
 class VoiceTextPortuguese(unittest.TestCase):
     def setUp(self):
         i18n.use('pt-BR')
@@ -85,11 +105,24 @@ class VoiceTextEnglish(unittest.TestCase):
         self.assertTrue(checks.check_voice_turn(t)[0])
 
 
+class VoiceTextSpanish(unittest.TestCase):
+    def setUp(self):
+        i18n.use('es')
+
+    def test_contraction_matches_full_form(self):
+        t = dict(id='t1', text='El modelo del año llegó.', voice_text='El modelo de el año llegó.', emotion='neutral', pause_after_ms=100)
+        self.assertEqual(checks.check_voice_turn(t), ([], 0))
+
+    def test_changed_number_fails(self):
+        t = dict(id='t1', text='Lanzaron dos modelos.', voice_text='Lanzaron tres modelos.', emotion='neutral', pause_after_ms=100)
+        self.assertTrue(checks.check_voice_turn(t)[0])
+
+
 class Locales(unittest.TestCase):
     def test_shipped_locales_have_the_same_keys(self):
-        en, pt = i18n.load('en'), i18n.load('pt-BR')
-        for part in ('speech', 'voice', 'labels', 'defaults'):
-            self.assertEqual(set(en[part]), set(pt[part]), part)
+        locs, problems = i18n.check_locales()
+        self.assertIn('es', locs)
+        self.assertEqual(problems, {})
 
     def test_region_falls_back_to_language(self):
         self.assertEqual(i18n.load('en-GB')['name'], 'English')
@@ -101,6 +134,7 @@ class Locales(unittest.TestCase):
     def test_percent_word_follows_language(self):
         i18n.use('en'); self.assertIn('percent', norm_words('40%'))
         i18n.use('pt-BR'); self.assertIn('cento', norm_words('40%'))
+        i18n.use('es'); self.assertIn('ciento', norm_words('40%'))
 
 
 class Links(unittest.TestCase):
