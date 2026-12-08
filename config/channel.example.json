@@ -158,7 +158,9 @@
       },
       "amazon_music": {
         "url": ""
-      }
+      },
+      "podcast_index": {
+        "feed_id": ""
     }
   },
   "paths": {
