@@ -22,7 +22,7 @@
     "ambiguous_number_words": ["uno", "segundo"]
   },
   "boilerplate": ["suscribirse", "campana de notificaciones", "en los comentarios", "en la descripción", "enlace abajo"],
-  "link in description": "descripción",
+  "link_in_description": "descripción",
   "labels": {
     "source": "Fuente: {label}",
     "chapters": "Capítulos",
