@@ -11,15 +11,19 @@ Writes the result to `podcast.check` in the manifest. No login, no token.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import subprocess
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from .util import cfg, read, write
+from .util import cfg, project_path, read, write
 
 ITUNES = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
 UA = {'User-Agent': 'newsreel-podcast-check/0.2 (+https://github.com/iahojenews/newsreel)'}
@@ -27,6 +31,39 @@ UA = {'User-Agent': 'newsreel-podcast-check/0.2 (+https://github.com/iahojenews/
 
 def norm_title(t):
     return re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', ' ', str(t or '').casefold())).strip()
+
+
+def _get(get, url, headers=None):
+    """Call an injected getter, with headers when it accepts them."""
+    try:
+        return get(url, headers)
+    except TypeError:
+        return get(url)
+
+
+def podcast_index_auth():
+    """Auth headers for the Podcast Index API, or None without a key.
+
+    The key (and secret) come from the environment, never from the repo:
+    PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET.
+    """
+    key = os.environ.get('PODCAST_INDEX_API_KEY')
+    if not key:
+        return None
+    date = str(int(time.time()))
+    headers = {'X-Auth-Date': date, 'X-Auth-Key': key}
+    secret = os.environ.get('PODCAST_INDEX_API_SECRET')
+    if secret:
+        headers['Authorization'] = hashlib.sha1(f'{key}{secret}{date}'.encode()).hexdigest()
+    return headers
+
+
+def parse_podcast_index(data, title):
+    """Was this episode title listed in a Podcast Index episodes reply?"""
+    want = norm_title(title)
+    items = data.get('items') or []
+    hit = next((it for it in items if norm_title(it.get('title')) == want or (want and want in norm_title(it.get('title')))), None)
+    return {'listed': bool(hit), 'url': (hit or {}).get('link') or (hit or {}).get('url'), 'checked_episodes': len(items)}
 
 
 def parse_feed(xml_text: str):
@@ -79,8 +116,10 @@ def parse_apple(data, title):
     return {'listed': bool(hit), 'url': (hit or {}).get('trackViewUrl'), 'checked_episodes': len(eps)}
 
 
-def fetch(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+def fetch(url, headers=None):
+    h = dict(UA)
+    h.update(headers or {})
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30) as r:
         return r.read().decode('utf-8', 'replace')
 
 
@@ -108,6 +147,18 @@ def check(manifest: Path, get=fetch):
             r = parse_apple(data, title); out['platforms']['apple_podcasts'] = {'ok': r['listed'], **r}
         except Exception as e:  # noqa: BLE001
             out['platforms']['apple_podcasts'] = {'ok': False, 'problems': [f'lookup failed: {e}']}
+    pi = dirs.get('podcast_index') or {}
+    if pi.get('feed_id'):
+        auth = podcast_index_auth()
+        if auth is None:
+            out['platforms']['podcast_index'] = {'ok': False, 'problems': ['PODCAST_INDEX_API_KEY is not set (see docs/podcast.md)']}
+        else:
+            try:
+                data = json.loads(_get(get, f'https://api.podcastindex.org/api/1.0/episodes/byfeedid?id={pi["feed_id"]}&max=100', auth))
+                r = parse_podcast_index(data, title)
+                out['platforms']['podcast_index'] = {'ok': r['listed'], **r}
+            except Exception as e:  # noqa: BLE001
+                out['platforms']['podcast_index'] = {'ok': False, 'problems': [f'lookup failed: {e}']}
     for name in ('apple_podcasts', 'spotify', 'amazon_music'):
         if name not in out['platforms'] and (dirs.get(name) or {}).get('url'):
             out['platforms'][name] = {'ok': None, 'manual': True, 'url': dirs[name]['url'],
@@ -116,3 +167,33 @@ def check(manifest: Path, get=fetch):
     d.setdefault('podcast', {})['check'] = out
     write(manifest, d)
     return out
+
+
+def podcast_audio(episode, run=subprocess.run):
+    """Write the audio-only podcast file from the episode video.
+
+    episode is the episode manifest (episode.json). The source is the
+    episode video in 'outputs.video'; the audio is the same AAC 128k
+    track, already mastered to -14 LUFS, so it is copied, not
+    re-normalised. The result is recorded in 'outputs.podcast_audio'.
+    """
+    manifest = Path(episode).resolve()
+    d = read(manifest)
+    video = (d.get('outputs') or {}).get('video')
+    if not video:
+        raise SystemExit(f'no video in {episode}: run "newsreel render" first')
+    src = manifest.parent / video
+    if not src.exists():
+        src = project_path(video)
+    if not src.exists():
+        raise SystemExit(f'episode video not found: {src}')
+    dst = src.with_suffix('.m4a')
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        run(['ffmpeg', '-y', '-i', str(src), '-vn', '-c:a', 'aac', '-b:a', '128k', str(dst)], check=True)
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f'ffmpeg failed for {src}: {e}')
+    audio = f'deliverables/{dst.name}' if dst.parent.name == 'deliverables' else str(dst)
+    d.setdefault('outputs', {})['podcast_audio'] = audio
+    write(manifest, d)
+    return {'episode': str(episode), 'audio': audio}
