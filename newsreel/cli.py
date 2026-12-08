@@ -151,13 +151,27 @@ def main(argv=None):
     a = sub.add_parser('publish-tiktok', help='posts a Short through the TikTok Content Posting API (experimental; dry run unless --send)')
     a.add_argument('unit', type=Path); a.add_argument('--privacy', help='SELF_ONLY (default), FOLLOWER_OF_CREATOR, MUTUAL_FOLLOW_FRIENDS or PUBLIC_TO_EVERYONE')
     a.add_argument('--send', action='store_true', help='really post (without it, only shows the request)')
-    sub.add_parser('locales', help='delivery languages available')
+    loc = sub.add_parser('locales', help='delivery languages available')
+    loc.add_argument('--check', action='store_true', help='compare each locale with the base locale and fail on missing or extra keys')
+    a = sub.add_parser('podcast-audio', help='write the audio-only podcast file (AAC 128k) from the episode video')
+    a.add_argument('episode', type=Path)
+    a = sub.add_parser('setup-engine', help='copy the render engine into a folder and run npm ci')
+    a.add_argument('folder', nargs='?', type=Path, default=Path('engine'))
+    a.add_argument('--no-install', action='store_true', help='copy the engine files without running npm ci')
+    a = sub.add_parser('init-project', help='start a new channel project from the bundled template')
+    a.add_argument('folder', type=Path)
+    a = sub.add_parser('demo-media', help='download the demo material from the latest GitHub release')
+    a.add_argument('--dest', type=Path, default=Path('examples/demo'))
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
     if c == 'demo': return out(demo(x.draft))
     if c == 'locales':
-        from . import i18n; return out({'available': i18n.available(), 'active': i18n.L()['code']})
+        from . import i18n
+        if x.check:
+            locs, problems = i18n.check_locales()
+            return out({'locales': locs, 'problems': problems}, not problems)
+        return out({'available': i18n.available(), 'active': i18n.L()['code']})
     from . import manifest as m
     if c == 'init':
         return out(m.init_edition(x.today or m.resolve_today(), x.coverage, x.kind, x.suffix))
@@ -195,6 +209,14 @@ def main(argv=None):
         from . import youtube_api; r = youtube_api.publish(x.unit, x.privacy, x.dry_run); return out(r, r['ok'])
     if c == 'publish-tiktok':
         from . import tiktok_api; r = tiktok_api.publish(x.unit, x.privacy, dry_run=not x.send); return out(r, r['ok'])
+    if c == 'podcast-audio':
+        from . import podcast; return out(podcast.podcast_audio(x.episode.resolve()))
+    if c == 'setup-engine':
+        from . import project; return out(project.setup_engine(x.folder, install=not x.no_install))
+    if c == 'init-project':
+        from . import project; return out(project.init_project(x.folder))
+    if c == 'demo-media':
+        from . import project; return out(project.download_demo_media(x.dest))
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
