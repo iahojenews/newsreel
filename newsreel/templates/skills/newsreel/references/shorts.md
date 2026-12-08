@@ -1,0 +1,40 @@
+# Shorts
+
+One **exclusive** Short for each news story of the episode and one for the repository. It is not a cut of the episode: its own script, which delivers the whole story on its own, in `shorts.min_seconds`–`shorts.max_seconds` (61–90 s by default; TikTok only pays videos over 1 minute).
+
+## Create and produce
+
+```
+nr short-init --episode episodes/<date>/episode.json --slug news-1 --stories s-news
+(write title, caption, source_ids, cover and script_turns in shorts/news-1/short.json)
+nr produce episodes/<date>/shorts/news-1/short.json
+nr cover episodes/<date>/shorts/news-1/short.json
+nr description episodes/<date>/shorts/news-1/short.json
+nr validate episodes/<date>/shorts/news-1/short.json --release
+```
+Slugs: `news-1`, `news-2`, ..., `github`. Do not synthesize Shorts while the episode renders.
+
+## Script
+
+1. **First word:** a number that is a *result* of what happened ("Thirty-five out of three hundred twenty-two...") or a contrast. A number that only counts categories ("3 levels") does not hold attention.
+2. What happened: who, what, when, the main figure.
+3. Proof, before and after, how it works.
+4. The 2 caveats that change the decision.
+5. One concrete action and, if true, a reason to save it.
+6. An ending that talks to the opening (the video loops well).
+
+The same verified facts as the episode. The same natural-speech and voice checks. Never name a specific platform (the same Short goes to YouTube, TikTok and Reels); the end shows the logo and `brand.follow_line`.
+
+In the repository Short, show `github.com/<owner>/<name>` in a `terminal` scene for at least 3 s and say the link is in the description.
+
+## Variety
+
+Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.
+
+## Cover
+
+`cover` in `short.json`: `lines` (up to 3 big words) and `icon`. `nr cover` makes the 1080x1920 cover used on TikTok and as the YouTube thumbnail.
+
+## Test
+
+Can someone who only saw the Short tell the story to another person?

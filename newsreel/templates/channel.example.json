@@ -1,0 +1,176 @@
+{
+  "channel": {
+    "name": "My AI Channel",
+    "handle": "@mychannel",
+    "promise": "AI explained without jargon, every day",
+    "language": "en-US",
+    "timezone": "America/New_York",
+    "audience": "adults who use AI at work and want to decide what is worth it"
+  },
+  "host": {
+    "name": "Narrator",
+    "role": "narrator (never an expert)",
+    "tone": "friendly, clear, light, no jokes"
+  },
+  "voice": {
+    "engine": "voxcpm",
+    "model": "openbmb/VoxCPM2",
+    "reference_wav": "brand/voice/reference.wav",
+    "speed": 1.0,
+    "cfg": 2.0,
+    "steps": 20,
+    "pause_ms": 110,
+    "pronunciations": {}
+  },
+  "brand": {
+    "logo": "",
+    "colors": {
+      "background": "#0E1116",
+      "surface": "#1F3B4D",
+      "primary": "#2EC4B6",
+      "accent": "#FF9F1C",
+      "highlight": "#FFD166",
+      "good": "#8AC926",
+      "bad": "#EF476F",
+      "ink": "#F8F9FA",
+      "soft": "#B8C4CC"
+    },
+    "fonts": {
+      "display": "Sora",
+      "body": "Manrope"
+    },
+    "follow_line": "",
+    "music": ""
+  },
+  "editorial": {
+    "coverage": "yesterday",
+    "beats": [
+      "models and products",
+      "research",
+      "infrastructure and chips",
+      "business",
+      "government and society",
+      "your country",
+      "open projects"
+    ],
+    "max_duration_seconds": 900,
+    "deep_stories": [
+      1,
+      2
+    ],
+    "repo_segment": true,
+    "min_words": {
+      "lead": 1000,
+      "news": 600,
+      "repo": 400,
+      "special": 1800
+    },
+    "title_chars": [
+      30,
+      50
+    ],
+    "thumbnail_max_words": 3,
+    "forbidden_closings": [],
+    "legal_notice": ""
+  },
+  "shorts": {
+    "enabled": true,
+    "min_seconds": 61,
+    "max_seconds": 90,
+    "per_story": true
+  },
+  "links": {
+    "shortener": "none",
+    "short_domain": "",
+    "utm_source": "mychannel",
+    "description_max_chars": 2000
+  },
+  "schedule": {
+    "produce_at": "23:00",
+    "publish_episode_at": "06:00",
+    "publish_shorts_at": [
+      "09:00",
+      "12:00",
+      "15:00",
+      "18:00"
+    ],
+    "weekly_edition_day": "sunday"
+  },
+  "platforms": {
+    "youtube": {
+      "enabled": true,
+      "publish_via": "browser",
+      "api": {
+        "client_secrets": "~/.newsreel/client_secret.json",
+        "token": "~/.newsreel/youtube-token.json",
+        "privacy": "schedule"
+      },
+      "studio_url": "https://studio.youtube.com/",
+      "category": "Science & Technology",
+      "made_for_kids": false,
+      "altered_content": true,
+      "notify_episode": true,
+      "notify_shorts": false,
+      "ab_test": "title_and_thumbnail",
+      "playlists": {
+        "episode": [],
+        "shorts": [],
+        "repo_short": []
+      }
+    },
+    "tiktok": {
+      "enabled": false,
+      "publish_via": "browser",
+      "upload_url": "https://www.tiktok.com/tiktokstudio/upload",
+      "api": {
+        "token": "~/.newsreel/tiktok-token.json",
+        "privacy": "SELF_ONLY",
+        "cover_ms": 1000
+      },
+      "slots_weekday": [
+        "19:00",
+        "12:00",
+        "20:30"
+      ],
+      "slots_weekend": [
+        "19:00",
+        "10:00"
+      ],
+      "hashtags": [
+        "#AI",
+        "#ArtificialIntelligence"
+      ]
+    },
+    "substack": {
+      "enabled": false,
+      "publication_url": "",
+      "rss_url": "",
+      "season_is_year": true,
+      "episode_is_day_of_year": true
+    },
+    "directories": {
+      "apple_podcasts": {
+        "id": "",
+        "url": ""
+      },
+      "spotify": {
+        "url": ""
+      },
+      "amazon_music": {
+        "url": ""
+      },
+      "podcast_index": {
+        "feed_id": ""
+      }
+    }
+  },
+  "paths": {
+    "episodes": "episodes",
+    "data": "data"
+  },
+  "video": {
+    "min_scene_types_episode": 8,
+    "min_scene_types_short": 5,
+    "burn_captions_episode": false
+  }
+}
