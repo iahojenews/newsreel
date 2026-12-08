@@ -41,6 +41,7 @@ Or with Docker, nothing else installed:
 ```bash
 docker compose run --rm newsreel demo
 ```
+Or pull the published image instead of building it: `docker pull ghcr.io/iahojenews/newsreel:latest` (published on every v* tag).
 
 <img src="docs/img/demo-frame.png" alt="A frame of the demo Short: the number 1.306 counting up" width="270">
 
@@ -54,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File install\install.ps1      # Windows (-Cu
 ```
 Then open the folder in Claude Code and ask **"set up my channel"**, **"produce today's edition"** or **"schedule the daily routine"**. The skill in [`.claude/skills/newsreel/SKILL.md`](.claude/skills/newsreel/SKILL.md) drives each step. Start with the [quickstart](docs/quickstart.md).
 
-**Delivery language.** The repository, the skill and the code are in English; what the channel delivers (script, captions, on-screen labels, description, article) is in the language set in `config/channel.json → channel.language`. English (`en-US`) and Brazilian Portuguese (`pt-BR`) ship today; adding one is a locale file ([languages guide](.claude/skills/newsreel/references/languages.md)).
+**Delivery language.** The repository, the skill and the code are in English; what the channel delivers (script, captions, on-screen labels, description, article) is in the language set in `config/channel.json → channel.language`. English (`en-US`), Brazilian Portuguese (`pt-BR`) and Spanish (`es`) ship today; adding one is a locale file ([languages guide](.claude/skills/newsreel/references/languages.md)).
 
 ## Why Substack
 
@@ -76,7 +77,12 @@ newsreel validate <unit> --release      everything that must pass before publish
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
+newsreel podcast-audio <episode>      audio-only file from the episode's MP4
 newsreel locales                        delivery languages available
+newsreel locales --check              fail if a locale is missing or has extra keys
+newsreel setup-engine [folder]        install the render engine from the wheel
+newsreel init-project <folder>        start a new channel folder
+newsreel demo-media                   download the demo media
 ```
 Full list: `newsreel -h`.
 

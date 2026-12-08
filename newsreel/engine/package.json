@@ -1,0 +1,12 @@
+{
+  "name": "newsreel-engine",
+  "private": true,
+  "description": "Renderizador HTML->vídeo (HyperFrames), GSAP e ícones Iconify usados pelo newsreel. Versões fixadas.",
+  "dependencies": {
+    "hyperframes": "0.10.23",
+    "gsap": "3.15.0",
+    "@iconify-json/lucide": "1.2.44",
+    "@iconify-json/tabler": "1.2.19",
+    "@iconify-json/simple-icons": "1.2.40"
+  }
+}

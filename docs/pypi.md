@@ -1,31 +1,44 @@
-# Should newsreel be on PyPI?
+# Publishing newsreel to PyPI
 
-**Short answer: not yet.** The name `newsreel` is free on PyPI today (checked 2026-12-08), and the package already builds as a normal wheel, but a `pip install newsreel` on its own would not give a working tool. Revisit after the items below.
+The name `newsreel` is free on PyPI (checked 2026-12-08). The pieces that used to block a release are done; what is left is the one-time setup on PyPI and the first tag.
 
-## What PyPI would and would not give
+## What PyPI gives, and what it does not
 
 | | With PyPI | Today (clone + installer) |
 |---|---|---|
 | Python package and CLI | `pip install newsreel` | `pip install -e .` from the clone |
-| Render engine (HyperFrames, Node 22.19+, Chrome) | **not included**: needs `engine/package.json` and `npm ci` | `install/install.*` does it |
-| Voice model (VoxCPM2, ~4 GB, separate venv) | not included | installer downloads it |
-| Claude Code skill (`.claude/skills/newsreel`) | not included: the agent reads it from the project folder | in the clone |
-| Examples and demo media | would bloat the wheel (CC BY-NC media) | in the clone |
+| Render engine (HyperFrames, Node 22.19+, Chrome) | `newsreel setup-engine` copies the engine files shipped in the wheel and runs `npm ci` | `install/install.*` does it |
+| Voice model (VoxCPM2, ~4 GB, separate venv) | not included; installer downloads it | |
+| Claude Code skill (`.claude/skills/newsreel`) | `newsreel init-project <folder>` copies the skill, the channel example and `AGENTS.md` | in the clone |
+| Examples and demo media | `newsreel demo-media` downloads them from the GitHub release | in the clone |
 
-newsreel is a project the agent operates inside a folder, not a library someone imports. The clone (or the Docker image) is the honest distribution today.
+newsreel is a project the agent operates inside a folder, not a library someone imports. The clone (or the Docker image) is the honest distribution today; PyPI makes the Python part installable anywhere.
 
-## What would need to change first
+## How the pieces fit together
 
-1. **Engine outside the package:** `newsreel` looks for `engine/` next to the repository. It would need a `newsreel setup-engine` command that copies `package.json` / `package-lock.json` (shipped as package data) to a user folder and runs `npm ci` there.
-2. **Skill as a template:** `newsreel init-project <folder>` copying `.claude/skills/newsreel`, `config/channel.example.json` and `AGENTS.md` into a new channel folder.
-3. **Demo media downloaded on demand** (from a GitHub release asset) instead of shipped.
-4. **Trusted publishing:** a `release.yml` workflow that builds the sdist and wheel on a tag and publishes with PyPI's trusted publisher (OIDC), so no PyPI token is ever stored.
-5. **Version from the tag** (`setuptools-scm`) so the wheel and the Git tag cannot disagree.
+1. **Engine outside the package:** `newsreel setup-engine [folder]` copies `package.json` / `package-lock.json` (shipped as package data in `newsreel/engine`) to a user folder and runs `npm ci` there (`--no-install` copies only). Without a lockfile it falls back to `npm install`.
+2. **Skill as a template:** `newsreel init-project <folder>` copies `.claude/skills/newsreel`, `config/channel.example.json` (as `config/channel.json`) and `AGENTS.md` into a new channel folder. It refuses to overwrite an existing `config/channel.json`.
+3. **Demo media downloaded on demand:** `newsreel demo-media` downloads `demo-media.zip` (the real Short in `examples/openui`, CC BY-NC 4.0) from the latest GitHub release and extracts it where `newsreel demo` reads it; the wheel does not ship the media. The release workflow attaches the zip to every tagged release.
+4. **Trusted publishing:** `.github/workflows/release.yml` builds the sdist and wheel on a `v*` tag and publishes with PyPI's trusted publisher (OIDC), so no PyPI token is ever stored. It runs the tests and `locales --check` first, syncs the packaged engine and template files, and attaches the sdist, the wheel and `demo-media.zip` to the GitHub release.
+5. **Version from the tag:** `setuptools-scm` reads the version from the Git tag (`dynamic = ["version"]` in `pyproject.toml`, `fallback_version = "0.1.0"` when no tag is around), and `newsreel.__version__` reads it back from the installed metadata.
 
-## If you decide to publish
+The engine files and the project template live at the repository root, where they are edited. `scripts/sync_package_data.py` copies them into `newsreel/engine` and `newsreel/templates` so they ship inside the wheel. After changing any of them, run `python scripts/sync_package_data.py` and commit the copies with the change: the tests fail while a copy differs, and the release workflow syncs again before building.
 
-- Reserve the name only with a working release; an empty placeholder package is against PyPI's policy.
-- Publish first to TestPyPI and install from there in a clean venv.
-- Keep `pyproject.toml` metadata as it is: description, keywords, classifiers, URLs and `package-data` for the locale files are already set.
+## Before the first release
+
+1. On PyPI, add a trusted publisher for this repository: owner `iahojenews`, repository `newsreel`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
+   Then set the repository variable **`PYPI_PUBLISH` = `true`** (Settings → Secrets and variables → Actions → Variables). Until it is set, the release workflow builds and attaches the wheel to the GitHub release but skips the PyPI upload.
+2. Reserve the name only with a working release; an empty placeholder package is against PyPI's policy.
+3. Publish first to TestPyPI and install from there in a clean venv. For a trial run, point the publish step at `https://test.pypi.org/legacy/` and configure a trusted publisher on TestPyPI for the same workflow; the default target is PyPI.
+4. Keep `pyproject.toml` metadata as it is: description, keywords, classifiers, URLs and `package-data` for the locale, engine and template files are already set.
+
+## Releasing
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The tag triggers both `release.yml` (PyPI) and `docker.yml` (GHCR). Never publish from a local machine with a token.
 
 Tracked in the [roadmap](roadmap.md).

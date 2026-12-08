@@ -1,0 +1,67 @@
+# Daily routine: from collection to publishing
+
+The routine runs the night before (`schedule.produce_at`) and leaves the edition scheduled for the next morning (`schedule.publish_episode_at`). Follow the steps in order. If an external step fails (browser closed, expired login, API quota), finish the rest, record it in `distribution_pending` in the manifest and say exactly what is missing.
+
+Everything the audience sees or hears is written in the delivery language (`channel.language`); these instructions are in English.
+
+## Dates
+
+- Run between 12:00 and 23:59 on day D: coverage = D, edition and publishing = D+1. Between 00:00 and 11:59: coverage = yesterday, edition = today. `nr init` without `--today` applies this rule in the channel's time zone.
+- If the edition exists and is `complete` with its videos published, stop and report. If it exists incomplete, resume without overwriting or uploading twice.
+- Folders with a suffix (`YYYY-MM-DD-special-topic`) are specials; the daily routine does not resume them.
+- **Weekly edition** (`schedule.weekly_edition_day`): `nr init --kind weekly`. It is a study, not a compilation: 4 to 6 stories of the week, one thread that ties them, a new script and new scenes (nothing reused from the week's episodes), at least half analysis. Lead story `kind: explainer` with `event_key: weekly:<YYYY-Www>`; each fact of the week enters as `kind: context` anchored to it, with the sources of the original edition.
+
+## Step 0 — Results and comments (before anything)
+
+1. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
+2. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`. Without enough data, say so and draw no conclusion.
+3. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
+4. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
+
+## Step 1 — Research
+
+`nr doctor`, `nr init`, then research as in [research.md](research.md): a wide sweep, primary sources, each fact's date verified, exclusions recorded, evidence in `research/`. Run `nr history <episode.json>` so no story repeats a previous edition. Pick **1 or 2 news stories to go deep on** + (with `repo_segment`) **one trending repository**, as in [script.md](script.md) §Depth. The **lead story** is the one with the strongest true promise: it opens the episode and gives the title.
+
+## Step 2 — Packaging before the script
+
+Set the title, 3 title + thumbnail variants and the pinned-comment question as in [packaging.md](packaging.md). The script is written to pay off the title's promise.
+
+## Step 3 — Episode script
+
+Write `script_turns` and `script/dossier.json` as in [script.md](script.md). Each turn comes with `voice_text`, `emotion`, `pause_after_ms`, `story_ids`, `source_ids` and `scenes` ([scenes.md](scenes.md)). Before spending synthesis time:
+
+```
+nr check-speech episodes/<date>/episode.json
+nr check-voice-text episodes/<date>/episode.json
+nr check-depth episodes/<date>/episode.json
+```
+Rewrite until all three pass. Read the script aloud once.
+
+## Step 4 — Episode production
+
+```
+nr produce episodes/<date>/episode.json
+```
+Runs voice, voice check (re-synthesizes with another seed what does not match), aligned captions, scenes and render with a -14 LUFS master. It stops at the first failure and says what to fix. Then:
+
+1. **Read the `heard` field of every turn** in `audio/voice-check.json`. The score passes turns whose meaning changed (a word heard as a similar-sounding one). Rewrite the turn (another first word, spell out an acronym; see [languages.md](languages.md)) and run `nr produce` again: only changed turns are synthesized.
+2. Inspect frames: `nr snapshot <unit> --at <s>` in the middle of each scene of the first 2 minutes and at each story change; then frames of the final MP4. Cut text, a wrong intermediate number in a counter, a missing source credit: fix and render again.
+3. `nr thumbs` (A/B/C thumbnails and mobile previews). Look at the 168x94 previews: the text must be readable.
+4. Chapters with the real times (`chapters`), links ([links.md](links.md)), `nr description`.
+5. Real QA in `qa.*` (what was checked and how), `deliverables/QA.md`, `nr validate episodes/<date>/episode.json --release`. Only then `status: complete`.
+
+## Step 5 — Shorts
+
+One exclusive Short per news story and one for the repository, as in [shorts.md](shorts.md): `nr short-init`, its own script (not a cut), `nr produce`, `nr cover`, `nr description`, `nr validate --release`.
+
+## Step 6 — Publishing
+
+Only with everything approved and with permission to publish (the owner's request or an authorized routine):
+1. Episode on YouTube, scheduled, with notification; A/B test; end screen; captions ([publish-youtube.md](publish-youtube.md)). With `platforms.youtube.publish_via: api`, upload with `nr publish-youtube` and do in the browser only what stays in `distribution_pending`.
+2. Shorts on YouTube (browser or `nr publish-youtube`), without notification, at spaced times; then on TikTok at their own times ([publish-tiktok.md](publish-tiktok.md)).
+3. Substack, if enabled: `nr cover --podcast`, `nr article`, same MP4 and same time as YouTube ([publish-substack.md](publish-substack.md)). The podcast apps take it from the RSS feed.
+4. Record IDs, URLs and times in the manifest; delete the temporary parts (`nr split-upload --name <x> --clean`).
+
+## Final report
+
+Report: date covered, stories and lead story, length, titles and thumbnails tested, result of each check (natural speech, depth, voice), link and time of each video, what changed because of metrics and comments, replies published and suggested, what stayed in `distribution_pending` and the file paths. Add what you learned to `data/lessons.md` (one dated line per lesson).

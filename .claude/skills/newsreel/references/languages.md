@@ -14,7 +14,7 @@ The repository is in English. The **delivery language** is what the audience see
 | `labels` | on-screen "Source:", description headings, article headings, podcast cover tag, Shorts' closing line |
 | `defaults` | `forbidden_closings`, `legal_notice` and `follow_line` when the config leaves them empty |
 
-A code with a region (`en-GB`, `pt-PT`) falls back to the base file (`en`, `pt`) when there is no exact file. Shipped: `en`, `pt-BR`.
+A code with a region (`en-GB`, `pt-PT`) falls back to the base file (`en`, `pt`) when there is no exact file. Shipped: `en`, `pt-BR`, `es`.
 
 ## Adding a language
 

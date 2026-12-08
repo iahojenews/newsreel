@@ -20,8 +20,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: python -m pip install -e ".[dev]"
+      - name: FFmpeg (for the real-clip tests)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Lint
-        run: ruff check newsreel tests
+        run: ruff check newsreel tests scripts
       - name: Tests
         run: python -m unittest discover -s tests -t . -v
       - name: Examples are valid
@@ -32,6 +35,8 @@ jobs:
           python -m newsreel validate examples/openui/shorts/github/short.json
       - name: Locales load
         run: python -m newsreel locales
+      - name: Locales are complete
+        run: python -m newsreel locales --check
 
   docker:
     runs-on: ubuntu-latest

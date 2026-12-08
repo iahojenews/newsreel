@@ -13,6 +13,6 @@ For people who want to run their own channel. The agent's step-by-step instructi
 | [Substack](substack.md) | why Substack is the podcast hub and how an episode reaches Apple, Spotify and Amazon |
 | [Podcast](podcast.md) | audio/video file, RSS feed and the distribution check |
 | [FAQ](faq.md) | common questions |
-| [PyPI](pypi.md) | should newsreel be on PyPI, and what is missing |
-| [Roadmap](roadmap.md) | what comes next and good first issues |
+| [PyPI](pypi.md) | publishing to PyPI: trusted publishing, version from the tag, and what is left before the first release |
+| [Roadmap](roadmap.md) | what comes next, and what is done |
 | [Going public](going-public.md) | the checklist used before making this repository public |

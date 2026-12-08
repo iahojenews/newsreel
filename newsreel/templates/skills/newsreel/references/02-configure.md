@@ -1,0 +1,50 @@
+# Channel configuration
+
+Everything about your channel lives in `config/channel.json` (not committed). Anything you leave out comes from `config/channel.example.json`. Changing something here needs no code change.
+
+## Fields
+
+| Block | Field | What it does |
+|---|---|---|
+| `channel` | `name`, `handle` | channel name on screen, at the end of Shorts and in the history |
+| | `promise` | the channel's promise in one sentence; guides story choice, title and script |
+| | **`language`** | **delivery language** (`en-US`, `pt-BR`, ...): script, captions, transcription, on-screen labels, description and article. Needs a file in `newsreel/locales/` ([languages.md](languages.md)) |
+| | `timezone` | time zone of the coverage day and of the schedule |
+| | `audience` | who the script talks to |
+| `host` | `name`, `role`, `tone` | the narrator. It narrates and explains; it is not an expert and does not test products |
+| `voice` | `reference_wav`, `speed`, `cfg`, `steps`, `pause_ms` | voice ([voice.md](voice.md)) |
+| | `pronunciations` | `{"spelling": "how to say it"}`; replaced only in the synthesis input, the caption keeps the right spelling |
+| `brand` | `logo` | logo SVG (transparent background, light color). Empty = channel name as text |
+| | `colors` | 9 colors: background, surface, primary, accent, highlight, good, bad, text, soft text |
+| | `fonts.display`, `fonts.body` | families with a `.ttf` file in `brand/fonts/` (file name starts with the family) |
+| | `follow_line` | closing line of the Shorts. Empty = the locale's default. Never name a platform: the same Short goes to several |
+| | `music` | optional track (a file you are licensed to use); plays low and ducks under speech |
+| `editorial` | `max_duration_seconds` | episode cap |
+| | `min_words` | word floor per story (`lead`, `news`, `repo`, `special`) |
+| | `title_chars`, `thumbnail_max_words` | limits for the title and the thumbnail text |
+| | `forbidden_closings` | sign-off phrases the validator fails. Empty = the locale's list |
+| | `legal_notice` | AI-use notice: the episode's last turn and the end of the description. Empty = the locale's text |
+| | `repo_segment` | turns on the daily trending-repository segment |
+| `shorts` | `min_seconds`, `max_seconds` | Short length (TikTok only pays videos over 1 min) |
+| `links` | `shortener`, `short_domain` | `none` or the name of the shortener you use in the browser, and its domain |
+| | `utm_source` | added to every link that leaves the channel |
+| `schedule` | times | production (night before), episode and Shorts publishing |
+| `platforms` | `youtube`, `tiktok`, `substack`, `directories` | turns each platform on, how it publishes (`publish_via`), category, playlists, times, RSS feed and podcast directory pages |
+| `video` | `min_scene_types_*`, `burn_captions_episode` | minimum scene variety; burned-in captions in the episode |
+
+## Accounts and logins
+
+Browser publishing happens in **the person's Chrome**, with the Claude in Chrome extension, on accounts already signed in. The agent never types a password or solves a CAPTCHA.
+
+1. Install the Claude in Chrome extension and connect it to Claude Code.
+2. Sign in to YouTube Studio (on the right channel), TikTok Studio and your Substack, if you use them.
+3. For Shorts to link to the episode, the channel needs YouTube's intermediate features (phone verification).
+4. Create the playlists on YouTube and put their exact names in `platforms.youtube.playlists`.
+
+API publishing (optional) needs credentials you create yourself and keep outside the repository: [publish-youtube.md](publish-youtube.md) §API, [publish-tiktok.md](publish-tiktok.md) §API.
+
+## Identity
+
+- Palette: pick a dark background and two vivid colors (primary and accent) with good contrast against the text. The scene engine derives the in-between tones.
+- Fonts: any free `.ttf` (Google Fonts, OFL license) that covers the delivery language's characters. One for headlines (heavy; condensed helps) and one for text.
+- Thumbnail: no logo; leave the bottom-right corner free (YouTube puts the duration there).

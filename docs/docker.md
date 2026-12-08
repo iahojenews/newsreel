@@ -2,6 +2,17 @@
 
 The image runs newsreel without Python, FFmpeg or Node on your machine. CI builds it and renders the demo inside it on every push.
 
+## Published image
+
+Every `v*` tag publishes the image to the GitHub Container Registry as `ghcr.io/iahojenews/newsreel` (`.github/workflows/docker.yml`), tagged with the version, `major.minor` and `latest`, with a provenance attestation. Use the published image instead of building it yourself:
+
+```bash
+docker pull ghcr.io/iahojenews/newsreel:latest
+docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" ghcr.io/iahojenews/newsreel:latest demo
+```
+
+The package is public once its visibility is set to public in the package settings; until then, `docker login ghcr.io` with a token that can read it.
+
 ## What the image covers
 
 | Included | Not included |
@@ -19,15 +30,18 @@ Voice synthesis stays on the host (it needs your reference voice and, ideally, a
 docker build -t newsreel .
 docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
 ```
+
 `--shm-size=1g` gives Chrome the shared memory it needs to render. Chrome's sandbox is turned off by HyperFrames when it runs as root in a container; only your own HTML is rendered.
 
 ## With docker compose
 
 ```bash
 docker compose run --rm newsreel demo
+docker compose run --rm newsreel produce episodes/2026-01-02/episode.json --release
 docker compose run --rm newsreel validate episodes/2026-01-02/episode.json --release
 docker compose run --rm newsreel publish-youtube episodes/2026-01-02/episode.json --dry-run
 ```
+
 `docker-compose.yml` mounts `episodes/`, `data/`, `config/` (your `channel.json`), `brand/` and `~/.newsreel` (API tokens, never inside the repository).
 
 ## Limits
