@@ -133,6 +133,9 @@ def main(argv=None):
     a = sub.add_parser('split-upload', help='9 MiB parts for browser upload'); a.add_argument('--file', type=Path); a.add_argument('--name', required=True); a.add_argument('--clean', action='store_true')
     a = sub.add_parser('publish-youtube', help='uploads to YouTube through the API (platforms.youtube.publish_via = api)'); a.add_argument('unit', type=Path)
     a.add_argument('--privacy', choices=['schedule', 'private', 'public'], help='default: platforms.youtube.api.privacy'); a.add_argument('--dry-run', action='store_true')
+    a = sub.add_parser('publish-tiktok', help='posts a Short through the TikTok Content Posting API (experimental; dry run unless --send)')
+    a.add_argument('unit', type=Path); a.add_argument('--privacy', help='SELF_ONLY (default), FOLLOWER_OF_CREATOR, MUTUAL_FOLLOW_FRIENDS or PUBLIC_TO_EVERYONE')
+    a.add_argument('--send', action='store_true', help='really post (without it, only shows the request)')
     sub.add_parser('locales', help='delivery languages available')
     x = p.parse_args(argv); c = x.cmd
 
@@ -175,6 +178,8 @@ def main(argv=None):
     if c == 'related': r = m.related_pending(); return out(r, r['ok'])
     if c == 'publish-youtube':
         from . import youtube_api; r = youtube_api.publish(x.unit, x.privacy, x.dry_run); return out(r, r['ok'])
+    if c == 'publish-tiktok':
+        from . import tiktok_api; r = tiktok_api.publish(x.unit, x.privacy, dry_run=not x.send); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
 
 
