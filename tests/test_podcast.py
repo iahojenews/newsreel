@@ -47,7 +47,7 @@ class Feed(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_check_writes_result_without_network(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             shutil.copytree(ROOT / 'examples/demo', tmp / 'demo')
             ep = tmp / 'demo/episode.json'; d = json.loads(ep.read_text(encoding='utf-8'))
@@ -70,7 +70,7 @@ class PodcastIndex(unittest.TestCase):
         return ep
 
     def test_check_uses_podcast_index_when_configured(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             ep = self._episode(tmp)
             calls = []
@@ -93,7 +93,7 @@ class PodcastIndex(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_check_without_key_reports_problem(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             ep = self._episode(tmp)
             conf = {'platforms.substack.rss_url': 'https://feed.example/rss', 'platforms.directories': {'podcast_index': {'feed_id': '123'}}}
@@ -115,7 +115,7 @@ class Audio(unittest.TestCase):
         return ep
 
     def test_podcast_audio_writes_m4a_and_records_output(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             ep = self._episode(tmp)
             calls = []
@@ -139,7 +139,7 @@ class Audio(unittest.TestCase):
             ffmpeg, ffprobe = tool('ffmpeg'), tool('ffprobe')
         except FileNotFoundError:
             self.skipTest('ffmpeg not installed')
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             (tmp / 'deliverables').mkdir()
             video = tmp / 'deliverables/demo.mp4'
@@ -158,7 +158,7 @@ class Audio(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_podcast_audio_missing_video(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(tempfile.mkdtemp()).resolve()  # long name: a Windows runner's TEMP may be 8.3 (RUNNER~1)
         try:
             ep = tmp / 'episode.json'
             ep.write_text(json.dumps({'episode': {'title': 'Demo'}, 'outputs': {}}), encoding='utf-8')
