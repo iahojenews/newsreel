@@ -7,9 +7,13 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 ## [Unreleased]
 
 ### Added
-- **Delivery language from configuration.** `channel.language` (or an episode's `language`) picks a locale file in `newsreel/locales/` with the word lists the checks use, number formatting, the Whisper language, on-screen labels and default texts. English (`en`) and Brazilian Portuguese (`pt-BR`) ship. New command `newsreel locales`.
+- **Delivery language from configuration.** `channel.language` (or an episode's `language`) picks a locale file in `newsreel/locales/` with the word lists the checks use, number formatting, the Whisper language, on-screen labels and default texts. English (`en`), Brazilian Portuguese (`pt-BR`) and Spanish (`es`) ship. New commands `newsreel locales` and `newsreel locales --check` (fails when a locale is missing a key).
 - **TikTok Content Posting API** publisher (`newsreel publish-tiktok`, experimental): dry run by default, `--send` to post, chunked upload, status polling, `is_aigc` label, token read from `NEWSREEL_TIKTOK_TOKEN` or `~/.newsreel/`. Tests with a fake transport.
 - **`newsreel podcast-check`**: confirms the episode is in the RSS feed (enclosure, date, season, episode) and listed on Apple Podcasts; lists Spotify and Amazon Music as manual checks.
+- - **Audio-only podcast file.** `newsreel podcast-audio <episode>` writes `deliverables/<stem>.m4a` (AAC 128k, copied from the mastered MP4 audio, not renormalized) and records it in `outputs.podcast_audio`.
+  - - **Podcast Index in `podcast-check`.** When `platforms.directories.podcast_index.feed_id` is set, the public Podcast Index API is checked too; the key comes from `PODCAST_INDEX_API_KEY` (and `PODCAST_INDEX_API_SECRET` for the request hash), never from the repo.
+    - - **Docker image on GHCR.** Every `v*` tag publishes `ghcr.io/iahojenews/newsreel` (version, `major.minor`, `latest`) with a provenance attestation.
+      - - **PyPI publishing.** `newsreel setup-engine` and `newsreel init-project` ship the engine and the project template as package data; `newsreel demo-media` downloads the demo media from the GitHub release; `release.yml` publishes the sdist and wheel with PyPI's trusted publisher (OIDC) on each `v*` tag, and the version comes from the tag via `setuptools-scm`.
 - **YouTube quota handling**: readable errors for `quotaExceeded`, `rateLimitExceeded`, `uploadLimitExceeded`, auth and 5xx, a `quota_estimate` in the dry run, and steps that failed after the upload kept in `distribution_pending`.
 - **Docker**: `Dockerfile` and `docker-compose.yml`; CI builds the image and renders the demo inside it.
 - User documentation in `docs/`: quickstart, demo, architecture, Docker, YouTube, TikTok, Substack, podcast, FAQ, PyPI evaluation, roadmap, going-public checklist.
