@@ -104,13 +104,15 @@ def init_project(folder, template_root=None):
     return {'project': str(folder), 'files': [str(folder / '.claude' / 'skills' / 'newsreel'), str(dest_config), str(folder / 'AGENTS.md')]}
 
 
-def download_demo_media(dest='examples/demo', url=RELEASE_URL, opener=urllib.request.urlopen):
+def download_demo_media(dest=None, url=RELEASE_URL, opener=urllib.request.urlopen):
     """Download the demo material (demo-media.zip, latest GitHub release).
 
-    The wheel does not ship the demo material; this fetches it on demand
-    from the release asset published by .github/workflows/release.yml.
+    The zip holds examples/openui (the real Short's manifest, script and
+    narration) that `newsreel demo` renders. The wheel does not ship it; this
+    fetches it on demand from the release asset published by
+    .github/workflows/release.yml. By default it lands where demo reads it.
     """
-    dest = Path(dest)
+    dest = Path(dest) if dest is not None else ROOT / 'examples' / 'openui'
     dest.mkdir(parents=True, exist_ok=True)
     try:
         with opener(url) as r:

@@ -113,6 +113,8 @@ def demo(draft=False):
     from . import scenes
     ensure_fonts()
     src = ROOT / 'examples' / 'openui'; dst = episodes_dir() / 'demo-openui'
+    if not dst.exists() and not (src / 'shorts' / 'github' / 'short.json').exists():
+        raise SystemExit(f'demo material not found in {src}: run "newsreel demo-media" first')
     if not dst.exists(): shutil.copytree(src, dst)
     unit = dst / 'shorts' / 'github' / 'short.json'
     _, rep = scenes.build(unit)
@@ -160,8 +162,8 @@ def main(argv=None):
     a.add_argument('--no-install', action='store_true', help='copy the engine files without running npm ci')
     a = sub.add_parser('init-project', help='start a new channel project from the bundled template')
     a.add_argument('folder', type=Path)
-    a = sub.add_parser('demo-media', help='download the demo material from the latest GitHub release')
-    a.add_argument('--dest', type=Path, default=Path('examples/demo'))
+    a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
+    a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])

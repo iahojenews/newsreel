@@ -13,7 +13,7 @@ class Packaging(unittest.TestCase):
     def test_version_comes_from_the_tag(self):
         self.assertIn('dynamic = ["version"]', self.text)
         self.assertIn('setuptools-scm', self.text)
-        self.assertNotIn('version = "0.1.0"', self.text)
+        self.assertNotRegex(self.text, r'(?m)^version\s*=')  # fallback_version is fine
 
     def test_entry_point(self):
         self.assertIn('newsreel = "newsreel.cli:main"', self.text)
