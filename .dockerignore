@@ -1,0 +1,14 @@
+.git
+.venv
+.venv-tts
+engine/node_modules
+models
+episodes
+data
+brand/voice
+brand/music
+brand/fonts
+config/channel.json
+**/__pycache__
+*.mp4
+docs

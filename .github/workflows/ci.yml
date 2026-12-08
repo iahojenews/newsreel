@@ -32,3 +32,17 @@ jobs:
           python -m newsreel validate examples/openui/shorts/github/short.json
       - name: Locales load
         run: python -m newsreel locales
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t newsreel .
+      - name: Render the demo inside the container
+        run: |
+          mkdir -p episodes
+          docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
+          test -s episodes/demo-openui/shorts/github/openui-short.mp4
+          docker run --rm -v "$PWD/episodes:/app/episodes" --entrypoint ffprobe newsreel \
+            -v error -show_entries stream=codec_name,width,height -of csv=p=0 /app/episodes/demo-openui/shorts/github/openui-short.mp4

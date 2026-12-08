@@ -1,0 +1,17 @@
+# docker compose run --rm newsreel demo
+# docker compose run --rm newsreel validate episodes/2026-01-02/episode.json --release
+services:
+  newsreel:
+    build:
+      context: .
+      args:
+        WITH_WHISPER: "0"   # "1" adds Whisper (voice check and captions on CPU)
+    image: newsreel
+    shm_size: 1gb          # Chrome needs shared memory to render
+    volumes:
+      - ./episodes:/app/episodes
+      - ./data:/app/data
+      - ./config:/app/config         # your channel.json (the example stays in the image)
+      - ./brand:/app/brand           # logo, fonts, music; the voice reference is only used on the host
+      - ~/.newsreel:/root/.newsreel  # API tokens, outside the repository
+    command: ["demo"]
