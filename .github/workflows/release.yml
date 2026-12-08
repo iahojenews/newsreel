@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check newsreel tests
+      - name: Tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Locales are complete
+        run: python -m newsreel locales --check
+      - name: Sync the packaged engine and template files
+        run: python scripts/sync_package_data.py
+      - name: Build the distribution
+        run: python -m build
+      - name: Zip the demo media
+        run: |
+          cd examples/demo
+          zip -r ../../demo-media.zip .
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*
+            demo-media.zip
+          generate_release_notes: true
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
