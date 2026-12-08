@@ -119,7 +119,8 @@ def main(argv=None):
     for name, h in (('history', 'compares stories with previous editions'), ('links', 'UTM targets to shorten'),
                     ('check-speech', 'natural speech'), ('check-voice-text', 'voice text'), ('check-depth', 'depth and dossier'),
                     ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'),
-                    ('description', 'video description'), ('article', 'podcast article'), ('cover', 'Short or podcast cover')):
+                    ('description', 'video description'), ('article', 'podcast article'), ('cover', 'Short or podcast cover'),
+                    ('podcast-check', 'is the episode in the RSS feed and podcast apps?')):
         a = sub.add_parser(name, help=h); a.add_argument('unit', type=Path)
         if name == 'cover': a.add_argument('--podcast', action='store_true')
     a = sub.add_parser('voice-check', help='checks each synthesized turn'); a.add_argument('unit', type=Path); a.add_argument('--fix', action='store_true')
@@ -180,6 +181,8 @@ def main(argv=None):
         from . import youtube_api; r = youtube_api.publish(x.unit, x.privacy, x.dry_run); return out(r, r['ok'])
     if c == 'publish-tiktok':
         from . import tiktok_api; r = tiktok_api.publish(x.unit, x.privacy, dry_run=not x.send); return out(r, r['ok'])
+    if c == 'podcast-check':
+        from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
 
 
