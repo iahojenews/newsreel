@@ -1,0 +1,3 @@
+# Ambiente .venv: legendas e conferência da voz (Whisper), montagem e validação.
+openai-whisper==20250625
+numpy>=1.26

@@ -1,0 +1,742 @@
+"""Motor de cenas: objetos em 3D que fazem o que a narração diz, cada ação presa à palavra falada.
+
+O mesmo motor monta o episódio (1920x1080: objeto à direita, título à esquerda) e o Short (1080x1920:
+objeto no centro, legenda grande embaixo). O resultado é um projeto HyperFrames (HTML com timeline GSAP
+pausada) que o `newsreel render` transforma em MP4.
+
+Cada fala do roteiro pode ter `scenes`; uma fala sem `scenes` continua a cena anterior:
+  {"id": "t03", "text": "Foram oitenta mil estrelas num dia.", "source_ids": ["s1"],
+   "scenes": [{"type": "counter", "title": "*80 mil* estrelas num dia", "at": "Foram", "on": ["estrelas"],
+               "icon": "lucide:star", "name": "dono/repo", "to": "80 mil", "label": "estrelas no GitHub"}]}
+`at` = palavra em que a cena entra (padrão: início da fala). `on` = palavras, em ordem, que disparam cada
+ação do objeto. `beats` (até 2) = palavras com ênfase de câmera. `*trecho*` no título ganha o destaque.
+Palavra que não é falada reprova o build, assim como mais de MAX_GAP segundos sem ação.
+
+Tipos (número de palavras em `on`):
+  counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  cartão com contador
+  merge    (n+1) items: [{icon,label,ui: text|board|table}], into              janelas que se fundem
+  replace  (n+1) items: [{icon,label}], icon, name                             itens que dão lugar ao herói
+  device   (n)   items: [{icon,label}], name                                   arquivos que entram no notebook
+  switches (n)   items: [{icon,label}]                                         chaves que desligam
+  price    (n)   items: [{label,value,note,tone: good|warn|bad|info}]          etiquetas que giram e revelam
+  phones   (n+1) items: [{icon,label}], pct, pct_label                         celulares + anel de %
+  split    (2–3) left/right: {icon,label,value,tone} [, badge]                 documento que se parte em dois
+  terminal (n)   name, lines: [{text,tone}]                                    terminal que digita (endereços, datas, versões)
+  towers   (n)   items: [{value,label,icon}]                                   torres que crescem
+  network  (n)   icon, name, items: [{icon,label}]                             um vira equipe
+  flow     (n)   items: [{icon,label}]                                         ficha que percorre etapas
+  strike   (2)   before: {value,label}, after: {value,label}                   valor riscado que vira outro
+  weigh    (2–3) left/right: {icon,label,n}, icon, name                        balança que pende
+  brand    (0)   title, sub                                                    logo do canal (abertura, CTA, aviso)
+Ícones: qualquer nome Iconify instalado (lucide:*, tabler:*, simple-icons:*).
+"""
+import json, math, random, re, shutil, subprocess, unicodedata, wave
+from functools import lru_cache
+from html import escape
+from pathlib import Path
+
+import numpy as np
+
+from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
+
+W, H, CTA, MAX_GAP = 1080, 1920, 2.6, 3.6
+CX, CY, BW, BH = 510, 800, 880, 800
+# paleta original de referência: as cores abaixo são trocadas pelas do canal em recolor()
+CYAN, GOLD, PINK, MINT, RED, INK, SOFT = '#55CEED', '#F2C66D', '#FF7AD9', '#83DAB2', '#FF8A8A', '#F7F8FC', '#AEBBE0'
+TONE = dict(good=MINT, warn=GOLD, bad=RED, info=CYAN)
+SOUND = dict(counter='rise', merge='thud', replace='thud', device='drop', switches='click', price='flip', phones='chime',
+             split='crack', terminal='click', towers='rise', network='pop', flow='pop', strike='crack', weigh='thud', brand='chime')
+
+_NARROW = set("iljtfrI.,:;'!|()[] ")
+_WIDE = set('mwMWQOGD@%')
+
+
+def textw(s, size, fam='display'):
+    """Largura aproximada do texto em px (conservadora)."""
+    k = .64 if fam == 'display' else .58
+    return sum(.38 if ch in _NARROW else (1.18 if ch in _WIDE else 1.0) for ch in s) * size * k
+
+
+@lru_cache(None)
+def _iconset(prefix):
+    f = ENGINE / 'node_modules' / '@iconify-json' / prefix / 'icons.json'
+    if not f.exists(): raise SystemExit(f'Conjunto de ícones {prefix} não instalado (rode o instalador).')
+    return json.loads(f.read_text(encoding='utf-8'))
+
+
+def icon(name, size=64, color='currentColor'):
+    prefix, key = name.split(':', 1); s = _iconset(prefix); seen = 0
+    while key not in s['icons']:
+        alias = s.get('aliases', {}).get(key)
+        if not alias or seen > 5: raise SystemExit(f'Ícone inexistente: {name}')
+        key = alias['parent']; seen += 1
+    ic = s['icons'][key]; w = ic.get('width', s.get('width', 24)); h = ic.get('height', s.get('height', 24))
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{size}" height="{size * h / w:g}">{ic["body"].replace("currentColor", color)}</svg>'
+
+
+class _ML:
+    icon = staticmethod(icon)
+
+
+ml = _ML()
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKD', s.lower())
+    return re.sub(r'[^a-z0-9 ]+', '', ''.join(c for c in s if not unicodedata.combining(c))).split()
+
+
+def find(words, phrase, after, where):
+    """Instante em que `phrase` começa a ser falada, depois de `after`."""
+    target = norm(phrase)
+    toks = [(n, w['start']) for w in words for n in norm(w['text'])]
+    for i in range(len(toks) - len(target) + 1):
+        if toks[i][1] >= after - .01 and [t[0] for t in toks[i:i + len(target)]] == target:
+            return toks[i][1]
+    raise SystemExit(f'{where}: "{phrase}" não é falado nesta fala depois de {after:.2f}s. Fala: {" ".join(t[0] for t in toks)}')
+
+
+def resolve(spec, turns, aligned, zero_first=True):
+    """Roteiro + fala medida -> cenas com `t` (entrada) e `marks` (ações), em segundos.
+    `zero_first`: no Short, a 1ª cena começa no quadro 0; no episódio, começa no início da fala."""
+    out = []
+    for turn, line in zip(turns, spec['lines']):
+        words = [w for c in aligned if c.get('turn_id') == turn['id'] for w in c['words']]
+        prev = turn['start']
+        for sc in line.get('scenes', []):
+            where = f'{turn["id"]} / {sc["type"]}'
+            t = find(words, sc['at'], prev, where) if sc.get('at') else prev
+            marks, cur = [], t
+            for phrase in sc.get('on', []):
+                cur = find(words, phrase, cur, where); marks.append(round(cur, 3)); cur += .01
+            beats = sorted(round(find(words, ph, t, where), 3) for ph in sc.get('beats', []))  # 02/12: ênfase de câmera numa palavra
+            if len(beats) > 2: raise SystemExit(f'{where}: no máximo 2 palavras em "beats" por cena; use "on" para as ações do objeto.')
+            out.append({**{k: v for k, v in sc.items() if k not in ('at', 'on', 'beats')}, 't': round(t, 3), 'marks': marks, 'beat_marks': beats}); prev = max(cur, t + .01)
+    if not out: raise SystemExit('O roteiro não tem cenas.')
+    if zero_first: out[0]['t'] = 0.0
+    return out
+
+
+def gaps(scenes, speech):
+    ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks'] + s.get('beat_marks', [])] + [speech])
+    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a > MAX_GAP]
+
+
+# ---------- peças ----------
+def size(text, avail, base, low=26):
+    s = base if textw(text, base) <= avail else int(avail / max(textw(text, 1), 1e-6))
+    if s < low: raise SystemExit(f'Texto longo demais para a cena ({s}px < {low}px): {text!r}. Encurte.')
+    return s
+
+
+def txt(text, avail, base, style='', cls='', id_='', low=26):
+    return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
+
+
+def box(id_, x, y, w, h, inner='', cls='card', style=''):
+    return f'<div class="{cls}" id="{id_}" style="left:{x:g}px;top:{y:g}px;width:{w:g}px;height:{h:g}px;{style}">{inner}</div>'
+
+
+def ico(name, s=72, color=INK):
+    return f'<span class="ic" style="width:{s}px;height:{s}px">{ml.icon(name, s, color)}</span>'
+
+
+def number(v):
+    """'80 mil' -> (80, '', ' mil'); 'US$ 8,90' -> (8.9, 'US$ ', ''). None se não houver número."""
+    m = re.search(r'\d[\d.]*(?:,\d+)?', v)
+    if not m: return None
+    raw = m.group(0); dec = len(raw.split(',')[1]) if ',' in raw else 0
+    return float(raw.replace('.', '').replace(',', '.')), v[:m.start()], v[m.end():], dec, '.' in raw
+
+
+class Js(list):
+    first = False  # 01/12: na 1ª cena, o que entra em 0 s já nasce visível (o 1º quadro vira prévia no feed)
+
+    def f(self, sel, a, b, t, d=.6, ease='E'):
+        if self.first and t < .2 and a.get('opacity', 1) < 1: a = dict(a, opacity=1, y=a.get('y', 0) * .15, z=a.get('z', 0) * .3, rotationY=a.get('rotationY', 0) * .4, rotationX=a.get('rotationX', 0) * .2)
+        b = dict(b, duration=d)
+        self.append(f'tl.fromTo("{sel}",{json.dumps(a)},{{...{json.dumps(b)},ease:{ease}}},{max(t, 0):.3f});')
+
+    def to(self, sel, b, t, d=.5, ease='E'):
+        self.append(f'tl.to("{sel}",{{...{json.dumps(dict(b, duration=d))},ease:{ease}}},{max(t, 0):.3f});')
+
+    def pulse(self, sel, t, k=1.18):
+        """Destaque de algo que já está na tela (fromTo aplicaria a escala inicial antes da hora)."""
+        self.append(f'tl.to("{sel}",{{scale:{k},duration:.1,ease:"power2.out"}},{t:.3f}).to("{sel}",{{scale:1,duration:.32,ease:B}},{t + .1:.3f});')
+
+    def count(self, sel, value, t, d=1.1, start=0):
+        if len(re.findall(r'\d[\d.,]*', value)) > 1: return  # 01/12: faixa (60 a 90 dias) não conta, para não exibir um valor falso no caminho
+        n = number(value)
+        if not n: return
+        v, pre, suf, dec, dots = n
+        self.append(f'(()=>{{const o={{v:{start}}},e=document.querySelector("{sel}");const draw=()=>{{e.textContent={json.dumps(pre)}+fmt(o.v,{dec})+{json.dumps(suf)}}};'
+                    f'draw();tl.to(o,{{v:{v},duration:{d},ease:"power2.out",onUpdate:draw}},{t:.3f});}})();')
+
+    def burst(self, parent, x, y, t, color, seed, n=18):
+        r = random.Random(seed); html = ''
+        for k in range(n):
+            a = 2 * math.pi * (k + r.random() * .6) / n; dist = r.uniform(130, 330); s = r.choice([8, 11, 15]); i = f'{parent}p{k}'
+            html += f'<i class="pt" id="{i}" style="left:{x}px;top:{y}px;width:{s}px;height:{s}px;background:{color}"></i>'
+            self.append(f'tl.fromTo("#{i}",{{x:0,y:0,scale:0,opacity:0}},{{x:{dist * math.cos(a):.0f},y:{dist * math.sin(a):.0f},scale:1,opacity:1,duration:.32,ease:"power3.out"}},{t:.3f});'
+                        f'tl.to("#{i}",{{y:"+=70",opacity:0,scale:.2,duration:.55,ease:"power1.in"}},{t + .32:.3f});')
+        return html
+
+
+def mk(m, k, t, end):
+    """k-ésima marca; se o roteiro não deu marcas suficientes, reprova (nada de tempo inventado)."""
+    if k >= len(m): raise SystemExit(f'Cena que entra em {t:.2f}s precisa de pelo menos {k + 1} palavra(s) em "on".')
+    return m[k]
+
+
+POP = dict(opacity=1, scale=1, y=0, z=0, rotationX=0, rotationY=0)
+
+
+# ---------- cenas: devolvem HTML; registram a animação em js ----------
+def counter(p, s, t, e, js):
+    m = s['marks']; a = mk(m, 0, t, e); v = s['to']
+    h = box(f'{p}c', 60, 120, 760, 500,
+            f'<div class="row0">{ico(s["icon"], 96, INK)}<div>{txt(s["name"], 560, 62)}{txt(s.get("sub", ""), 560, 34, f"color:{SOFT}") if s.get("sub") else ""}</div></div>'
+            f'<div class="pill" id="{p}pill">{ico("lucide:" + s.get("mark", "star"), 92, GOLD)}<div class="t num" id="{p}n" style="font-size:{size(v, 470, 150)}px;color:{GOLD}">{escape(v)}</div></div>'
+            f'{txt(s["label"], 660, 46, f"color:{SOFT};margin-top:22px", id_=p + "l")}')
+    js.f(f'#{p}c', dict(rotationY=-34, rotationX=14, z=150) if t == 0 else dict(rotationY=-38, rotationX=14, z=-300), dict(rotationY=8, rotationX=4, z=0), t, 1.5 if not t else .9)
+    i0 = 1.5 if not t else .9; js.to(f'#{p}c', dict(rotationY=-8, rotationX=2), t + i0, max(e - t - i0, .4), '"sine.inOut"')
+    if s.get('reveal') and t:  # 02/12: o número só aparece quando é falado (1ª palavra de `on`)
+        js.f(f'#{p}n', dict(opacity=0), dict(opacity=1), a - .05, .2); js.count(f'#{p}n', v, a - .05, .9)
+    else:
+        t and js.count(f'#{p}n', v, t + .15, max(min(a - t, 1.6), .6))  # na abertura o número já nasce verdadeiro: o 1º quadro vira prévia no feed
+    js.pulse(f'#{p}pill', a, 1.08)
+    h += js.burst(p, 440, 390, a, GOLD, p)
+    if not t:
+        js.append(f'tl.fromTo("#{p}pill .ic",{{rotation:-200}},{{rotation:0,duration:1.5,ease:"power3.out"}},0);')
+        h += js.burst(p + 'o', 440, 390, .25, CYAN, p + 'o', 22); js.pulse(f'#{p}n', .95, 1.1)
+    if s.get('then'):
+        b = mk(m, 1, t, e); th = s['then']
+        h += box(f'{p}th', 250, 570, 520, 170, f'<div class="cc">{txt(th["value"], 440, 78, f"color:{CYAN}", id_=p + "tn")}{txt(th["label"], 440, 34, f"color:{SOFT}")}</div>', 'card hot')
+        js.f(f'#{p}th', dict(opacity=0, y=150, z=-260, rotationX=-60), POP, b - .1, .65, 'B'); js.count(f'#{p}tn', th['value'], b - .1, .8)
+        js.to(f'#{p}c', dict(y=-60, z=-70), b - .1, .6)
+    return h
+
+
+def mini(kind):
+    if kind == 'board':
+        return ('<svg viewBox="0 0 200 120" width="100%"><rect x="8" y="16" width="62" height="42" rx="8" fill="#F2C66D"/><circle cx="150" cy="38" r="26" fill="#FF7AD9"/>'
+                '<path d="M72 40 H122 M40 60 C40 96 90 100 128 92" stroke="#F7F8FC" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="130" y="76" width="54" height="34" rx="8" fill="#83DAB2"/></svg>')
+    if kind == 'table':
+        cells = ''.join(f'<rect x="{6 + c * 64}" y="{8 + r * 28}" width="58" height="22" rx="4" fill="{"#55CEED" if r == 0 else "#33447F"}"/>' for r in range(4) for c in range(3))
+        return f'<svg viewBox="0 0 200 120" width="100%">{cells}</svg>'
+    return '<svg viewBox="0 0 200 120" width="100%">' + ''.join(f'<rect x="6" y="{10 + r * 24}" width="{w}" height="12" rx="6" fill="{"#F7F8FC" if r == 0 else "#7D8CC4"}"/>' for r, w in enumerate([110, 188, 170, 184, 96])) + '</svg>'
+
+
+def window(id_, x, y, w, h, icon, label, body, style=''):
+    return box(id_, x, y, w, h, f'<div class="bar">{ico(icon, 40, CYAN)}{txt(label, w - 130, 34)}</div><div class="bd">{body}</div>', 'card win', style)
+
+
+def merge(p, s, t, e, js):
+    it = s['items']; n = len(it); pos = [(0, 40, 14), (470, 170, -14), (90, 430, 10)][:n]; h = ''; j = mk(s['marks'], n, t, e)
+    for k, (i, (x, y, ry)) in enumerate(zip(it, pos)):
+        a = mk(s['marks'], k, t, e) if k else min(mk(s['marks'], 0, t, e), t + .1); q = f'{p}w{k}'
+        h += window(q, x, y, 400, 336, i['icon'], i['label'], mini(i.get('ui', 'text')))
+        js.f(f'#{q}', dict(opacity=0, z=-700, y=120, rotationY=ry * 3), dict(opacity=1, z=0, y=0, rotationY=ry), a - .12, .65, 'B')
+        js.to(f'#{q}', dict(y=-18 if k % 2 else 18), a + .55, max(j - a - .55, .2), '"sine.inOut"')
+        js.to(f'#{q}', dict(x=240 - x, y=230 - y, rotationY=0, rotationZ=(k - 1) * 4, scale=.72, opacity=0), j + .05, .5, '"power3.in"')
+    tabs = ''.join(f'<div class="tab">{ico(i["icon"], 40, CYAN)}{txt(i["label"], 170, 30)}</div>' for i in it)
+    cols = ''.join(f'<div class="col">{mini(i.get("ui", "text"))}</div>' for i in it)
+    h += box(f'{p}one', 30, 110, 820, 560, f'<div class="bar">{ico(s.get("icon", "lucide:layers"), 52, GOLD)}{txt(s["into"], 620, 48)}</div><div class="tabs">{tabs}</div><div class="cols">{cols}</div>', 'card win hot')
+    js.f(f'#{p}one', dict(opacity=0, scale=.45, rotationY=-30, z=-200), dict(opacity=1, scale=1, rotationY=6, z=0), j + .38, .7, 'B')
+    js.to(f'#{p}one', dict(rotationY=-5), j + 1.08, max(e - j - 1.1, .3), '"sine.inOut"')
+    return h + js.burst(p, 440, 390, j + .5, CYAN, p)
+
+
+def tile(id_, x, y, w, icon, label, color=INK, cls='card'):
+    return box(id_, x, y, w, w, f'<div class="cc">{ico(icon, int(w * .42), color)}{txt(label, w - 40, 42, "margin-top:20px")}</div>', cls)
+
+
+def replace(p, s, t, e, js):
+    it = s['items']; n = len(it); h = ''; w = 330; gap = 70; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e)
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); q = f'{p}i{k}'
+        h += tile(q, x0 + k * (w + gap), 60, w, i['icon'], i['label'])
+        js.f(f'#{q}', dict(opacity=0, z=-600, rotationY=80), dict(opacity=1, z=0, rotationY=10 - 20 * k / max(n - 1, 1)), a - .12 if k else t + .05, .6, 'B')
+        if not k: js.pulse(f'#{q} .ic', max(a, t + .7))
+        js.to(f'#{q}', dict(z=-380, y=-30, opacity=.32, rotationX=18), j - .05, .6)
+    h += tile(f'{p}h', 240, 330, 400, s['icon'], s['name'], CYAN, 'card hot')
+    js.f(f'#{p}h', dict(opacity=0, y=420, rotationX=-70, scale=.6), POP, j - .1, .75, 'B')
+    return h + js.burst(p, 440, 530, j + .15, CYAN, p)
+
+
+def device(p, s, t, e, js):
+    it = s['items']; n = len(it); h = ''
+    h += box(f'{p}lap', 90, 190, 700, 560,
+             f'<div class="lid" id="{p}lid"><div class="bar">{ico("lucide:hard-drive", 46, MINT)}{txt(s["name"], 480, 40)}</div><div class="slots">'
+             + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 170, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
+             + '</div></div><div class="base"></div>', 'free')
+    js.f(f'#{p}lap', dict(rotationY=24, y=60), dict(rotationY=-8, y=0), t, 1.0); js.f(f'#{p}lid', dict(rotationX=-38 if js.first else -88), dict(rotationX=-4), 0 if js.first else t + .05, .75)
+    js.to(f'#{p}lap', dict(rotationY=8), t + 1.0, max(e - t - 1.0, .3), '"sine.inOut"')
+    for k in range(n):
+        a = mk(s['marks'], k, t, e)
+        js.f(f'#{p}s{k}', dict(opacity=0, y=-520, z=380, rotationZ=(-1) ** k * 26), dict(opacity=1, y=0, z=0, rotationZ=0), a - .15, .6, '"bounce.out"')
+    return h
+
+
+def switches(p, s, t, e, js):
+    it = s['items']; n = len(it); rh = 230; y0 = (BH - n * rh - (n - 1) * 40) / 2; h = ''
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); q = f'{p}r{k}'
+        h += box(q, 40, y0 + k * (rh + 40), 800, rh, f'<div class="rowc">{ico(i["icon"], 110, INK)}{txt(i["label"], 320, 70)}<div class="sw" id="{q}sw"><b id="{q}k"></b></div></div>')
+        js.f(f'#{q}', dict(opacity=0, rotationX=-70, z=-260), dict(opacity=1, rotationX=0, rotationY=-6 if k % 2 else 6, z=0), t + .06 * k, .6, 'B')
+        js.to(f'#{q}k', dict(x=-92), a, .28, '"power4.inOut"'); js.to(f'#{q}sw', dict(backgroundColor='#33447F'), a, .28)
+        js.pulse(f'#{q} .ic', a); js.to(f'#{q}', dict(borderColor=MINT), a + .1, .3)
+    return h
+
+
+def price(p, s, t, e, js):
+    it = s['items']; n = len(it); ch = min(350, (BH - (n - 1) * 36) / n); y0 = (BH - n * ch - (n - 1) * 36) / 2; h = ''
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); c = TONE[i.get('tone', 'info')]; q = f'{p}t{k}'
+        h += box(q, 60 + 40 * (k % 2), y0 + k * (ch + 36), 740, ch,
+                 f'<div class="tag"><div class="hole"></div><div>{txt(i["label"], 560, 42, f"color:{SOFT}")}{txt(i["value"], 560, 108, f"color:{c}", "num", q + "v")}{txt(i["note"], 560, 38) if i.get("note") else ""}</div></div>', 'card', f'border-color:{c}')
+        js.f(f'#{q}', dict(opacity=0, rotationY=-120, z=-300, transformOrigin='0% 50%'), dict(opacity=1, rotationY=(-1) ** k * 8, z=0), a - .12 if k else t + .05, .7, 'B')
+        if not k: js.f(f'#{q}v', dict(opacity=0), dict(opacity=1), a, .2)  # a etiqueta entra com a cena; o valor só aparece quando é dito
+        js.pulse(f'#{q}v', a + .25, 1.12)
+        if k: js.to(f'#{p}g', dict(y=(n - 1 - k) * (ch + 36) / 2), a - .15, .5)  # a pilha sobe para dar lugar à próxima
+        if k: js.to(f'#{p}t{k - 1}', dict(z=-160, rotationY=0), a - .1, .5)
+        if number(i['value']): js.count(f'#{q}v', i['value'], a, .6)
+    js.append(f'tl.set("#{p}g",{{y:{(n - 1) * (ch + 36) / 2:.0f}}},0);')
+    return f'<div class="grp" id="{p}g">{h}</div>'
+
+
+def phones(p, s, t, e, js):
+    it = s['items']; n = len(it); h = ''; w = 270; gap = 110; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e) if s.get('pct') else None
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
+        h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], 120, INK)}{txt(i["label"], 200, 42, "margin-top:22px")}</div>', 'phone')
+        js.f(f'#{q}', dict(opacity=0, y=500, rotationY=50), dict(opacity=1, y=0, rotationY=16 - 32 * k / max(n - 1, 1)), t + .08 * k, .7, 'B')
+        js.f(f'#{q}s', dict(opacity=0), dict(opacity=1), a, .25); js.f(f'#{q}c', dict(opacity=.12, scale=.6), dict(opacity=1, scale=1), a, .45, 'B')
+        if j: js.to(f'#{q}', dict(z=-420, y=-70, opacity=.14), j - .25, .55)
+    if j:
+        v = number(s['pct'])[0]; r = 190; L = 2 * math.pi * r
+        h += box(f'{p}ring', 200, 190, 480, 480,
+                 f'<svg viewBox="0 0 480 480" width="480" style="position:absolute;left:0;top:0"><circle cx="240" cy="240" r="{r}" fill="#0B1236" stroke="#2A387A" stroke-width="40"/>'
+                 f'<circle id="{p}arc" cx="240" cy="240" r="{r}" fill="none" stroke="{CYAN}" stroke-width="40" stroke-linecap="round" stroke-dasharray="{L:.1f}" stroke-dashoffset="{L:.1f}" transform="rotate(-90 240 240)"/></svg>'
+                 f'<div class="cc">{txt(s["pct"], 290, 120, "", "num", p + "pn")}{txt(s["pct_label"], 270, 36, f"color:{SOFT}")}</div>', 'free')
+        js.f(f'#{p}ring', dict(opacity=0, z=-500, rotationX=50), POP, j - .25, .65, 'B')
+        js.f(f'#{p}arc', dict(strokeDashoffset=L), dict(strokeDashoffset=L * (1 - v / 100)), j, 1.1); js.count(f'#{p}pn', s['pct'], j, 1.1)
+    return h
+
+
+def split(p, s, t, e, js):
+    h = ''; first = mk(s['marks'], 0, t, e); second = mk(s['marks'], 1, t, e)
+    for k, (key, x) in enumerate((('left', 40), ('right', 440))):
+        i = s[key]; c = TONE[i.get('tone', 'info')]; q = f'{p}h{k}'; rad = '40px 0 0 40px' if k == 0 else '0 40px 40px 0'
+        h += box(q, x, 130, 400, 520, f'<div class="cc">{ico(i["icon"], 130, c)}{txt(i["label"], 330, 50, f"color:{SOFT};margin-top:26px")}{txt(i["value"], 330, 66, f"color:{c};margin-top:10px", id_=q + "v")}</div>', 'card', f'border-radius:{rad}')
+        js.f(f'#{q}', dict(opacity=0, z=-500, rotationX=40), dict(opacity=1, z=0, rotationX=0), t, .7, 'B')
+        js.f(f'#{q}v', dict(opacity=0, scale=1.8), dict(opacity=1, scale=1), (first, second)[k], .4, 'B')
+        js.to(f'#{q}', dict(x=(-28, 28)[k], y=(-34, 34)[k], rotationY=(20, -20)[k], rotationZ=(-3, 3)[k], borderColor=c), second - .15, .55, 'B')
+    if s.get('badge'):
+        b = mk(s['marks'], 2, t, e)
+        h += box(f'{p}b', 130, 600, 620, 130, f'<div class="rowc" style="padding:0 34px">{ico("lucide:search", 64, INK)}{txt(s["badge"], 440, 46)}</div>', 'card hot')
+        js.f(f'#{p}b', dict(opacity=0, y=220, rotationX=-60, z=160), {**POP, 'z': 160}, b - .1, .6, 'B')
+    return h
+
+
+def terminal(p, s, t, e, js):
+    ls = s['lines']; rows = ''
+    for k, l in enumerate(ls):
+        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK); fs = size(l['text'], 660, 46)
+        rows += f'<div class="cmd" style="font-size:{fs}px;color:{c}"><span id="{q}">' + ''.join(f'<span class="ch">{escape(ch) if ch != " " else "&nbsp;"}</span>' for ch in l['text']) + '</span></div>'
+        js.append(f'tl.fromTo("#{q} .ch",{{opacity:0}},{{opacity:1,duration:.01,stagger:{min(.03, 1.1 / max(len(l["text"]), 1)):.3f}}},{a - .05:.3f});')
+    h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}</div>', 'card win')
+    js.f(f'#{p}c', dict(rotationY=36, rotationX=12, z=-400), dict(rotationY=-8, rotationX=3, z=0), t, .85); js.to(f'#{p}c', dict(rotationY=7), t + .85, max(e - t - .85, .4), '"sine.inOut"')
+    return h
+
+
+def towers(p, s, t, e, js):
+    it = s['items']; n = len(it); w = min(240, (BW - (n - 1) * 40) / n); x0 = (BW - n * w - (n - 1) * 40) / 2; top = max(number(i['value'])[0] for i in it); h = ''
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); q = f'{p}t{k}'; ht = 300 + 400 * number(i['value'])[0] / top; c = [CYAN, PINK, GOLD, MINT][k % 4]
+        h += box(q, x0 + k * (w + 40), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
+        js.f(f'#{q}', dict(scaleY=0, opacity=0, rotationY=30), dict(scaleY=1, opacity=1, rotationY=-8), a - .1 if k else t + .05, .8, 'B'); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
+    return h
+
+
+def network(p, s, t, e, js):
+    it = s['items']; n = len(it); cx, cy, r = 440, 390, 300; h = f'<svg class="lines" viewBox="0 0 {BW} {BH}" width="{BW}" height="{BH}">'
+    pts = [(cx + r * math.cos(-math.pi / 2 + 2 * math.pi * k / n), cy + r * math.sin(-math.pi / 2 + 2 * math.pi * k / n)) for k in range(n)]
+    for k, (x, y) in enumerate(pts):
+        L = math.hypot(x - cx, y - cy); h += f'<line id="{p}ln{k}" x1="{cx}" y1="{cy}" x2="{x:.0f}" y2="{y:.0f}" stroke="{CYAN}" stroke-width="5" stroke-dasharray="{L:.0f}" stroke-dashoffset="{L:.0f}"/>'
+    h += '</svg>' + tile(f'{p}c', cx - 130, cy - 130, 260, s['icon'], s['name'], CYAN, 'card hot')
+    js.f(f'#{p}c', dict(opacity=0, scale=1.9, rotationY=-70), dict(opacity=1, scale=1, rotationY=0), t, .7, 'B')
+    for k, (i, (x, y)) in enumerate(zip(it, pts)):
+        a = mk(s['marks'], k, t, e); q = f'{p}n{k}'
+        h += box(q, x - 110, y - 85, 220, 170, f'<div class="cc">{ico(i["icon"], 64, GOLD)}{txt(i["label"], 190, 32, "margin-top:10px")}</div>')
+        js.to(f'#{p}ln{k}', dict(strokeDashoffset=0), a - .1, .35); js.f(f'#{q}', dict(opacity=0, x=cx - x, y=cy - y, scale=.2), dict(opacity=1, x=0, y=0, scale=1), a - .1, .6, 'B')
+    return h
+
+
+def flow(p, s, t, e, js):
+    it = s['items']; n = len(it); rh = min(190, (BH - (n - 1) * 44) / n); step = rh + 44; y0 = (BH - n * rh - (n - 1) * 44) / 2
+    h = f'<div class="rail" style="top:{y0 + rh / 2:.0f}px;height:{step * (n - 1):.0f}px"></div>'
+    for k, i in enumerate(it):
+        a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
+        h += box(q, 170, y0 + k * step, 670, rh, f'<div class="rowc">{ico(i["icon"], 92, CYAN)}{txt(i["label"], 440, 60)}</div>')
+        js.f(f'#{q}', dict(opacity=.12, z=-240, rotationY=-26), dict(opacity=1, z=0, rotationY=-5), a - .1, .55, 'B')
+        js.to(f'#{p}tok', dict(y=k * step), a - .15, .45, '"power3.inOut"'); js.to(f'#{q}', dict(borderColor=CYAN), a, .3)
+    return h + f'<div class="tok" id="{p}tok" style="top:{y0 + rh / 2 - 36:.0f}px"></div>'
+
+
+def strike(p, s, t, e, js):
+    a, b = mk(s['marks'], 0, t, e), mk(s['marks'], 1, t, e); o, z = s['before'], s['after']
+    h = box(f'{p}o', 70, 60, 740, 300, f'<div class="cc">{txt(o["label"], 640, 44, f"color:{SOFT}")}<div style="position:relative">{txt(o["value"], 640, 130, f"color:{RED}", "num")}<div class="cut" id="{p}x"></div></div></div>', 'card', f'border-color:{RED}')
+    h += box(f'{p}z', 70, 420, 740, 320, f'<div class="cc">{txt(z["label"], 640, 44, f"color:{SOFT}")}{txt(z["value"], 640, 140, f"color:{MINT}", "num")}</div>', 'card hot', f'border-color:{MINT}')
+    js.f(f'#{p}o', dict(opacity=0, rotationY=-60, z=-400), dict(opacity=1, rotationY=7, z=0), t, .7, 'B')
+    js.f(f'#{p}x', dict(scaleX=0), dict(scaleX=1), a, .35); js.to(f'#{p}o', dict(opacity=.5, z=-200, rotationX=14), b - .1, .5)
+    js.f(f'#{p}z', dict(opacity=0, y=260, rotationX=-70), POP, b - .1, .7, 'B')
+    return h + js.burst(p, 440, 580, b + .1, MINT, p)
+
+
+def weigh(p, s, t, e, js):
+    m = s['marks']; L, R = s['left'], s['right']; ang = max(-13, min(13, (R['n'] - L['n']) * 6)); dy = 300 * math.sin(math.radians(ang))
+    h = '<div class="post"></div>' + f'<div class="beam" id="{p}bm"></div>'
+    for k, (i, x) in enumerate(((L, 0), (R, 600))):
+        a = mk(m, k, t, e); q = f'{p}p{k}'; c = (PINK, CYAN)[k]
+        h += box(q, x, 250, 280, 280, f'<div class="cc">{ico(i["icon"], 110, c)}{txt(i["label"], 240, 42, "margin-top:20px")}</div>', 'card', f'border-color:{c}')
+        js.f(f'#{q}', dict(opacity=0, y=-420, rotationZ=(-1) ** k * 20), dict(opacity=1, y=0, rotationZ=0), a - .15, .6, '"bounce.out"')
+    last = m[-1] + (.5 if len(m) < 3 else 0)
+    js.f(f'#{p}bm', dict(scaleX=0, rotationZ=0), dict(scaleX=1), t, .5); js.to(f'#{p}bm', dict(rotationZ=ang), last, .9, '"elastic.out(1,.5)"')
+    js.to(f'#{p}p0', dict(y=-dy), last, .9, '"elastic.out(1,.5)"'); js.to(f'#{p}p1', dict(y=dy), last, .9, '"elastic.out(1,.5)"')
+    return h
+
+
+SCENES = {f.__name__: f for f in (counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
+
+
+def brand(p, s, t, e, js):
+    """Logo do canal + título curto (abertura, CTA no meio, aviso legal). Não precisa de `on`."""
+    h = box(f'{p}b', 90, 170, 700, 460, f'<div class="cc"><img class="blogo" src="assets/logo.svg">'
+            f'{txt(s.get("sub", ""), 600, 44, f"color:{SOFT};margin-top:40px") if s.get("sub") else ""}</div>', 'card hot')
+    js.f(f'#{p}b', dict(opacity=0, scale=.7, rotationX=-30, z=-300), dict(opacity=1, scale=1, rotationX=0, z=0), t, .8, 'B')
+    js.to(f'#{p}b', dict(rotationY=6), t + .8, max(e - t - .8, .4), '"sine.inOut"')
+    return h + js.burst(p, 440, 400, t + .3, CYAN, p)
+
+
+SCENES['brand'] = brand
+
+# ---------- cores do canal ----------
+def _rgb(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def _hex(c): return '#%02X%02X%02X' % tuple(max(0, min(255, round(x))) for x in c)
+def _mix(a, b, t): a, b = _rgb(a), _rgb(b); return _hex([a[i] + (b[i] - a[i]) * t for i in range(3)])
+
+
+def palette():
+    c = cfg('brand.colors'); bg, sf, ink = c['background'], c['surface'], c['ink']
+    roles = {  # cor original -> cor do canal
+        '#55CEED': c['primary'], '#FF7AD9': c['accent'], '#F2C66D': c['highlight'], '#83DAB2': c['good'], '#FF8A8A': c['bad'],
+        '#F7F8FC': ink, '#AEBBE0': c['soft'], '#8E9BCB': _mix(c['soft'], bg, .25), '#C7D0EE': c['soft'], '#A98BFF': _mix(c['primary'], c['accent'], .5),
+        '#070B24': bg, '#0B1236': _mix(bg, sf, .15), '#10184F': _mix(bg, sf, .3), '#121A5A': _mix(bg, sf, .5), '#1B2A86': sf, '#27398F': sf,
+        '#2A387A': _mix(sf, bg, .25), '#33447F': _mix(sf, ink, .12), '#4A5DAE': _mix(sf, ink, .2), '#6E83CE': _mix(sf, ink, .35),
+        '#7D8CC4': _mix(sf, ink, .4), '#8FA4E8': _mix(sf, ink, .5), '#C3D0FA': _mix(sf, ink, .72), '#C9E9FF': _mix(ink, c['primary'], .2),
+        '#0A86D8': _mix(c['primary'], bg, .35), '#3A1A96': _mix(sf, c['accent'], .3), '#C2188F': _mix(c['accent'], bg, .2)}
+    rgba = {'85,206,237': c['primary'], '242,198,109': c['highlight'], '255,122,217': c['accent'], '10,134,216': _mix(c['primary'], bg, .35),
+            '142,26,176': _mix(c['accent'], bg, .3), '48,66,158': _mix(sf, ink, .1), '17,24,78': _mix(bg, sf, .35), '140,165,255': _mix(sf, ink, .45),
+            '2,4,24': _mix(bg, '#000000', .6), '7,11,36': bg}
+    return roles, {k: ','.join(map(str, _rgb(v))) for k, v in rgba.items()}
+
+
+def recolor(html):
+    roles, rgba = palette()
+    html = re.sub(r'#[0-9A-Fa-f]{6}\b', lambda m: roles.get(m.group(0).upper(), m.group(0)), html)
+    return re.sub(r'rgba\((\d+,\d+,\d+)', lambda m: 'rgba(' + rgba.get(m.group(1), m.group(1)), html)
+
+
+# ---------- página ----------
+PIECES_CSS = """
+.sc{position:absolute;inset:0;visibility:hidden;opacity:0;transform-style:preserve-3d}.sc>*{position:absolute}
+.hd{position:absolute;font:800 72px/1.12 DISP;letter-spacing:-.03em;visibility:hidden;opacity:0;text-wrap:balance}
+.hd span{display:inline-block}.hd .em{background:linear-gradient(90deg,#55CEED,#A98BFF 55%,#FF7AD9);-webkit-background-clip:text;color:transparent;padding-bottom:.08em}
+.card{border-radius:40px;background:linear-gradient(150deg,rgba(48,66,158,.97),rgba(17,24,78,.98));border:3px solid rgba(140,165,255,.5);box-shadow:0 50px 90px rgba(2,4,24,.6),inset 0 2px 0 rgba(255,255,255,.22);overflow:hidden}
+.hot{border-color:#55CEED;box-shadow:0 50px 90px rgba(2,4,24,.65),0 0 70px rgba(85,206,237,.35),inset 0 2px 0 rgba(255,255,255,.3)}
+.t{font-family:DISP;font-weight:750;line-height:1.16;white-space:nowrap;letter-spacing:-.02em}.num{font-weight:800;font-variant-numeric:tabular-nums}
+.ic{display:inline-flex;flex:none}.ic svg{display:block}.pt{border-radius:50%;opacity:0}
+.cc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.row0{display:flex;align-items:center;gap:30px;padding:44px 48px 0}.pill{display:flex;align-items:center;gap:26px;margin:34px 48px 0;padding:14px 34px;border-radius:32px;background:rgba(242,198,109,.13);border:3px solid rgba(242,198,109,.6)}
+.card>.t{padding-left:52px}.rowc{position:absolute;inset:0;display:flex;align-items:center;gap:34px;padding:0 48px}
+.bar{display:flex;align-items:center;gap:18px;height:84px;padding:0 28px;background:rgba(7,11,36,.5)}.bd{padding:26px 30px}
+.tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
+.free{transform-style:preserve-3d}.grp{inset:0;transform-style:preserve-3d}.grp>*{position:absolute}.lid{position:absolute;left:30px;top:0;width:640px;height:430px;border-radius:30px 30px 8px 8px;border:10px solid #8FA4E8;background:linear-gradient(150deg,#27398F,#10184F);transform-origin:50% 100%;overflow:hidden}
+.base{position:absolute;left:-20px;top:430px;width:740px;height:44px;border-radius:8px 8px 40px 40px;background:linear-gradient(#C3D0FA,#6E83CE)}
+.slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sw{margin-left:auto;width:190px;height:98px;border-radius:49px;background:#55CEED;position:relative;flex:none}.sw b{position:absolute;left:100px;top:8px;width:82px;height:82px;border-radius:50%;background:#fff}
+.tag{position:absolute;inset:0;display:flex;align-items:center;gap:40px;padding:0 44px}.hole{width:56px;height:56px;border-radius:50%;background:#070B24;border:5px solid #8FA4E8;flex:none}
+.phone{border-radius:52px;background:#0B1236;border:10px solid #8FA4E8;overflow:hidden;box-shadow:0 50px 90px rgba(2,4,24,.6)}.scr{position:absolute;inset:0;background:linear-gradient(160deg,#0A86D8,#3A1A96 60%,#C2188F)}.notch{position:absolute;left:50%;top:16px;width:90px;height:24px;margin-left:-45px;border-radius:12px;background:#070B24}
+.cmd{font-family:DISP;font-weight:650;line-height:1.75;white-space:nowrap}.top{padding:30px 10px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.rail{left:76px;width:10px;border-radius:5px;background:#33447F}.tok{left:45px;width:72px;height:72px;border-radius:50%;background:#F2C66D;box-shadow:0 0 50px rgba(242,198,109,.8)}
+.cut{position:absolute;left:-4%;top:48%;width:108%;height:16px;border-radius:8px;background:#FF8A8A;transform-origin:0 50%}
+.post{left:425px;top:230px;width:30px;height:500px;border-radius:15px;background:linear-gradient(#C3D0FA,#4A5DAE)}.beam{left:100px;top:215px;width:680px;height:26px;border-radius:13px;background:linear-gradient(90deg,#FF7AD9,#55CEED)}
+.blogo{max-width:520px;max-height:200px}
+"""
+
+LAYOUT = {
+    'short': dict(W=1080, H=1920, hd=dict(width=900, lines=2, base=72), min_types=5, css="""
+#cam{position:absolute;left:70px;top:400px;width:880px;height:800px;perspective:1500px}
+.hd{left:60px;width:960px;top:238px;text-align:center}
+.logo{position:absolute;left:70px;top:112px;height:64px}.src{position:absolute;left:70px;top:186px;font-size:27px;font-weight:650;color:#AEBBE0;visibility:hidden;opacity:0}
+#disc{position:absolute;left:-90px;top:1010px;width:1200px;height:330px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.28),rgba(85,206,237,.05) 70%,transparent)}
+#disc i{position:absolute;inset:40px 110px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:80px 250px;border-color:rgba(255,122,217,.5)}
+.cap{position:absolute;left:70px;width:940px;top:1268px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}
+.cap span{display:inline-block;margin:0 .02em;color:#8E9BCB}
+#end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:50px;visibility:hidden;opacity:0;background:radial-gradient(90% 60% at 50% 45%,#1B2A86,#070B24)}
+#ga{left:-260px;top:300px}#gb{left:480px;top:620px}"""),
+    'episode': dict(W=1920, H=1080, hd=dict(width=820, lines=3, base=70), min_types=8, css="""
+#cam{position:absolute;left:1000px;top:150px;width:880px;height:800px;perspective:1500px;transform:scale(.94);transform-origin:50% 0}
+.hd{left:96px;top:300px;width:840px;text-align:left;font-size:70px;line-height:1.1}
+.logo{position:absolute;left:96px;top:72px;height:56px}.src{position:absolute;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;visibility:hidden;opacity:0}
+#disc{position:absolute;left:930px;top:820px;width:1020px;height:250px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.26),rgba(85,206,237,.05) 70%,transparent)}
+#disc i{position:absolute;inset:34px 100px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:70px 230px;border-color:rgba(255,122,217,.5)}
+.cap{position:absolute;left:96px;width:1728px;top:880px;text-align:center;white-space:nowrap;font:700 44px/1.2 DISP;visibility:hidden;opacity:0;text-shadow:0 4px 18px rgba(2,4,24,.9)}
+.cap span{display:inline-block;margin:0 .02em;color:#8E9BCB}
+#end{display:none}
+#ga{left:820px;top:-200px}#gb{left:-200px;top:420px}"""),
+}
+
+
+def page_css(fmt, W, H):
+    base = (f"@font-face{{font-family:NRDisplay;src:url('assets/fonts/display.ttf')}}@font-face{{font-family:NRBody;src:url('assets/fonts/body.ttf')}}"
+            f'*{{box-sizing:border-box}}html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:#070B24;color:#F7F8FC;font-family:BODY}}'
+            f'#root{{position:relative;width:{W}px;height:{H}px;overflow:hidden;background:radial-gradient(90% 70% at 60% 42%,#1B2A86 0%,#121A5A 42%,#070B24 100%)}}'
+            '.glow{position:absolute;border-radius:50%;width:900px;height:900px}#ga{background:radial-gradient(closest-side,rgba(10,134,216,.5),transparent)}'
+            '#gb{background:radial-gradient(closest-side,rgba(142,26,176,.55),transparent)}.star{position:absolute;border-radius:50%;background:#C9E9FF}')
+    css = base + PIECES_CSS + LAYOUT[fmt]['css']
+    return fontify(css)
+
+
+def fontify(css):
+    disp, body = cfg('brand.fonts.display'), cfg('brand.fonts.body')
+    return css.replace('DISP', f"NRDisplay,'{disp}',sans-serif").replace('BODY', f"NRBody,'{body}',sans-serif")
+
+
+def headline(hid, text, width=900, lines=2, base=72):
+    out = ''
+    for k, part in enumerate(text.split('*')):
+        for w in part.split():
+            if re.fullmatch(r'[?!.,:;…]+', w) and out.endswith('</span> '):
+                out = out[:-8] + f'{escape(w)}</span> '; continue
+            out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
+    plain = text.replace('*', '')
+    if textw(plain, base) > lines * width: raise SystemExit(f'Título da cena longo demais ({lines} linhas no máximo): {plain!r}')
+    return f'<div class="hd" id="{hid}">{out}</div>'
+
+
+def stage(js, scenes, speech, hd):
+    body, heads = '', ''
+    for i, s in enumerate(scenes):
+        t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
+        js.first = i == 0
+        body += f'<section class="sc" id="{sid}">{SCENES[s["type"]](sid, s, t, end, js)}</section>'
+        heads += headline(hid, s['title'], **hd)
+        first = js.first
+        js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
+        if not first:
+            js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
+            js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:.5,ease:"power2.out"}},{t});')
+        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:.4,stagger:.06,ease:E}},{t});'))
+        for b in s.get('beat_marks', []):
+            js.append(f'tl.to("#{sid}",{{z:"+=70",rotationY:"+=5",duration:.22,ease:"power2.out"}},{b:.3f}).to("#{sid}",{{z:"-=70",rotationY:"-=5",duration:.7,ease:"sine.inOut"}},{b + .22:.3f});')
+            js.append(f'tl.to("#{hid}",{{scale:1.04,duration:.12,ease:"power2.out"}},{b:.3f}).to("#{hid}",{{scale:1,duration:.4,ease:B}},{b + .12:.3f});')
+        if i + 1 < len(scenes):
+            js.to(f'#{sid}', dict(z=-900, rotationX=12, opacity=0), end - .24, .26, '"power2.in"'); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
+            js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
+    return body, heads
+
+
+def chunks(aligned, longest=18, most=3):
+    out = []
+    for c in aligned:
+        cur = []
+        for w in c['words']:
+            if cur and (len(cur) == most or len(' '.join(x['text'] for x in cur + [w])) > longest or re.search(r'[.,?!:;]$', cur[-1]['text'])):
+                out.append(cur); cur = []
+            cur.append(w)
+        if cur: out.append(cur)
+    return out
+
+
+def gaps(scenes, speech):
+    ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks'] + s.get('beat_marks', [])] + [speech])
+    free = [(s['t'], (scenes[i + 1]['t'] if i + 1 < len(scenes) else speech)) for i, s in enumerate(scenes) if s['type'] == 'brand']
+    inside = lambda a, b: any(x - .05 <= a and b <= y + .05 for x, y in free)
+    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a > MAX_GAP and not inside(a, b)]
+
+
+# ---------- som ----------
+def sfx(kind, sr=48000):
+    def env(n, d): return np.exp(-np.arange(n) / sr * d)
+    def tone(f, L, d): n = int(L * sr); return np.sin(2 * np.pi * f * np.arange(n) / sr) * env(n, d)
+    def sweep(a, b, L, d): n = int(L * sr); f = np.linspace(a, b, n); return np.sin(2 * np.pi * np.cumsum(f) / sr) * env(n, d)
+    rng = np.random.default_rng(7)
+    def air(L, d, k=12): n = int(L * sr); x = np.convolve(rng.standard_normal(n), np.ones(k) / k, 'same'); return x * env(n, d)
+    def add(*xs): o = np.zeros(max(map(len, xs))); [o.__setitem__(slice(0, len(x)), o[:len(x)] + x) for x in xs]; return o
+    x = {'pass': lambda: air(.38, 4, 20) * np.hanning(int(.38 * sr)) * 2.2, 'rise': lambda: sweep(420, 980, .42, 5) * .5,
+         'thud': lambda: add(sweep(170, 60, .34, 11), air(.12, 34) * .5), 'drop': lambda: add(sweep(520, 240, .2, 16) * .7, air(.06, 60) * .5),
+         'click': lambda: add(tone(1900, .06, 90) * .6, air(.04, 120)), 'flip': lambda: add(air(.16, 18, 6), tone(760, .18, 22) * .35),
+         'chime': lambda: add(tone(880, .6, 7) * .45, tone(1318.5, .6, 8) * .3), 'crack': lambda: add(air(.2, 28, 3), sweep(260, 90, .2, 20) * .6),
+         'pop': lambda: sweep(380, 820, .13, 22) * .7}[kind]()
+    return x / max(np.abs(x).max(), 1e-9)
+
+
+def mix(project, voice, scenes, duration, music=None, music_gain=.18):
+    sr = 48000; bus = np.zeros(int(duration * sr) + sr); log = []
+    def put(at, kind, g):
+        x = sfx(kind) * g; a = int(max(at, 0) * sr); bus[a:a + len(x)] += x[:len(bus) - a]; log.append(dict(at=round(at, 2), sound=kind))
+    for k, s in enumerate(scenes):
+        if k: put(s['t'] - .12, 'pass', .13)
+        for m in s['marks']: put(m, SOUND[s['type']], .17)
+    out = project / 'assets' / 'sfx.wav'
+    with wave.open(str(out), 'wb') as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
+    write(project / 'sound-log.json', log)
+    ins = ['-i', str(voice), '-i', str(out)]; fc = f'[0:a]aformat=channel_layouts=stereo,apad=whole_dur={duration}[v];[1:a]aformat=channel_layouts=stereo[s];'
+    if music:
+        ins += ['-stream_loop', '-1', '-i', str(music)]
+        fc += (f'[2:a]atrim=0:{duration},volume={music_gain},afade=t=out:st={max(duration - 1.5, 0):.3f}:d=1.5,aformat=channel_layouts=stereo[m];'
+               '[m][v]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
+    else:
+        fc += '[v][s]amix=inputs=2:normalize=0:duration=first'
+    fc += ',loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[o]'
+    subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', *ins, '-filter_complex', fc, '-map', '[o]', '-ac', '2', '-t', str(duration), str(project / 'assets' / 'mix.wav')], check=True)
+
+
+# ---------- montagem ----------
+def font_file(family):
+    hits = sorted(FONTS.glob(f'{family}*.ttf'))
+    if not hits: raise SystemExit(f'Fonte {family} não encontrada em {FONTS} (rode o instalador ou troque brand.fonts).')
+    return hits[0]
+
+
+def logo_svg():
+    p = project_path(cfg('brand.logo') or 'brand/logo.svg')
+    if p.exists() and p.suffix.lower() == '.svg': return p.read_text(encoding='utf-8')
+    name = escape(cfg('channel.name'))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {max(200, 42 * len(name))} 80"><text x="0" y="60" font-family="sans-serif" '
+            f'font-size="60" font-weight="800" fill="{cfg("brand.colors.ink")}">{name}</text></svg>')
+
+
+def hf_cli():
+    cli = ENGINE / 'node_modules' / 'hyperframes' / 'bin' / 'hyperframes.mjs'
+    if not cli.exists(): raise SystemExit('HyperFrames não instalado em engine/ (rode o instalador).')
+    return [tool('node'), str(cli)]
+
+
+def hf(project, args, log):
+    import os
+    env = dict(os.environ, HYPERFRAMES_NO_TELEMETRY='1', HYPERFRAMES_SKIP_SKILLS='1', HYPERFRAMES_FFMPEG_PATH=tool('ffmpeg'), HYPERFRAMES_FFPROBE_PATH=tool('ffprobe'))
+    r = subprocess.run(hf_cli() + [str(a) for a in args], cwd=project, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    (project / log).write_text(r.stdout + '\n' + r.stderr, encoding='utf-8')
+    if r.returncode: raise SystemExit(f'HyperFrames {args[0]} falhou; veja {project / log}')
+    return r
+
+
+def build(unit: Path):
+    """Projeto HyperFrames da unidade em <unidade>/video/project. Reprova cena parada, palavra não falada e texto grande."""
+    unit = unit.resolve(); d = read(unit); fmt = 'short' if d.get('format') == 'short' else 'episode'
+    L = LAYOUT[fmt]; Wd, Hd = L['W'], L['H']
+    aligned = read(unit.parent / 'audio' / 'captions-aligned.json')
+    turns = d['script_turns']
+    if not turns[0].get('scenes'): raise SystemExit('A primeira fala precisa de "scenes".')
+    if fmt == 'episode' and (unit.parent / 'script' / 'natural-speech.json').exists():
+        from .checks import digest
+        if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('O roteiro mudou depois de check-speech; rode de novo.')
+    scenes = []
+    for t in turns:
+        if t.get('scenes'): scenes += resolve(dict(lines=[t]), [t], aligned, zero_first=False)
+    scenes[0]['t'] = 0.0
+    speech = turns[-1]['start'] + turns[-1]['duration']
+    duration = round(speech + (CTA if fmt == 'short' else .6), 3)
+    bad = gaps(scenes, speech)
+    if bad: raise SystemExit(f'Trechos com mais de {MAX_GAP}s sem ação (início, duração): {bad}. Acrescente uma cena ou palavras em "on".')
+    types = {s['type'] for s in scenes} - {'brand'}
+    need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
+    if len(types) < need: raise SystemExit(f'Use pelo menos {need} tipos de cena diferentes ({len(types)} agora).')
+    if fmt == 'episode':
+        same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand']
+        if same: raise SystemExit(f'Cenas seguidas do mesmo tipo: {same}')
+    project = unit.parent / 'video' / 'project'
+    if not (project / 'hyperframes.json').exists():
+        project.parent.mkdir(parents=True, exist_ok=True); hf(project.parent, ['init', project.name, '--skip-skills'], 'init.log')
+    assets = project / 'assets'; (assets / 'fonts').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(font_file(cfg('brand.fonts.display')), assets / 'fonts' / 'display.ttf')
+    shutil.copy2(font_file(cfg('brand.fonts.body')), assets / 'fonts' / 'body.ttf')
+    (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
+    shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
+    music = cfg('brand.music'); music = project_path(music) if music else None
+    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, .5 if fmt == 'short' else .18)
+
+    js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
+    for k in range(34):
+        z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
+        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
+    js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
+    body, heads = stage(js, scenes, speech, L['hd'])
+    # crédito da fonte de cada fala (fica até a próxima fala com fontes)
+    ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
+    pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
+    srcs, last = '', None
+    for i, t in enumerate(turns):
+        ids = t.get('source_ids') or []
+        label = ' · '.join(dict.fromkeys(pubs[x] for x in ids if x in pubs))
+        if label == last: continue
+        last = label
+        if label:
+            srcs += f'<div class="src" id="src{i}">Fonte: {escape(label)}</div>'
+            js.append(f'tl.set("#src{i}",{{autoAlpha:1}},{t["start"]:.3f});')
+        nxt = next((u['start'] for u in turns[i + 1:] if ' · '.join(dict.fromkeys(pubs[x] for x in (u.get('source_ids') or []) if x in pubs)) != label), duration)
+        if label: js.append(f'tl.set("#src{i}",{{autoAlpha:0}},{nxt:.3f});')
+    caps = ''
+    if fmt == 'short' or cfg('video.burn_captions_episode', False):
+        groups = chunks(aligned) if fmt == 'short' else chunks(aligned, 60, 10)
+        cap_w, cap_base, cap_low = (940, 78, 48) if fmt == 'short' else (1700, 44, 30)
+        for i, g in enumerate(groups):
+            a = g[0]['start']; b = min(groups[i + 1][0]['start'], g[-1]['end'] + .5) if i + 1 < len(groups) else speech
+            fs = size(' '.join(w['text'] for w in g), cap_w - 60, cap_base, cap_low)
+            caps += f'<div class="cap" id="c{i}" style="font-size:{fs}px">' + ' '.join(f'<span id="c{i}w{n}">{escape(w["text"])}</span>' for n, w in enumerate(g)) + '</div>'
+            js.append(f'tl.set("#c{i}",{{autoAlpha:1}},{a:.3f});tl.set("#c{i}",{{autoAlpha:0}},{b:.3f});')
+            for n, w in enumerate(g):
+                js.append(f'tl.to("#c{i}w{n}",{{color:"{CYAN}",duration:.05}},{w["start"]:.3f});')
+                if n + 1 < len(g): js.append(f'tl.to("#c{i}w{n}",{{color:"{INK}",duration:.12}},{g[n + 1]["start"]:.3f});')
+    end = ''
+    if fmt == 'short':
+        follow = escape(cfg('brand.follow_line') or f'Siga {cfg("channel.name")}')
+        end = f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
+        js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:B}},{speech});')
+    code = ('const tl=gsap.timeline({paused:true}),E="power3.out",B="back.out(1.5)";const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,".");return p.join(",")};'
+            + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
+    for bad_js in ('Math.random', 'Date.now', 'requestAnimationFrame', 'setTimeout', 'setInterval'):
+        if bad_js in code: raise SystemExit(f'Animação fora da timeline ({bad_js}).')
+    lang = escape(cfg('channel.language') or 'pt-BR')
+    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
+            f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30">'
+            f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
+            f'<div id="cam">{body}</div>{heads}{caps}{end}'
+            f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
+    (project / 'index.html').write_text(recolor(html), encoding='utf-8')
+    ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
+    rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
+               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2))
+    write(unit.parent / 'video' / 'scene-report.json', rep)
+    return project, rep
+
+
+def snapshot(project, at, out):
+    r = hf(project, ['snapshot', '--at', str(at), '--json'], 'snapshot.log')
+    data = json.loads(r.stdout[r.stdout.index('{'):]); src = Path(data['frames'][0]['path'])
+    shutil.copy2(src if src.is_absolute() else project / src, out); return out
+
+
+def render(unit: Path, draft=False):
+    from .audio import master
+    unit = unit.resolve(); d = read(unit); project = unit.parent / 'video' / 'project'
+    if not (project / 'index.html').exists(): raise SystemExit('Rode "newsreel build" antes.')
+    out = unit.parent / d['outputs']['video']; out.parent.mkdir(parents=True, exist_ok=True)
+    rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
+    hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
+    info = master(out, unit.parent / 'video' / 'master.json')
+    return dict(video=str(out), **info)

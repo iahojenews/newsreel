@@ -1,0 +1,31 @@
+{
+  "schema_version": 1, "format": "short", "slug": "demo", "parent": "../../episode.json",
+  "run_date": "2026-01-02", "coverage_date": "2026-01-01", "language": "pt-BR",
+  "title": "Um vídeo de notícias feito na sua máquina", "caption": "Demonstração do newsreel: voz, cenas e render locais.",
+  "story_ids": ["demo"], "source_ids": ["hf", "vox"],
+  "cover": {"lines": ["FEITO NA", "SUA MÁQUINA"], "icon": "lucide:clapperboard"},
+  "legal_notice": "",
+  "outputs": {"video": "demo-short.mp4", "cover": "demo-short-capa.png", "captions": "demo-short.srt", "description": "demo-short-descricao.txt"},
+  "script_turns": [
+    {"id": "d1", "story_ids": ["demo"], "source_ids": ["vox"], "emotion": "curiosidade", "pause_after_ms": 200,
+     "text": "Três programas abertos fazem este vídeo inteiro.",
+     "voice_text": "Olha, três programas abertos fazem este vídeo inteiro.",
+     "scenes": [{"type": "counter", "title": "*3* programas abertos", "on": ["vídeo"], "icon": "lucide:boxes", "name": "newsreel", "sub": "tudo local", "to": "3", "label": "programas abertos"}]},
+    {"id": "d2", "story_ids": ["demo"], "source_ids": ["vox"], "emotion": "confianca", "pause_after_ms": 150,
+     "text": "Primeiro, a voz sai do roteiro, fala por fala.",
+     "voice_text": "Primeiro, a voz sai do roteiro, fala por fala.",
+     "scenes": [{"type": "flow", "title": "Roteiro vira *voz*", "on": ["voz", "roteiro", "fala"], "items": [{"icon": "lucide:file-text", "label": "Roteiro"}, {"icon": "lucide:mic", "label": "Voz"}, {"icon": "lucide:check", "label": "Conferida"}]}]},
+    {"id": "d3", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "confianca", "pause_after_ms": 150,
+     "text": "Depois, cada cena entra na palavra certa.",
+     "voice_text": "Depois, cada cena entra na palavra certa.",
+     "scenes": [{"type": "terminal", "title": "A cena segue a *fala*", "on": ["cena", "palavra"], "name": "newsreel build", "lines": [{"text": "cena entra em 2,4 s", "tone": "info"}, {"text": "github.com/heygen-com/hyperframes", "tone": "good"}]}]},
+    {"id": "d4", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "surpresa", "pause_after_ms": 150,
+     "text": "No fim, o vídeo sai pronto, sem nuvem paga.",
+     "voice_text": "No fim, o vídeo sai pronto, sem nuvem paga.",
+     "scenes": [{"type": "strike", "title": "Sem *nuvem paga*", "on": ["pronto", "nuvem"], "before": {"value": "nuvem paga", "label": "antes"}, "after": {"value": "sua máquina", "label": "agora"}}]},
+    {"id": "d5", "story_ids": ["demo"], "source_ids": ["hf"], "emotion": "leveza", "pause_after_ms": 0,
+     "text": "Você liga o que quiser, quando quiser.",
+     "voice_text": "Você liga o que quiser, quando quiser.",
+     "scenes": [{"type": "switches", "title": "Você *decide*", "on": ["liga", "quiser"], "items": [{"icon": "lucide:youtube", "label": "Vídeo"}, {"icon": "lucide:smartphone", "label": "Shorts"}]}]}
+  ]
+}

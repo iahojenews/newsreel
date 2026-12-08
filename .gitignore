@@ -1,0 +1,19 @@
+# ambientes e dependências
+.venv/
+.venv
+.venv-tts/
+.venv-tts
+engine/node_modules/
+__pycache__/
+*.pyc
+# modelos, fontes baixadas e mídia gerada
+models/
+brand/fonts/
+brand/voice/
+brand/music/
+# dados do seu canal: não vão para o repositório
+config/channel.json
+episodes/
+data/
+*.mp4
+*.wav
