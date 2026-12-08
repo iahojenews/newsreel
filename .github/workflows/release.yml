@@ -31,16 +31,20 @@ jobs:
         run: python scripts/sync_package_data.py
       - name: Build the distribution
         run: python -m build
-      - name: Zip the demo media
+      - name: Zip the demo media (the real Short that newsreel demo renders)
         run: |
-          cd examples/demo
-          zip -r ../../demo-media.zip .
+          cd examples/openui
+          zip -r ../../demo-media.zip . -x 'deliverables/*' 'video/*'
+          cd ../.. && unzip -l demo-media.zip | grep -q 'shorts/github/audio/final.wav'
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*
             demo-media.zip
-          generate_release_notes: true
+          generate_release_notes: false
+      # Turned on once the trusted publisher exists on PyPI (docs/pypi.md):
+      # repository variable PYPI_PUBLISH = true. Until then the step is skipped, not failed.
       - name: Publish to PyPI
+        if: vars.PYPI_PUBLISH == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1

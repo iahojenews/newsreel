@@ -18,15 +18,16 @@ newsreel is a project the agent operates inside a folder, not a library someone 
 
 1. **Engine outside the package:** `newsreel setup-engine [folder]` copies `package.json` / `package-lock.json` (shipped as package data in `newsreel/engine`) to a user folder and runs `npm ci` there (`--no-install` copies only). Without a lockfile it falls back to `npm install`.
 2. **Skill as a template:** `newsreel init-project <folder>` copies `.claude/skills/newsreel`, `config/channel.example.json` (as `config/channel.json`) and `AGENTS.md` into a new channel folder. It refuses to overwrite an existing `config/channel.json`.
-3. **Demo media downloaded on demand:** `newsreel demo-media [--dest examples/demo]` downloads `demo-media.zip` from the latest GitHub release and extracts it; the wheel does not ship the media. The release workflow attaches the zip to every tagged release.
+3. **Demo media downloaded on demand:** `newsreel demo-media` downloads `demo-media.zip` (the real Short in `examples/openui`, CC BY-NC 4.0) from the latest GitHub release and extracts it where `newsreel demo` reads it; the wheel does not ship the media. The release workflow attaches the zip to every tagged release.
 4. **Trusted publishing:** `.github/workflows/release.yml` builds the sdist and wheel on a `v*` tag and publishes with PyPI's trusted publisher (OIDC), so no PyPI token is ever stored. It runs the tests and `locales --check` first, syncs the packaged engine and template files, and attaches the sdist, the wheel and `demo-media.zip` to the GitHub release.
 5. **Version from the tag:** `setuptools-scm` reads the version from the Git tag (`dynamic = ["version"]` in `pyproject.toml`, `fallback_version = "0.1.0"` when no tag is around), and `newsreel.__version__` reads it back from the installed metadata.
 
-The engine files and the project template live at the repository root, where they are edited. `scripts/sync_package_data.py` copies them into `newsreel/engine` and `newsreel/templates` so they ship inside the wheel; the Sync package data workflow runs it and commits the copies whenever the sources change (or on demand, from the Actions tab).
+The engine files and the project template live at the repository root, where they are edited. `scripts/sync_package_data.py` copies them into `newsreel/engine` and `newsreel/templates` so they ship inside the wheel. After changing any of them, run `python scripts/sync_package_data.py` and commit the copies with the change: the tests fail while a copy differs, and the release workflow syncs again before building.
 
 ## Before the first release
 
 1. On PyPI, add a trusted publisher for this repository: owner `iahojenews`, repository `newsreel`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
+   Then set the repository variable **`PYPI_PUBLISH` = `true`** (Settings → Secrets and variables → Actions → Variables). Until it is set, the release workflow builds and attaches the wheel to the GitHub release but skips the PyPI upload.
 2. Reserve the name only with a working release; an empty placeholder package is against PyPI's policy.
 3. Publish first to TestPyPI and install from there in a clean venv. For a trial run, point the publish step at `https://test.pypi.org/legacy/` and configure a trusted publisher on TestPyPI for the same workflow; the default target is PyPI.
 4. Keep `pyproject.toml` metadata as it is: description, keywords, classifiers, URLs and `package-data` for the locale, engine and template files are already set.

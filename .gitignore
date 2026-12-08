@@ -20,3 +20,7 @@ examples/**/deliverables/
 examples/**/video/
 # audio of the real example (CC BY-NC 4.0, see examples/LICENSE-MEDIA.md)
 !examples/openui/shorts/github/audio/final.wav
+# build outputs
+build/
+dist/
+*.egg-info/
