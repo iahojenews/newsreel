@@ -1,79 +1,102 @@
 # newsreel
 
 [![CI](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml/badge.svg)](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml)
-[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue.svg)
-![Feito para Claude Code](https://img.shields.io/badge/agente-Claude%20Code-orange.svg)
+![Built for Claude Code](https://img.shields.io/badge/agent-Claude%20Code-orange.svg)
 
-**Um canal diário de notícias em vídeo, produzido na sua máquina por um agente de IA.**
+**A daily news video channel, produced on your machine by an AI agent.**
 
-<img src="docs/demo.gif" alt="Short gerado pelo newsreel" width="270" align="right">
+<img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
 
-Todo dia o agente (Claude Code) apura as notícias de um tema, escreve o roteiro, gera a narração com a sua voz, monta um episódio 16:9 com cenas animadas e Shorts verticais, faz miniaturas para teste A/B e programa a publicação no YouTube, no TikTok e num podcast.
+Every day the agent (Claude Code) researches a topic's news, writes the script, narrates it with your voice, builds a 16:9 episode with animated scenes plus vertical Shorts, makes thumbnails for A/B testing and schedules publication on YouTube, TikTok and a podcast (through Substack).
 
-O pacote `newsreel` faz a parte mecânica e **reprova** o que costuma dar errado: fato fora da data, fala que a voz sintética embaralhou, cena parada, texto fora do quadro, link sem fonte.
+The `newsreel` package does the mechanical work and **blocks** what usually goes wrong: a fact outside the coverage day, a word the synthetic voice garbled, a scene that sits still, text outside its frame, a link without a source.
 
-Tudo roda localmente, com ferramentas abertas e sem API paga:
+Everything runs locally, with open tools and no paid API:
 
-| Parte | Ferramenta |
+| Part | Tool |
 |---|---|
-| Voz (clonada da sua referência) | [VoxCPM2](https://github.com/OpenBMB/VoxCPM) |
-| Conferência da voz e legendas | [Whisper](https://github.com/openai/whisper) |
-| Cenas e render | [HyperFrames](https://www.npmjs.com/package/hyperframes) + GSAP + Iconify |
-| Áudio (master -14 LUFS) | FFmpeg |
-| Publicação | navegador (Claude in Chrome) ou YouTube Data API |
-| Rotina diária | tarefa agendada do Claude Code |
+| Voice (cloned from your reference) | [VoxCPM2](https://github.com/OpenBMB/VoxCPM) |
+| Voice check and captions | [Whisper](https://github.com/openai/whisper) |
+| Scenes and render | [HyperFrames](https://www.npmjs.com/package/hyperframes) + GSAP + Iconify |
+| Audio (-14 LUFS master) | FFmpeg |
+| Publishing | your browser (Claude in Chrome), or the YouTube Data API and TikTok Content Posting API |
+| Daily routine | a Claude Code scheduled task |
 
 <br clear="right">
 
-## Rode a demo em 5 minutos
+## Run the demo in 5 minutes
 
-Precisa de Python 3.10–3.12, Node.js 20+ e FFmpeg. A demo usa um **Short real, publicado**, com a narração já pronta: não baixa o modelo de voz.
+Needs Python 3.10–3.12, Node.js 20+ and FFmpeg. The demo renders a **real, published Short** from its finished narration, so it does not download the voice model.
 
 ```bash
 git clone https://github.com/iahojenews/newsreel.git && cd newsreel
 python -m venv .venv && .venv/bin/pip install -e .          # Windows: .venv\Scripts\pip install -e .
 cd engine && npm ci && npx hyperframes browser ensure && cd ..
-python -m newsreel demo                                      # gera episodes/demo-openui/.../openui-short.mp4
+python -m newsreel demo                                      # writes episodes/demo-openui/.../openui-short.mp4
 ```
-A demo baixa sozinha as fontes livres Sora e Manrope (OFL) para `brand/fonts/`.
 
-## Instalação completa
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install\install.ps1      # -Cuda se tiver GPU NVIDIA
+Or with Docker, nothing else installed:
+```bash
+docker compose run --rm newsreel demo
 ```
-macOS/Linux: `bash install/install.sh`. Depois abra a pasta no Claude Code e peça **"configure o meu canal"**, **"produza a edição de hoje"** ou **"agende a rotina diária"**. A skill em [`.claude/skills/newsreel/SKILL.md`](.claude/skills/newsreel/SKILL.md) conduz cada etapa:
 
-1. [Instalação](.claude/skills/newsreel/references/01-instalacao.md) · 2. [Configuração](.claude/skills/newsreel/references/02-configuracao.md) · 3. [Rotina diária](.claude/skills/newsreel/references/03-rotina.md) · 4. [Agendamento](.claude/skills/newsreel/references/agendamento.md) · 5. [Publicação no YouTube](.claude/skills/newsreel/references/publicacao-youtube.md) (navegador ou API)
+<img src="docs/img/demo-frame.png" alt="A frame of the demo Short: the number 1.306 counting up" width="270">
 
-## Comandos
+More in [docs/demo.md](docs/demo.md) and [docs/docker.md](docs/docker.md).
+
+## Your own channel
+
+```bash
+bash install/install.sh                                          # macOS/Linux
+powershell -ExecutionPolicy Bypass -File install\install.ps1      # Windows (-Cuda with an NVIDIA GPU)
+```
+Then open the folder in Claude Code and ask **"set up my channel"**, **"produce today's edition"** or **"schedule the daily routine"**. The skill in [`.claude/skills/newsreel/SKILL.md`](.claude/skills/newsreel/SKILL.md) drives each step. Start with the [quickstart](docs/quickstart.md).
+
+**Delivery language.** The repository, the skill and the code are in English; what the channel delivers (script, captions, on-screen labels, description, article) is in the language set in `config/channel.json → channel.language`. English (`en-US`) and Brazilian Portuguese (`pt-BR`) ship today; adding one is a locale file ([languages guide](.claude/skills/newsreel/references/languages.md)).
+
+## Why Substack
+
+The episode is published as a podcast on **Substack**: one post carries the video file and the full article with every source. Substack turns that post into the show's **RSS feed**, and Apple Podcasts, Spotify, Amazon Music and the other apps read the feed and list the episode on their own. Publish once, appear everywhere; `newsreel podcast-check` confirms it the next morning. Details in [docs/substack.md](docs/substack.md).
 
 ```
-newsreel doctor                       confere a instalação
-newsreel demo                         renderiza o Short de exemplo
-newsreel init                         cria a edição do dia
-newsreel produce <unidade>            checagens, voz, conferência, legendas, cenas e render
-newsreel thumbs <episódio>            miniaturas A/B/C
-newsreel validate <unidade> --release
-newsreel publish-youtube <unidade>    envio pela API (opcional)
+newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · Spotify · Amazon Music · ...
 ```
-Lista completa: `newsreel -h`.
 
-## Em produção
+## Commands
 
-O newsreel nasceu do pipeline do canal **IA Hoje** ([YouTube](https://www.youtube.com/@iahojenews)), que publica um episódio e Shorts todo dia. O Short da demo é [este](https://youtube.com/shorts/g1D_6sFN7t4).
+```
+newsreel doctor                         check the installation
+newsreel demo                           render the example Short
+newsreel init                           create today's edition
+newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
+newsreel thumbs <episode>               A/B/C thumbnails
+newsreel validate <unit> --release      everything that must pass before publishing
+newsreel publish-youtube <unit>         upload through the YouTube API (optional)
+newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
+newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
+newsreel locales                        delivery languages available
+```
+Full list: `newsreel -h`.
 
-## Responsabilidade
+## Documentation
 
-- **Voz:** clone apenas a sua voz ou a de quem autorizou por escrito. Marque o conteúdo como gerado ou alterado por IA nas plataformas.
-- **Fatos:** o agente só usa fato com fonte e data verificadas, mas a responsabilidade editorial é de quem publica. Revise.
-- **Plataformas:** respeite os termos de cada uma. Senhas, CAPTCHA e verificação em duas etapas ficam com você.
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Roadmap](docs/roadmap.md)
 
-## Contribuir e licença
+## In production
 
-Veja [CONTRIBUTING.md](CONTRIBUTING.md). Código sob [MIT](LICENSE). A mídia dos exemplos (áudio e vídeo em `examples/openui` e `docs/`) é do canal IA Hoje, sob [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use para testar, não para republicar. Modelos e bibliotecas baixados pelo instalador têm licenças próprias (VoxCPM2 e HyperFrames: Apache-2.0; Whisper: MIT; fontes: OFL).
+newsreel came out of the pipeline behind **IA Hoje**, a Brazilian Portuguese channel that publishes an AI news episode and Shorts every day. The demo is [this Short](https://youtube.com/shorts/g1D_6sFN7t4).
 
----
+- YouTube: [@iahojenews](https://www.youtube.com/@iahojenews)
+- Substack (article + podcast): [iahoje.news](https://www.iahoje.news)
 
-**English summary.** newsreel turns a local machine into a daily AI news video channel: an agent (Claude Code) researches, scripts and publishes; the `newsreel` Python package handles local TTS (VoxCPM2), Whisper-based voice QA, HyperFrames scene rendering, -14 LUFS mastering, A/B thumbnails, release validation and publishing (browser or YouTube Data API). Try `python -m newsreel demo` to render a real published Short without downloading the voice model. Docs are in Portuguese (pt-BR).
+## Responsibility
+
+- **Voice:** clone only your own voice or that of someone who agreed in writing. Label the content as AI-generated or altered on each platform.
+- **Facts:** the agent only uses facts with a verified source and date, but editorial responsibility is the publisher's. Review before publishing.
+- **Platforms:** follow each one's terms. Passwords, CAPTCHAs and two-step verification stay with you; nothing publishes without your approval.
+
+## Contributing, security and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md); changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
