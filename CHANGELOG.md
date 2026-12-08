@@ -6,6 +6,9 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+### Security
+- The CI workflow limits its `GITHUB_TOKEN` to `contents: read` (CodeQL `actions/missing-workflow-permissions`), and a test fails if any workflow has no `permissions` block.
+
 ## [0.2.0] — 2026-12-08
 
 The repository moves to English, the delivery language becomes a setting, and the six roadmap issues (#1–#6) are done.

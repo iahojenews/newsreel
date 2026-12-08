@@ -40,3 +40,18 @@ class Packaging(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WorkflowPermissions(unittest.TestCase):
+    """CodeQL actions/missing-workflow-permissions: every workflow limits its GITHUB_TOKEN."""
+
+    def test_every_workflow_declares_permissions(self):
+        import re
+        for wf in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            text = wf.read_text(encoding='utf-8')
+            self.assertRegex(text, re.compile(r'^permissions:', re.M), f'{wf.name} has no top-level permissions block')
+
+    def test_ci_only_reads(self):
+        text = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        block = text.split('permissions:', 1)[1].split('\njobs:', 1)[0]
+        self.assertEqual([line.strip() for line in block.strip().splitlines()], ['contents: read'])
