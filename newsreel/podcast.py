@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from .util import cfg, project_path, read, write
+from .util import cfg, project_path, read, tool, write
 
 ITUNES = '{http://www.itunes.com/dtds/podcast-1.0.dtd}'
 UA = {'User-Agent': 'newsreel-podcast-check/0.2 (+https://github.com/iahojenews/newsreel)'}
@@ -43,20 +43,20 @@ def _get(get, url, headers=None):
 
 
 def podcast_index_auth():
-    """Auth headers for the Podcast Index API, or None without a key.
+    """Auth headers for the Podcast Index API, or None without credentials.
 
-    The key (and secret) come from the environment, never from the repo:
-    PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET.
+    The API refuses every request without both the key and the secret
+    (the Authorization header is sha1(key + secret + date)). Both come from
+    the environment, never from the repo: PODCAST_INDEX_API_KEY and
+    PODCAST_INDEX_API_SECRET.
     """
     key = os.environ.get('PODCAST_INDEX_API_KEY')
-    if not key:
+    secret = os.environ.get('PODCAST_INDEX_API_SECRET')
+    if not key or not secret:
         return None
     date = str(int(time.time()))
-    headers = {'X-Auth-Date': date, 'X-Auth-Key': key}
-    secret = os.environ.get('PODCAST_INDEX_API_SECRET')
-    if secret:
-        headers['Authorization'] = hashlib.sha1(f'{key}{secret}{date}'.encode()).hexdigest()
-    return headers
+    return {'X-Auth-Date': date, 'X-Auth-Key': key,
+            'Authorization': hashlib.sha1(f'{key}{secret}{date}'.encode()).hexdigest()}
 
 
 def parse_podcast_index(data, title):
@@ -152,7 +152,7 @@ def check(manifest: Path, get=fetch):
     if pi.get('feed_id'):
         auth = podcast_index_auth()
         if auth is None:
-            out['platforms']['podcast_index'] = {'ok': False, 'problems': ['PODCAST_INDEX_API_KEY is not set (see docs/podcast.md)']}
+            out['platforms']['podcast_index'] = {'ok': False, 'problems': ['PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET must both be set (see docs/podcast.md)']}
         else:
             try:
                 data = json.loads(_get(get, f'https://api.podcastindex.org/api/1.0/episodes/byfeedid?id={pi["feed_id"]}&max=100', auth))
@@ -174,9 +174,9 @@ def podcast_audio(episode, run=subprocess.run):
     """Write the audio-only podcast file from the episode video.
 
     episode is the episode manifest (episode.json). The source is the
-    episode video in 'outputs.video'; the audio is the same AAC 128k
-    track, already mastered to -14 LUFS, so it is copied, not
-    re-normalised. The result is recorded in 'outputs.podcast_audio'.
+    episode video in 'outputs.video'. Its audio is already mastered to
+    -14 LUFS; it is only re-encoded to AAC 128k, with no filter, so the
+    loudness stays the same. The result is recorded in 'outputs.podcast_audio'.
     """
     manifest = Path(episode).resolve()
     d = read(manifest)
@@ -191,7 +191,7 @@ def podcast_audio(episode, run=subprocess.run):
     dst = src.with_suffix('.m4a')
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
-        run(['ffmpeg', '-y', '-i', str(src), '-vn', '-c:a', 'aac', '-b:a', '128k', str(dst)], check=True)
+        run([tool('ffmpeg'), '-y', '-i', str(src), '-vn', '-c:a', 'aac', '-b:a', '128k', str(dst)], check=True)
     except subprocess.CalledProcessError as e:
         raise SystemExit(f'ffmpeg failed for {src}: {e}')
     audio = f'deliverables/{dst.name}' if dst.parent.name == 'deliverables' else str(dst)

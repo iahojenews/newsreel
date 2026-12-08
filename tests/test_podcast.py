@@ -81,7 +81,7 @@ class PodcastIndex(unittest.TestCase):
                 return FEED
             conf = {'platforms.substack.rss_url': 'https://feed.example/rss', 'platforms.directories': {'podcast_index': {'feed_id': '123'}}}
             with mock.patch.object(podcast, 'cfg', lambda k, default=None: conf.get(k, default)):
-                with mock.patch.dict(os.environ, {'PODCAST_INDEX_API_KEY': 'test-key'}):
+                with mock.patch.dict(os.environ, {'PODCAST_INDEX_API_KEY': 'test-key', 'PODCAST_INDEX_API_SECRET': 'test-secret'}):
                     r = podcast.check(ep, get=fake_get)
             self.assertTrue(r['platforms']['podcast_index']['ok'], r)
             self.assertEqual(r['platforms']['podcast_index']['url'], 'https://pi.example/e1')
@@ -101,7 +101,7 @@ class PodcastIndex(unittest.TestCase):
                 with mock.patch.dict(os.environ, {}, clear=True):
                     r = podcast.check(ep, get=lambda url: FEED)
             self.assertFalse(r['platforms']['podcast_index']['ok'])
-            self.assertIn('PODCAST_INDEX_API_KEY is not set', r['platforms']['podcast_index']['problems'][0])
+            self.assertIn('PODCAST_INDEX_API_SECRET must both be set', r['platforms']['podcast_index']['problems'][0])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -124,9 +124,35 @@ class Audio(unittest.TestCase):
                 Path(argv[-1]).touch()
             r = podcast.podcast_audio(ep, run=fake_run)
             self.assertEqual(r['audio'], 'deliverables/demo.m4a')
-            self.assertEqual(calls[0][:4], ['ffmpeg', '-y', '-i', str(tmp / 'deliverables/demo.mp4')])
+            self.assertEqual(calls[0][1:4], ['-y', '-i', str(tmp / 'deliverables/demo.mp4')])
             self.assertEqual(calls[0][4:], ['-vn', '-c:a', 'aac', '-b:a', '128k', str(tmp / 'deliverables/demo.m4a')])
             self.assertEqual(json.loads(ep.read_text(encoding='utf-8'))['outputs']['podcast_audio'], 'deliverables/demo.m4a')
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_podcast_audio_with_real_ffmpeg(self):
+        """A 2 s generated clip (tone + color) becomes an AAC m4a with no video and the same length."""
+        import subprocess
+        from newsreel.util import tool
+        try:
+            ffmpeg, ffprobe = tool('ffmpeg'), tool('ffprobe')
+        except FileNotFoundError:
+            self.skipTest('ffmpeg not installed')
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            (tmp / 'deliverables').mkdir()
+            video = tmp / 'deliverables/demo.mp4'
+            subprocess.run([ffmpeg, '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-f', 'lavfi', '-i', 'color=c=blue:s=64x64:d=2',
+                            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', str(video)], check=True)
+            ep = tmp / 'episode.json'
+            ep.write_text(json.dumps({'outputs': {'video': 'deliverables/demo.mp4'}}), encoding='utf-8')
+            r = podcast.podcast_audio(ep)
+            out = tmp / r['audio']
+            probe = json.loads(subprocess.run([ffprobe, '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(out)],
+                                              capture_output=True, text=True, check=True).stdout)
+            self.assertEqual([s['codec_type'] for s in probe['streams']], ['audio'])
+            self.assertEqual(probe['streams'][0]['codec_name'], 'aac')
+            self.assertAlmostEqual(float(probe['format']['duration']), 2.0, delta=0.15)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
