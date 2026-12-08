@@ -1,16 +1,19 @@
-"""Publicação no YouTube pela YouTube Data API v3 (alternativa ao navegador).
+"""Publishing to YouTube through the YouTube Data API v3 (an alternative to the browser).
 
-Liga com `platforms.youtube.publish_via: "api"`. Precisa de um projeto no Google Cloud com a
-YouTube Data API v3 ativada e um cliente OAuth do tipo "App para computador" (client_secret.json).
-O token fica fora do repositório (`platforms.youtube.api.token`, padrão ~/.newsreel/).
+Turn it on with `platforms.youtube.publish_via: "api"`. Needs a Google Cloud project with the YouTube
+Data API v3 enabled and an OAuth client of type "Desktop app" (client_secret.json). The token stays
+outside the repository (`platforms.youtube.api.token`, default ~/.newsreel/).
 
-O que a API faz: envio do vídeo, título, descrição, tags, categoria, idioma, "não é para crianças",
-conteúdo sintético, agendamento (publishAt), notificação aos inscritos, miniatura (episódio),
-legendas e playlists. O que a API não faz e fica em `distribution_pending` para o navegador:
-teste A/B, tela final, fixar comentário e "Vídeo relacionado" dos Shorts.
+What the API does: video upload, title, description, tags, category, language, "not made for kids",
+synthetic content, scheduling (publishAt), subscriber notification, thumbnail (episode), captions and
+playlists. What it does not do, left in `distribution_pending` for the browser: A/B test, end screen,
+pinned comment and the Shorts' "Related video".
 
-Atenção: vídeos enviados por um projeto de API não verificado pelo YouTube (criado depois de
-28/07/2020) ficam presos como privados até o projeto passar pela auditoria do YouTube.
+Errors are translated by `explain()`: quota and rate limits get a plain message and a next step, and
+the manifest is only written after the video is uploaded, so a failed run can simply be repeated.
+
+Note: videos uploaded by an API project that YouTube has not audited (created after 2020-07-28) stay
+locked as private until the project passes YouTube's API audit.
 """
 from __future__ import annotations
 
@@ -23,11 +26,56 @@ from .manifest import load_unit, validate
 from .util import cfg, read, write
 
 SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl']
-CATEGORIES = {  # nome (como no Studio em pt-BR ou em inglês) -> ID da API
-    'ciência e tecnologia': '28', 'science & technology': '28', 'educação': '27', 'education': '27',
-    'notícias e política': '25', 'news & politics': '25', 'pessoas e blogs': '22', 'people & blogs': '22',
-    'entretenimento': '24', 'entertainment': '24', 'instruções e estilo': '26', 'howto & style': '26'}
+CATEGORIES = {  # name (as shown in Studio, English or Portuguese) -> API ID
+    'science & technology': '28', 'ciência e tecnologia': '28', 'education': '27', 'educação': '27',
+    'news & politics': '25', 'notícias e política': '25', 'people & blogs': '22', 'pessoas e blogs': '22',
+    'entertainment': '24', 'entretenimento': '24', 'howto & style': '26', 'instruções e estilo': '26'}
 API_LIMITS = ('ab_test', 'end_screen', 'pinned_comment')
+# Quota units per call (YouTube Data API v3 docs; check the current values). Default project quota: 10,000/day.
+QUOTA_COST = {'videos.insert': 1600, 'thumbnails.set': 50, 'captions.insert': 400, 'playlistItems.insert': 50, 'playlists.list': 1}
+DAILY_QUOTA = 10000
+
+QUOTA = ('Daily quota of your Google Cloud project is used up. It resets at midnight Pacific Time. Run the same command '
+         'again after that (nothing was recorded in the manifest), publish this one through the browser, or request '
+         'more quota in Google Cloud console > IAM & Admin > Quotas.')
+RATE = 'Too many requests in a short time. Wait a few minutes and run the same command again.'
+HINTS = {
+    'quotaExceeded': (QUOTA, True), 'dailyLimitExceeded': (QUOTA, True),
+    'rateLimitExceeded': (RATE, True), 'userRateLimitExceeded': (RATE, True),
+    'uploadLimitExceeded': ("The channel hit YouTube's upload limit (per channel, not the API quota). Try again in 24 h "
+                            'or upload through the browser.', True),
+    'forbidden': ('The authorized account cannot do this on the channel. Check that you authorized the right channel '
+                  '(delete the token file to authorize again).', False),
+    'insufficientPermissions': ('The token lacks a permission. Delete the token file and authorize again.', False),
+    'authError': ('Authorization failed or expired. Delete the token file and authorize again.', False),
+    'invalidCategoryId': ('Unknown category. Use a name from CATEGORIES or the numeric ID in platforms.youtube.category.', False),
+    'invalidTitle': ('YouTube rejected the title (empty, over 100 characters or with < >).', False),
+    'invalidDescription': ('YouTube rejected the description (over 5,000 bytes or with < >).', False),
+    'invalidPublishAt': ('Invalid scheduled time: it must be in the future and the video must be private.', False),
+}
+
+
+def explain(exc):
+    """Turns a googleapiclient HttpError (or anything with .resp.status and .content) into a plain dict."""
+    status = getattr(getattr(exc, 'resp', None), 'status', None)
+    reason, message = '', str(exc)
+    raw = getattr(exc, 'content', b'') or b''
+    try:
+        err = json.loads(raw.decode('utf-8') if isinstance(raw, bytes) else raw).get('error', {})
+        message = err.get('message') or message
+        reason = ((err.get('errors') or [{}])[0].get('reason') or err.get('status') or '')
+    except (ValueError, AttributeError):
+        pass
+    hint, wait = HINTS.get(reason, ('', False))
+    if not hint and status in (500, 502, 503, 504):
+        hint, wait = 'YouTube had a temporary error. Run the same command again in a few minutes.', True
+    try:
+        status = int(status) if status is not None else None
+    except (TypeError, ValueError):
+        status = None
+    return {'status': status, 'reason': reason or 'unknown', 'message': message,
+            'quota': reason in ('quotaExceeded', 'dailyLimitExceeded'), 'retry_later': wait,
+            'hint': hint or 'See the message from YouTube above.'}
 
 
 def category_id(name):
@@ -36,8 +84,8 @@ def category_id(name):
 
 
 def publish_at(unit, ep, now=None):
-    """Horário de publicação no fuso do canal; None se já passou (publica na hora)."""
-    zone = ZoneInfo(cfg('channel.timezone'))
+    """Publishing time in the channel's time zone; None if it already passed (publish now)."""
+    zone = ZoneInfo(ep.get('timezone') or cfg('channel.timezone'))
     day = date.fromisoformat(ep.get('publication_date') or ep['run_date'])
     if unit.get('format') == 'short':
         slots = cfg('schedule.publish_shorts_at') or ['12:00']
@@ -52,7 +100,7 @@ def publish_at(unit, ep, now=None):
 
 
 def build_request(path: Path, privacy: str = 'schedule', now=None):
-    """Monta o pedido sem tocar na rede (testável). privacy: schedule | private | public."""
+    """Builds the request without touching the network (testable). privacy: schedule | private | public."""
     path = Path(path).resolve()
     unit, ep, _ = load_unit(path)
     short = unit.get('format') == 'short'
@@ -76,9 +124,13 @@ def build_request(path: Path, privacy: str = 'schedule', now=None):
         status['privacyStatus'] = privacy
     notify = bool(cfg('platforms.youtube.notify_shorts' if short else 'platforms.youtube.notify_episode'))
     pl = cfg('platforms.youtube.playlists') or {}
-    playlists = list(pl.get('shorts') or []) + (list(pl.get('repo_short') or []) if short and unit.get('slug') == 'github' else []) \
-        if short else list(pl.get('episode') or [])
-    lang = (ep.get('language') or cfg('channel.language') or 'pt-BR')
+    if short:
+        playlists = list(pl.get('shorts') or []) + (list(pl.get('repo_short') or []) if unit.get('slug') == 'github' else [])
+    else:
+        playlists = list(pl.get('episode') or [])
+    lang = unit.get('language') or ep.get('language') or cfg('channel.language') or 'en'
+    thumb = None if short else (str(folder / out['thumbnail']) if out.get('thumbnail') else None)
+    captions = str(folder / out['captions']) if out.get('captions') else None
     return {
         'unit': str(path), 'short': short,
         'body': {'snippet': {'title': title, 'description': description, 'tags': list(yt.get('tags') or []),
@@ -87,11 +139,19 @@ def build_request(path: Path, privacy: str = 'schedule', now=None):
                  'status': status},
         'notify': notify,
         'video': str(folder / out['video']),
-        'thumbnail': None if short else str(folder / out['thumbnail']) if out.get('thumbnail') else None,
-        'captions': str(folder / out['captions']) if out.get('captions') else None,
+        'thumbnail': thumb, 'captions': captions,
         'caption_language': lang, 'playlists': playlists,
         'scheduled_for': when.isoformat() if when else None,
+        'quota_estimate': quota_estimate(thumb, captions, playlists),
     }
+
+
+def quota_estimate(thumbnail, captions, playlists):
+    c = QUOTA_COST
+    units = c['videos.insert'] + (c['thumbnails.set'] if thumbnail else 0) + (c['captions.insert'] if captions else 0)
+    if playlists:
+        units += c['playlistItems.insert'] * len(playlists) + (c['playlists.list'] if any(not str(p).startswith('PL') for p in playlists) else 0)
+    return {'units': units, 'daily_default': DAILY_QUOTA, 'uploads_per_day_at_default': DAILY_QUOTA // units}
 
 
 def _expand(p):
@@ -104,7 +164,7 @@ def credentials():
         from google.oauth2.credentials import Credentials
         from google_auth_oauthlib.flow import InstalledAppFlow
     except ImportError as e:
-        raise SystemExit('Instale as bibliotecas da API: .venv/Scripts/pip install -r install/requirements-api.txt') from e
+        raise SystemExit('Install the API libraries: pip install -e ".[api]"  (or -r install/requirements-api.txt)') from e
     secrets = _expand(cfg('platforms.youtube.api.client_secrets', '~/.newsreel/client_secret.json'))
     token = _expand(cfg('platforms.youtube.api.token', '~/.newsreel/youtube-token.json'))
     creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
@@ -112,7 +172,7 @@ def credentials():
         creds.refresh(Request())
     elif not creds or not creds.valid:
         if not secrets.exists():
-            raise SystemExit(f'Falta o cliente OAuth em {secrets} (ver references/publicacao-youtube.md §API).')
+            raise SystemExit(f'Missing the OAuth client at {secrets} (see docs/youtube.md).')
         creds = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES).run_local_server(port=0)
     token.parent.mkdir(parents=True, exist_ok=True)
     token.write_text(creds.to_json(), encoding='utf-8')
@@ -124,8 +184,15 @@ def client():
     return build('youtube', 'v3', credentials=credentials(), cache_discovery=False)
 
 
+def _media(path, mimetype, resumable=False):
+    from googleapiclient.http import MediaFileUpload
+    if resumable:
+        return MediaFileUpload(path, chunksize=8 * 1024 * 1024, resumable=True, mimetype=mimetype)
+    return MediaFileUpload(path, mimetype=mimetype)
+
+
 def playlist_ids(yt, names):
-    """Aceita ID (PL...) ou o título exato da playlist do canal."""
+    """Accepts an ID (PL...) or the exact title of a playlist on the channel."""
     want = [n for n in names if not str(n).startswith('PL')]
     ids = [n for n in names if str(n).startswith('PL')]
     if want:
@@ -136,9 +203,63 @@ def playlist_ids(yt, names):
             token = r.get('nextPageToken')
             if not token: break
         missing = [n for n in want if n not in found]
-        if missing: raise SystemExit(f'Playlist não encontrada no canal: {missing}')
+        if missing: raise SystemExit(f'Playlist not found on the channel: {missing}')
         ids += [found[n] for n in want]
     return ids
+
+
+def send(yt, req):
+    """Uploads and applies the extras. Returns (result, video_id or None). Never raises on API errors."""
+    try:
+        ins = yt.videos().insert(part='snippet,status', body=req['body'], notifySubscribers=req['notify'],
+                                 media_body=_media(req['video'], 'video/mp4', resumable=True))
+        resp = None
+        while resp is None:
+            _, resp = ins.next_chunk()
+    except Exception as e:  # noqa: BLE001 - every API error becomes a readable result
+        return {'ok': False, 'stage': 'upload', 'error': explain(e)}, None
+    vid = resp['id']; done, pending, errors = ['video'], [], []
+
+    def step(name, fn):
+        try:
+            fn(); done.append(name)
+        except SystemExit as e:
+            pending.append(name); errors.append({'step': name, 'message': str(e)})
+        except Exception as e:  # noqa: BLE001
+            pending.append(name); errors.append({'step': name, **explain(e)})
+
+    if req['thumbnail'] and Path(req['thumbnail']).is_file():  # needs a phone-verified channel
+        step('thumbnail', lambda: yt.thumbnails().set(videoId=vid, media_body=_media(req['thumbnail'], 'image/png')).execute())
+    if req['captions'] and Path(req['captions']).is_file():
+        step('captions', lambda: yt.captions().insert(
+            part='snippet', body={'snippet': {'videoId': vid, 'language': req['caption_language'], 'name': '', 'isDraft': False}},
+            media_body=_media(req['captions'], 'application/octet-stream')).execute())
+    if req['playlists']:
+        def add():
+            for pid in playlist_ids(yt, req['playlists']):
+                yt.playlistItems().insert(part='snippet', body={'snippet': {'playlistId': pid, 'resourceId': {'kind': 'youtube#video', 'videoId': vid}}}).execute()
+        step('playlists', add)
+    pending += ['related_video'] if req['short'] else list(API_LIMITS)
+    return {'ok': True, 'done': done, 'pending_in_browser': pending, 'errors': errors}, vid
+
+
+def record(req, vid, result):
+    unit = read(Path(req['unit']))
+    url = f'https://www.youtube.com/{"shorts/" if req["short"] else "watch?v="}{vid}'
+    ytm = unit.setdefault('youtube', {})
+    ytm.update(video_id=vid, url=url, scheduled_for=req['scheduled_for'], published_via='api', privacy=req['body']['status']['privacyStatus'])
+    dp = unit.setdefault('distribution_pending', [])
+    dp += [f'youtube:{p}' for p in result['pending_in_browser'] if f'youtube:{p}' not in dp]
+    write(Path(req['unit']), unit)
+    if req['short']:
+        _, _, ep_path = load_unit(Path(req['unit']))
+        ep = read(ep_path)
+        for s in ep.get('shorts') or []:
+            if s.get('slug') == unit.get('slug'): s.update(video_id=vid, url=url)
+        if not any(s.get('slug') == unit.get('slug') for s in ep.get('shorts') or []):
+            ep.setdefault('shorts', []).append({'slug': unit.get('slug'), 'video_id': vid, 'url': url})
+        write(ep_path, ep)
+    return url
 
 
 def publish(path: Path, privacy: str | None = None, dry_run: bool = False):
@@ -149,52 +270,14 @@ def publish(path: Path, privacy: str | None = None, dry_run: bool = False):
     req = build_request(path, privacy)
     unit = read(Path(req['unit']))
     if (unit.get('youtube') or {}).get('video_id'):
-        return {'ok': False, 'stage': 'duplicado', 'errors': [f'Já enviado: {unit["youtube"]["video_id"]}']}
+        return {'ok': False, 'stage': 'duplicate', 'errors': [f'Already uploaded: {unit["youtube"]["video_id"]}']}
     if dry_run:
         return {'ok': True, 'dry_run': True, 'request': req}
-    from googleapiclient.http import MediaFileUpload
-    yt = client()
-    ins = yt.videos().insert(part='snippet,status', body=req['body'], notifySubscribers=req['notify'],
-                             media_body=MediaFileUpload(req['video'], chunksize=8 * 1024 * 1024, resumable=True,
-                                                        mimetype='video/mp4'))
-    resp = None
-    while resp is None:
-        _, resp = ins.next_chunk()
-    vid = resp['id']; done, pending = ['video'], []
-    if req['thumbnail'] and Path(req['thumbnail']).is_file():
-        try:
-            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(req['thumbnail'], mimetype='image/png')).execute(); done.append('thumbnail')
-        except Exception as e:  # canal sem verificação de telefone não pode trocar miniatura
-            pending.append(f'thumbnail: {e}')
-    if req['captions'] and Path(req['captions']).is_file():
-        try:
-            yt.captions().insert(part='snippet', body={'snippet': {'videoId': vid, 'language': req['caption_language'], 'name': '', 'isDraft': False}},
-                                 media_body=MediaFileUpload(req['captions'], mimetype='application/octet-stream')).execute(); done.append('captions')
-        except Exception as e:
-            pending.append(f'captions: {e}')
-    try:
-        for pid in playlist_ids(yt, req['playlists']):
-            yt.playlistItems().insert(part='snippet', body={'snippet': {'playlistId': pid, 'resourceId': {'kind': 'youtube#video', 'videoId': vid}}}).execute()
-        if req['playlists']: done.append('playlists')
-    except (Exception, SystemExit) as e:
-        pending.append(f'playlists: {e}')
-    pending += ['related_video'] if req['short'] else [p for p in API_LIMITS]
-    url = f'https://www.youtube.com/{"shorts/" if req["short"] else "watch?v="}{vid}'
-    ytm = unit.setdefault('youtube', {})
-    ytm.update(video_id=vid, url=url, scheduled_for=req['scheduled_for'], published_via='api', privacy=req['body']['status']['privacyStatus'])
-    dp = unit.setdefault('distribution_pending', [])
-    dp += [f'youtube:{p}' for p in pending if f'youtube:{p}' not in dp]
-    write(Path(req['unit']), unit)
-    if req['short']:
-        _, ep, ep_path = load_unit(Path(req['unit']))
-        ep = read(ep_path)
-        for s in ep.get('shorts') or []:
-            if s.get('slug') == unit.get('slug'): s.update(video_id=vid, url=url)
-        if not any(s.get('slug') == unit.get('slug') for s in ep.get('shorts') or []):
-            ep.setdefault('shorts', []).append({'slug': unit.get('slug'), 'video_id': vid, 'url': url})
-        write(ep_path, ep)
-    return {'ok': True, 'video_id': vid, 'url': url, 'scheduled_for': req['scheduled_for'], 'done': done,
-            'pending_in_browser': pending}
+    result, vid = send(client(), req)
+    if not vid:
+        return result
+    url = record(req, vid, result)
+    return {**result, 'video_id': vid, 'url': url, 'scheduled_for': req['scheduled_for']}
 
 
 if __name__ == '__main__':
