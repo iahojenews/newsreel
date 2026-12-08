@@ -122,7 +122,8 @@ class Audio(unittest.TestCase):
             def fake_run(argv, check=None):
                 calls.append(argv)
                 Path(argv[-1]).touch()
-            r = podcast.podcast_audio(ep, run=fake_run)
+            with mock.patch.object(podcast, 'tool', lambda name: name):  # no ffmpeg needed with a fake run
+                r = podcast.podcast_audio(ep, run=fake_run)
             self.assertEqual(r['audio'], 'deliverables/demo.m4a')
             self.assertEqual(calls[0][1:4], ['-y', '-i', str(tmp / 'deliverables/demo.mp4')])
             self.assertEqual(calls[0][4:], ['-vn', '-c:a', 'aac', '-b:a', '128k', str(tmp / 'deliverables/demo.m4a')])
