@@ -1,0 +1,43 @@
+{
+  "name": "Español",
+  "whisper": "es",
+  "decimal": ",",
+  "thousands": ".",
+  "percent_words": "por ciento",
+  "speech": {
+    "written_markers": ["además", "asimismo", "sin embargo", "no obstante", "a pesar de ello", "en adelante", "hasta la fecha", "antes mencionado", "por el cual", "en el cual", "en él", "de ello", "en términos de", "(?:es|resulta) (?:importante|interesante) (?:señalar|destacar|mencionar)", "cabe señalar", "con el fin de", "con respecto a", "respecto a", "en relación con", "respectivamente", "utilizar", "por consiguiente", "por lo tanto", "en conclusión", "para resumir", "en resumen", "frente a", "antes de", "después de", "por otra parte", "en primer lugar", "en segundo lugar", "dicho esto", "en este sentido", "cabe destacar", "es preciso señalar", "en síntesis", "por ende", "a saber"],
+    "openers": ["según ", "de acuerdo con ", "con base en ", "a pesar de ", "después de ", "tras ", "a la luz de ", "en cuanto a ", "durante ", "además de ", "respecto a ", "en el caso de ", "en comparación con ", "más allá de ", "en relación con "],
+    "number_words": ["dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa", "cien", "ciento", "mil", "millón", "millones", "billón", "billones", "trillón", "trillones"],
+    "number_glue": ["y", "por ciento", "punto"],
+    "passive": "\\b(?:es|son|fue|fueron|será|serán|era|eran|ha sido|han sido)\\s+\\w+(?:ado|ada|ados|adas|ido|ida|idos|idas)\\b",
+    "chain": {"pattern": "\\bde\\b", "max": 3, "words": ["de"]},
+    "adverb_suffix": "mente",
+    "enclitic": "\\b\\w+-(se|lo|la|los|las|le|les|me|te|nos|os)\\b"
+  },
+  "voice": {
+    "fillers": ["mira", "bueno", "pues", "ahora", "y", "pero", "vale", "claro", "oye", "vamos"],
+    "expand_raw": [["\\bdel\\b", "de el"], ["\\bal\\b", "a el"]],
+    "contractions": {},
+    "number_words_extra": ["cero", "uno", "primero", "segundo", "tercero", "mitad", "doble", "por ciento"],
+    "ambiguous_number_words": ["uno", "segundo"]
+  },
+  "boilerplate": ["suscribirse", "campana de notificaciones", "en los comentarios", "en la descripción", "enlace abajo"],
+  "link in description": "descripción",
+  "labels": {
+    "source": "Fuente: {label}",
+    "chapters": "Capítulos",
+    "sources": "Fuentes",
+    "full_episode": "Episodio completo: {url}",
+    "all_sources": "Todas las fuentes",
+    "sources_inline": "Fuentes:",
+    "on_youtube": "En YouTube:",
+    "episode": "EPISODIO",
+    "season_tag": "T{year} · EP {day}",
+    "follow": "Sigue a {channel}"
+  },
+  "defaults": {
+    "forbidden_closings": ["para recapitular", "para resumir", "en resumen", "eso es todo por hoy", "esto es todo por hoy"],
+    "legal_notice": "Este video se hizo con ayuda de inteligencia artificial, con una voz sintética y visuales. Las fuentes están en la descripción.",
+    "follow_line": "Sigue para entender la IA, un día a la vez"
+  }
+}
