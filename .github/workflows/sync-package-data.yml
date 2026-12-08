@@ -2,6 +2,13 @@ name: Sync package data
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'engine/**'
+      - 'AGENTS.md'
+      - 'config/channel.example.json'
+      - '.claude/skills/newsreel/**'
+      - 'scripts/sync_package_data.py'
 
 permissions:
   contents: write
