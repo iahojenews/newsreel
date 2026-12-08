@@ -40,11 +40,16 @@ def load_raw(code):
     return json.loads(f.read_text(encoding='utf-8'))
 
 
+# Sections whose keys are words of the language (e.g. "gonna" -> "going to"), not
+# structure: each locale has its own, so only the section itself must exist.
+WORD_MAPS = {'voice.contractions'}
+
+
 def _flat_keys(data, prefix=''):
     keys = set()
     for k, v in data.items():
         key = f'{prefix}.{k}' if prefix else k
-        if isinstance(v, dict):
+        if isinstance(v, dict) and key not in WORD_MAPS:
             keys |= _flat_keys(v, key)
         else:
             keys.add(key)
