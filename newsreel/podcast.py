@@ -6,7 +6,8 @@ minutes to a few hours. `newsreel podcast-check <episode.json>`:
 1. reads the feed (`platforms.substack.rss_url`) and finds the item by title,
 2. checks the item has an audio/video enclosure, a date and the season/episode numbers,
 3. asks Apple's public lookup API whether the episode is listed (`platforms.directories.apple_podcasts.id`),
-4. lists the apps without a public API (Spotify, Amazon Music) as manual checks, with the show URL.
+4. asks the Podcast Index API whether the episode is listed ('platforms.directories.podcast_index.feed_id'; the API key comes from the PODCAST_INDEX_API_KEY environment variable, never from the repo),
+5. lists the apps without a public API (Spotify, Amazon Music) as manual checks, with the show URL.
 Writes the result to `podcast.check` in the manifest. No login, no token.
 """
 from __future__ import annotations
