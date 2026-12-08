@@ -1,4 +1,4 @@
-# ambientes e dependências
+# environments and dependencies
 .venv/
 .venv
 .venv-tts/
@@ -6,19 +6,17 @@
 engine/node_modules/
 __pycache__/
 *.pyc
-# modelos, fontes baixadas e mídia gerada
+# models, brand (logo, fonts, voice, music) and generated media
 models/
-brand/fonts/
-brand/voice/
-brand/music/
-# dados do seu canal: não vão para o repositório
+brand/
+# your channel's data: never goes into the repository
 config/channel.json
 episodes/
 data/
 *.mp4
 *.wav
-# saídas geradas a partir dos exemplos
+# outputs generated from the examples
 examples/**/deliverables/
 examples/**/video/
-# áudio do exemplo real (CC BY-NC 4.0, ver examples/LICENSE-MEDIA.md)
+# audio of the real example (CC BY-NC 4.0, see examples/LICENSE-MEDIA.md)
 !examples/openui/shorts/github/audio/final.wav

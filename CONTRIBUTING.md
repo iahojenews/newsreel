@@ -1,22 +1,28 @@
-# Como contribuir
+# Contributing
 
-Obrigado pelo interesse. O newsreel é um pipeline de vídeo local conduzido por um agente; contribuições boas costumam ser uma checagem nova que evita um erro real, um tipo de cena, um publicador ou suporte a outro idioma.
+Thanks for your interest. newsreel is a local video pipeline driven by an agent; good contributions are usually a new check that prevents a real mistake, a scene type, a publisher, or a new delivery language. Issues labeled **good first issue** are a good start ([roadmap](docs/roadmap.md)).
 
-## Ambiente
+## Setup
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-cd engine && npm ci && cd ..
+cd engine && npm ci && npx hyperframes browser ensure && cd ..
 python -m unittest discover -s tests -t .
 ruff check newsreel tests
-python -m newsreel demo        # confere cenas e render de ponta a ponta
+python -m newsreel demo        # scenes and render end to end
 ```
+No local setup? `docker compose run --rm newsreel demo` ([docs/docker.md](docs/docker.md)).
 
-## Regras
-- Uma regra editorial nova muda **três lugares no mesmo PR**: o código que a confere, o guia em `.claude/skills/newsreel/references/` que a explica e um teste.
-- Não afrouxe um limite (voz, cena parada, título, link) para um caso passar; corrija a causa.
-- Nada de dado de canal real em exemplos além do que já está em `examples/openui` (ver `examples/LICENSE-MEDIA.md`).
-- Python 3.10–3.12; sem dependência paga por padrão. Integração com serviço externo entra como opcional (`[project.optional-dependencies]`).
-- Textos de documentação em português do Brasil; mensagens de commit podem ser em português ou inglês.
+## Rules
 
-## Relatar problemas
-Abra uma issue com o comando, a saída de `newsreel doctor` e o erro. Não cole tokens, `client_secret.json` nem `config/channel.json` com dados pessoais.
+- **English everywhere in the repository**: code, messages, docs, the skill, commits. What a channel delivers comes from its locale (`newsreel/locales/<lang>.json`); never hard-code delivery text in Python or the scene engine. Use `i18n.label(...)` for labels and `i18n.setting(...)` for configurable texts.
+- **A new language** is a locale file plus a test in `tests/test_checks.py` that runs the speech and voice checks on a sample in that language. Keys and pitfalls are in the [languages guide](.claude/skills/newsreel/references/languages.md).
+- **A new editorial rule changes three places in the same PR**: the code that checks it, the guide in `.claude/skills/newsreel/references/` that explains it, and a test.
+- Don't loosen a limit (voice, still scene, title, link) to make a case pass; fix the cause.
+- **Publishers** (YouTube, TikTok, anything new): official APIs only, tokens read from `~/.newsreel/` or environment variables, never from the repository; dry run by default; tests with a fake transport, no network and no credentials (see `tests/test_youtube_api.py` and `tests/test_tiktok_api.py`). Never automate logins, passwords or CAPTCHAs.
+- No real channel data in examples beyond `examples/openui` (see `examples/LICENSE-MEDIA.md`).
+- Python 3.10–3.12; no paid dependency by default. An external service integration goes in as an optional extra (`[project.optional-dependencies]`).
+- Add a line under **Unreleased** in `CHANGELOG.md`.
+
+## Reporting problems
+
+Open an issue with the command, the output of `newsreel doctor` and the error. Don't paste tokens, `client_secret.json` or a `config/channel.json` with personal data. Security problems go through [SECURITY.md](SECURITY.md), not issues.
