@@ -55,8 +55,13 @@ def podcast_index_auth():
     if not key or not secret:
         return None
     date = str(int(time.time()))
-    return {'X-Auth-Date': date, 'X-Auth-Key': key,
-            'Authorization': hashlib.sha1(f'{key}{secret}{date}'.encode()).hexdigest()}
+    # SHA-1 is not our choice: it is the request signature the Podcast Index API defines
+    # (https://podcastindex-org.github.io/docs-api/#auth). It signs one request that
+    # expires with X-Auth-Date; nothing is stored, so it is not password hashing. Any
+    # other algorithm is refused by the API. (CodeQL py/weak-sensitive-data-hashing:
+    # dismissed as a false positive for this reason.)
+    signature = hashlib.sha1(f'{key}{secret}{date}'.encode(), usedforsecurity=False).hexdigest()
+    return {'X-Auth-Date': date, 'X-Auth-Key': key, 'Authorization': signature}
 
 
 def parse_podcast_index(data, title):

@@ -88,7 +88,10 @@ class PodcastIndex(unittest.TestCase):
             pi_calls = [c for c in calls if 'podcastindex' in c[0]]
             self.assertEqual(len(pi_calls), 1)
             self.assertEqual(pi_calls[0][1]['X-Auth-Key'], 'test-key')
-            self.assertIn('X-Auth-Date', pi_calls[0][1])
+            h = pi_calls[0][1]
+            self.assertIn('X-Auth-Date', h)
+            import hashlib  # the API's own signature format: sha1(key + secret + date), hex
+            self.assertEqual(h['Authorization'], hashlib.sha1(f"test-keytest-secret{h['X-Auth-Date']}".encode()).hexdigest())
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
