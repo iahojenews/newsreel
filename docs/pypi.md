@@ -27,6 +27,7 @@ The engine files and the project template live at the repository root, where the
 ## Before the first release
 
 1. On PyPI, add a trusted publisher for this repository: owner `iahojenews`, repository `newsreel`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
+   In **Settings → Environments → `pypi` → Deployment branches and tags**, allow the **tag** pattern `v*` (a *branch* rule named `v*` does not match a tag, and the publish job is refused).
    Then set the repository variable **`PYPI_PUBLISH` = `true`** (Settings → Secrets and variables → Actions → Variables). Until it is set, the release workflow builds and attaches the wheel to the GitHub release but skips the PyPI upload.
 2. Reserve the name only with a working release; an empty placeholder package is against PyPI's policy.
 3. Publish first to TestPyPI and install from there in a clean venv. For a trial run, point the publish step at `https://test.pypi.org/legacy/` and configure a trusted publisher on TestPyPI for the same workflow; the default target is PyPI.
