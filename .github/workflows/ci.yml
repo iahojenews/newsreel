@@ -18,8 +18,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Install
@@ -45,7 +45,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build image
         run: docker build -t newsreel .
       - name: Render the demo inside the container
@@ -55,3 +55,21 @@ jobs:
           test -s episodes/demo-openui/shorts/github/openui-short.mp4
           docker run --rm -v "$PWD/episodes:/app/episodes" --entrypoint ffprobe newsreel \
             -v error -show_entries stream=codec_name,width,height -of csv=p=0 /app/episodes/demo-openui/shorts/github/openui-short.mp4
+
+  devcontainer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the devcontainer and run the tests inside it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -e
+            python --version
+            ffmpeg -version | head -1
+            python -c "import subprocess, sys; from newsreel.cli import node_ok; v = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip(); print('node', v); sys.exit(0 if node_ok(v) else 1)"
+            test -f engine/node_modules/hyperframes/bin/hyperframes.mjs
+            ruff check newsreel tests scripts
+            python -m unittest discover -s tests -t .
+            python -m newsreel locales --check
