@@ -55,3 +55,40 @@ class WorkflowPermissions(unittest.TestCase):
         text = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         block = text.split('permissions:', 1)[1].split('\njobs:', 1)[0]
         self.assertEqual([line.strip() for line in block.strip().splitlines()], ['contents: read'])
+
+
+class ActionVersions(unittest.TestCase):
+    """GitHub is removing Node.js 20 from Actions: every action runs on a Node 24 major (issue #14)."""
+
+    NODE24_MAJORS = {  # first major of each action that runs on Node 24
+        'actions/checkout': 5, 'actions/setup-python': 6, 'docker/login-action': 4,
+        'docker/metadata-action': 6, 'docker/build-push-action': 7, 'softprops/action-gh-release': 3,
+        'devcontainers/ci': 0,
+    }
+
+    def test_actions_are_on_node24_majors(self):
+        import re
+        for wf in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            for name, ref in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)@(\S+)', wf.read_text(encoding='utf-8')):
+                if name not in self.NODE24_MAJORS:
+                    continue
+                major = int(re.match(r'v(\d+)', ref).group(1))
+                self.assertGreaterEqual(major, self.NODE24_MAJORS[name], f'{wf.name}: {name}@{ref} still runs on Node 20')
+
+
+class Devcontainer(unittest.TestCase):
+    """Issue #13: Codespaces / VS Code get Python 3.12, Node 22.19+, FFmpeg and the deps."""
+
+    def test_devcontainer_has_the_toolchain(self):
+        import json
+        d = json.loads((ROOT / '.devcontainer/devcontainer.json').read_text(encoding='utf-8'))
+        self.assertIn('python:1-3.12', d['image'])
+        self.assertEqual(d['features']['ghcr.io/devcontainers/features/node:1']['version'], '22')
+        for part in ('ffmpeg', "pip install -e '.[dev]'", 'npm ci'):
+            self.assertIn(part, d['postCreateCommand'])
+        # the base image's Yarn apt source has no signing key: apt-get update fails unless it is removed first
+        cmd = d['postCreateCommand']
+        self.assertLess(cmd.index('yarn.list'), cmd.index('apt-get update'))
+
+    def test_ci_builds_it(self):
+        self.assertIn('devcontainers/ci@', (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8'))
