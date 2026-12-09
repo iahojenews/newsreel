@@ -6,7 +6,16 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+### Added
+- `.devcontainer/devcontainer.json` for GitHub Codespaces and VS Code (Python 3.12, Node.js 22, FFmpeg, dependencies); CI builds it and runs the tests inside it (#13).
+- `docs/img/social-preview.png` (1280x640) for the repository's social preview.
+
+### Changed
+- Every GitHub Action moved to its Node.js 24 major (checkout v7, setup-python v7, Docker actions v4/v6/v7, action-gh-release v3); a test blocks going back (#14).
+- `docs/going-public.md` records the commit-email decision (kept) and the checklist status (#10, #11).
+
 ### Security
+- The SHA-1 in the Podcast Index request signature is required by that API; the code says so and the CodeQL alert was dismissed as a false positive.
 - The CI workflow limits its `GITHUB_TOKEN` to `contents: read` (CodeQL `actions/missing-workflow-permissions`), and a test fails if any workflow has no `permissions` block.
 
 ## [0.2.0] — 2026-12-08
