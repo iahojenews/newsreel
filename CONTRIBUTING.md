@@ -10,7 +10,7 @@ python -m unittest discover -s tests -t .
 ruff check newsreel tests
 python -m newsreel demo        # scenes and render end to end
 ```
-No local setup? `docker compose run --rm newsreel demo` ([docs/docker.md](docs/docker.md)).
+No local setup? Open the repository in **GitHub Codespaces** or in VS Code with the Dev Containers extension: `.devcontainer/devcontainer.json` brings Python 3.12, Node.js 22, FFmpeg and the dependencies, and CI builds it and runs the tests inside it on every PR. It covers tests and lint; to render the demo use Docker: `docker compose run --rm newsreel demo` ([docs/docker.md](docs/docker.md)).
 
 ## Rules
 

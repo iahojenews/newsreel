@@ -74,3 +74,18 @@ class ActionVersions(unittest.TestCase):
                     continue
                 major = int(re.match(r'v(\d+)', ref).group(1))
                 self.assertGreaterEqual(major, self.NODE24_MAJORS[name], f'{wf.name}: {name}@{ref} still runs on Node 20')
+
+
+class Devcontainer(unittest.TestCase):
+    """Issue #13: Codespaces / VS Code get Python 3.12, Node 22.19+, FFmpeg and the deps."""
+
+    def test_devcontainer_has_the_toolchain(self):
+        import json
+        d = json.loads((ROOT / '.devcontainer/devcontainer.json').read_text(encoding='utf-8'))
+        self.assertIn('python:1-3.12', d['image'])
+        self.assertEqual(d['features']['ghcr.io/devcontainers/features/node:1']['version'], '22')
+        for part in ('ffmpeg', "pip install -e '.[dev]'", 'npm ci'):
+            self.assertIn(part, d['postCreateCommand'])
+
+    def test_ci_builds_it(self):
+        self.assertIn('devcontainers/ci@', (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8'))
