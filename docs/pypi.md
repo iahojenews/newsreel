@@ -1,6 +1,6 @@
 # Publishing newsreel to PyPI
 
-The name `newsreel` is free on PyPI (checked 2026-12-08). The pieces that used to block a release are done; what is left is the one-time setup on PyPI and the first tag.
+**Published:** https://pypi.org/project/newsreel/ — first release 0.2.1 on 2026-12-08, uploaded by `release.yml` through the trusted publisher and checked with `pip install newsreel==0.2.1` in a clean venv (#8). Every `v*` tag now publishes the same way.
 
 ## What PyPI gives, and what it does not
 
