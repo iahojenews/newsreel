@@ -6,6 +6,10 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+### Changed
+- README shows the PyPI badge and `pip install newsreel`; `docs/pypi.md` records the first upload (0.2.1) (#8).
+- `docs/going-public.md`: the social preview is uploaded, so the checklist is complete (#11).
+
 ## [0.2.1] — 2026-12-08
 
 First release published to PyPI (`pip install newsreel`).

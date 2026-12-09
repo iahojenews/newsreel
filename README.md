@@ -1,6 +1,7 @@
 # newsreel
 
 [![CI](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml/badge.svg)](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/newsreel.svg)](https://pypi.org/project/newsreel/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue.svg)
 ![Built for Claude Code](https://img.shields.io/badge/agent-Claude%20Code-orange.svg)
@@ -36,6 +37,8 @@ python -m venv .venv && .venv/bin/pip install -e .          # Windows: .venv\Scr
 cd engine && npm ci && npx hyperframes browser ensure && cd ..
 python -m newsreel demo                                      # writes episodes/demo-openui/.../openui-short.mp4
 ```
+
+The Python package is also on PyPI (`pip install newsreel`); the clone above is still the way to run the whole project, since it carries the engine, the examples and the agent skill.
 
 Or with Docker, nothing else installed:
 ```bash

@@ -37,12 +37,12 @@ Status on 2026-12-08, when the repository went public:
 
 ## 3. Switch, on GitHub
 
-Done on 2026-12-08 except step 4, which has no API: it is uploaded by hand.
+All done on 2026-12-08; step 4 has no API and was uploaded by hand.
 
 1. [x] Repository → **Settings → General → Danger Zone → Change repository visibility → Make public**. Type the repository name to confirm.
 2. [x] **Settings → Code security**: enable *Private vulnerability reporting*, *Dependabot alerts*, *Secret scanning* and *Push protection*.
 3. [x] **Settings → Branches**: add a rule for `main` requiring the CI checks to pass and blocking force-pushes and deletion.
-4. [ ] **Settings → General → Social preview**: upload `docs/img/social-preview.png` (1280x640, made from the demo frame).
+4. [x] **Settings → General → Social preview**: upload `docs/img/social-preview.png` (1280x640, made from the demo frame).
 5. [x] **Releases → Draft a new release**: choose tag `v0.1.0`, paste the 0.1.0 notes from `CHANGELOG.md`, publish.
 
 ## 4. After
