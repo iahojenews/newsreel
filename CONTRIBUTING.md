@@ -23,6 +23,10 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 - Python 3.10–3.12; no paid dependency by default. An external service integration goes in as an optional extra (`[project.optional-dependencies]`).
 - Add a line under **Unreleased** in `CHANGELOG.md`.
 
+## Credits
+
+newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)) to produce the IA Hoje channel, with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)), who helped make IA Hoje happen. Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
+
 ## Reporting problems
 
 Open an issue with the command, the output of `newsreel doctor` and the error. Don't paste tokens, `client_secret.json` or a `config/channel.json` with personal data. Security problems go through [SECURITY.md](SECURITY.md), not issues.
