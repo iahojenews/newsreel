@@ -6,6 +6,9 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+### Added
+- Credits in the README and CONTRIBUTING: Felipe Venturini and Sioux (@sioux1to1), who helped make IA Hoje happen.
+
 ### Changed
 - README shows the PyPI badge and `pip install newsreel`; `docs/pypi.md` records the first upload (0.2.1) (#8).
 - `docs/going-public.md`: the social preview is uploaded, so the checklist is complete (#11).

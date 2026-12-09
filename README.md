@@ -106,6 +106,10 @@ newsreel came out of the pipeline behind **IA Hoje**, a Brazilian Portuguese cha
 - **Facts:** the agent only uses facts with a verified source and date, but editorial responsibility is the publisher's. Review before publishing.
 - **Platforms:** follow each one's terms. Passwords, CAPTCHAs and two-step verification stay with you; nothing publishes without your approval.
 
+## Credits
+
+newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)) to produce the IA Hoje channel, with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)), who helped make IA Hoje happen.
+
 ## Contributing, security and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md); changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
