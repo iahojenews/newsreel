@@ -107,11 +107,36 @@ class Voice(Section):
     pause_ms: int = Field(110, ge=0, le=2000)
 
 
+PROVIDER = Literal['claude-code', 'anthropic-api', 'openai-compatible']
+
+
+class LocalLlm(Section):
+    """A model on this machine or network (Ollama, llama.cpp, LM Studio...) for the hybrid draft or the judge."""
+    provider: PROVIDER = 'openai-compatible'
+    base_url: Optional[HttpUrl] = None
+    model: Optional[str] = None
+    digest: Optional[str] = Field(default=None, pattern=r'^(sha256:)?[0-9a-f]{12,64}$')
+
+
+class JudgeLlm(Section):
+    provider: Optional[PROVIDER] = None
+    model: Optional[str] = None
+
+
 class Llm(Section):
-    """Which model writes the scripts (Phase 3). Empty model = whatever the agent running the routine uses."""
-    provider: Literal['claude-code', 'anthropic-api', 'other'] = 'claude-code'
+    """Which model writes the scripts (Phase 3, #55). Empty model = whatever the agent running the routine uses."""
+    provider: PROVIDER = 'claude-code'
     model: Optional[str] = None
     effort: Optional[Literal['low', 'medium', 'high', 'xhigh', 'max']] = None
+    mode: Literal['claude', 'hybrid'] = 'claude'
+    local: LocalLlm = LocalLlm()
+    judge: JudgeLlm = JudgeLlm()
+
+    @model_validator(mode='after')
+    def _hybrid_needs_local(self):
+        if self.mode == 'hybrid' and not self.local.model:
+            raise ValueError('mode "hybrid" needs llm.local.model (e.g. "qwen3:8b")')
+        return self
 
 
 class Source(Section):

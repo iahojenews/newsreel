@@ -58,6 +58,7 @@ ACTIONS = {
     'experiment-check': (['experiment-check'], False, 'Check experiments'),
     'golden-check': (['golden-check'], False, 'Is the golden set complete?'),
     'cost-report': (['cost-report'], False, 'Cost per episode'),
+    'llm-check': (['llm-check'], False, 'Is the local model installed and pinned?'),
     'tests': (None, False, 'Run the test suite'),
 }
 JOBS: dict[str, dict] = {}
@@ -367,8 +368,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     @app.post('/model', response_class=HTMLResponse)
     async def save_model(request: Request):
         f = await form(request)
+        local = {k: f.get(f'local_{k}', '').strip() or None for k in ('base_url', 'model', 'digest')}
         return saved(request, cm.save({'llm': {'provider': f.get('provider', ''), 'model': f.get('model', '').strip() or None,
-                                               'effort': f.get('effort', '') or None}}))
+                                               'effort': f.get('effort', '') or None, 'mode': f.get('mode') or 'claude', 'local': local}}))
 
     @app.post('/backups/restore', response_class=HTMLResponse)
     async def restore(request: Request):

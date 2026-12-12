@@ -236,6 +236,20 @@ def main(argv=None):
     a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
     sub.add_parser('preview-brand', help='A/B/C thumbnails of the demo episode with the saved brand (never touches real editions)')
     a = sub.add_parser('preview-voice', help='one sentence with the saved voice settings, only if the model is already downloaded'); a.add_argument('--text')
+    def llm_args(a):
+        a.add_argument('--provider', choices=('claude-code', 'anthropic-api', 'openai-compatible')); a.add_argument('--model')
+        a.add_argument('--base-url', dest='base_url')
+    a = sub.add_parser('llm-check', help='is the local model installed and, with llm.local.digest, the pinned weights?')
+    a.add_argument('--role', default='local', choices=('main', 'local', 'judge')); llm_args(a)
+    a = sub.add_parser('draft', help='script draft from the dossier through the configured LLM (hybrid: the local model), into script_draft')
+    a.add_argument('unit', type=Path); a.add_argument('--role', choices=('main', 'local')); llm_args(a)
+    a = sub.add_parser('hybrid-review', help='record the review of a draft: rounds and share of turns changed')
+    a.add_argument('unit', type=Path); a.add_argument('--iterations', type=int, required=True)
+    a = sub.add_parser('judge', help='a model checks each turn against the excerpts it cites (advisory; script/judge.json)')
+    a.add_argument('unit', type=Path); llm_args(a)
+    a = sub.add_parser('golden-draft', help='draft every golden case with one model into candidates/<label>.json (time, memory)')
+    a.add_argument('label'); a.add_argument('--role', default='local', choices=('main', 'local')); llm_args(a)
+    a = sub.add_parser('golden-judge', help='judge candidates/<label>.json and compare with the golden harness'); a.add_argument('label'); llm_args(a)
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -295,6 +309,18 @@ def main(argv=None):
         from . import project; return out(project.download_demo_media(x.dest))
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
+    if c in ('llm-check', 'draft', 'hybrid-review', 'judge', 'golden-draft', 'golden-judge'):
+        from . import hybrid, llm
+        ov = {k: getattr(x, k, None) for k in ('provider', 'model', 'base_url')}
+        try:
+            if c == 'llm-check': r = llm.check(llm.spec(x.role, **ov)); return out(r, r['ok'])
+            if c == 'draft': return out(hybrid.draft(x.unit, x.role, **ov))
+            if c == 'hybrid-review': return out(hybrid.review(x.unit, x.iterations))
+            if c == 'judge': r = hybrid.judge(x.unit, **ov); return out(r, r['ok'])
+            if c == 'golden-draft': return out(hybrid.golden_draft(x.label, x.role, **ov))
+            if c == 'golden-judge': return out(hybrid.golden_judge(x.label, **ov))
+        except llm.LLMError as e:
+            raise SystemExit(str(e)) from None
     if c.startswith('golden-'):
         from . import golden
         if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))

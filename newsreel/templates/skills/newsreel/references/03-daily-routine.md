@@ -32,7 +32,7 @@ Set the title, 3 title + thumbnail variants and the pinned-comment question as i
 
 ## Step 3 — Episode script
 
-Write `script_turns` and `script/dossier.json` as in [script.md](script.md). Each turn comes with `voice_text`, `emotion`, `pause_after_ms`, `story_ids`, `source_ids` and `scenes` ([scenes.md](scenes.md)). Before spending synthesis time:
+Write `script_turns` and `script/dossier.json` as in [script.md](script.md). If `llm.mode` is `hybrid`, first run `nr draft episodes/<date>/episode.json`: a local model writes `script_draft`. Review it against the dossier and these rules, write the final `script_turns` yourself, then record the review with `nr hybrid-review episodes/<date>/episode.json --iterations N` ([docs/local-llm.md](../../../../docs/local-llm.md)). A draft is never published as is. Each turn comes with `voice_text`, `emotion`, `pause_after_ms`, `story_ids`, `source_ids` and `scenes` ([scenes.md](scenes.md)). Before spending synthesis time:
 
 ```
 nr check-speech episodes/<date>/episode.json
