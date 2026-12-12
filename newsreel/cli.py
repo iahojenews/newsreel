@@ -218,9 +218,24 @@ def main(argv=None):
     a = sub.add_parser('experiment-start', help='freeze the preregistration and start the experiment'); a.add_argument('id')
     a = sub.add_parser('experiment-assign', help='stamp a unit with the experiment, its variant, window and metric')
     a.add_argument('unit', type=Path); a.add_argument('id'); a.add_argument('variant')
+    a.add_argument('--archetype'); a.add_argument('--topic'); a.add_argument('--hook'); a.add_argument('--batch')
     a = sub.add_parser('experiment-end', help='close a running experiment with its result and decision'); a.add_argument('id')
     a.add_argument('--status', choices=['concluded', 'abandoned'], default='concluded'); a.add_argument('--result', required=True); a.add_argument('--decision', required=True)
     a = sub.add_parser('experiment-log', help='write the log of every experiment (tested, adopted, discarded)'); a.add_argument('--out', type=Path)
+    a = sub.add_parser('experiment-plan', help='Phase 5 preregistered 7-day batch plan (#76-#85): show it, --create its prereg.yaml, or print the schedule with --start')
+    a.add_argument('issue'); a.add_argument('--create', action='store_true'); a.add_argument('--start', help='YYYY-MM-DD, first day of the 7-day batch')
+    a.add_argument('--logo-file', help='official logo file (#76/#79; without it the logo plan does not run)')
+    a = sub.add_parser('experiment-analyze', help='aggregate results by archetype/topic with 95% CIs, one fixed window (#86); --issue reads a batch by its decision rule')
+    a.add_argument('--window'); a.add_argument('--metric'); a.add_argument('--issue')
+    a.add_argument('--group-by', default='archetype,topic'); a.add_argument('--from', dest='source', type=Path, help='JSON list of rows instead of data/metrics.jsonl')
+    a = sub.add_parser('experiment-ranker', help='lightweight ranker over archetype/hook types: suggests only, from 30 labelled episodes (#87)')
+    a.add_argument('--window', required=True); a.add_argument('--metric', required=True)
+    a.add_argument('--field', choices=['archetype', 'hook'], default='archetype'); a.add_argument('--batches', type=int, default=0)
+    a.add_argument('--from', dest='source', type=Path, help='JSON list of rows instead of data/metrics.jsonl')
+    a = sub.add_parser('experiment-model', help='offline CTR/retention ranking model over episode features: trains only from 100 labelled episodes (#88)')
+    a.add_argument('--window', required=True); a.add_argument('--target', required=True)
+    a.add_argument('--from', dest='source', type=Path, help='JSON list of rows instead of data/metrics.jsonl')
+    a.add_argument('--out', type=Path, help='write the trained model JSON here')
     a = sub.add_parser('metrics-due', help='which measurement windows are open, missed or next for each published video'); a.add_argument('--platform', choices=['youtube', 'tiktok'])
     a = sub.add_parser('metrics-collect', help='read the open windows through the platform APIs into data/metrics.jsonl (once per window)')
     a.add_argument('--platform', choices=['youtube', 'tiktok']); a.add_argument('--dry-run', action='store_true')
@@ -419,9 +434,35 @@ def main(argv=None):
         if c == 'experiment-new': return out(ex.new(x.id))
         if c == 'experiment-check': r = ex.check(x.id); return out(r, r['ok'])
         if c == 'experiment-start': r = ex.start(x.id); return out(r, r['ok'])
-        if c == 'experiment-assign': return out(ex.assign(x.unit, x.id, x.variant))
+        if c == 'experiment-assign':
+            extra = {k: getattr(x, k) for k in ('archetype', 'topic', 'hook', 'batch')}
+            return out(ex.assign(x.unit, x.id, x.variant, extra))
         if c == 'experiment-end': return out(ex.finish(x.id, x.status, x.result, x.decision))
         if c == 'experiment-log': return out(ex.log(x.out))
+        from . import analysis, experiment_plans as plans
+        def rows(source):
+            if source:
+                return read(source)
+            from . import metrics as mt
+            return mt.readings()
+        if c == 'experiment-plan':
+            if x.create: return out(plans.create(x.issue, logo_file=x.logo_file))
+            if x.start: return out({'plan': plans.plan(x.issue)['id'], 'schedule': plans.schedule(x.issue, x.start)})
+            return out(plans.plan(x.issue))
+        if c == 'experiment-analyze':
+            if x.issue: return out(plans.analyze(x.issue, rows(x.source)))
+            if not (x.window and x.metric): p.error('experiment-analyze needs --issue or --window and --metric')
+            return out(analysis.aggregate(rows(x.source), x.metric, x.window,
+                                          tuple(g.strip() for g in x.group_by.split(',') if g.strip())))
+        if c == 'experiment-ranker':
+            r = analysis.ranker(rows(x.source), x.metric, x.window, x.field)
+            return out({**r, 'decision_gate': analysis.ranker_decision(r, x.batches)})
+        if c == 'experiment-model':
+            r = analysis.train_offline(rows(x.source), x.target, x.window)
+            if x.out and r.get('ready'):
+                from .util import write as _write
+                _write(x.out, r); r = {**r, 'file': str(x.out)}
+            return out(r, bool(r.get('ready')))
     if c == 'master-check':
         from . import master
         if x.all: r = master.measure_all(); return out(r, not r['outside_contract'])

@@ -31,6 +31,7 @@ Every save from the UI (and `config-restore`):
 | `llm` | `provider`: `claude-code` (default: the agent running the routine), `anthropic-api` or `other`; `model` and `effort` optional |
 | `sources` | news sources: `name`, `url` (http/https), `kind`, `enabled`, `weight` 0–5, `beats`; no repeated name or URL |
 | `paths` | folders for episodes and data |
+| `experiments` | `third_party_logo_opt_in` (default `false`): explicit opt-in for a cited company's logo on a thumbnail (#76, trademark risk — see [experiments-phase5.md](experiments-phase5.md)) |
 
 Sections not in the table are kept as they are.
 

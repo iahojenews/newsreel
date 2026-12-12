@@ -85,3 +85,18 @@ It writes `data/history/<platform>.json` and `data/history/<platform>-baseline.c
 - **Nothing is invented.** A video without a recorded variant goes in as `variant: "unknown"` and `experiment: "unknown"`; only a local manifest with that video id gives them. Do not label past videos by eye afterwards.
 - **References** come from the published description: a "Fontes"/"Sources" section if there is one, otherwise every external link (links to YouTube and the channel's own `utm_source` links are left out). Their type and date are unknown. A description without links is `references.status: "unknown"`.
 - **Counts are lifetime totals on the import day**, not readings at a measurement window: compare imported videos with each other by age, never with a 48 h or 7 d reading.
+
+## Phase 5 batches, ranker and offline model (#76–#88)
+
+`nr experiment-plan <issue>` shows a preregistered 7-day batch plan (#76–#85);
+`--create` writes its `prereg.yaml`, `--start YYYY-MM-DD` prints the alternating
+schedule. Stamp each edition with `nr experiment-assign … --archetype … --topic …
+--hook … --batch …` so results group by label. Read a finished batch with
+`nr experiment-analyze --issue <n>` (its fixed window and decision rule) or
+aggregate by archetype/topic with 95% CIs via `--window … --metric …` (#86).
+From 30 labelled episodes `nr experiment-ranker` suggests an archetype/hook
+type (suggestion only; a decision needs two completed batches, #87); from 100
+labelled episodes `nr experiment-model` trains the offline CTR/retention model
+(#88) and refuses below that. A third-party logo thumbnail (#76) never runs
+without `experiments.third_party_logo_opt_in: true` and an official logo file.
+Full definitions: [docs/experiments-phase5.md](../../../docs/experiments-phase5.md).
