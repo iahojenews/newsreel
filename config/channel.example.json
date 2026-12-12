@@ -165,6 +165,10 @@
       }
     }
   },
+  "costs": {
+    "transcripts": "~/.claude/projects",
+    "prices": {}
+  },
   "paths": {
     "episodes": "episodes",
     "data": "data"

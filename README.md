@@ -87,6 +87,7 @@ newsreel locales --check              fail if a locale is missing or has extra k
 newsreel setup-engine [folder]        install the render engine from the wheel
 newsreel init-project <folder>        start a new channel folder
 newsreel demo-media                   download the demo media
+newsreel cost-report                  tokens, minutes and $ per episode (cost-mark / cost-import)
 ```
 Full list: `newsreel -h`.
 
