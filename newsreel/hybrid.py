@@ -95,9 +95,9 @@ def draft_turns(d: dict, s: llm.Spec, transport=None):
 
 
 def draft(unit: Path, role: str | None = None, transport=None, **override):
-    """Writes `script_draft` into the unit. role: local (default with llm.mode hybrid) or main."""
+    """Writes `script_draft` into the unit. role: local (default with llm.mode hybrid/local) or main."""
     d = read(unit)
-    role = role or ('local' if (cfg('llm.mode') or 'claude') == 'hybrid' else 'main')
+    role = role or ('local' if (cfg('llm.mode') or 'claude') in ('hybrid', 'local') else 'main')
     s = llm.spec(role, **override)
     if role == 'local':
         c = llm.check(s)

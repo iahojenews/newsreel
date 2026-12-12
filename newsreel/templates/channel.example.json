@@ -25,7 +25,21 @@
   },
   "content": {
     "type": "news-episode",
-    "template": null
+    "template": null,
+    "longform": {
+      "min_minutes": 8,
+      "max_minutes": 30,
+      "hook_seconds": 60,
+      "rehook_seconds": 180,
+      "thumbnail_max_words": 4
+    }
+  },
+  "ml": {
+    "bandit": {
+      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast"],
+      "exploration_floor": 0.05,
+      "min_impressions": 1000
+    }
   },
   "llm": {
     "provider": "claude-code",
@@ -255,7 +269,13 @@
   "distribution": {
     "ai_generated": true,
     "utm_medium": "social",
-    "public_video_base": ""
+    "public_video_base": "",
+    "scheduler": {
+      "enabled": false,
+      "provider": null,
+      "dry_run": true,
+      "channels": {}
+    }
   },
   "secrets": {
     "backend": "file",

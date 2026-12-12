@@ -1,4 +1,4 @@
-"""newsreel: a daily news episode + Shorts, with voice and video generated on your machine.
+"""newsreel: a local-first content platform -- posts, videos and podcasts produced on your machine.
 
 Usage: python -m newsreel <command> [...]   (in the .venv environment; see `python -m newsreel -h`)
 """
@@ -263,6 +263,38 @@ def main(argv=None):
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
+    a = sub.add_parser('bandit-status', help='thumbnail archetype posteriors and the current allocation policy (#90)')
+    a.add_argument('--seed', type=int, default=0)
+    a = sub.add_parser('bandit-choose', help='choose the next thumbnail archetype (Thompson Sampling + exploration floor); logs the propensity')
+    a.add_argument('--seed', type=int); a.add_argument('--floor', type=float)
+    a = sub.add_parser('bandit-update', help='weekly posterior update from the metrics log (impressions/CTR per archetype)')
+    a.add_argument('--force', action='store_true', help='update again inside the same ISO week')
+    a = sub.add_parser('ope-check', help='off-policy evaluation (IPS/DR) of a target policy on a logged assignment file; the promotion gate (#91)')
+    a.add_argument('log', type=Path, help='JSONL with {arm, propensity, reward} per line')
+    a.add_argument('--policy', required=True, help='JSON object, e.g. \'{"big-number": 0.7, "question": 0.3}\'')
+    a.add_argument('--incumbent', type=float, required=True, help='value of the current policy (same reward scale)')
+    a.add_argument('--margin', type=float, default=0.0); a.add_argument('--clip', type=float)
+    a.add_argument('--min-records', type=int, default=30)
+    a = sub.add_parser('scheduler-plan', help='queue a unit through a third-party scheduler (Buffer/Metricool, opt-in; dry run unless --send) (#72)')
+    a.add_argument('unit', type=Path); a.add_argument('--platform', required=True)
+    a.add_argument('--at', required=True, help='ISO time to schedule for'); a.add_argument('--provider', choices=['buffer', 'metricool'])
+    a.add_argument('--send', action='store_true', help='really queue it (needs distribution.scheduler.enabled and the token env var)')
+    a = sub.add_parser('scheduler-cost', help='record one month of scheduler cost for one channel (omit --amount while the price is to confirm)')
+    a.add_argument('--provider', choices=['buffer', 'metricool'], required=True); a.add_argument('--channel', required=True)
+    a.add_argument('--month', required=True, help='YYYY-MM'); a.add_argument('--amount', type=float)
+    a.add_argument('--currency', default='USD'); a.add_argument('--posts', type=int, default=0); a.add_argument('--note', default='')
+    sub.add_parser('scheduler-cost-report', help='scheduler cost per channel and per post, from data/scheduler-costs.jsonl')
+    a = sub.add_parser('longform-init', help='create a long-form video unit (content.type=long-form): chaptered outline skeleton (#96)')
+    a.add_argument('slug'); a.add_argument('--topic', required=True)
+    a.add_argument('--chapters', nargs='*', default=[], help='chapter titles, first is the hook, last the payoff')
+    a.add_argument('--minutes', type=float, default=12); a.add_argument('--force', action='store_true')
+    a = sub.add_parser('longform-plan', help='(re)write the chaptered retention outline of a unit')
+    a.add_argument('unit', type=Path); a.add_argument('--chapters', nargs='+', required=True); a.add_argument('--minutes', type=float)
+    a = sub.add_parser('longform-check', help='validate the long-form structure (chapters, retention, thumbnails) and estimate the runtime; no render')
+    a.add_argument('unit', type=Path)
+    a = sub.add_parser('longform-chapters', help='write the description chapter stamps from the script so they cannot drift')
+    a.add_argument('unit', type=Path)
+    sub.add_parser('local-first-check', help='audit the default path for paid AI licences, step by step, with the config patch that closes the closable gaps (#98)')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -435,6 +467,40 @@ def main(argv=None):
         from . import cost; return out(cost.import_usage(x.unit, x.transcripts))
     if c == 'cost-report':
         from . import cost; return out(cost.report())
+    if c.startswith('bandit-'):
+        from . import bandit
+        if c == 'bandit-status': return out(bandit.status(seed=x.seed))
+        if c == 'bandit-choose':
+            st = bandit.load(); a = bandit.choose(st, seed=x.seed, floor=x.floor)
+            bandit.record_assignment(a); return out(a)
+        if c == 'bandit-update': r = bandit.weekly_update(force=x.force); return out(r, r['ok'])
+    if c == 'ope-check':
+        from . import ope
+        rows, pending = ope.load_log(x.log)
+        try:
+            r = ope.promotion_gate(rows, json.loads(x.policy), x.incumbent, margin=x.margin,
+                                   min_records=x.min_records, clip=x.clip)
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+        return out({**r, 'pending_without_reward': pending}, r['promote'])
+    if c.startswith('scheduler-'):
+        from . import scheduler
+        if c == 'scheduler-plan':
+            from datetime import datetime
+            r = scheduler.plan(x.unit, x.platform, datetime.fromisoformat(x.at), provider=x.provider,
+                               dry_run=not x.send)
+            return out(r, r['ok'])
+        if c == 'scheduler-cost':
+            return out(scheduler.record_cost(x.provider, x.channel, x.month, x.amount, x.currency, x.posts, x.note))
+        if c == 'scheduler-cost-report': return out(scheduler.cost_report())
+    if c.startswith('longform-'):
+        from . import longform
+        if c == 'longform-init': return out(longform.init(x.slug, x.topic, x.chapters, x.minutes, force=x.force))
+        if c == 'longform-plan': return out(longform.plan(x.unit, x.chapters, x.minutes))
+        if c == 'longform-check': r = longform.check(x.unit); return out(r, r['ok'])
+        if c == 'longform-chapters': return out(longform.sync_chapters(x.unit))
+    if c == 'local-first-check':
+        from . import localfirst; r = localfirst.audit(); return out(r, r['ok'])
 
 
 if __name__ == '__main__':

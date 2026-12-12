@@ -128,14 +128,14 @@ class Llm(Section):
     provider: PROVIDER = 'claude-code'
     model: Optional[str] = None
     effort: Optional[Literal['low', 'medium', 'high', 'xhigh', 'max']] = None
-    mode: Literal['claude', 'hybrid'] = 'claude'
+    mode: Literal['claude', 'hybrid', 'local'] = 'claude'
     local: LocalLlm = LocalLlm()
     judge: JudgeLlm = JudgeLlm()
 
     @model_validator(mode='after')
     def _hybrid_needs_local(self):
-        if self.mode == 'hybrid' and not self.local.model:
-            raise ValueError('mode "hybrid" needs llm.local.model (e.g. "qwen3:8b")')
+        if self.mode in ('hybrid', 'local') and not self.local.model:
+            raise ValueError(f'mode "{self.mode}" needs llm.local.model (e.g. "qwen3:8b")')
         return self
 
 
