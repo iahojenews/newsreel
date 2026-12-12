@@ -71,7 +71,7 @@ class Scan(unittest.TestCase):
     def test_finds_tokens_and_allows_examples(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
-            (root / 'bad.json').write_text(json.dumps({'refresh_token': '1//0abcdefghijklmnopqrstuvwxyz0123456789ABCD'}))
+            (root / 'bad.json').write_text(json.dumps({'refresh_token': '1//' + '0abcdefghijklmnopqrstuvwxyz0123456789ABCD'}))
             (root / 'doc.md').write_text("Authorization: Bearer act.example12345Example12345Example\n{\"access_token\": \"...\"}\n")
             r = vault.scan(root, ['bad.json', 'doc.md'])
             self.assertFalse(r['ok'])
