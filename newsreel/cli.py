@@ -169,6 +169,10 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    sub.add_parser('secrets-status', help='where each token lives and when it expires; fails 7 days before a sign-in is needed')
+    a = sub.add_parser('secrets-refresh', help='renew the tokens that can be renewed without a person (TikTok, Google)')
+    a.add_argument('name', nargs='?', choices=['tiktok', 'youtube', 'youtube_analytics'])
+    sub.add_parser('secrets-scan', help='fail if a token-looking string is in a file tracked by Git')
     a = sub.add_parser('references', help='open every used source and confirm it exists and matches its title (script/references.json)')
     a.add_argument('unit', type=Path)
     a = sub.add_parser('thumb-published', help='record which thumbnail went on air (or all variants of the A/B test, or the winner)')
@@ -260,6 +264,10 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c.startswith('secrets-'):
+        from . import vault
+        r = vault.status() if c == 'secrets-status' else vault.refresh(x.name) if c == 'secrets-refresh' else vault.scan()
+        return out(r, r['ok'])
     if c.startswith('metrics-'):
         from . import metrics as mt
         if c == 'metrics-due': return out(mt.plan(platform=x.platform))

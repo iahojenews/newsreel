@@ -166,6 +166,10 @@
       }
     }
   },
+  "secrets": {
+    "backend": "file",
+    "alert_days": 7
+  },
   "costs": {
     "transcripts": "~/.claude/projects",
     "prices": {}

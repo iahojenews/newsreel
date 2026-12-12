@@ -19,7 +19,6 @@ upload_url -> status/fetch until PUBLISH_COMPLETE or FAILED.
 from __future__ import annotations
 
 import json
-import os
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -109,14 +108,18 @@ def build_post(path: Path, privacy: str | None = None):
     return {'unit': str(path), 'video': str(video), 'body': body}
 
 
-def token():
-    env = os.environ.get('NEWSREEL_TIKTOK_TOKEN')
-    if env:
-        return env
-    f = env.expand(cfg('platforms.tiktok.api.token', '~/.newsreel/tiktok-token.json'))
-    if not f.exists():
-        raise SystemExit(f'No TikTok token: set NEWSREEL_TIKTOK_TOKEN or save {{"access_token": "..."}} to {f} (see docs/tiktok.md).')
-    return read(f)['access_token']
+def token(now=None):
+    """The user access token (env, keyring or file; newsreel/vault.py), renewed first if it expires within 10 minutes."""
+    from datetime import datetime, timedelta, timezone
+
+    from . import vault
+    value, where = vault.load('tiktok')
+    if not value:
+        raise SystemExit(f'No TikTok token: set NEWSREEL_TIKTOK_TOKEN or save {{"access_token": "...", "refresh_token": "..."}} to {vault.path_of("tiktok")} (see docs/tiktok.md).')
+    exp = vault._when(value.get('expires_at'))
+    if exp and value.get('refresh_token') and exp <= (now or datetime.now(timezone.utc)) + timedelta(minutes=10):
+        vault.tiktok_refresh(now=now); value, _ = vault.load('tiktok')
+    return value['access_token']
 
 
 def http(method, url, headers, data=None):

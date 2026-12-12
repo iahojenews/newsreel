@@ -24,7 +24,7 @@ Start with `platforms.tiktok.slots_weekday` / `slots_weekend` — the example co
 ## API setup (experimental)
 
 1. On TikTok for Developers, create an app, add **Content Posting API** and the `video.publish` scope.
-2. Authorize your account with TikTok's OAuth (Login Kit) and save the **user access token outside the repository**: `export NEWSREEL_TIKTOK_TOKEN=...`, or `~/.newsreel/tiktok-token.json` containing `{"access_token": "..."}`. newsreel only reads the token; it never asks for a password and never stores it.
+2. Authorize your account with TikTok's OAuth (Login Kit) and save the **user access token outside the repository**: `export NEWSREEL_TIKTOK_TOKEN=...`, or `~/.newsreel/tiktok-token.json` containing `{"access_token": "...", "refresh_token": "...", "expires_at": "...", "refresh_expires_at": "..."}`. With the refresh token and the app's `client_key`/`client_secret` (`NEWSREEL_TIKTOK_CLIENT_KEY`/`NEWSREEL_TIKTOK_CLIENT_SECRET` or `~/.newsreel/tiktok-app.json`), newsreel renews the 24-hour access token by itself and alerts 7 days before the refresh token (365 days) runs out ([secrets.md](secrets.md)). It never asks for a password.
 3. Until the app is audited: set the TikTok account to private and keep `platforms.tiktok.api.privacy: SELF_ONLY`.
 
 ```bash

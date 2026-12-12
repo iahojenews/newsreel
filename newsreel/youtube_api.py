@@ -167,16 +167,20 @@ def credentials():
     except ImportError as e:
         raise SystemExit('Install the API libraries: pip install -e ".[api]"  (or -r install/requirements-api.txt)') from e
     secrets = _expand(cfg('platforms.youtube.api.client_secrets', '~/.newsreel/client_secret.json'))
-    token = _expand(cfg('platforms.youtube.api.token', '~/.newsreel/youtube-token.json'))
-    creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
+    from datetime import timezone
+
+    from . import vault
+    old, _ = vault.load('youtube')
+    creds = Credentials.from_authorized_user_info(old, SCOPES) if old else None
+    issued = (old or {}).get('issued_at')
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
     elif not creds or not creds.valid:
         if not secrets.exists():
             raise SystemExit(f'Missing the OAuth client at {secrets} (see docs/youtube.md).')
         creds = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES).run_local_server(port=0)
-    token.parent.mkdir(parents=True, exist_ok=True)
-    token.write_text(creds.to_json(), encoding='utf-8')
+        issued = datetime.now(timezone.utc).isoformat()
+    vault.save('youtube', {**json.loads(creds.to_json()), 'issued_at': issued})
     return creds
 
 

@@ -86,6 +86,7 @@ newsreel publish-youtube <unit>         upload through the YouTube API (optional
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
 newsreel podcast-audio <episode>      audio-only file from the episode's MP4
+newsreel secrets-status                 where each token lives and when it expires (alerts 7 days before)
 newsreel locales                        delivery languages available
 newsreel locales --check              fail if a locale is missing or has extra keys
 newsreel setup-engine [folder]        install the render engine from the wheel
