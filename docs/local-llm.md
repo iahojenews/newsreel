@@ -37,6 +37,7 @@ newsreel golden-eval <label>                 # quality: fact, date, checks (the 
 newsreel golden-locale-report poc-qwen3-8b poc-granite4.2-8b   # quality per locale: pt-BR, en, es (#58)
 newsreel golden-judge <label>                # judge vs harness: agreement, false accepts
 newsreel cost-report                         # includes the local calls (llm_runs) of each edition
+newsreel llm-decision --claude-label <label> --hybrid-label <label> --local-label poc-qwen3-8b   # ADR-002 from metric files (#63)
 ```
 
 `--provider`, `--model` and `--base-url` override the configuration for one run.
@@ -86,18 +87,30 @@ The pipeline's LLM steps are bounded (dossier in, JSON out), so newsreel uses it
 
 ## Decision record (#63)
 
-Fill this in after the measurements, in [architecture.md](architecture.md#decisions) as ADR-002:
+`newsreel llm-decision --claude-label <label> --hybrid-label <label> --local-label <label>` generates
+ADR-002 ([llm-decision.md](llm-decision.md), summarized in
+[architecture.md](architecture.md#decisions)) from metric files only: golden evaluations and blind
+style (`data/golden/results/<label>.json`), PoC/run timing, tokens, $ and VRAM, the locale report
+(#58), judge agreement and false accepts (#60), the cost baseline (#20) and hybrid review rounds /
+turns changed from real editions (#59). A number with no file behind it is printed as
+**pending measurement**, never estimated and never zero. The committed snapshot is all-pending until
+the measurements exist on the target machine; regenerate it instead of editing numbers by hand.
 
-| | Claude only | Hybrid | Fully local |
-| --- | --- | --- | --- |
-| Golden pass rate (fact, date, checks) | | | |
-| Blind style preference | | | |
-| Wall time per edition | | | |
-| $ per edition (cost-report) | | | |
-| Review rounds and turns changed | | | |
-| Failure modes seen | | | |
+Gates (a local or hybrid path replaces Claude only if **every** gate passes; pending keeps Claude,
+failing rejects the path as measured):
 
-Decision rule (proposed): a local or hybrid path replaces Claude only if its golden pass rate is not lower, it has no forbidden or ungrounded hits, and style loses in at most 40% of blind pairs.
+- golden pass rate (fact, date, sources) not lower than Claude's label;
+- no forbidden claims and no ungrounded numbers;
+- blind style loses in at most 40% of pairs (candidate win rate at least 0.60, ties count half;
+  candidate = the path under test, reference = the approved/Claude script);
+- natural-speech and voice-text checks clean in every delivery locale (pt-BR, en, es), with a
+  golden case in each — a missing locale is pending, not a pass;
+- a judge, if one is used, with zero false accepts;
+- hybrid only: review effort recorded on real editions (`hybrid-review`: rounds, share changed);
+- a cost baseline of at least 5 editions measured the same way (`cost-report`).
+
+Passing every gate makes the path *eligible* for the owner's adoption decision; nothing switches
+automatically, and the guardrails below hold on every path.
 
 ## Fine-tuning (#65, later)
 
