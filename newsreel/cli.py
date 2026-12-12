@@ -184,6 +184,14 @@ def main(argv=None):
     a = sub.add_parser('experiment-end', help='close a running experiment with its result and decision'); a.add_argument('id')
     a.add_argument('--status', choices=['concluded', 'abandoned'], default='concluded'); a.add_argument('--result', required=True); a.add_argument('--decision', required=True)
     a = sub.add_parser('experiment-log', help='write the log of every experiment (tested, adopted, discarded)'); a.add_argument('--out', type=Path)
+    a = sub.add_parser('metrics-due', help='which measurement windows are open, missed or next for each published video'); a.add_argument('--platform', choices=['youtube', 'tiktok'])
+    a = sub.add_parser('metrics-collect', help='read the open windows through the platform APIs into data/metrics.jsonl (once per window)')
+    a.add_argument('--platform', choices=['youtube', 'tiktok']); a.add_argument('--dry-run', action='store_true')
+    a = sub.add_parser('metrics-manual', help='record numbers read by hand in Studio (impressions, CTR, TikTok fallback)')
+    a.add_argument('platform', choices=['youtube', 'tiktok']); a.add_argument('video'); a.add_argument('--window')
+    a.add_argument('--set', nargs='+', required=True, metavar='METRIC=VALUE')
+    sub.add_parser('metrics-export', help='one versioned CSV per platform + DEFINITIONS.md in data/metrics/')
+    a = sub.add_parser('metrics-report', help='median of a metric in one window, per experiment variant'); a.add_argument('--window', required=True); a.add_argument('--metric', required=True)
     a = sub.add_parser('master-check', help='measure the delivered MP4 against the master contract and each platform')
     a.add_argument('unit', type=Path, nargs='?'); a.add_argument('--all', action='store_true', help='every edition, into data/master-measurements.csv')
     a = sub.add_parser('metadata', help="write the unit's metadata per platform and check each platform's limits"); a.add_argument('unit', type=Path)
@@ -252,6 +260,19 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c.startswith('metrics-'):
+        from . import metrics as mt
+        if c == 'metrics-due': return out(mt.plan(platform=x.platform))
+        if c == 'metrics-collect': r = mt.collect(x.platform, dry_run=x.dry_run); return out(r, r['ok'])
+        if c == 'metrics-manual':
+            nums = {}
+            for kv in x.set:
+                k, _, v = kv.partition('=')
+                try: nums[k] = float(v) if '.' in v else int(v)
+                except ValueError: p.error(f'{kv}: use METRIC=NUMBER')
+            return out(mt.manual(x.platform, x.video, nums, x.window))
+        if c == 'metrics-export': return out(mt.export())
+        if c == 'metrics-report': return out(mt.report(x.window, x.metric))
     if c == 'references':
         from . import references; r = references.check(x.unit); return out(r, r['ok'])
     if c == 'thumb-published':

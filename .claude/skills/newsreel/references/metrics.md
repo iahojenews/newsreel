@@ -2,7 +2,15 @@
 
 Each edition starts by looking at results and applies **1 or 2 changes**, never more: with many changes at once, nobody knows what worked.
 
-## What to collect (Studio and TikTok Studio, in the browser)
+## Collecting (APIs first, Studio for the rest)
+
+- `nr metrics-due` lists, per published video, the windows open now, the ones missed and the next one.
+- `nr metrics-collect` reads every open window once and appends one line per video and window to `data/metrics.jsonl` (`newsreel/metrics.py`): **YouTube** through the YouTube Analytics API (views, watch time, average view duration and %, likes, comments, shares, subscribers gained, retention at 30 s and at 25/50/75 %; needs `pip install -e ".[api]"` and the `yt-analytics.readonly` authorization, token in `platforms.youtube.api.analytics_token`); **TikTok** through the Display API `video/query` (views, likes, comments, shares; token with the `video.list` scope).
+- What the APIs do not give is read by hand in the same window and recorded with `nr metrics-manual <platform> <video> --set impressions=... impressions_ctr=...` (YouTube impressions and CTR, TikTok average watch time and % who watched to the end). If the TikTok API fails, the **weekly fallback** is `nr metrics-manual tiktok <video> --window tiktok_7d --set views=... likes=...` from TikTok Studio once a week; missed windows stay missed, never back-filled with a later number.
+- `nr metrics-export` writes `data/metrics/youtube-v1.csv`, `tiktok-v1.csv` (versioned by schema) and `DEFINITIONS.md` (what each column means; the definition travels with the number). Views from different platforms are never added up.
+- `nr metrics-report --window youtube_episode_48h --metric views` gives the median per experiment variant, only from readings of that window.
+
+## What to look at (Studio and TikTok Studio, in the browser)
 
 - **Episodes of the last editions:** impressions, impressions CTR, views, average view duration, retention (where it drops), traffic source. Compare videos **at the same age** (e.g. 17 h after publishing).
 - **A/B test:** when it ends, the winning pair and the watch-time share of each.
