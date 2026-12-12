@@ -53,6 +53,7 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 
 - **Local first.** Voice, transcription and render run on your machine with open models and tools. No paid API is needed; the publishing APIs are optional.
 - **Checks over trust.** Every rule that once caused a bad video became a check that fails the build or the release. Limits are not loosened to pass; the script is fixed.
+- **The LLM provider only moves text (#64).** Claude, the Anthropic API or a local model may draft, but the checks, dossier, references and `validate --release` are identical on every path; the invariant is pinned in `tests/test_guardrails.py` and [local-llm.md](local-llm.md#guardrails-that-survive-any-provider-swap-64).
 - **Words drive time.** Scenes are anchored to words (`at`, `on`, `beats`), resolved against the aligned transcript. A word that is not spoken is an error, not a guess.
 - **Deterministic render.** Animations are pure functions of the timeline (no `Math.random`, no timers), so a frame at a time is always the same frame.
 - **Language is data.** Rules that depend on the spoken language live in locale files, so adding a language does not touch the checks.

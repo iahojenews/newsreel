@@ -78,12 +78,29 @@ The pipeline's LLM steps are bounded (dossier in, JSON out), so newsreel uses it
 
 ## Guardrails that survive any provider swap (#64)
 
-- The dossier (sources with excerpts, stories, window) is the only input. Source text is marked as data, and the golden set has an injection case.
-- A draft never goes straight to `script_turns`: in hybrid mode Claude reviews it.
-- `checks` (natural speech, voice text), `references`, `master-check` and `validate --release` run the same whatever wrote the script, and nothing publishes without them.
-- The judge adds to these checks and never replaces them.
-- Tokens are never placed in a prompt. The API key stays in the environment or in `ant auth login`.
-- Publishing rules (owner authorization, staging block) do not depend on the provider.
+**Invariant: the provider only moves text.** Switching `llm.provider` / `llm.mode` (Claude Code,
+Anthropic API, a local OpenAI-compatible model, hybrid) changes who drafts, never what is allowed.
+No provider, model, prompt or fine-tune may loosen a limit to make its own output pass; the script
+is fixed instead. This is pinned by regression tests in `tests/test_guardrails.py`, which must keep
+passing on every provider change:
+
+- The same bad draft (written connective, ungrounded number, voice text that does not say the
+  caption) fails the same natural-speech, voice-text and golden verdicts on every provider.
+- `checks` (natural speech, voice text, depth/dossier), `references`, `master-check` and
+  `validate --release` run identically whatever wrote the script: the release error list does not
+  depend on the LLM configuration, and nothing publishes without them.
+- A draft never goes straight to `script_turns`, in claude or hybrid mode: it lands in
+  `script_draft` with its check results recorded, and a person/agent review writes the final turns.
+- The dossier (sources with excerpts, stories, window) is the only input. Source text is marked as
+  data, never an instruction; a script that follows an injection in an excerpt fails the golden
+  forbidden-claim check.
+- The judge (#60) is advisory: even a judge that approves everything opens no gate. A judge with
+  false accepts on the golden set is not used.
+- A pinned local digest (#61) is enforced before drafting: different weights refuse to run.
+- Tokens are never placed in a prompt. Keys stay in the environment, `ant auth login`, or
+  `~/.newsreel/`; the local server key, when set, travels as an HTTP header only.
+- Publishing rules do not depend on the provider: owner authorization, and in staging every
+  publisher refuses a real send (dry runs only).
 
 ## Decision record (#63)
 
