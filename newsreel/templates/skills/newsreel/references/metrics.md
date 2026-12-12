@@ -59,6 +59,7 @@ A change tested on purpose is an **experiment**, preregistered before the first 
 5. `nr experiment-log` writes `experiments/LOG.md`: every experiment, editions per variant, result and decision. Nothing is deleted from it. To publish it, `nr experiment-log --out docs/experiment-log.md` (see that file).
 
 Rules: at most 1 or 2 running experiments at once and never two on the same variable; a result below the minimum samples or impressions is "inconclusive", not a trend.
+
 ## Cost per episode
 
 What the agent spends to make one edition, measured the same way every day so model or prompt changes can be compared against a baseline.
@@ -68,3 +69,19 @@ What the agent spends to make one edition, measured the same way every day so mo
 - `nr cost-report` writes `data/cost-baseline.csv` (one row per edition) and the median, mean, min and max of $, minutes and output tokens per episode.
 - $ uses API list prices per million tokens (`costs.prices` overrides the table in `newsreel/cost.py`; check the provider's pricing page). On a subscription plan read it as the equivalent API cost. A model without a price is listed in `unpriced_models`, never guessed.
 - A baseline needs at least 5 editions measured this way; compare medians, not one day. Record a cost change you make on purpose in `performance_changes` like any other change.
+
+## Importing an existing channel
+
+When the channel already has videos, import them once (and again whenever a new baseline is wanted) so learning does not start from zero:
+
+```
+python -m newsreel channel-import --platform youtube      # Data API; the same OAuth token used to publish
+python -m newsreel channel-import --platform tiktok       # Display API; the token needs the video.list scope
+python -m newsreel channel-import --platform youtube --from videos.json   # offline: a JSON list in the API's own shape
+```
+
+It writes `data/history/<platform>.json` and `data/history/<platform>-baseline.csv`: id, publish time, title, duration, thumbnail, lifetime counts, and how old the video was.
+
+- **Nothing is invented.** A video without a recorded variant goes in as `variant: "unknown"` and `experiment: "unknown"`; only a local manifest with that video id gives them. Do not label past videos by eye afterwards.
+- **References** come from the published description: a "Fontes"/"Sources" section if there is one, otherwise every external link (links to YouTube and the channel's own `utm_source` links are left out). Their type and date are unknown. A description without links is `references.status: "unknown"`.
+- **Counts are lifetime totals on the import day**, not readings at a measurement window: compare imported videos with each other by age, never with a 48 h or 7 d reading.

@@ -169,6 +169,9 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('channel-import', help='import the past videos of an existing channel as the baseline (nothing invented)')
+    a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True); a.add_argument('--limit', type=int)
+    a.add_argument('--from', dest='source', type=Path, help='JSON list in the API shape, instead of calling the API')
     a = sub.add_parser('queue-add', help='queue a unit for publishing (youtube or tiktok), optionally not before a time')
     a.add_argument('unit', type=Path); a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True)
     a.add_argument('--at', help='ISO time; the job waits until then (default: now)'); a.add_argument('--privacy')
@@ -272,6 +275,8 @@ def main(argv=None):
         from . import project; return out(project.download_demo_media(x.dest))
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
+    if c == 'channel-import':
+        from . import channel_import; return out(channel_import.run(x.platform, x.limit, source=x.source))
     if c.startswith('queue-'):
         from . import pubqueue as q
         if c == 'queue-add':

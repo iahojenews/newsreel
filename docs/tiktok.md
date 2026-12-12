@@ -39,6 +39,7 @@ It validates the Short, refuses one already posted, checks the privacy levels yo
 | `rate_limit_exceeded` | wait a minute and run again |
 | `unaudited_client_can_only_post_to_private_accounts` | use `SELF_ONLY` on a private account, or the browser |
 | `access_token_invalid`, `scope_not_authorized` | authorize again with `video.publish` |
+| `scope_not_authorized` on `video/list` (`channel-import`) | authorize again adding the `video.list` scope (Display API) |
 | `privacy_level_option_mismatch` | pick a privacy level your account allows |
 
 Tests (`tests/test_tiktok_api.py`) run the whole flow against a fake transport, so the API path is covered without credentials.
