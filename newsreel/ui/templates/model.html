@@ -6,7 +6,7 @@
 <label><span>{{ t('llm.model (empty: the default)') }}</span><input name="model" value="{{ llm.model or '' }}"></label>
 <label><span>{{ t('llm.effort') }}</span><select name="effort"><option value="">{{ t('default') }}</option>{% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option{% if llm.effort == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
 <h3>{{ t('Hybrid draft and judge (Phase 3, docs/local-llm.md)') }}</h3>
-<label><span>{{ t('llm.mode') }}</span><select name="mode">{% for m in ('claude', 'hybrid') %}<option{% if (llm.mode or 'claude') == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<label><span>{{ t('llm.mode') }}</span><select name="mode">{% for m in ('claude', 'hybrid', 'local') %}<option{% if (llm.mode or 'claude') == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
 <label><span>{{ t('llm.local.base_url') }}</span><input name="local_base_url" value="{{ (llm.local or {}).base_url or '' }}"></label>
 <label><span>{{ t('llm.local.model (e.g. qwen3:8b)') }}</span><input name="local_model" value="{{ (llm.local or {}).model or '' }}"></label>
 <label><span>{{ t('llm.local.digest (pins the weights; empty: not pinned)') }}</span><input name="local_digest" value="{{ (llm.local or {}).digest or '' }}"></label>

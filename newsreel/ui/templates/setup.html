@@ -54,8 +54,9 @@
 <option value="claude-code"{% if llm.provider == 'claude-code' %} selected{% endif %}>Claude (Claude Code)</option>
 <option value="anthropic-api"{% if llm.provider == 'anthropic-api' %} selected{% endif %}>Claude (API)</option>
 <option value="openai-compatible"{% if llm.provider == 'openai-compatible' %} selected{% endif %}>{{ t('Local model only') }}</option></select></label>
-<label><span>{{ t('Mode') }}</span><select name="mode"><option value="claude"{% if llm.mode != 'hybrid' %} selected{% endif %}>{{ t('Claude writes (default)') }}</option>
-<option value="hybrid"{% if llm.mode == 'hybrid' %} selected{% endif %}>{{ t('Hybrid: local draft, Claude reviews') }}</option></select></label>
+<label><span>{{ t('Mode') }}</span><select name="mode"><option value="claude"{% if llm.mode not in ('hybrid', 'local') %} selected{% endif %}>{{ t('Claude writes (default)') }}</option>
+<option value="hybrid"{% if llm.mode == 'hybrid' %} selected{% endif %}>{{ t('Hybrid: local draft, Claude reviews') }}</option>
+<option value="local"{% if llm.mode == 'local' %} selected{% endif %}>{{ t('Local only: no paid AI licence') }}</option></select></label>
 <label><span>{{ t('Local model (after the download; empty for none)') }}</span><input name="local_model" value="{{ (llm.local or {}).model or '' }}" placeholder="{{ (rec.tasks.script.best or {}).tag or '' }}"></label>
 <button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
 

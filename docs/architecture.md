@@ -1,6 +1,6 @@
 # Architecture
 
-newsreel splits the work in two:
+newsreel is a local-first content platform — subject, theme and frequency are configuration, and the same pipeline makes a daily news episode, a chaptered long-form video, an audio podcast and the social posts around them. It splits the work in two:
 
 - **The agent** (Claude Code, following the skill in `.claude/skills/newsreel/`) does what needs judgment: finding facts, choosing stories, writing the script and the scenes, reading the checks' reports, operating the browser to publish.
 - **The `newsreel` Python package** does what must be mechanical and repeatable, and **fails loudly** when something is wrong: a fact outside the coverage day, a turn the synthetic voice garbled, an idle scene, text that does not fit, a link without a source.
@@ -48,10 +48,15 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 | `youtube_api.py` | optional YouTube Data API publisher with quota-aware errors |
 | `tiktok_api.py` | optional TikTok Content Posting API publisher (experimental) |
 | `podcast.py` | checks the RSS feed and Apple Podcasts for the episode |
+| `experiments.py` + `metrics.py` | preregistered experiments and fixed measurement windows per platform |
+| `bandit.py` + `ope.py` | Thompson Sampling over thumbnail archetypes (weekly updates, exploration floor) and off-policy evaluation (IPS/DR) gating any policy promotion |
+| `longform.py` | long-form structure: chaptered outline, retention beats, long-form thumbnails |
+| `scheduler.py` | optional third-party scheduler adapter (Buffer/Metricool), opt-in and dry-run by default |
+| `localfirst.py` | the local-first audit: which steps still assume a paid AI licence |
 
 ## Design choices
 
-- **Local first.** Voice, transcription and render run on your machine with open models and tools. No paid API is needed; the publishing APIs are optional.
+- **Local first.** Voice, transcription and render run on your machine with open models and tools, and the writing can run on a local model (`llm.mode: local`). `newsreel local-first-check` audits the promise step by step and lists what still assumes a paid licence ([local-first.md](local-first.md)); the publishing APIs are optional and free within quota.
 - **Checks over trust.** Every rule that once caused a bad video became a check that fails the build or the release. Limits are not loosened to pass; the script is fixed.
 - **Words drive time.** Scenes are anchored to words (`at`, `on`, `beats`), resolved against the aligned transcript. A word that is not spoken is an error, not a guess.
 - **Deterministic render.** Animations are pure functions of the timeline (no `Math.random`, no timers), so a frame at a time is always the same frame.

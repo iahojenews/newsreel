@@ -101,3 +101,7 @@ Each new platform runs for 30 days and is then kept or dropped with numbers, usi
 |---|---|---|---|---|---|---|
 
 Drop a platform that, after 30 days, brings fewer clicks to the episode than the time and money it costs. Keep the decision and its numbers in the issue.
+
+## Third-party scheduler fallback (#72)
+
+When a platform app is not approved yet, or a network is not worth a publisher of its own, an opt-in adapter can hand posts to Buffer or Metricool instead (`newsreel scheduler-plan`, dry run unless `--send`). It is off by default and priced per channel, so its cost is recorded per channel (`scheduler-cost`, `scheduler-cost-report`). The decision record — cost shape vs engineering, AI-label verification, when to use it — is in [scheduler-decision.md](scheduler-decision.md).

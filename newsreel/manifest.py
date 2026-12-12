@@ -263,6 +263,10 @@ def validate(path: Path, release=False):
     from .experiments import stamp_problems
     for p in stamp_problems(d): err('experiment', p)
 
+    from . import longform
+    if d.get('format') != 'short' and longform.is_longform(d):
+        for p in longform.problems(d): err('longform', p)
+
     if not release:
         return {'ok': not errors, 'errors': errors}
 
@@ -298,8 +302,8 @@ def validate(path: Path, release=False):
         if d.get('format') == 'short':
             lo, hi = cfg('shorts.min_seconds'), cfg('shorts.max_seconds') + 6
             if not lo <= dur <= hi: err('short_duration', f'Short is {dur:.1f}s; range {lo}–{hi}s.')
-        elif dur > cfg('editorial.max_duration_seconds') + .5:
-            err('video_duration', f'Video is {dur:.0f}s; limit {cfg("editorial.max_duration_seconds")}s.')
+        elif dur > (d.get('max_duration_seconds') or cfg('editorial.max_duration_seconds')) + .5:
+            err('video_duration', f'Video is {dur:.0f}s; limit {d.get("max_duration_seconds") or cfg("editorial.max_duration_seconds")}s.')
         m = folder / 'video' / 'master.json'
         if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Audio not mastered (newsreel render does it).')
     if d.get('format') == 'short':
