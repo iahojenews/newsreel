@@ -164,6 +164,11 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('cost-mark', help='record that a step of the routine starts now (for the cost per episode)')
+    a.add_argument('unit', type=Path); a.add_argument('step', help='results, research, packaging, script, production, shorts, publishing or report')
+    a = sub.add_parser('cost-import', help="read the agent's transcripts and write <edition>/cost/usage.json (tokens, time and $ per step)")
+    a.add_argument('unit', type=Path); a.add_argument('--transcripts', type=Path, nargs='*', help='JSONL files; default: ~/.claude/projects (costs.transcripts)')
+    sub.add_parser('cost-report', help='cost per episode across editions; writes data/cost-baseline.csv')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -222,6 +227,12 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c == 'cost-mark':
+        from . import cost; return out(cost.mark(x.unit, x.step))
+    if c == 'cost-import':
+        from . import cost; return out(cost.import_usage(x.unit, x.transcripts))
+    if c == 'cost-report':
+        from . import cost; return out(cost.report())
 
 
 if __name__ == '__main__':
