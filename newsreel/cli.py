@@ -183,6 +183,8 @@ def main(argv=None):
     a = sub.add_parser('golden-blind', help='blind style pairs: reference vs candidate, shuffled'); a.add_argument('label'); a.add_argument('--seed', type=int)
     a = sub.add_parser('golden-unblind', help='reveal a blind round after votes.json is filled'); a.add_argument('round')
     sub.add_parser('golden-report', help='every evaluated label side by side')
+    a = sub.add_parser('golden-locale-report', help='candidate quality per delivery locale (pt-BR, en, es): golden score + speech/voice checks')
+    a.add_argument('labels', nargs='+')
     a = sub.add_parser('channel-import', help='import the past videos of an existing channel as the baseline (nothing invented)')
     a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True); a.add_argument('--limit', type=int)
     a.add_argument('--from', dest='source', type=Path, help='JSON list in the API shape, instead of calling the API')
@@ -356,6 +358,8 @@ def main(argv=None):
         if c == 'golden-blind': return out(golden.blind(x.label, x.seed))
         if c == 'golden-unblind': return out(golden.unblind(x.round))
         if c == 'golden-report': return out(golden.report())
+        if c == 'golden-locale-report':
+            from . import llm_research; return out(llm_research.locale_report(x.labels))
     if c == 'channel-import':
         from . import channel_import; return out(channel_import.run(x.platform, x.limit, source=x.source))
     if c.startswith('queue-'):

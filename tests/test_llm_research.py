@@ -110,5 +110,66 @@ class Poc(ResearchBase):
             llm_research.poc(['qwen3:8b'], transport={'*': transport(GOOD)})
 
 
+LOCALE_TURNS = {
+    'pt-BR': ('O laboratório lançou um modelo com 40 bilhões de parâmetros.',
+              'O laboratório lançou um modelo com 40 bilhões de parâmetros.',
+              'Entretanto, o modelo ainda erra.'),
+    'en': ('The lab released a model with 40 billion parameters.',
+           'The lab released a model with 40 billion parameters.',
+           'Furthermore, the model still makes mistakes.'),
+    'es': ('El laboratorio lanzó un modelo con 40 mil millones de parámetros.',
+           'El laboratorio lanzó un modelo con 40 mil millones de parámetros.',
+           'Sin embargo, el modelo todavía comete errores.'),
+}
+
+
+class LocaleReport(ResearchBase):
+    def make_locale_case(self, locale):
+        text, voice, written = LOCALE_TURNS[locale]
+        cid = 'case-' + locale.lower()
+        self.make_case(cid, language=locale,
+                       expect={'facts': [{'id': 'size', 'any': [text.split(' com ')[-1].split(' with ')[-1].split(' con ')[-1].rstrip('.')]},
+                                         {'id': 'size2', 'any': ['40']}], 'forbidden': [], 'excluded_story_ids': []})
+        good = [dict(GOOD[0], text=text, voice_text=voice)]
+        bad = good + [dict(GOOD[0], id='t2', text=written, voice_text=written)]
+        self.make_candidate(cid, 'good-model', good, language=locale)
+        self.make_candidate(cid, 'written-model', bad, language=locale)
+        return cid
+
+    def test_report_breaks_quality_down_by_locale(self):
+        for locale in ('pt-BR', 'en', 'es'):
+            self.make_locale_case(locale)
+        r = llm_research.locale_report(['good-model', 'written-model'])
+        by = {lab['label']: lab for lab in r['labels']}
+        for locale in ('pt-BR', 'en', 'es'):
+            good = by['good-model']['by_locale'][locale]
+            self.assertEqual((good['cases'], good['checks_ok'], good['speech_fail']), (1, 1, 0), locale)
+            bad = by['written-model']['by_locale'][locale]
+            # the written connective breaks that locale's speech rules, in every locale
+            self.assertEqual((bad['speech_ok'], bad['checks_ok']), (0, 0), locale)
+            self.assertGreaterEqual(bad['speech_fail'], 1, locale)
+        self.assertEqual(by['good-model']['missing_locales'], [])
+        md = Path(r['files'][1]).read_text()
+        for locale in ('pt-BR', 'en', 'es'):
+            self.assertIn(locale, md)
+
+    def test_missing_locale_is_unmeasured_not_a_pass(self):
+        self.make_locale_case('en')
+        r = llm_research.locale_report(['good-model', 'no-such-label'])
+        lab, missing = r['labels']
+        self.assertEqual(lab['missing_locales'], ['pt-BR', 'es'])
+        self.assertIn('error', missing)
+        self.assertIn('pending measurement (no case)', Path(r['files'][1]).read_text())
+
+    def test_voice_number_change_fails_voice_check_per_locale(self):
+        cid = self.make_locale_case('pt-BR')
+        wrong = [dict(GOOD[0], text=LOCALE_TURNS['pt-BR'][0],
+                      voice_text='O laboratório lançou um modelo com 70 bilhões de parâmetros.')]
+        self.make_candidate(cid, 'voice-model', wrong, language='pt-BR')
+        r = llm_research.locale_report(['voice-model'])
+        agg = r['labels'][0]['by_locale']['pt-BR']
+        self.assertEqual((agg['voice_ok'], agg['voice_error_turns'], agg['checks_ok']), (0, 1, 0))
+
+
 if __name__ == '__main__':
     unittest.main()

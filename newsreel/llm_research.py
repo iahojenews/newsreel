@@ -208,3 +208,108 @@ def render_poc_markdown(report: dict) -> str:
               'per-locale breakdown (#58), then `llm-decision` for the record (#63). '
               'A candidate is not adopted from this table alone: see the gates in docs/local-llm.md.', '']
     return '\n'.join(lines)
+
+
+# ------------------------------------------------------------------ per-locale quality (#58)
+def normalize_locale(code) -> str:
+    """Delivery language -> the shipped locale it is scored under (en-US -> en, pt -> pt-BR)."""
+    c = str(code or '').strip()
+    low = c.lower()
+    if low.startswith('pt'):
+        return 'pt-BR'
+    if low.startswith('en'):
+        return 'en'
+    if low.startswith('es'):
+        return 'es'
+    return c or 'unknown'
+
+
+def _locale_row(case_name, case, cand):
+    from . import checks
+    turns = cand.get('script_turns') or []
+    doc = {**cand, 'language': cand.get('language') or case.get('language'), 'script_turns': turns}
+    score = golden.score(case, cand)
+    speech, voice = checks.natural_speech(doc), checks.voice_text(doc)
+    return {'case': case_name, 'locale': normalize_locale(doc['language']), 'language': doc['language'],
+            'turns': len(turns), 'pass': score['pass'],
+            'fact_recall': score['fact']['recall'], 'forbidden_hits': len(score['fact']['forbidden_hits']),
+            'ungrounded_numbers': len(score['fact']['ungrounded_numbers']),
+            'date_errors': len(score['date']['excluded_used']) + len(score['date']['out_of_window']),
+            'source_errors': len(score['date']['turns_without_source']) + len(score['date']['unknown_sources']),
+            'speech_ok': speech['ok'], 'speech_fail': speech['fail'], 'speech_review': speech['review'],
+            'speech_items': speech['items'], 'voice_ok': voice['ok'],
+            'voice_error_turns': [r['id'] for r in voice['turns']], 'voice_errors': voice['turns'],
+            'checks_ok': speech['ok'] and voice['ok']}
+
+
+def _aggregate_locale(rows):
+    def agg(rs):
+        return {'cases': len(rs), 'passed': sum(r['pass'] for r in rs),
+                'pass_rate': round(sum(r['pass'] for r in rs) / len(rs), 3) if rs else None,
+                'fact_recall_mean': _median([r['fact_recall'] for r in rs]),
+                'forbidden_hits': sum(r['forbidden_hits'] for r in rs),
+                'ungrounded_numbers': sum(r['ungrounded_numbers'] for r in rs),
+                'date_errors': sum(r['date_errors'] for r in rs), 'source_errors': sum(r['source_errors'] for r in rs),
+                'speech_ok': sum(r['speech_ok'] for r in rs), 'speech_fail': sum(r['speech_fail'] for r in rs),
+                'speech_review': sum(r['speech_review'] for r in rs),
+                'voice_ok': sum(r['voice_ok'] for r in rs),
+                'voice_error_turns': sum(len(r['voice_error_turns']) for r in rs),
+                'checks_ok': sum(r['checks_ok'] for r in rs)}
+    by_locale = {loc: agg([r for r in rows if r['locale'] == loc]) for loc in sorted({r['locale'] for r in rows})}
+    return {'overall': agg(rows), 'by_locale': by_locale,
+            'missing_locales': [loc for loc in LOCALES if loc not in by_locale]}
+
+
+def locale_report(labels, write_report: bool = True):
+    """Compare candidate labels per delivery locale (#58): golden score plus the speech/voice checks
+    of that locale (`check-speech` / `check-voice-text` rules), never averaged across languages.
+    A locale with no case for a label is reported missing, not as zero or as a pass."""
+    if isinstance(labels, str):
+        labels = [labels]
+    cases = golden.cases()
+    out = []
+    for label in labels:
+        rows = []
+        for c in cases:
+            f = c / 'candidates' / f'{label}.json'
+            if f.exists():
+                rows.append(_locale_row(c.name, read(c / 'case.json'), read(f)))
+        out.append({'label': label, 'rows': rows, **_aggregate_locale(rows),
+                    **({'error': f'no case has candidates/{label}.json'} if not rows else {})})
+    if not any(r['rows'] for r in out):
+        raise SystemExit('No candidate found for any label: run llm-poc or golden-draft first.')
+    report = {'kind': 'golden-locale-report', 'at': _now(), 'locales': list(LOCALES), 'labels': out,
+              'note': 'Golden pass covers fact/date/source rules; checks_ok adds the locale speech and '
+                      'voice-text rules. Both must hold per locale: a model is not adopted on an average.'}
+    if write_report:
+        out_dir = golden.root() / 'results'
+        write(out_dir / 'locale-report.json', report)
+        (out_dir / 'locale-report.md').write_text(render_locale_markdown(report), encoding='utf-8')
+        report['files'] = [str(out_dir / 'locale-report.json'), str(out_dir / 'locale-report.md')]
+    return report
+
+
+def render_locale_markdown(report: dict) -> str:
+    lines = ['# Script quality by locale (#58)', '',
+             'Golden pass = fact, date and source rules. Checks = the locale\'s natural-speech and '
+             'voice-text rules (`check-speech`, `check-voice-text`). A missing locale is unmeasured, not a pass.', '',
+             '| Label | Locale | Cases | Golden pass | Fact recall (median) | Forbidden | Ungrounded | '
+             'Speech ok | Speech fail/review | Voice ok | Voice error turns | Checks ok |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|']
+    for lab in report['labels']:
+        if lab.get('error'):
+            lines.append(f"| `{lab['label']}` | - | 0 | {lab['error']} | | | | | | | | |")
+            continue
+        for loc in list(LOCALES) + [x for x in lab['by_locale'] if x not in LOCALES]:
+            a = lab['by_locale'].get(loc)
+            if a is None:
+                lines.append(f"| `{lab['label']}` | {loc} | 0 | {PENDING} (no case) | | | | | | | | |")
+                continue
+            lines.append('| ' + ' | '.join([
+                f"`{lab['label']}`", loc, str(a['cases']), f"{a['passed']}/{a['cases']} ({a['pass_rate']})",
+                _fmt(a['fact_recall_mean']), str(a['forbidden_hits']), str(a['ungrounded_numbers']),
+                f"{a['speech_ok']}/{a['cases']}", f"{a['speech_fail']}/{a['speech_review']}",
+                f"{a['voice_ok']}/{a['cases']}", str(a['voice_error_turns']),
+                f"{a['checks_ok']}/{a['cases']}"]) + ' |')
+    lines.append('')
+    return '\n'.join(lines)

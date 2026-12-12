@@ -34,6 +34,7 @@ newsreel golden-draft <label> --model qwen3:8b         # draft every golden case
 newsreel llm-poc --plan                                # candidate shortlist and fit on the target machine, calls nothing
 newsreel llm-poc --model qwen3:8b --model granite4.2:8b --model qwen3:4b   # PoC: compare candidates (#57)
 newsreel golden-eval <label>                 # quality: fact, date, checks (the golden harness, #21)
+newsreel golden-locale-report poc-qwen3-8b poc-granite4.2-8b   # quality per locale: pt-BR, en, es (#58)
 newsreel golden-judge <label>                # judge vs harness: agreement, false accepts
 newsreel cost-report                         # includes the local calls (llm_runs) of each edition
 ```
@@ -52,7 +53,8 @@ provider, over every golden case, for 2-3 candidate models at a time.
 1. Have a golden set (`golden-check` passes): past episodes in each delivery language you use (pt-BR, en, es) and the adversarial cases.
 2. `newsreel llm-poc --plan` shows the default shortlist for the reference target (6 GB VRAM, 32 GB RAM: `qwen3:8b` and `granite4.2:8b` fit tightly, most layers on the GPU and the rest in RAM; `qwen3:4b` fits fully; a 14B does not fit and is skipped, never silently run from RAM). Pass `--model` (repeatable) for your own candidates; a model outside the shipped catalog is marked `unknown`, its size is not guessed.
 3. Pull the candidates yourself (`ollama pull <model>`; newsreel downloads nothing), then `newsreel llm-poc --model <a> --model <b> --model <c>`. A candidate that is not installed, or whose pinned digest differs, is a skipped row with the reason, not a half-finished run. The report (`data/golden/results/poc-poc.md` + `.json`) has, per candidate: fit and memory need, cases drafted/failed, median and total wall time, input/output tokens and output tokens/second, the VRAM Ollama reports, golden pass rate, fact recall, forbidden/ungrounded hits, speech/voice checks passed and $. Candidate scripts land in `candidates/poc-<model>.json`, so `golden-eval`, `golden-blind` (style) and `golden-locale-report` (#58) work on them unchanged. `golden-draft <label> --model <model>` remains the one-model version.
-4. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together. A candidate is not adopted from the PoC table alone: the gates are in the decision record below (#63).
+4. `newsreel golden-locale-report <label>...` breaks each candidate down by delivery locale (pt-BR, en, es): golden pass (fact, date, source rules), fact recall, forbidden/ungrounded hits, and that locale's own natural-speech and voice-text checks (`check-speech` / `check-voice-text` rules: written connectives, sentence length, voice coverage, numbers and names preserved). Quality is never averaged across languages: a model that writes clean English but breaks Portuguese voice rules shows it in the pt-BR row. A locale with no golden case for a label is reported as pending measurement, not as zero and not as a pass, so the set needs cases in every locale the channel delivers in before a candidate can be adopted for that locale.
+5. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together. A candidate is not adopted from the PoC table alone: the gates are in the decision record below (#63).
 
 ## Local model as judge (#60)
 
