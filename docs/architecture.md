@@ -76,3 +76,24 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 **Decision.** FastAPI + Jinja2 + HTMX for v1, in the optional `newsreel[ui]` extra, served by uvicorn and bound to loopback (#46, security model in `docs/ui-security.md`). htmx is vendored as a static file, so the UI works offline and loads nothing from a CDN.
 
 **Consequences.** The form is a little more code than NiceGUI, but it runs on every supported Python, tests run in the current suite, and each state change is an ordinary POST that the Host/Origin/token checks can guard. A richer client (TanStack/React) stays deferred until the UI needs much more interactivity; if it comes, it talks to the same FastAPI routes.
+
+### ADR-002: Hybrid vs fully local vs stay on Claude (proposed, pending measurement, #63)
+
+**Context.** Phase 3 can draft the script with a local model (hybrid: Claude reviews; fully local: no
+Claude in the step) or stay on Claude. The choice must come from measurements on the target machine
+(6 GB VRAM class), not from priors: golden quality (#21), per-locale speech/voice checks (#58), blind
+style, wall time and VRAM from the PoC (#57), hybrid review effort (#59), judge false accepts (#60)
+and the cost baseline (#20).
+
+**Decision.** No path is adopted yet. `newsreel llm-decision` generates the record
+([llm-decision.md](llm-decision.md)) from the metric files that exist and applies the gates: golden
+pass rate not lower than Claude's, no forbidden or ungrounded hits, blind style losing in at most 40%
+of pairs, speech/voice checks clean in every delivery locale, a judge (if used) with no false
+accepts, hybrid review effort recorded, and a cost baseline of at least 5 editions. Anything not
+measured is reported as pending measurement; pending or failing gates keep the status quo (Claude).
+Passing every gate makes a path eligible for the owner's adoption decision; nothing switches
+automatically.
+
+**Consequences.** Until the owner runs the PoC and the rest of the measurements, Claude stays the
+writer and hybrid stays opt-in. The committed snapshot is all-pending by design; regenerate it, never
+fill numbers in by hand.

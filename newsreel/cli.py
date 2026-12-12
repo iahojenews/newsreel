@@ -266,6 +266,9 @@ def main(argv=None):
     a.add_argument('--label-prefix', default='poc'); a.add_argument('--base-url', dest='base_url')
     a.add_argument('--plan', action='store_true', help='only show the candidates and their fit on the target machine; call nothing')
     a.add_argument('--allow-too-big', action='store_true', help='run candidates that do not fit the target machine anyway')
+    a = sub.add_parser('llm-decision', help='ADR-002: hybrid vs fully local vs stay on Claude, from metric files only (pending stays pending)')
+    a.add_argument('--claude-label'); a.add_argument('--hybrid-label'); a.add_argument('--local-label')
+    a.add_argument('--out', type=Path, help='default: data/golden/results/decision-adr-002.md')
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
@@ -350,6 +353,9 @@ def main(argv=None):
         if x.plan: return out(llm_research.candidate_plan(x.models))
         r = llm_research.poc(x.models, label_prefix=x.label_prefix, base_url=x.base_url, allow_too_big=x.allow_too_big)
         return out(r, any(cand['status'] == 'ran' for cand in r['candidates']))
+    if c == 'llm-decision':
+        from . import llm_research
+        return out(llm_research.decision({'claude': x.claude_label, 'hybrid': x.hybrid_label, 'local': x.local_label}, out=x.out))
     if c.startswith('golden-'):
         from . import golden
         if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))

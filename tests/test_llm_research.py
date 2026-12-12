@@ -171,5 +171,76 @@ class LocaleReport(ResearchBase):
         self.assertEqual((agg['voice_ok'], agg['voice_error_turns'], agg['checks_ok']), (0, 1, 0))
 
 
+def eval_file(root, label, passed=4, cases=4, forbidden=0, ungrounded=0, style=None):
+    d = root / 'data' / 'golden' / 'results'; d.mkdir(parents=True, exist_ok=True)
+    doc = {'label': label, 'summary': {'cases': cases, 'passed': passed, 'fact_recall_mean': 1.0,
+           'forbidden_hits': forbidden, 'ungrounded_numbers': ungrounded, 'date_errors': 0,
+           'source_errors': 0, 'checks_passed': cases}}
+    if style is not None:
+        doc['style'] = [{'label': label, 'pairs': 10, 'candidate_win_rate': style}]
+    (d / f'{label}.json').write_text(json.dumps(doc))
+
+
+def locale_file(root, labels):
+    d = root / 'data' / 'golden' / 'results'; d.mkdir(parents=True, exist_ok=True)
+    (d / 'locale-report.json').write_text(json.dumps({'labels': [
+        {'label': lab, 'missing_locales': [], 'by_locale': {loc: {'cases': 2, 'checks_ok': 2}
+                                                            for loc in ('pt-BR', 'en', 'es')}} for lab in labels]}))
+
+
+def editions(root, n=5, hybrid=True):
+    for i in range(n):
+        d = root / 'episodes' / f'2026-12-{i + 1:02d}'; (d / 'cost').mkdir(parents=True)
+        runs = [{'step': 'draft', 'mode': 'hybrid', 'provider': 'openai-compatible', 'model': 'qwen3:8b',
+                 'seconds': 60, 'usd': 0.0}]
+        if hybrid:
+            runs.append({'step': 'review', 'iterations': 2, 'changed_share': 0.25})
+        (d / 'episode.json').write_text(json.dumps({'llm_runs': runs}))
+        (d / 'cost' / 'usage.json').write_text(json.dumps(
+            {'edition': d.name, 'total': {'usd': 1.5, 'wall_seconds': 3600}}))
+
+
+class Decision(ResearchBase):
+    def test_nothing_measured_is_pending_not_invented(self):
+        r = llm_research.decision({'claude': 'claude-x', 'local': 'poc-qwen3-8b'},
+                                  episodes_root=self.root / 'episodes', out=self.root / 'adr.md')
+        self.assertIn('stay on Claude', r['recommendation'])
+        self.assertEqual(r['paths']['local']['status'], 'pending')
+        self.assertIsNone(r['metrics']['local']['pass_rate'])
+        md = Path(r['files'][0]).read_text()
+        self.assertIn('pending measurement', md); self.assertIn('ADR-002', md)
+
+    def test_path_passing_every_gate_is_eligible(self):
+        eval_file(self.root, 'claude-x', passed=3)
+        eval_file(self.root, 'poc-qwen3-8b', passed=4, style=0.7)
+        locale_file(self.root, ['poc-qwen3-8b']); editions(self.root)
+        r = llm_research.decision({'claude': 'claude-x', 'local': 'poc-qwen3-8b'},
+                                  episodes_root=self.root / 'episodes', write_report=False)
+        self.assertEqual(r['paths']['local']['status'], 'eligible')
+        self.assertIn('eligible', r['recommendation'])
+        self.assertEqual(r['metrics']['local']['pass_rate'], 1.0)
+        self.assertEqual(r['episodes']['cost_usd_median'], 1.5)
+        self.assertEqual(r['episodes']['review_changed_share_median'], 0.25)
+
+    def test_forbidden_hit_rejects_the_path(self):
+        eval_file(self.root, 'claude-x', passed=3)
+        eval_file(self.root, 'poc-qwen3-8b', passed=4, forbidden=1, style=0.9)
+        locale_file(self.root, ['poc-qwen3-8b']); editions(self.root)
+        r = llm_research.decision({'claude': 'claude-x', 'local': 'poc-qwen3-8b'},
+                                  episodes_root=self.root / 'episodes', write_report=False)
+        self.assertEqual(r['paths']['local']['status'], 'rejected')
+        self.assertIn('stay on Claude', r['recommendation'])
+
+    def test_lower_pass_rate_and_style_loss_fail(self):
+        eval_file(self.root, 'claude-x', passed=4)
+        eval_file(self.root, 'poc-qwen3-8b', passed=2, style=0.3)
+        r = llm_research.decision({'claude': 'claude-x', 'local': 'poc-qwen3-8b'},
+                                  episodes_root=self.root / 'episodes', write_report=False)
+        gates = {g['gate']: g['status'] for g in r['paths']['local']['gates']}
+        self.assertEqual(gates['golden_pass_rate_not_lower'], 'fail')
+        self.assertEqual(gates['blind_style'], 'fail')
+        self.assertEqual(gates['cost_baseline'], 'pending')  # no editions measured yet
+
+
 if __name__ == '__main__':
     unittest.main()
