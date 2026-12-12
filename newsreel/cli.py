@@ -259,6 +259,11 @@ def main(argv=None):
     a = sub.add_parser('golden-draft', help='draft every golden case with one model into candidates/<label>.json (time, memory)')
     a.add_argument('label'); a.add_argument('--role', default='local', choices=('main', 'local')); llm_args(a)
     a = sub.add_parser('golden-judge', help='judge candidates/<label>.json and compare with the golden harness'); a.add_argument('label'); llm_args(a)
+    a = sub.add_parser('llm-poc', help='draft step on every golden case for 2-3 local candidate models: time, tokens, memory, quality')
+    a.add_argument('--model', action='append', dest='models', help='candidate model (repeatable); default: the 6 GB VRAM shortlist')
+    a.add_argument('--label-prefix', default='poc'); a.add_argument('--base-url', dest='base_url')
+    a.add_argument('--plan', action='store_true', help='only show the candidates and their fit on the target machine; call nothing')
+    a.add_argument('--allow-too-big', action='store_true', help='run candidates that do not fit the target machine anyway')
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
@@ -338,6 +343,11 @@ def main(argv=None):
             if c == 'golden-judge': return out(hybrid.golden_judge(x.label, **ov))
         except llm.LLMError as e:
             raise SystemExit(str(e)) from None
+    if c == 'llm-poc':
+        from . import llm_research
+        if x.plan: return out(llm_research.candidate_plan(x.models))
+        r = llm_research.poc(x.models, label_prefix=x.label_prefix, base_url=x.base_url, allow_too_big=x.allow_too_big)
+        return out(r, any(cand['status'] == 'ran' for cand in r['candidates']))
     if c.startswith('golden-'):
         from . import golden
         if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))

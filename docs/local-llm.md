@@ -31,6 +31,8 @@ newsreel draft <episode.json>                # draft into script_draft (hybrid: 
 newsreel hybrid-review <episode.json> --iterations N   # after Claude's review: rounds and share of turns changed
 newsreel judge <episode.json>                # a model checks each turn against its cited excerpts (script/judge.json)
 newsreel golden-draft <label> --model qwen3:8b         # draft every golden case with one model
+newsreel llm-poc --plan                                # candidate shortlist and fit on the target machine, calls nothing
+newsreel llm-poc --model qwen3:8b --model granite4.2:8b --model qwen3:4b   # PoC: compare candidates (#57)
 newsreel golden-eval <label>                 # quality: fact, date, checks (the golden harness, #21)
 newsreel golden-judge <label>                # judge vs harness: agreement, false accepts
 newsreel cost-report                         # includes the local calls (llm_runs) of each edition
@@ -44,10 +46,13 @@ With `"mode": "hybrid"`, step 3 of the daily routine runs `newsreel draft <episo
 
 ## Measuring a local model (#57, #58)
 
+The PoC step is the script draft: one bounded pipeline step (dossier in, JSON out) through the local
+provider, over every golden case, for 2-3 candidate models at a time.
+
 1. Have a golden set (`golden-check` passes): past episodes in each delivery language you use (pt-BR, en, es) and the adversarial cases.
-2. For each candidate model: `ollama pull <model>`, then `newsreel golden-draft <label> --model <model>`. The run file (`data/golden/results/<label>-run.json`) has wall time per case and the VRAM Ollama reports.
-3. `newsreel golden-eval <label>` and `golden-report` put quality next to Claude's. `golden-blind` covers style.
-4. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together.
+2. `newsreel llm-poc --plan` shows the default shortlist for the reference target (6 GB VRAM, 32 GB RAM: `qwen3:8b` and `granite4.2:8b` fit tightly, most layers on the GPU and the rest in RAM; `qwen3:4b` fits fully; a 14B does not fit and is skipped, never silently run from RAM). Pass `--model` (repeatable) for your own candidates; a model outside the shipped catalog is marked `unknown`, its size is not guessed.
+3. Pull the candidates yourself (`ollama pull <model>`; newsreel downloads nothing), then `newsreel llm-poc --model <a> --model <b> --model <c>`. A candidate that is not installed, or whose pinned digest differs, is a skipped row with the reason, not a half-finished run. The report (`data/golden/results/poc-poc.md` + `.json`) has, per candidate: fit and memory need, cases drafted/failed, median and total wall time, input/output tokens and output tokens/second, the VRAM Ollama reports, golden pass rate, fact recall, forbidden/ungrounded hits, speech/voice checks passed and $. Candidate scripts land in `candidates/poc-<model>.json`, so `golden-eval`, `golden-blind` (style) and `golden-locale-report` (#58) work on them unchanged. `golden-draft <label> --model <model>` remains the one-model version.
+4. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together. A candidate is not adopted from the PoC table alone: the gates are in the decision record below (#63).
 
 ## Local model as judge (#60)
 
