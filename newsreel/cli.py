@@ -51,6 +51,9 @@ def doctor():
     chk('voice reference', not ref or project_path(ref).exists(), f'record {ref} (see references/voice.md) or leave it empty for a voice without cloning')
     logo = project_path(cfg('brand.logo') or 'brand/logo.svg'); chk('logo', logo.exists(), 'without a logo, the channel name is drawn as text')
     chk('local VoxCPM model', (MODELS / 'voxcpm/config.json').exists(), 'optional: downloaded from Hugging Face on first use')
+    from . import env
+    probs = env.isolation_problems()
+    chk(f'environment {env.current()}', not probs, '; '.join(probs))
     try:
         from . import i18n; loc = i18n.L(); chk(f'delivery language {loc["code"]}', True)
     except SystemExit as e:
@@ -60,7 +63,8 @@ def doctor():
 
 def split_upload(file: Path, name: str, clean=False):
     """9 MiB parts to send large files through the browser extension (10 MB limit per call)."""
-    base = Path.home() / '.newsreel' / 'upload-parts' / name
+    from . import env
+    base = env.home() / 'upload-parts' / name
     if clean: shutil.rmtree(base, ignore_errors=True); return {'removed': str(base)}
     shutil.rmtree(base, ignore_errors=True); base.mkdir(parents=True)
     h = hashlib.sha256(); parts = []
@@ -128,6 +132,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='newsreel', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('doctor', help='checks installation and configuration')
+    sub.add_parser('env', help='which environment this folder is (production or staging) and where its data lives')
     a = sub.add_parser('demo', help='renders a real example Short (no voice model needed)'); a.add_argument('--draft', action='store_true')
     a = sub.add_parser('init', help='creates (or resumes) the edition'); a.add_argument('--today', help='YYYY-MM-DD; default: the night-routine rule')
     a.add_argument('--coverage'); a.add_argument('--kind', default='daily', choices=['daily', 'weekly', 'explainer', 'special']); a.add_argument('--suffix', default='')
@@ -167,6 +172,8 @@ def main(argv=None):
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
+    if c == 'env':
+        from . import env; r = env.describe(); return out(r, r['isolated'])
     if c == 'demo': return out(demo(x.draft))
     if c == 'locales':
         from . import i18n
