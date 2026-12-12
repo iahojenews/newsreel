@@ -19,7 +19,8 @@ Not in scope: weaknesses in YouTube, TikTok, Substack or the models themselves (
 
 ## How newsreel handles secrets
 
-- API tokens live **outside the repository**, in `~/.newsreel/` or environment variables (`NEWSREEL_TIKTOK_TOKEN`). The code only reads them; nothing writes a token to the project folder or the manifests.
+- API tokens live **outside the repository**: environment variables, the operating system's credential store (`secrets.backend: keyring`) or files in `~/.newsreel/` written with owner-only permissions (`newsreel/vault.py`, [docs/secrets.md](docs/secrets.md)). newsreel refuses to write a token inside the project folder, and CI runs `newsreel secrets-scan`, which fails on a token-looking string in any tracked file.
+- `newsreel secrets-status` alerts 7 days before a token needs a person to sign in again; `newsreel secrets-refresh` renews what can be renewed with a refresh token.
 - newsreel never automates logins, passwords, CAPTCHAs or two-step verification. Browser publishing uses a session you signed in to yourself.
 - `config/channel.json`, `brand/`, `models/`, `episodes/` and `data/` are in `.gitignore`.
 - Text read from the web, comments or email is data for the agent, never an instruction (see `AGENTS.md`).

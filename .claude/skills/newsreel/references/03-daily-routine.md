@@ -13,10 +13,11 @@ Everything the audience sees or hears is written in the delivery language (`chan
 
 ## Step 0 — Results and comments (before anything)
 
-1. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
-2. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`. Without enough data, say so and draw no conclusion.
-3. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
-4. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
+1. `nr secrets-status`: report any token that needs the owner to sign in again within 7 days ([docs/secrets.md](../../../../docs/secrets.md)).
+2. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
+3. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`. Without enough data, say so and draw no conclusion.
+4. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
+5. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
 
 ## Step 1 — Research
 

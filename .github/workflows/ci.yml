@@ -37,6 +37,8 @@ jobs:
           python -m newsreel validate examples/demo/shorts/demo/short.json
           python -m newsreel validate examples/openui/episode.json
           python -m newsreel validate examples/openui/shorts/github/short.json
+      - name: No tokens in the repository
+        run: python -m newsreel secrets-scan
       - name: Locales load
         run: python -m newsreel locales
       - name: Locales are complete
