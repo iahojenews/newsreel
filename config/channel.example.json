@@ -265,6 +265,9 @@
     "transcripts": "~/.claude/projects",
     "prices": {}
   },
+  "experiments": {
+    "third_party_logo_opt_in": false
+  },
   "paths": {
     "episodes": "episodes",
     "data": "data",
