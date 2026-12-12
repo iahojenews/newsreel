@@ -22,6 +22,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import env
 from .manifest import load_unit, validate
 from .util import cfg, read, write
 
@@ -155,7 +156,7 @@ def quota_estimate(thumbnail, captions, playlists):
 
 
 def _expand(p):
-    return Path(str(p)).expanduser()
+    return env.expand(p)
 
 
 def credentials():
@@ -275,6 +276,9 @@ def record(req, vid, result):
 
 def publish(path: Path, privacy: str | None = None, dry_run: bool = False):
     privacy = privacy or cfg('platforms.youtube.api.privacy', 'schedule')
+    blocked = env.publish_blocked('YouTube', dry_run)
+    if blocked:
+        return blocked
     v = validate(path, release=True)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}

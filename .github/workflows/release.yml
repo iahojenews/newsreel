@@ -43,6 +43,8 @@ jobs:
             dist/*
             demo-media.zip
           generate_release_notes: false
+          # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: docs/branching.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
       # Turned on once the trusted publisher exists on PyPI (docs/pypi.md):
       # repository variable PYPI_PUBLISH = true. Until then the step is skipped, not failed.
       - name: Publish to PyPI

@@ -72,6 +72,7 @@ newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · 
 
 ```
 newsreel doctor                         check the installation
+newsreel env                            production or staging, and where this folder's data lives
 newsreel demo                           render the example Short
 newsreel init                           create today's edition
 newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
@@ -79,6 +80,8 @@ newsreel thumbs <episode>               A/B/C thumbnails
 newsreel references <episode>           open every source used and confirm it exists and matches its title
 newsreel thumb-published <episode> A    record which thumbnail went on air (or A B C and --winner)
 newsreel validate <unit> --release      everything that must pass before publishing
+newsreel master-check <unit>            the MP4 against the master contract and each platform's limits
+newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
@@ -88,12 +91,13 @@ newsreel locales --check              fail if a locale is missing or has extra k
 newsreel setup-engine [folder]        install the render engine from the wheel
 newsreel init-project <folder>        start a new channel folder
 newsreel demo-media                   download the demo media
+newsreel cost-report                  tokens, minutes and $ per episode (cost-mark / cost-import)
 ```
-Full list: `newsreel -h`.
+Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-start`, `experiment-assign`, `experiment-log` ([metrics guide](.claude/skills/newsreel/references/metrics.md)). Full list: `newsreel -h`.
 
 ## Documentation
 
-[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Roadmap](docs/roadmap.md)
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Staging](docs/staging.md) · [Roadmap](docs/roadmap.md)
 
 ## In production
 

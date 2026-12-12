@@ -260,6 +260,9 @@ def validate(path: Path, release=False):
         for x in i18n.setting('editorial.forbidden_closings', []):
             if x.casefold() in low: err('closing_phrase', f'Forbidden sign-off phrase ("{x}"): {t.get("id")}')
 
+    from .experiments import stamp_problems
+    for p in stamp_problems(d): err('experiment', p)
+
     if not release:
         return {'ok': not errors, 'errors': errors}
 
@@ -288,6 +291,10 @@ def validate(path: Path, release=False):
         want = (1080, 1920) if d.get('format') == 'short' else (1920, 1080)
         if (v.get('width'), v.get('height')) != want or v.get('codec_name') != 'h264' or a.get('codec_name') != 'aac':
             err('video_format', f'Video must be {want[0]}x{want[1]} H.264/AAC.')
+        from .master import CONTRACT, moov_first
+        if moov_first(video) is not True: err('faststart', 'The moov atom must come before mdat (newsreel render writes it with +faststart).')
+        cap = CONTRACT['short' if d.get('format') == 'short' else 'episode']['max_bytes']
+        if cap and video.stat().st_size > cap: err('master_size', f'Video has {video.stat().st_size // 2**20} MB; the master contract allows {cap // 2**20} MB.')
         if d.get('format') == 'short':
             lo, hi = cfg('shorts.min_seconds'), cfg('shorts.max_seconds') + 6
             if not lo <= dur <= hi: err('short_duration', f'Short is {dur:.1f}s; range {lo}–{hi}s.')

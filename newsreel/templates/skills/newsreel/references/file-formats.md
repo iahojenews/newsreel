@@ -18,3 +18,12 @@ One entry per news story (9 dimensions) and per repository (8), checked by `nr c
 
 ## Reports written by the checks
 `script/references.json`, `script/natural-speech.json`, `script/voice-text.json`, `script/depth.json`, `audio/voice-check.json`, `video/scene-report.json`, `video/master.json`, `video/thumbnail-variants.json`.
+
+## Master (the delivered MP4) and metadata per platform
+One file per unit goes to every platform (`newsreel/master.py`, `CONTRACT` and `PLATFORMS`):
+- **Short**: 1080x1920, H.264 + AAC, at most **300 MB**, `moov` before `mdat` (fast start), captions burned into the image.
+- **Episode**: 1920x1080, H.264 + AAC, fast start; captions as the `.srt` sidecar (burned only with `video.burn_captions_episode`).
+
+`nr validate --release` fails on a file without fast start (`faststart`) or a Short over 300 MB (`master_size`). `nr master-check <unit>` measures duration, size, bitrate, fps, codecs and atom order and lists which platforms the file fits (YouTube, YouTube Shorts ≤ 3 min, TikTok ≤ 10 min, Substack); `nr master-check --all` measures every edition into `data/master-measurements.csv` (median and range of duration and size), which is where limits should be chosen from. Platform limits change: confirm them in the platforms' docs.
+
+`nr metadata <unit>` writes `<stem>-metadata.json` next to the video: `schema_version`, `format` and `platforms.<name>` with `title`/`caption`, `description`, `tags`, `language`, `category`, `privacy`, `notify`, `cover`, `captions`, `burned_captions`, `ai_generated` (always true) and `publication_date`, and fails on a platform limit (YouTube title 100 characters, description 5,000 bytes, tags 500 characters, no `<` `>`; TikTok caption 2,200 characters).

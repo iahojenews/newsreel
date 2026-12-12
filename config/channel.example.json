@@ -1,4 +1,5 @@
 {
+  "environment": "production",
   "channel": {
     "name": "My AI Channel",
     "handle": "@mychannel",
@@ -164,9 +165,14 @@
       }
     }
   },
+  "costs": {
+    "transcripts": "~/.claude/projects",
+    "prices": {}
+  },
   "paths": {
     "episodes": "episodes",
-    "data": "data"
+    "data": "data",
+    "experiments": "experiments"
   },
   "video": {
     "min_scene_types_episode": 8,
