@@ -24,7 +24,7 @@ Everything the audience sees or hears is written in the delivery language (`chan
 
 ## Step 1 — Research
 
-`nr doctor`, `nr init`, then research as in [research.md](research.md): a wide sweep, primary sources, each fact's date verified, exclusions recorded, evidence in `research/`. Run `nr history <episode.json>` so no story repeats a previous edition. Pick **1 or 2 news stories to go deep on** + (with `repo_segment`) **one trending repository**, as in [script.md](script.md) §Depth. The **lead story** is the one with the strongest true promise: it opens the episode and gives the title.
+`nr doctor`, `nr content-type` (what this channel makes: script shape, minutes, chapters, Shorts; follow it over the defaults below), `nr topic-next` (a topic the owner queued for today wins over the beats: cover it, and after publishing record it with `nr topic-done <id> --edition episodes/<date>`), `nr init`, then research as in [research.md](research.md): a wide sweep, primary sources, each fact's date verified, exclusions recorded, evidence in `research/`. Run `nr history <episode.json>` so no story repeats a previous edition. Pick **1 or 2 news stories to go deep on** + (with `repo_segment`) **one trending repository**, as in [script.md](script.md) §Depth. The **lead story** is the one with the strongest true promise: it opens the episode and gives the title.
 
 ## Step 2 — Packaging before the script
 
@@ -64,7 +64,7 @@ One exclusive Short per news story and one for the repository, as in [shorts.md]
 
 Only with everything approved and with permission to publish (the owner's request or an authorized routine):
 1. Episode on YouTube, scheduled, with notification; A/B test; end screen; captions ([publish-youtube.md](publish-youtube.md)). With `platforms.youtube.publish_via: api`, upload with `nr publish-youtube` and do in the browser only what stays in `distribution_pending`.
-2. Shorts on YouTube (browser or `nr publish-youtube`), without notification, at spaced times; then on TikTok at their own times ([publish-tiktok.md](publish-tiktok.md)).
+2. Shorts on YouTube (browser or `nr publish-youtube`), without notification, at spaced times; then on TikTok at their own times ([publish-tiktok.md](publish-tiktok.md)); then, if authorized, `nr queue-plan <short.json>` for the other platforms this channel turned on ([publish-social.md](publish-social.md)).
 3. Substack, if enabled: `nr cover --podcast`, `nr article`, same MP4 and same time as YouTube ([publish-substack.md](publish-substack.md)). The podcast apps take it from the RSS feed.
 4. Record IDs, URLs and times in the manifest; delete the temporary parts (`nr split-upload --name <x> --clean`).
 

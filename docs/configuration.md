@@ -30,7 +30,10 @@ Every save from the UI (and `config-restore`):
 | `voice` | speed 0.5–2, cfg 0–10, steps 1–200, pause 0–2000 ms |
 | `llm` | `provider`: `claude-code` (default: the agent running the routine), `anthropic-api` or `other`; `model` and `effort` optional |
 | `sources` | news sources: `name`, `url` (http/https), `kind`, `enabled`, `weight` 0–5, `beats`; no repeated name or URL |
-| `paths` | folders for episodes and data |
+| `paths` | folders for episodes and data (relative to the channel's folder) |
+| `content` | `type`: `news-episode`, `long-form`, `podcast` or `text-post`; `pipeline`: overrides of the type's parameters (`minutes` as `[min, max]`, `chapters`, `shorts`...; unknown keys refused). `newsreel content-type` shows the result |
+| `distribution` | `ai_generated` (the AI label), `utm_medium`, `public_video_base` (an `https://` address) |
+| `platforms` | `slots` in `HH:MM`; the social platforms publish only through their APIs |
 
 Sections not in the table are kept as they are.
 

@@ -3,10 +3,10 @@
 <link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script><script src="/static/app.js" defer></script></head>
 <body>
 {% set e = env.environment or 'production' %}
-<header><h1><a href="/">newsreel</a></h1><span class="pill {{ e }}">{{ e }}</span>
+<header><h1><a href="/">newsreel</a></h1><span class="pill {{ e }}">{{ e }}</span>{% if channel_id %}<span class="pill" title="{{ t('Channel') }}">{{ channel_id }}</span>{% endif %}
 <nav>
 {% for href, label in [('/setup', 'Setup'), ('/', 'Overview'), ('/episodes', 'Episodes'), ('/channel', 'Channel'), ('/brand', 'Brand'), ('/voice', 'Voice'),
-  ('/schedule', 'Schedule'), ('/sources', 'Sources'), ('/model', 'Model'), ('/publishing', 'Publishing'), ('/learning', 'Learning'),
+  ('/schedule', 'Schedule'), ('/sources', 'Sources'), ('/topics', 'Topics'), ('/model', 'Model'), ('/publishing', 'Publishing'), ('/learning', 'Learning'),
   ('/tools', 'Tools'), ('/backups', 'Backups')] %}<a href="{{ href }}"{% if path == href %} class="on"{% endif %}>{{ t(label) }}</a>{% endfor %}
 </nav>
 <form method="post" action="/lang" class="lang"><input type="hidden" name="back" value="{{ path }}">

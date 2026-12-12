@@ -41,10 +41,13 @@ def home():
 
 
 def expand(path):
-    """Expands ~ and, in staging, moves the default ~/.newsreel/ paths to the staging home."""
+    """Expands ~; in staging the default ~/.newsreel/ paths move to the staging home, and a channel other
+    than the default keeps its tokens in <home>/channels/<name>/ (each channel has its own accounts)."""
+    from . import util
     p = str(path)
-    if p.startswith('~/.newsreel/') and (is_staging() or os.environ.get('NEWSREEL_HOME')):
-        return home() / p[len('~/.newsreel/'):]
+    if p.startswith('~/.newsreel/') and (is_staging() or os.environ.get('NEWSREEL_HOME') or util.CHANNEL):
+        rest = p[len('~/.newsreel/'):]
+        return home() / 'channels' / util.CHANNEL / rest if util.CHANNEL else home() / rest
     return Path(p).expanduser()
 
 

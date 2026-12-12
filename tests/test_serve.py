@@ -191,6 +191,16 @@ class SetupWizard(Serve):
             self.assertEqual(self.post('/setup/accounts/myspace', {}).status_code, 404)
             self.assertIn('missing', self.post('/setup/accounts/threads', {}).text)
 
+    def test_topic_queue_page(self):
+        self.login()
+        with mock.patch('newsreel.topics.data_dir', lambda: self.root / 'data'):
+            self.assertEqual(self.post('/topics/add', {'subject': 'Local LLMs', 'on': ''}).headers.get('hx-redirect'), '/topics')
+            self.post('/topics/add', {'subject': 'Agents', 'at': '1'})
+            page = self.c.get('/topics').text
+            self.assertLess(page.index('Agents'), page.index('Local LLMs'))
+            self.assertIn('already in the queue', self.post('/topics/add', {'subject': 'agents'}).text)
+            self.assertEqual(self.post('/topics/nope', {}).status_code, 404)
+
     def test_portuguese_interface(self):
         self.login()
         self.assertIn('Visão geral', self.c.get('/', headers={'Accept-Language': 'pt-BR,pt;q=0.9'}).text)
