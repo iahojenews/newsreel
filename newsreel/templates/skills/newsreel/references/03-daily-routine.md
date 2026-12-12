@@ -15,10 +15,11 @@ Everything the audience sees or hears is written in the delivery language (`chan
 
 ## Step 0 — Results and comments (before anything)
 
-1. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
-2. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Read each metric only in its window (`nr windows`, single-read rule). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`; a change tested on purpose is a preregistered experiment, and this edition is stamped with its variant (`nr experiment-assign`, [metrics.md](metrics.md) §Experiments). Without enough data, say so and draw no conclusion.
-3. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
-4. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
+1. `nr thumbs-pending`: record the published thumbnail or the A/B winner of earlier editions ([publish-youtube.md](publish-youtube.md) §After the episode upload).
+2. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
+3. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Read each metric only in its window (`nr windows`, single-read rule). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`; a change tested on purpose is a preregistered experiment, and this edition is stamped with its variant (`nr experiment-assign`, [metrics.md](metrics.md) §Experiments). Without enough data, say so and draw no conclusion.
+4. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
+5. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
 
 ## Step 1 — Research
 
@@ -50,8 +51,9 @@ Runs voice, voice check (re-synthesizes with another seed what does not match), 
 2. Inspect frames: `nr snapshot <unit> --at <s>` in the middle of each scene of the first 2 minutes and at each story change; then frames of the final MP4. Cut text, a wrong intermediate number in a counter, a missing source credit: fix and render again.
 3. `nr thumbs` (A/B/C thumbnails and mobile previews). Look at the 168x94 previews: the text must be readable.
 4. Chapters with the real times (`chapters`), links ([links.md](links.md)), `nr description`.
-5. `nr master-check <unit>` (the master contract and which platforms the file fits) and `nr metadata <unit>` (title, description, tags, cover and AI label per platform, with each platform's limits) ([file-formats.md](file-formats.md) §Master).
-6. Real QA in `qa.*` (what was checked and how), `deliverables/QA.md`, `nr validate episodes/<date>/episode.json --release`. Only then `status: complete`.
+5. `nr references episodes/<date>/episode.json` (every used source opened and matched, [research.md](research.md) §References).
+6. `nr master-check <unit>` (the master contract and which platforms the file fits) and `nr metadata <unit>` (title, description, tags, cover and AI label per platform, with each platform's limits) ([file-formats.md](file-formats.md) §Master).
+7. Real QA in `qa.*` (what was checked and how), `deliverables/QA.md`, `nr validate episodes/<date>/episode.json --release`. Only then `status: complete`.
 
 ## Step 5 — Shorts
 

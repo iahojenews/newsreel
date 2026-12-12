@@ -249,6 +249,17 @@ def record(req, vid, result):
     url = f'https://www.youtube.com/{"shorts/" if req["short"] else "watch?v="}{vid}'
     ytm = unit.setdefault('youtube', {})
     ytm.update(video_id=vid, url=url, scheduled_for=req['scheduled_for'], published_via='api', privacy=req['body']['status']['privacyStatus'])
+    if req['thumbnail'] and 'thumbnail' in result.get('done', []):
+        from .thumbnails import by_hash, registry
+        try:
+            v = by_hash(Path(req['unit']).parent, req['thumbnail'])
+            if v:
+                r = registry(Path(req['unit']).parent)[v]
+                unit['thumbnail_published'] = {'mode': 'single', 'variants': [v], 'files': {v: r['file']}, 'sha256': {v: r['sha256']},
+                                               'hypotheses': {v: r.get('hypothesis', '')}, 'set_at': datetime.now().astimezone().isoformat(),
+                                               'via': 'api', 'winner': v}
+        except SystemExit:
+            pass
     dp = unit.setdefault('distribution_pending', [])
     dp += [f'youtube:{p}' for p in result['pending_in_browser'] if f'youtube:{p}' not in dp]
     write(Path(req['unit']), unit)
