@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 from importlib import resources
+from pathlib import Path
 
 from .util import ROOT
 
@@ -32,7 +33,7 @@ def ram_bytes():
     sysname = platform.system()
     try:
         if sysname == 'Linux':
-            for line in open('/proc/meminfo', encoding='ascii'):
+            for line in Path('/proc/meminfo').read_text(encoding='ascii').splitlines():
                 if line.startswith('MemTotal:'):
                     return int(line.split()[1]) * 1024
         if sysname == 'Darwin':

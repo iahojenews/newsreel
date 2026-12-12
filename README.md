@@ -22,7 +22,7 @@ Everything runs locally, with open tools and no paid API:
 | Voice check and captions | [Whisper](https://github.com/openai/whisper) |
 | Scenes and render | [HyperFrames](https://www.npmjs.com/package/hyperframes) + GSAP + Iconify |
 | Audio (-14 LUFS master) | FFmpeg |
-| Publishing | your browser (Claude in Chrome), or the YouTube Data API and TikTok Content Posting API |
+| Publishing | your browser (Claude in Chrome), or the official APIs: YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X and LinkedIn |
 | Daily routine | a Claude Code scheduled task |
 
 <br clear="right">
@@ -89,6 +89,8 @@ newsreel master-check <unit>            the MP4 against the master contract and 
 newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
+newsreel publish-social bluesky <short>  dry run of a Threads/Instagram/Facebook/Bluesky/X/LinkedIn post (--send posts)
+newsreel queue-plan <short>            queue a Short on every platform the channel uses, each at its own time
 newsreel queue-add <unit> --platform P  queue a post (optionally --at TIME); queue-run publishes what is due
 newsreel queue-status                   jobs that need a person and next jobs (also queue-cancel, queue-resolve)
 newsreel channel-import --platform P     past videos of an existing channel as the baseline (nothing invented)
@@ -108,7 +110,7 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 ## Documentation
 
-[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [Roadmap](docs/roadmap.md)
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [Roadmap](docs/roadmap.md)
 
 ## In production
 

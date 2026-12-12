@@ -10,7 +10,7 @@ The installer puts in only Python, the `.venv` environment and the local UI, the
 | Language model | Claude (Claude Code or the API, nothing to download) or a local model through Ollama. It reads the hardware and recommends the best model that fits **for each task** (script, verification, summary and translation), with alternatives. You pick what to download (`ollama pull`, live progress). Saving checks that the model is installed and pins its digest. |
 | Voice | Installs VoxCPM2 (~8 GB; with CUDA on an NVIDIA card) and Whisper for captions and the voice check. |
 | Brand and video engine | Installs HyperFrames and its Chrome, downloads the free fonts, and links to colors, fonts and the thumbnail preview. |
-| Publishing accounts | Shows each platform's token status (expiry only) and the official guide to connect it. Passwords are never typed in the UI. |
+| Publishing accounts | Connect Threads, Instagram, Facebook, Bluesky, X and LinkedIn: paste the token from your own developer app, press Connect; newsreel saves it in the vault, checks who it belongs to and turns the platform on for the channel ([distribution.md](distribution.md)). YouTube and TikTok keep their own guides. Account passwords are never typed in the UI. |
 | Schedule | Times of the daily routine and of publishing. The scheduled task in the Claude app runs the routine. |
 | Test video | Renders the demo Short. It publishes nothing. |
 

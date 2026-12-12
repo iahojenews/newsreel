@@ -22,7 +22,7 @@ These instructions, the code and its messages are in English. **What the audienc
 | Configure the channel (name, language, voice, brand, platforms) | [02-configure.md](references/02-configure.md) |
 | Produce today's edition / resume an edition | [03-daily-routine.md](references/03-daily-routine.md), step by step |
 | Schedule the routine to run on its own | [scheduling.md](references/scheduling.md) |
-| Publish what is ready | [publish-youtube.md](references/publish-youtube.md), [publish-tiktok.md](references/publish-tiktok.md), [publish-substack.md](references/publish-substack.md) |
+| Publish what is ready | [publish-youtube.md](references/publish-youtube.md), [publish-tiktok.md](references/publish-tiktok.md), [publish-substack.md](references/publish-substack.md), [publish-social.md](references/publish-social.md) (Threads, Instagram, Facebook, Bluesky, X, LinkedIn) |
 | Test the install without real news | `nr demo` ([01-install.md](references/01-install.md) §Quick test) |
 | Add a delivery language | [languages.md](references/languages.md) |
 

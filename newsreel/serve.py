@@ -70,6 +70,7 @@ ACTIONS = {
     'install-captions': (['setup-install', 'captions'], False, 'Install captions and the voice check (Whisper)'),
     'ollama-pull': (['setup-install', 'ollama-model', '--model', '{model}'], False, 'Download a local LLM (Ollama)'),
 }
+SECRET_FIELDS = ('access_token', 'page_token', 'app_password', 'refresh_token')
 LANGS = {'en': 'English', 'pt-BR': 'Português (Brasil)'}
 LANG_COOKIE = 'nr_lang'
 _LANG: contextvars.ContextVar[str] = contextvars.ContextVar('lang', default='en')
@@ -376,12 +377,39 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         elif step == 'brand':
             ctx.update(b=cfg('brand') or {}, engine=(ENGINE_BIN.exists()), jobs=_jobs())
         elif step == 'accounts':
-            ctx.update(secrets=section(_secrets))
+            from . import social, vault
+            found = {r['secret']: r for r in (section(_secrets).get('data') or {}).get('secrets', [])}
+            ctx.update(secrets=section(_secrets), social=[{'name': n, 'label': social.LABELS[n], 'fields': vault.FIELDS[n],
+                                                           'found': (found.get(n) or {}).get('found'), 'enabled': bool(cfg(f'platforms.{n}.enabled'))}
+                                                          for n in social.PLATFORMS], secret_fields=SECRET_FIELDS)
         elif step == 'schedule':
             ctx.update(s=cfg('schedule') or {}, tz=cfg('channel.timezone'))
         elif step == 'test':
             ctx.update(jobs=_jobs(), units=section(units))
         return page(request, 'setup.html', **ctx)
+
+    @app.post('/setup/accounts/{platform}', response_class=HTMLResponse)
+    async def connect_account(request: Request, platform: str):
+        """Saves a platform's token to the vault (never into the repository or the page), checks who it
+        belongs to and turns the platform on for this channel. Publishes nothing."""
+        from . import social, vault
+        if platform not in social.PLATFORMS:
+            return PlainTextResponse('Unknown platform', 404)
+        f = await form(request)
+        try:
+            vault.connect(platform, f)
+        except SystemExit as e:
+            return saved(request, {'ok': False, 'errors': [str(e)]})
+        c = social.connect(platform)
+        if not c['ok']:
+            err = c['error'] if isinstance(c['error'], str) else f'{c["error"]["code"]}: {c["error"]["hint"]}'
+            from markupsafe import escape
+            return HTMLResponse(f'<div class="result"><span class="bad">{escape(t("The token was saved, but the check failed:"))}</span> {escape(err)}</div>')
+        if platform == 'linkedin' and not f.get('person_urn') and (c['account'] or {}).get('id'):
+            vault.connect('linkedin', {'person_urn': c['account']['id']})
+        r = cm.save({'platforms': {platform: {'enabled': True}}})
+        name = (c['account'] or {}).get('name') or (c['account'] or {}).get('id') or ''
+        return saved(request, r, t('Connected as {name}. Turned on for this channel.', name=name))
 
     @app.post('/setup/{step}', response_class=HTMLResponse)
     async def setup_save(request: Request, step: str):

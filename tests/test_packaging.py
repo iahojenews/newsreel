@@ -15,6 +15,11 @@ class Packaging(unittest.TestCase):
         self.assertIn('setuptools-scm', self.text)
         self.assertNotRegex(self.text, r'(?m)^version\s*=')  # fallback_version is fine
 
+    def test_every_subpackage_is_listed(self):
+        for init in (ROOT / 'newsreel').glob('*/__init__.py'):
+            name = f'newsreel.{init.parent.name}'
+            self.assertIn(f'"{name}"', self.text, f'{name} is missing from [tool.setuptools] packages')
+
     def test_entry_point(self):
         self.assertIn('newsreel = "newsreel.cli:main"', self.text)
 

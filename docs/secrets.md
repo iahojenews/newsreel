@@ -29,3 +29,7 @@ In this order of precedence:
 
 - `newsreel secrets-scan` fails if a tracked file has a string that looks like a Google or TikTok token, a client secret or a private key. CI runs it on every PR.
 - If a token was committed, **revoke it first** (Google Cloud Console, TikTok for Developers), then remove it from the history ([SECURITY.md](../SECURITY.md)).
+
+## Social platforms
+
+Threads, Instagram, Facebook, Bluesky, X and LinkedIn tokens (`newsreel/social/`) live the same way: `NEWSREEL_<PLATFORM>_TOKEN` (JSON or just the access token), the keyring, or `~/.newsreel/<platform>-token.json`. The setup wizard's **Connect** button saves only the platform's known fields and never shows them again. They are renewed by connecting the account again (most last 60 days; give the expiry in days when connecting so `secrets-status` warns in time). Bluesky takes an app password, never the account password. Details per platform in [distribution.md](distribution.md).

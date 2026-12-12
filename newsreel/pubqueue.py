@@ -31,7 +31,7 @@ from pathlib import Path
 from .util import ROOT, data_dir, read, write
 
 STATES = ('PENDING', 'RUNNING', 'RETRY', 'PUBLISHED', 'FAILED', 'NEEDS_CHECK', 'CANCELLED')
-PLATFORMS = ('youtube', 'tiktok')
+PLATFORMS = ('youtube', 'tiktok', 'threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
 BACKOFF_MIN = (5, 15, 45, 135, 360)
 MAX_ATTEMPTS = 5
 
@@ -74,6 +74,8 @@ def published_id(platform, unit: Path):
     d = read(unit)
     if platform == 'youtube':
         return (d.get('youtube') or {}).get('video_id')
+    if platform != 'tiktok':
+        return (d.get(platform) or {}).get('post_id')
     t = d.get('tiktok') or {}
     return t.get('publish_id') if t.get('status') != 'FAILED' else None  # TikTok refused it: not on the channel
 
@@ -131,7 +133,13 @@ def default_publishers():
     def tt(unit, privacy):
         from . import tiktok_api
         return tiktok_api.publish(unit, privacy, dry_run=False)
-    return {'youtube': yt, 'tiktok': tt}
+    def social(name):
+        def go(unit, privacy):
+            from . import social as s
+            return s.publish(name, unit, dry_run=False)
+        return go
+    from .social import PLATFORMS as SOCIAL
+    return {'youtube': yt, 'tiktok': tt, **{n: social(n) for n in SOCIAL}}
 
 
 class Lock:
@@ -194,6 +202,46 @@ def run(now=None, publishers=None, max_jobs: int | None = None, dry_run=False):
             _event(job, now, job['state'].lower(), job.get('last_error') or ''); save(q)
             done.append({'id': job['id'], 'platform': job['platform'], 'unit': job['unit'], 'state': job['state'], 'error': job.get('last_error')})
     return {'ok': not any(d.get('state') in ('FAILED', 'NEEDS_CHECK') for d in done), 'processed': done, 'dry_run': dry_run}
+
+
+def slot_times(platform, day, tz):
+    from zoneinfo import ZoneInfo
+    from .util import cfg
+    slots = cfg(f'platforms.{platform}.slots') or cfg('schedule.publish_shorts_at') or []
+    out = []
+    for hhmm in slots:
+        h, m = map(int, str(hhmm).split(':'))
+        out.append(datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo(tz)).astimezone(timezone.utc))
+    return sorted(out)
+
+
+def plan(unit: Path, platforms=None, now=None, index: int | None = None):
+    """Queues a Short on every platform this channel publishes to through the API, each at its own slot (#99).
+
+    `platforms.<name>.enabled` picks the platforms and `platforms.<name>.slots` the times (HH:MM in the
+    channel's time zone; the Shorts times of `schedule` when a platform has none). The n-th Short of
+    the day (`index`, from the unit's position in the episode) takes the n-th slot; a slot already past
+    today moves to the next day. Queueing is the owner's authorization for that unit and platform."""
+    from .social import enabled
+    from .util import cfg
+    now = now or _now(); tz = cfg('channel.timezone') or 'UTC'
+    names = platforms or (['tiktok'] if cfg('platforms.tiktok.enabled') and cfg('platforms.tiktok.publish_via') == 'api' else []) + enabled()
+    if index is None:
+        try:
+            d = read(Path(unit)); ep = read((Path(unit).parent / d['parent']).resolve()) if d.get('parent') else {}
+            slugs = [s.get('slug') for s in ep.get('shorts', []) if isinstance(s, dict)]
+            index = slugs.index(d.get('slug')) if d.get('slug') in slugs else 0
+        except (OSError, ValueError, KeyError):
+            index = 0
+    from zoneinfo import ZoneInfo
+    today = now.astimezone(ZoneInfo(tz)).date(); out = []
+    for name in names:
+        times = slot_times(name, today, tz)
+        at = times[index % len(times)] if times else now
+        if at < now:
+            at += timedelta(days=1)
+        out.append(add(unit, name, at=at, now=now))
+    return {'unit': rel(unit), 'jobs': [{k: j[k] for k in ('action', 'id', 'platform', 'not_before', 'state')} for j in out]}
 
 
 def status():
