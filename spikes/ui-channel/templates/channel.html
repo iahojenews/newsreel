@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Channel</title><script src="https://unpkg.com/htmx.org@2.0.11"></script></head>
+<body><h1>Channel</h1>
+<form hx-post="/channel" hx-target="#result">
+{% for f in fields %}<label>{{ f }} <input name="{{ f }}" value="{{ c[f] }}"></label><br>{% endfor %}
+<button>Save</button></form><div id="result"></div></body></html>

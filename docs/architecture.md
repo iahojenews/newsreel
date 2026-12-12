@@ -56,3 +56,23 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 - **Words drive time.** Scenes are anchored to words (`at`, `on`, `beats`), resolved against the aligned transcript. A word that is not spoken is an error, not a guess.
 - **Deterministic render.** Animations are pure functions of the timeline (no `Math.random`, no timers), so a frame at a time is always the same frame.
 - **Language is data.** Rules that depend on the spoken language live in locale files, so adding a language does not touch the checks.
+
+## Decisions
+
+### ADR-001: Local UI stack, FastAPI + Jinja2 + HTMX (2026-12-12, #45)
+
+**Context.** `newsreel serve` (#46) needs a local web UI to configure a channel without editing JSON. The two candidates were FastAPI + Jinja2 templates + HTMX (no JavaScript build) and NiceGUI. The same Channel form, saving through `config_model.save()`, was built in both (`spikes/ui-channel/`) and measured:
+
+| | FastAPI + Jinja2 + HTMX | NiceGUI 4.2 |
+|---|---|---|
+| Lines (Python + templates, no blank lines) | 25 | 22 |
+| Time to build the form | ~10 min | ~5 min |
+| Tests | `fastapi.testclient` inside the existing `unittest` suite; test written and passing | needs `pytest` and NiceGUI's testing plugin, which the project does not use |
+| First load (headless Chromium, loopback) | 216 ms, 2 requests, ~53 KB (page + vendored htmx 2.0.11) | 350 ms, 14 requests, ~604 KB (Vue, Quasar, socket.io) |
+| Import time | 0.26 s | 0.49 s |
+| Python | works on 3.10–3.12 | **NiceGUI 4 requires Python ≥ 3.11**: incompatible with `requires-python = ">=3.10,<3.13"` |
+| Runtime model | plain HTTP requests; every change is a POST | a websocket per tab; state lives in the server process |
+
+**Decision.** FastAPI + Jinja2 + HTMX for v1, in the optional `newsreel[ui]` extra, served by uvicorn and bound to loopback (#46, security model in `docs/ui-security.md`). htmx is vendored as a static file, so the UI works offline and loads nothing from a CDN.
+
+**Consequences.** The form is a little more code than NiceGUI, but it runs on every supported Python, tests run in the current suite, and each state change is an ordinary POST that the Host/Origin/token checks can guard. A richer client (TanStack/React) stays deferred until the UI needs much more interactivity; if it comes, it talks to the same FastAPI routes.
