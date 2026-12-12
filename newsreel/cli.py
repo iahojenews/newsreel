@@ -169,6 +169,15 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('queue-add', help='queue a unit for publishing (youtube or tiktok), optionally not before a time')
+    a.add_argument('unit', type=Path); a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True)
+    a.add_argument('--at', help='ISO time; the job waits until then (default: now)'); a.add_argument('--privacy')
+    a = sub.add_parser('queue-run', help='publish the due jobs; retries only temporary errors, never republishes')
+    a.add_argument('--max', type=int, help='at most this many jobs'); a.add_argument('--dry-run', action='store_true')
+    sub.add_parser('queue-status', help='counts, jobs that need a person, next jobs')
+    a = sub.add_parser('queue-cancel', help='cancel a queued job'); a.add_argument('id')
+    a = sub.add_parser('queue-resolve', help='after checking the platform, close a NEEDS_CHECK job'); a.add_argument('id')
+    g = a.add_mutually_exclusive_group(required=True); g.add_argument('--published', metavar='VIDEO_ID'); g.add_argument('--not-published', action='store_true')
     sub.add_parser('secrets-status', help='where each token lives and when it expires; fails 7 days before a sign-in is needed')
     a = sub.add_parser('secrets-refresh', help='renew the tokens that can be renewed without a person (TikTok, Google)')
     a.add_argument('name', nargs='?', choices=['tiktok', 'youtube', 'youtube_analytics'])
@@ -263,6 +272,15 @@ def main(argv=None):
         from . import project; return out(project.download_demo_media(x.dest))
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
+    if c.startswith('queue-'):
+        from . import pubqueue as q
+        if c == 'queue-add':
+            from datetime import datetime
+            return out(q.add(x.unit, x.platform, datetime.fromisoformat(x.at).astimezone() if x.at else None, x.privacy))
+        if c == 'queue-run': r = q.run(max_jobs=x.max, dry_run=x.dry_run); return out(r, r['ok'])
+        if c == 'queue-status': r = q.status(); return out(r, not r['attention'])
+        if c == 'queue-cancel': return out(q.cancel(x.id))
+        if c == 'queue-resolve': return out(q.resolve(x.id, x.published))
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
     if c.startswith('secrets-'):
         from . import vault

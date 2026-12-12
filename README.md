@@ -84,6 +84,8 @@ newsreel master-check <unit>            the MP4 against the master contract and 
 newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
+newsreel queue-add <unit> --platform P  queue a post (optionally --at TIME); queue-run publishes what is due
+newsreel queue-status                   jobs that need a person and next jobs (also queue-cancel, queue-resolve)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
 newsreel podcast-audio <episode>      audio-only file from the episode's MP4
 newsreel secrets-status                 where each token lives and when it expires (alerts 7 days before)
