@@ -37,11 +37,31 @@ def _merge(base, over):
     return out
 
 
-@lru_cache(None)
-def config():
-    """Channel configuration: config/channel.json on top of the example defaults."""
+def _stamp(p: Path):
+    try:
+        st = p.stat()
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+@lru_cache(4)
+def _config(stamps):
     base = read(EXAMPLE)
     return _merge(base, read(CONFIG)) if CONFIG.exists() else base
+
+
+def config():
+    """Channel configuration: config/channel.json on top of the example defaults.
+    Re-read whenever either file changes on disk (a save from `newsreel serve` is seen at once)."""
+    return _config((_stamp(EXAMPLE), _stamp(CONFIG)))
+
+
+def reload_config():
+    _config.cache_clear()
+
+
+config.cache_clear = reload_config  # kept for callers of the old lru_cache API
 
 
 def cfg(path, default=None):

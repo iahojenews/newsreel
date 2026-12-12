@@ -224,6 +224,9 @@ def main(argv=None):
     a = sub.add_parser('cost-import', help="read the agent's transcripts and write <edition>/cost/usage.json (tokens, time and $ per step)")
     a.add_argument('unit', type=Path); a.add_argument('--transcripts', type=Path, nargs='*', help='JSONL files; default: ~/.claude/projects (costs.transcripts)')
     sub.add_parser('cost-report', help='cost per episode across editions; writes data/cost-baseline.csv')
+    sub.add_parser('config-check', help='validate config/channel.json merged with the defaults (needs the ui extra)')
+    sub.add_parser('config-backups', help='backups of config/channel.json made before each save')
+    a = sub.add_parser('config-restore', help='put a backup of config/channel.json back (newest by default)'); a.add_argument('name', nargs='?')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -302,6 +305,14 @@ def main(argv=None):
         if c == 'queue-status': r = q.status(); return out(r, not r['attention'])
         if c == 'queue-cancel': return out(q.cancel(x.id))
         if c == 'queue-resolve': return out(q.resolve(x.id, x.published))
+    if c.startswith('config-'):
+        try:
+            from . import config_model as cm
+        except ImportError:
+            raise SystemExit('Needs the ui extra: pip install -e ".[ui]"') from None
+        if c == 'config-check': r = cm.check(); return out(r, r['ok'])
+        if c == 'config-backups': return out(cm.backups())
+        if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
     if c.startswith('secrets-'):
         from . import vault

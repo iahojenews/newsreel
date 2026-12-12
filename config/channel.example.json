@@ -23,6 +23,11 @@
     "pause_ms": 110,
     "pronunciations": {}
   },
+  "llm": {
+    "provider": "claude-code",
+    "model": null,
+    "effort": null
+  },
   "brand": {
     "logo": "",
     "colors": {
@@ -74,6 +79,7 @@
     "forbidden_closings": [],
     "legal_notice": ""
   },
+  "sources": [],
   "shorts": {
     "enabled": true,
     "min_seconds": 61,

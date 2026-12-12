@@ -81,6 +81,7 @@ newsreel references <episode>           open every source used and confirm it ex
 newsreel thumb-published <episode> A    record which thumbnail went on air (or A B C and --winner)
 newsreel validate <unit> --release      everything that must pass before publishing
 newsreel golden-eval <label>            score a model on the golden set (fact, date, checks); golden-blind for style
+newsreel config-check                    validate config/channel.json (also config-backups, config-restore; ui extra)
 newsreel master-check <unit>            the MP4 against the master contract and each platform's limits
 newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
@@ -102,7 +103,7 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 ## Documentation
 
-[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Staging](docs/staging.md) · [Roadmap](docs/roadmap.md)
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Roadmap](docs/roadmap.md)
 
 ## In production
 

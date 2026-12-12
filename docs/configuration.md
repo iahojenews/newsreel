@@ -1,0 +1,46 @@
+# Configuration
+
+`config/channel.json` holds **only what you changed**; everything else comes from `config/channel.example.json`. newsreel reads the two merged, and re-reads them whenever either file changes.
+
+## Changing it safely
+
+Edit by hand or through `newsreel serve` (the local UI, `pip install "newsreel[ui]"`). Either way, check it:
+
+```
+python -m newsreel config-check            # readable errors, e.g. "schedule.produce_at: '25:00' is not a time in HH:MM"
+python -m newsreel config-backups          # backups made before each save
+python -m newsreel config-restore [name]   # put a backup back (newest by default)
+```
+
+Every save from the UI (and `config-restore`):
+
+1. merges the change into your file and validates the whole configuration (`newsreel/config_model.py`);
+2. if anything is invalid, **saves nothing** and shows the errors;
+3. writes only the delta over the defaults, so a default you never touched can still change in a new version;
+4. backs up the previous file to `config/backups/channel-<UTC time>.json` (the last 30 are kept) and replaces the file atomically (temporary file + rename), so a crash never leaves half a file.
+
+## What is validated
+
+| Section | Rules |
+|---|---|
+| `environment` | `production` or `staging` |
+| `channel` | name, `@handle`, language like `pt-BR`, an IANA time zone |
+| `schedule` | times in `HH:MM`, no repeated Short times, weekday name |
+| `brand` | colors as `#RRGGBB`, display and body fonts |
+| `voice` | speed 0.5–2, cfg 0–10, steps 1–200, pause 0–2000 ms |
+| `llm` | `provider`: `claude-code` (default: the agent running the routine), `anthropic-api` or `other`; `model` and `effort` optional |
+| `sources` | news sources: `name`, `url` (http/https), `kind`, `enabled`, `weight` 0–5, `beats`; no repeated name or URL |
+| `paths` | folders for episodes and data |
+
+Sections not in the table are kept as they are.
+
+## News sources
+
+```json
+"sources": [
+  {"name": "OpenAI blog", "url": "https://openai.com/news/", "kind": "site", "weight": 3, "beats": ["models and products"]},
+  {"name": "arXiv cs.CL", "url": "https://arxiv.org/list/cs.CL/recent", "kind": "rss", "enabled": false}
+]
+```
+
+The research step starts from the enabled sources, higher weight first ([research guide](../.claude/skills/newsreel/references/research.md) §Where to look). With no sources, research works as before.
