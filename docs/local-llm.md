@@ -38,6 +38,7 @@ newsreel golden-locale-report poc-qwen3-8b poc-granite4.2-8b   # quality per loc
 newsreel golden-judge <label>                # judge vs harness: agreement, false accepts
 newsreel cost-report                         # includes the local calls (llm_runs) of each edition
 newsreel llm-decision --claude-label <label> --hybrid-label <label> --local-label poc-qwen3-8b   # ADR-002 from metric files (#63)
+newsreel lora-dataset / lora-config --base-model qwen3:8b / lora-compare <before> <after>   # LoRA prep, trains nothing (#65)
 ```
 
 `--provider`, `--model` and `--base-url` override the configuration for one run.
@@ -131,4 +132,11 @@ automatically, and the guardrails below hold on every path.
 
 ## Fine-tuning (#65, later)
 
-A LoRA on the channel's house style comes only after the baseline above exists and the hybrid path is in use. It needs at least 100 approved scripts and a held-out part of the golden set the model never trains on. It is judged on the same golden harness.
+A LoRA on the channel's house style comes only after the baseline above exists, is measured, and
+the hybrid/local path is in use; training itself waits for the owner's explicit decision.
+Implemented now is the preparation, in [lora.md](lora.md): `lora-dataset` curates approved
+episodes (QA passed, checks clean, duplicates and secret-looking text dropped, golden episodes
+held out) into train/val JSONL with a dataset card and a 100-approved-scripts readiness gate;
+`lora-config` writes the training configuration and runbook (`status: not_trained`, digest to be
+pinned); `lora-compare` judges before/after on the golden harness with the same gates as ADR-002.
+Nothing trains or downloads a model.
