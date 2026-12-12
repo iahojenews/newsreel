@@ -4,6 +4,8 @@ The routine runs the night before (`schedule.produce_at`) and leaves the edition
 
 Everything the audience sees or hears is written in the delivery language (`channel.language`); these instructions are in English.
 
+**Cost marks.** Once the edition exists (`nr init`), run `nr cost-mark <episode.json> <step>` at the start of each step below (`results`, `research`, `packaging`, `script`, `production`, `shorts`, `publishing`, `report`); Step 0 runs before `nr init`, so mark `results` right after it. The final report imports the cost ([metrics.md](metrics.md) §Cost per episode).
+
 ## Dates
 
 - Run between 12:00 and 23:59 on day D: coverage = D, edition and publishing = D+1. Between 00:00 and 11:59: coverage = yesterday, edition = today. `nr init` without `--today` applies this rule in the channel's time zone.
@@ -48,11 +50,12 @@ Runs voice, voice check (re-synthesizes with another seed what does not match), 
 2. Inspect frames: `nr snapshot <unit> --at <s>` in the middle of each scene of the first 2 minutes and at each story change; then frames of the final MP4. Cut text, a wrong intermediate number in a counter, a missing source credit: fix and render again.
 3. `nr thumbs` (A/B/C thumbnails and mobile previews). Look at the 168x94 previews: the text must be readable.
 4. Chapters with the real times (`chapters`), links ([links.md](links.md)), `nr description`.
-5. Real QA in `qa.*` (what was checked and how), `deliverables/QA.md`, `nr validate episodes/<date>/episode.json --release`. Only then `status: complete`.
+5. `nr master-check <unit>` (the master contract and which platforms the file fits) and `nr metadata <unit>` (title, description, tags, cover and AI label per platform, with each platform's limits) ([file-formats.md](file-formats.md) §Master).
+6. Real QA in `qa.*` (what was checked and how), `deliverables/QA.md`, `nr validate episodes/<date>/episode.json --release`. Only then `status: complete`.
 
 ## Step 5 — Shorts
 
-One exclusive Short per news story and one for the repository, as in [shorts.md](shorts.md): `nr short-init`, its own script (not a cut), `nr produce`, `nr cover`, `nr description`, `nr validate --release`.
+One exclusive Short per news story and one for the repository, as in [shorts.md](shorts.md): `nr short-init`, its own script (not a cut), `nr produce`, `nr cover`, `nr description`, `nr master-check`, `nr metadata`, `nr validate --release`.
 
 ## Step 6 — Publishing
 
@@ -63,5 +66,7 @@ Only with everything approved and with permission to publish (the owner's reques
 4. Record IDs, URLs and times in the manifest; delete the temporary parts (`nr split-upload --name <x> --clean`).
 
 ## Final report
+
+Run `nr cost-import <episode.json>` and include its total (calls, tokens, minutes, $) in the report.
 
 Report: date covered, stories and lead story, length, titles and thumbnails tested, result of each check (natural speech, depth, voice), link and time of each video, what changed because of metrics and comments, replies published and suggested, what stayed in `distribution_pending` and the file paths. Add what you learned to `data/lessons.md` (one dated line per lesson).

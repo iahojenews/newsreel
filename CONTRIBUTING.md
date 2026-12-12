@@ -12,6 +12,10 @@ python -m newsreel demo        # scenes and render end to end
 ```
 No local setup? Open the repository in **GitHub Codespaces** or in VS Code with the Dev Containers extension: `.devcontainer/devcontainer.json` brings Python 3.12, Node.js 22, FFmpeg and the dependencies, and CI builds it and runs the tests inside it on every PR. It covers tests and lint; to render the demo use Docker: `docker compose run --rm newsreel demo` ([docs/docker.md](docs/docker.md)).
 
+## Branches
+
+`main` is the released code that channels run; `beta` is the next release under homologation. Branch from `beta` (`feature/<issue>-<slug>`), open the PR against `beta`, and `beta` reaches `main` through a release PR and a tag. Hotfixes branch from `main`. Details, tags and pre-releases: [docs/branching.md](docs/branching.md). To try `beta` with your channel's settings without publishing anything, use a staging copy: [docs/staging.md](docs/staging.md).
+
 ## Rules
 
 - **English everywhere in the repository**: code, messages, docs, the skill, commits. What a channel delivers comes from its locale (`newsreel/locales/<lang>.json`); never hard-code delivery text in Python or the scene engine. Use `i18n.label(...)` for labels and `i18n.setting(...)` for configurable texts.
@@ -21,7 +25,7 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 - **Publishers** (YouTube, TikTok, anything new): official APIs only, tokens read from `~/.newsreel/` or environment variables, never from the repository; dry run by default; tests with a fake transport, no network and no credentials (see `tests/test_youtube_api.py` and `tests/test_tiktok_api.py`). Never automate logins, passwords or CAPTCHAs.
 - No real channel data in examples beyond `examples/openui` (see `examples/LICENSE-MEDIA.md`).
 - Python 3.10–3.12; no paid dependency by default. An external service integration goes in as an optional extra (`[project.optional-dependencies]`).
-- Add a line under **Unreleased** in `CHANGELOG.md`.
+- Add a changelog fragment, `changelog.d/<issue>.<section>.md` (for example `25.added.md`), instead of editing `CHANGELOG.md`: the release PR collects them ([changelog.d/README.md](changelog.d/README.md)).
 
 ## Credits
 
