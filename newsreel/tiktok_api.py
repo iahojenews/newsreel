@@ -24,6 +24,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import env
 from .manifest import load_unit, source_link, validate
 from .util import cfg, read, write
 
@@ -112,7 +113,7 @@ def token():
     env = os.environ.get('NEWSREEL_TIKTOK_TOKEN')
     if env:
         return env
-    f = Path(str(cfg('platforms.tiktok.api.token', '~/.newsreel/tiktok-token.json'))).expanduser()
+    f = env.expand(cfg('platforms.tiktok.api.token', '~/.newsreel/tiktok-token.json'))
     if not f.exists():
         raise SystemExit(f'No TikTok token: set NEWSREEL_TIKTOK_TOKEN or save {{"access_token": "..."}} to {f} (see docs/tiktok.md).')
     return read(f)['access_token']
@@ -156,6 +157,9 @@ def publish(path: Path, privacy: str | None = None, dry_run: bool = True, send=h
     """Validates, then (unless dry_run) posts the Short. `send` and `wait` are injectable for tests."""
     import time as _time
     wait = wait or _time.sleep
+    blocked = env.publish_blocked('TikTok', dry_run)
+    if blocked:
+        return blocked
     v = validate(path, release=True)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}

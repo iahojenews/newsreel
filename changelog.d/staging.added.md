@@ -1,0 +1,3 @@
+- `beta` branch and release flow: features merge into `beta` by PR, `beta` reaches `main` through a release PR and a tag; `vX.Y.Z-beta.N` tags make pre-releases (GitHub pre-release, `beta` Docker tag, never `latest`) (docs/branching.md).
+- Staging environment: `NEWSREEL_ENV=staging` (or `"environment": "staging"` in config/channel.json) blocks every real publish, keeps tokens in `~/.newsreel-staging/` and requires episodes/data inside the staging folder; `newsreel env` shows it and `doctor` checks it. `scripts/staging/setup-staging.ps1` and `.sh` set up a staging copy of `beta` next to production (docs/staging.md).
+- `changelog.d/` fragments and `scripts/collect_changelog.py`, so PRs into `beta` never conflict on CHANGELOG.md.

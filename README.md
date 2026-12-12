@@ -72,6 +72,7 @@ newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · 
 
 ```
 newsreel doctor                         check the installation
+newsreel env                            production or staging, and where this folder's data lives
 newsreel demo                           render the example Short
 newsreel init                           create today's edition
 newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
@@ -88,12 +89,13 @@ newsreel locales --check              fail if a locale is missing or has extra k
 newsreel setup-engine [folder]        install the render engine from the wheel
 newsreel init-project <folder>        start a new channel folder
 newsreel demo-media                   download the demo media
+newsreel cost-report                  tokens, minutes and $ per episode (cost-mark / cost-import)
 ```
 Full list: `newsreel -h`.
 
 ## Documentation
 
-[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Roadmap](docs/roadmap.md)
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Staging](docs/staging.md) · [Roadmap](docs/roadmap.md)
 
 ## In production
 
