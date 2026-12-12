@@ -25,7 +25,7 @@ else
 fi
 cd "$DEST"
 
-if [ "$TTS" = 1 ]; then bash install/install.sh; else bash install/install.sh --skip-tts; fi
+if [ "$TTS" = 1 ]; then bash install/install.sh --full; else bash install/install.sh --skip-tts; fi
 
 SRC=config/channel.example.json
 [ -n "$PROD" ] && [ -f "$PROD/config/channel.json" ] && SRC="$PROD/config/channel.json"

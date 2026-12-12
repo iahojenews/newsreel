@@ -10,9 +10,11 @@ You need Python 3.10–3.12, Node.js 22.19+, FFmpeg and ~15 GB of disk (details 
 git clone https://github.com/iahojenews/newsreel.git
 cd newsreel
 bash install/install.sh                                         # macOS/Linux
-powershell -ExecutionPolicy Bypass -File install\install.ps1     # Windows (add -Cuda with an NVIDIA GPU)
+powershell -ExecutionPolicy Bypass -File install\install.ps1     # Windows
 ```
-The installer creates two Python environments (`.venv` for video and checks, `.venv-tts` for the voice), downloads the VoxCPM2 voice model, installs the HyperFrames render engine with its Chrome, downloads free fonts and creates `config/channel.json`.
+By default the installer sets up the minimum and opens the [setup wizard](setup-wizard.md) in your browser, which does the rest step by step. To install everything from the terminal instead, add `--full` (macOS/Linux) or `-Full` (Windows; `-Cuda` with an NVIDIA GPU).
+
+The full install creates two Python environments (`.venv` for video and checks, `.venv-tts` for the voice), downloads the VoxCPM2 voice model, installs the HyperFrames render engine with its Chrome, downloads free fonts and creates `config/channel.json`.
 
 Check it:
 ```bash

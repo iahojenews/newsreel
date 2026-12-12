@@ -154,8 +154,15 @@ class Paths(Section):
     data: str = 'data'
 
 
+class Content(Section):
+    """What the channel makes (#92; chosen by the setup wizard's channel template, #94)."""
+    type: Literal['news-episode', 'long-form', 'podcast', 'text-post'] = 'news-episode'
+    template: Optional[str] = None
+
+
 class Config(Section):
     environment: Literal['production', 'staging'] = 'production'
+    content: Content = Content()
     channel: Channel
     schedule: Schedule
     brand: Brand

@@ -54,8 +54,10 @@ More in [docs/demo.md](docs/demo.md) and [docs/docker.md](docs/docker.md).
 
 ```bash
 bash install/install.sh                                          # macOS/Linux
-powershell -ExecutionPolicy Bypass -File install\install.ps1      # Windows (-Cuda with an NVIDIA GPU)
+powershell -ExecutionPolicy Bypass -File install\install.ps1      # Windows
 ```
+The installer puts in the minimum and opens the **setup wizard** in your browser (English or Brazilian Portuguese). The wizard checks this computer, recommends the best local LLM for each task for your hardware, installs what you pick (video engine, fonts, voice, captions, a local model) with live progress, and walks you through the kind of channel, language, brand, accounts and schedule. Agents and servers: `--full` / `-Full` installs everything without the wizard. Details in [docs/setup-wizard.md](docs/setup-wizard.md).
+
 Then open the folder in Claude Code and ask **"set up my channel"**, **"produce today's edition"** or **"schedule the daily routine"**. The skill in [`.claude/skills/newsreel/SKILL.md`](.claude/skills/newsreel/SKILL.md) drives each step. Start with the [quickstart](docs/quickstart.md).
 
 **Delivery language.** The repository, the skill and the code are in English; what the channel delivers (script, captions, on-screen labels, description, article) is in the language set in `config/channel.json → channel.language`. English (`en-US`), Brazilian Portuguese (`pt-BR`) and Spanish (`es`) ship today; adding one is a locale file ([languages guide](.claude/skills/newsreel/references/languages.md)).

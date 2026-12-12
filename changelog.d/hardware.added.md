@@ -1,0 +1,1 @@
+- `newsreel hardware`: OS, RAM, GPU/VRAM and disk, and the best local LLM per task (script, verification, summary) that fits the machine, from `newsreel/catalog/llm.json`; the wizard downloads the chosen model with `ollama pull` and pins its digest.

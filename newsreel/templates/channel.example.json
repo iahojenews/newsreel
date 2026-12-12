@@ -23,6 +23,10 @@
     "pause_ms": 110,
     "pronunciations": {}
   },
+  "content": {
+    "type": "news-episode",
+    "template": null
+  },
   "llm": {
     "provider": "claude-code",
     "model": null,

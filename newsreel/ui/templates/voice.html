@@ -1,14 +1,14 @@
 {% extends 'base.html' %}{% block title %}Voice{% endblock %}
-{% block main %}<h2>Voice</h2>
+{% block main %}<h2>{{ t('Voice') }}</h2>
 <form class="stack card" hx-post="/voice" hx-target="#res">
 {% set hints = {'speed': '0.5 to 2', 'cfg': '0 to 10 (how closely it follows the reference)', 'steps': '1 to 200 (quality vs time)', 'pause_ms': '0 to 2000 ms between sentences'} %}
-{% for f in fields %}<label><span>voice.{{ f }} · {{ hints[f] }}</span><input name="{{ f }}" value="{{ v.get(f) }}" inputmode="decimal"></label>{% endfor %}
-<button class="primary">Save</button><div id="res"></div></form>
-<div class="card"><h3>Preview</h3>
-{% if model.available %}<p class="mut">Model on disk: {{ model.where }}. Synthesizes one sentence with the saved settings; an unchanged setting comes from the cache. It waits for the voice lock, so it never runs beside the routine's voice step.</p>
+{% for f in fields %}<label><span>voice.{{ f }} · {{ t(hints[f]) }}</span><input name="{{ f }}" value="{{ v.get(f) }}" inputmode="decimal"></label>{% endfor %}
+<button class="primary">{{ t('Save') }}</button><div id="res"></div></form>
+<div class="card"><h3>{{ t('Preview') }}</h3>
+{% if model.available %}<p class="mut">{{ t('Model on disk: {path}. Synthesizes one sentence with the saved settings; an unchanged setting comes from the cache. It waits for the voice lock, so it never runs beside the routine\'s voice step.', path=model.where) }}</p>
 {% with action='preview-voice', target='#jobs' %}{% include '_run.html' %}{% endwith %}<div id="jobs"></div>
-{% else %}<p class="warn">The voice model ({{ model.repo }}) is not on this computer, so there is no preview. {{ model.how }}</p>{% endif %}
-{% if preview and preview.audio %}<p>{{ preview.text }} <span class="mut">({{ preview.seconds }} s{% if preview.fast %}, from cache{% endif %})</span></p>
+{% else %}<p class="warn">{{ t('The voice model ({repo}) is not on this computer, so there is no preview.', repo=model.repo) }} {{ model.how }}</p>{% endif %}
+{% if preview and preview.audio %}<p>{{ preview.text }} <span class="mut">({{ preview.seconds }} s{% if preview.fast %}, {{ t('from cache') }}{% endif %})</span></p>
 <audio controls src="/file?path={{ preview.audio | urlencode }}"></audio>{% elif preview and preview.reason %}<p class="bad">{{ preview.reason }}</p>{% endif %}
 </div>
 {% endblock %}

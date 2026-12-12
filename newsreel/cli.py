@@ -250,6 +250,10 @@ def main(argv=None):
     a = sub.add_parser('golden-draft', help='draft every golden case with one model into candidates/<label>.json (time, memory)')
     a.add_argument('label'); a.add_argument('--role', default='local', choices=('main', 'local')); llm_args(a)
     a = sub.add_parser('golden-judge', help='judge candidates/<label>.json and compare with the golden harness'); a.add_argument('label'); llm_args(a)
+    sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
+    a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
+    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    sub.add_parser('setup-status', help='which setup wizard steps are done')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -348,6 +352,18 @@ def main(argv=None):
         if c == 'config-check': r = cm.check(); return out(r, r['ok'])
         if c == 'config-backups': return out(cm.backups())
         if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
+    if c == 'hardware':
+        from . import hardware; return out(hardware.recommend())
+    if c == 'setup-status':
+        from . import onboard; st = onboard.state(); return out({**st, 'complete': onboard.complete(st), 'next': onboard.next_step(st)})
+    if c == 'setup-install':
+        from . import onboard
+        if x.part == 'engine': return out(onboard.install_engine())
+        if x.part == 'fonts': return out(onboard.install_fonts())
+        if x.part == 'voice': return out(onboard.install_voice(x.cuda))
+        if x.part == 'captions': return out(onboard.install_captions())
+        if not x.model: raise SystemExit('--model is required for ollama-model')
+        return out(onboard.pull_model(x.model))
     if c == 'serve':
         try:
             from . import serve

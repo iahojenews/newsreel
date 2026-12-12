@@ -1,0 +1,1 @@
+- The local UI is bilingual: English and Brazilian Portuguese, picked from the browser language or the selector; `scripts/ui_strings.py` and a test keep every text translated.

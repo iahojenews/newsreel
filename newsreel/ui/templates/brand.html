@@ -1,16 +1,15 @@
 {% extends 'base.html' %}{% block title %}Brand{% endblock %}
-{% block main %}<h2>Brand</h2>
+{% block main %}<h2>{{ t('Brand') }}</h2>
 <form class="stack card" hx-post="/brand" hx-target="#res">
-<h3>Colors</h3><div class="colors">
+<h3>{{ t('Colors') }}</h3><div class="colors">
 {% for k, v in (b.colors or {}).items() %}<label><span>{{ k }}</span><input type="color" value="{{ v | lower }}" aria-label="{{ k }} picker" data-for="c-{{ k }}">
 <input type="text" id="c-{{ k }}" name="color_{{ k }}" value="{{ v }}" pattern="#[0-9A-Fa-f]{6}"></label>{% endfor %}</div>
-<h3>Fonts</h3>
-{% for f in ('display', 'body') %}<label><span>brand.fonts.{{ f }} (a family with .ttf files in brand/fonts/)</span><input name="font_{{ f }}" value="{{ (b.fonts or {}).get(f) or '' }}"></label>{% endfor %}
-<button class="primary">Save</button><div id="res"></div></form>
-<div class="card"><h3>Preview</h3>
-<p class="mut">Draws the A/B/C thumbnails of the demo episode (examples/demo, copied to data/ui-preview/brand) with the saved colors and fonts. Real editions are never touched. Save first, then preview; reload this page when the run is done.</p>
+<h3>{{ t('Fonts') }}</h3>
+{% for f in ('display', 'body') %}<label><span>brand.fonts.{{ f }} ({{ t('a family with .ttf files in brand/fonts/') }})</span><input name="font_{{ f }}" value="{{ (b.fonts or {}).get(f) or '' }}"></label>{% endfor %}
+<button class="primary">{{ t('Save') }}</button><div id="res"></div></form>
+<div class="card"><h3>{{ t('Preview') }}</h3>
+<p class="mut">{{ t('Draws the A/B/C thumbnails of the demo episode (examples/demo, copied to data/ui-preview/brand) with the saved colors and fonts. Real editions are never touched. Save first, then preview; reload this page when the run is done.') }}</p>
 {% with action='preview-brand', target='#jobs' %}{% include '_run.html' %}{% endwith %}<div id="jobs"></div>
 {% if preview and preview.thumbnails %}<div class="row">{% for t in preview.thumbnails %}<div><img class="thumb" src="/file?path={{ t | urlencode }}" alt="thumbnail {{ loop.index }}"></div>{% endfor %}</div>{% endif %}
 </div>
-<script src="/static/app.js" defer></script>
 {% endblock %}

@@ -1,16 +1,20 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}newsreel{% endblock %} · newsreel</title>
-<link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script></head>
+<link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script><script src="/static/app.js" defer></script></head>
 <body>
 {% set e = env.environment or 'production' %}
 <header><h1><a href="/">newsreel</a></h1><span class="pill {{ e }}">{{ e }}</span>
 <nav>
-{% for href, label in [('/', 'Overview'), ('/episodes', 'Episodes'), ('/channel', 'Channel'), ('/brand', 'Brand'), ('/voice', 'Voice'),
+{% for href, label in [('/setup', 'Setup'), ('/', 'Overview'), ('/episodes', 'Episodes'), ('/channel', 'Channel'), ('/brand', 'Brand'), ('/voice', 'Voice'),
   ('/schedule', 'Schedule'), ('/sources', 'Sources'), ('/model', 'Model'), ('/publishing', 'Publishing'), ('/learning', 'Learning'),
-  ('/tools', 'Tools'), ('/backups', 'Backups')] %}<a href="{{ href }}"{% if path == href %} class="on"{% endif %}>{{ label }}</a>{% endfor %}
-</nav></header>
+  ('/tools', 'Tools'), ('/backups', 'Backups')] %}<a href="{{ href }}"{% if path == href %} class="on"{% endif %}>{{ t(label) }}</a>{% endfor %}
+</nav>
+<form method="post" action="/lang" class="lang"><input type="hidden" name="back" value="{{ path }}">
+<select name="lang" aria-label="{{ t('Language') }}" data-autosubmit>{% for code, name in LANGS.items() %}<option value="{{ code }}"{% if lang() == code %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<noscript><button>OK</button></noscript></form>
+</header>
 <main>
-{% if e == 'staging' %}<div class="banner">Staging: publishing is blocked (dry run only). Folders: {{ env.episodes }} · {{ env.data }}</div>{% endif %}
-{% if env.problems %}<div class="banner">Isolation problems: {{ env.problems | join('; ') }}</div>{% endif %}
+{% if e == 'staging' %}<div class="banner">{{ t('Staging: publishing is blocked (dry run only).') }} {{ env.episodes }} · {{ env.data }}</div>{% endif %}
+{% if env.problems %}<div class="banner">{{ t('Isolation problems:') }} {{ env.problems | join('; ') }}</div>{% endif %}
 {% block main %}{% endblock %}
 </main></body></html>

@@ -38,7 +38,7 @@ if (Test-Path (Join-Path $Dest '.git')) {
 Set-Location $Dest
 
 # 2. Video environment, engine and fonts (the regular installer, without the voice unless asked)
-if ($WithTts) { & powershell -ExecutionPolicy Bypass -File install\install.ps1 }
+if ($WithTts) { & powershell -ExecutionPolicy Bypass -File install\install.ps1 -Full -NoOpen }
 else { & powershell -ExecutionPolicy Bypass -File install\install.ps1 -SkipTts }
 
 # 3. Staging configuration

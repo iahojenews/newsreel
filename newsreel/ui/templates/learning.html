@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block title %}Learning{% endblock %}
-{% block main %}<h2>Learning</h2>
+{% block main %}<h2>{{ t('Learning') }}</h2>
 {% for key, label in [('metrics_due', 'Metric readings due'), ('experiments', 'Experiments'), ('golden', 'Golden set')] %}
-{% set s = learn[key] %}<div class="card"><h3>{{ label }}</h3>{% if s.ok %}<pre>{{ s.data | tojson_pretty }}</pre>{% else %}<span class="mut">{{ s.error }}</span>{% endif %}</div>{% endfor %}
+{% set s = learn[key] %}<div class="card"><h3>{{ t(label) }}</h3>{% if s.ok %}<pre>{{ s.data | tojson_pretty }}</pre>{% else %}<span class="mut">{{ s.error }}</span>{% endif %}</div>{% endfor %}
 {% endblock %}

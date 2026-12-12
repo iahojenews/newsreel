@@ -33,3 +33,9 @@ img.thumb{width:100%;max-width:420px;border-radius:6px;border:1px solid var(--li
 .banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;background:#3a2d0a;color:#f2cc60}
 .result{margin-top:10px}.result .ok,.result .bad{font-weight:600}
 .htmx-indicator{opacity:0;transition:opacity .2s}.htmx-request .htmx-indicator,.htmx-request.htmx-indicator{opacity:1}
+header form.lang{margin-left:8px}header form.lang select{width:auto;padding:4px 6px}
+.wizard{display:grid;grid-template-columns:220px 1fr;gap:16px}@media(max-width:800px){.wizard{grid-template-columns:1fr}}
+ol.steps{list-style:none;padding:0;margin:0}ol.steps li a{display:block;padding:8px 10px;border-radius:6px;color:var(--mut);text-decoration:none}
+ol.steps li.on a{background:var(--card);color:var(--fg);border:1px solid var(--line)}ol.steps li.done a::after{content:" ✓";color:var(--ok)}
+.choices{display:grid;gap:8px}.choice{display:grid;grid-template-columns:24px 1fr;gap:2px 8px;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.choice input{width:auto;grid-row:span 2}.choice span{grid-column:2}
