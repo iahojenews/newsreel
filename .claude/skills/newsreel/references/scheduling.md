@@ -23,3 +23,19 @@ Permissions: the task runs with nobody to approve commands. Allow only what is n
 ## Check
 
 After the first run, read the task's report, `episodes/<date>/episode.json` (`distribution_pending`) and Studio.
+
+## Publishing queue
+
+For a post at a set time (or one that hit a quota), queue it instead of calling the publisher in a loop:
+
+```
+python -m newsreel queue-add episodes/<date>/shorts/<slug>/short.json --platform youtube [--at 2026-12-13T09:00-03:00]
+python -m newsreel queue-run          # publishes what is due; run it at the start of each routine
+python -m newsreel queue-status       # counts, jobs that need a person, next jobs
+```
+
+- Queueing a unit is the owner's authorization for that unit and platform; the rule above still applies.
+- A temporary refusal (quota, rate limit, 5xx) goes back to the queue with backoff (5, 15, 45, 135, 360 min), at most 5 attempts. Anything else fails at once with the reason: fix it and `queue-add` again.
+- A unit is never published twice: the job id comes from unit and platform, and the worker reads the manifest before each call (`youtube.video_id`, `tiktok.publish_id`).
+- When the outcome is unknown (the worker stopped mid-call, a network exception, TikTok took the post but did not confirm it), the job becomes `NEEDS_CHECK` and is never retried by itself. Look in Studio / TikTok, then `queue-resolve <id> --published <id>` or `--not-published`. Report it in the routine's final message.
+- The queue lives in `data/publish-queue.json`; `data/publish-queue.lock` keeps two workers from running at once (delete it only if no worker is running).

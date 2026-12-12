@@ -1,4 +1,5 @@
 {
+  "environment": "production",
   "channel": {
     "name": "My AI Channel",
     "handle": "@mychannel",
@@ -103,6 +104,7 @@
       "api": {
         "client_secrets": "~/.newsreel/client_secret.json",
         "token": "~/.newsreel/youtube-token.json",
+        "analytics_token": "~/.newsreel/youtube-analytics-token.json",
         "privacy": "schedule"
       },
       "studio_url": "https://studio.youtube.com/",
@@ -164,9 +166,18 @@
       }
     }
   },
+  "secrets": {
+    "backend": "file",
+    "alert_days": 7
+  },
+  "costs": {
+    "transcripts": "~/.claude/projects",
+    "prices": {}
+  },
   "paths": {
     "episodes": "episodes",
-    "data": "data"
+    "data": "data",
+    "experiments": "experiments"
   },
   "video": {
     "min_scene_types_episode": 8,
