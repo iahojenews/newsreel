@@ -25,7 +25,8 @@
   },
   "content": {
     "type": "news-episode",
-    "template": null
+    "template": null,
+    "pipeline": {}
   },
   "llm": {
     "provider": "claude-code",

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block title %}Topics{% endblock %}
+{% block main %}<h2>{{ t('Topic queue') }}</h2>
+<p class="mut">{{ t('Topics you want this channel to cover, in order. The daily edition takes a topic scheduled for today (or earlier), else the first one without a day; with an empty queue it follows the beats.') }}</p>
+{% if nxt.ok %}<div class="card"><h3>{{ t('Today') }} ({{ nxt.data.day }})</h3>{% if nxt.data.topic %}<strong>{{ nxt.data.topic.subject }}</strong>{% else %}<span class="mut">{{ t('Nothing in the queue for today: the edition follows the beats.') }}</span>{% endif %}</div>{% endif %}
+<form class="stack card" hx-post="/topics/add" hx-target="#res">
+<label><span>{{ t('Subject') }}</span><input name="subject" required maxlength="300"></label>
+<label><span>{{ t('Notes (angle, sources, guest)') }}</span><textarea name="notes" maxlength="2000"></textarea></label>
+<label><span>{{ t('Day (optional)') }}</span><input type="date" name="on"></label>
+<label><span>{{ t('Position (1 = next; empty = last)') }}</span><input name="at" inputmode="numeric"></label>
+<button class="primary">{{ t('Add topic') }}</button><div id="res"></div></form>
+{% if q.ok %}<table><thead><tr><th>#</th><th>{{ t('Subject') }}</th><th>{{ t('Day') }}</th><th>{{ t('Status') }}</th><th></th></tr></thead><tbody>
+{% for row in q.data.topics %}<tr><td>{{ row.position or '' }}</td><td><strong>{{ row.subject }}</strong>{% if row.notes %}<br><span class="mut">{{ row.notes }}</span>{% endif %}</td>
+<td>{% if row.status == 'queued' %}<form hx-post="/topics/schedule" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><input type="date" name="on" value="{{ row.on or '' }}"><button>{{ t('Set') }}</button></form>{% else %}{{ row.on or '' }}{% endif %}</td>
+<td>{{ t(row.status) }}</td>
+<td>{% if row.status == 'queued' %}{% if row.position > 1 %}<form hx-post="/topics/move" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="position" value="{{ row.position - 1 }}"><button title="{{ t('Move up') }}">↑</button></form>{% endif %}
+<form hx-post="/topics/move" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="position" value="{{ row.position + 1 }}"><button title="{{ t('Move down') }}">↓</button></form>
+<form hx-post="/topics/done" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><button>{{ t('Done') }}</button></form>
+<form hx-post="/topics/skip" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><button>{{ t('Skip') }}</button></form>{% endif %}
+<form hx-post="/topics/remove" hx-target="#res"><input type="hidden" name="id" value="{{ row.id }}"><button>{{ t('Remove') }}</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="mut">{{ t('The queue is empty.') }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="bad">{{ q.error }}</p>{% endif %}
+{% endblock %}
