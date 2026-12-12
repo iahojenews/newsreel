@@ -51,6 +51,9 @@ def doctor():
     chk('voice reference', not ref or project_path(ref).exists(), f'record {ref} (see references/voice.md) or leave it empty for a voice without cloning')
     logo = project_path(cfg('brand.logo') or 'brand/logo.svg'); chk('logo', logo.exists(), 'without a logo, the channel name is drawn as text')
     chk('local VoxCPM model', (MODELS / 'voxcpm/config.json').exists(), 'optional: downloaded from Hugging Face on first use')
+    from . import env
+    probs = env.isolation_problems()
+    chk(f'environment {env.current()}', not probs, '; '.join(probs))
     try:
         from . import i18n; loc = i18n.L(); chk(f'delivery language {loc["code"]}', True)
     except SystemExit as e:
@@ -60,7 +63,8 @@ def doctor():
 
 def split_upload(file: Path, name: str, clean=False):
     """9 MiB parts to send large files through the browser extension (10 MB limit per call)."""
-    base = Path.home() / '.newsreel' / 'upload-parts' / name
+    from . import env
+    base = env.home() / 'upload-parts' / name
     if clean: shutil.rmtree(base, ignore_errors=True); return {'removed': str(base)}
     shutil.rmtree(base, ignore_errors=True); base.mkdir(parents=True)
     h = hashlib.sha256(); parts = []
@@ -128,6 +132,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='newsreel', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('doctor', help='checks installation and configuration')
+    sub.add_parser('env', help='which environment this folder is (production or staging) and where its data lives')
     a = sub.add_parser('demo', help='renders a real example Short (no voice model needed)'); a.add_argument('--draft', action='store_true')
     a = sub.add_parser('init', help='creates (or resumes) the edition'); a.add_argument('--today', help='YYYY-MM-DD; default: the night-routine rule')
     a.add_argument('--coverage'); a.add_argument('--kind', default='daily', choices=['daily', 'weekly', 'explainer', 'special']); a.add_argument('--suffix', default='')
@@ -173,9 +178,46 @@ def main(argv=None):
     a = sub.add_parser('queue-cancel', help='cancel a queued job'); a.add_argument('id')
     a = sub.add_parser('queue-resolve', help='after checking the platform, close a NEEDS_CHECK job'); a.add_argument('id')
     g = a.add_mutually_exclusive_group(required=True); g.add_argument('--published', metavar='VIDEO_ID'); g.add_argument('--not-published', action='store_true')
+    sub.add_parser('secrets-status', help='where each token lives and when it expires; fails 7 days before a sign-in is needed')
+    a = sub.add_parser('secrets-refresh', help='renew the tokens that can be renewed without a person (TikTok, Google)')
+    a.add_argument('name', nargs='?', choices=['tiktok', 'youtube', 'youtube_analytics'])
+    sub.add_parser('secrets-scan', help='fail if a token-looking string is in a file tracked by Git')
+    a = sub.add_parser('references', help='open every used source and confirm it exists and matches its title (script/references.json)')
+    a.add_argument('unit', type=Path)
+    a = sub.add_parser('thumb-published', help='record which thumbnail went on air (or all variants of the A/B test, or the winner)')
+    a.add_argument('unit', type=Path); a.add_argument('variants', nargs='*', help='A, or A B C for the A/B test')
+    a.add_argument('--winner'); a.add_argument('--via', choices=['browser', 'api'], default='browser')
+    sub.add_parser('thumbs-pending', help='published episodes without the published-thumbnail record or the A/B winner')
+    sub.add_parser('windows', help='the fixed measurement windows (age at which each metric is read, once)')
+    a = sub.add_parser('experiment-new', help='create experiments/<id>/prereg.yaml from the template'); a.add_argument('id')
+    a = sub.add_parser('experiment-check', help='check one or every preregistration'); a.add_argument('id', nargs='?')
+    a = sub.add_parser('experiment-start', help='freeze the preregistration and start the experiment'); a.add_argument('id')
+    a = sub.add_parser('experiment-assign', help='stamp a unit with the experiment, its variant, window and metric')
+    a.add_argument('unit', type=Path); a.add_argument('id'); a.add_argument('variant')
+    a = sub.add_parser('experiment-end', help='close a running experiment with its result and decision'); a.add_argument('id')
+    a.add_argument('--status', choices=['concluded', 'abandoned'], default='concluded'); a.add_argument('--result', required=True); a.add_argument('--decision', required=True)
+    a = sub.add_parser('experiment-log', help='write the log of every experiment (tested, adopted, discarded)'); a.add_argument('--out', type=Path)
+    a = sub.add_parser('metrics-due', help='which measurement windows are open, missed or next for each published video'); a.add_argument('--platform', choices=['youtube', 'tiktok'])
+    a = sub.add_parser('metrics-collect', help='read the open windows through the platform APIs into data/metrics.jsonl (once per window)')
+    a.add_argument('--platform', choices=['youtube', 'tiktok']); a.add_argument('--dry-run', action='store_true')
+    a = sub.add_parser('metrics-manual', help='record numbers read by hand in Studio (impressions, CTR, TikTok fallback)')
+    a.add_argument('platform', choices=['youtube', 'tiktok']); a.add_argument('video'); a.add_argument('--window')
+    a.add_argument('--set', nargs='+', required=True, metavar='METRIC=VALUE')
+    sub.add_parser('metrics-export', help='one versioned CSV per platform + DEFINITIONS.md in data/metrics/')
+    a = sub.add_parser('metrics-report', help='median of a metric in one window, per experiment variant'); a.add_argument('--window', required=True); a.add_argument('--metric', required=True)
+    a = sub.add_parser('master-check', help='measure the delivered MP4 against the master contract and each platform')
+    a.add_argument('unit', type=Path, nargs='?'); a.add_argument('--all', action='store_true', help='every edition, into data/master-measurements.csv')
+    a = sub.add_parser('metadata', help="write the unit's metadata per platform and check each platform's limits"); a.add_argument('unit', type=Path)
+    a = sub.add_parser('cost-mark', help='record that a step of the routine starts now (for the cost per episode)')
+    a.add_argument('unit', type=Path); a.add_argument('step', help='results, research, packaging, script, production, shorts, publishing or report')
+    a = sub.add_parser('cost-import', help="read the agent's transcripts and write <edition>/cost/usage.json (tokens, time and $ per step)")
+    a.add_argument('unit', type=Path); a.add_argument('--transcripts', type=Path, nargs='*', help='JSONL files; default: ~/.claude/projects (costs.transcripts)')
+    sub.add_parser('cost-report', help='cost per episode across editions; writes data/cost-baseline.csv')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
+    if c == 'env':
+        from . import env; r = env.describe(); return out(r, r['isolated'])
     if c == 'demo': return out(demo(x.draft))
     if c == 'locales':
         from . import i18n
@@ -240,6 +282,52 @@ def main(argv=None):
         if c == 'queue-cancel': return out(q.cancel(x.id))
         if c == 'queue-resolve': return out(q.resolve(x.id, x.published))
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c.startswith('secrets-'):
+        from . import vault
+        r = vault.status() if c == 'secrets-status' else vault.refresh(x.name) if c == 'secrets-refresh' else vault.scan()
+        return out(r, r['ok'])
+    if c.startswith('metrics-'):
+        from . import metrics as mt
+        if c == 'metrics-due': return out(mt.plan(platform=x.platform))
+        if c == 'metrics-collect': r = mt.collect(x.platform, dry_run=x.dry_run); return out(r, r['ok'])
+        if c == 'metrics-manual':
+            nums = {}
+            for kv in x.set:
+                k, _, v = kv.partition('=')
+                try: nums[k] = float(v) if '.' in v else int(v)
+                except ValueError: p.error(f'{kv}: use METRIC=NUMBER')
+            return out(mt.manual(x.platform, x.video, nums, x.window))
+        if c == 'metrics-export': return out(mt.export())
+        if c == 'metrics-report': return out(mt.report(x.window, x.metric))
+    if c == 'references':
+        from . import references; r = references.check(x.unit); return out(r, r['ok'])
+    if c == 'thumb-published':
+        from . import thumbnails; return out(thumbnails.record(x.unit, x.variants, via=x.via, winner=x.winner))
+    if c == 'thumbs-pending':
+        from . import thumbnails; r = thumbnails.pending(); return out(r, r['ok'])
+    if c == 'windows':
+        from .windows import WINDOWS; return out(WINDOWS)
+    if c.startswith('experiment-'):
+        from . import experiments as ex
+        if c == 'experiment-new': return out(ex.new(x.id))
+        if c == 'experiment-check': r = ex.check(x.id); return out(r, r['ok'])
+        if c == 'experiment-start': r = ex.start(x.id); return out(r, r['ok'])
+        if c == 'experiment-assign': return out(ex.assign(x.unit, x.id, x.variant))
+        if c == 'experiment-end': return out(ex.finish(x.id, x.status, x.result, x.decision))
+        if c == 'experiment-log': return out(ex.log(x.out))
+    if c == 'master-check':
+        from . import master
+        if x.all: r = master.measure_all(); return out(r, not r['outside_contract'])
+        if not x.unit: p.error('master-check needs a unit or --all')
+        r = master.master_check(x.unit); return out(r, r['ok'])
+    if c == 'metadata':
+        from . import master; r = master.metadata(x.unit); return out(r, r['ok'])
+    if c == 'cost-mark':
+        from . import cost; return out(cost.mark(x.unit, x.step))
+    if c == 'cost-import':
+        from . import cost; return out(cost.import_usage(x.unit, x.transcripts))
+    if c == 'cost-report':
+        from . import cost; return out(cost.report())
 
 
 if __name__ == '__main__':

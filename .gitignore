@@ -13,6 +13,7 @@ brand/
 config/channel.json
 episodes/
 data/
+/experiments/
 *.mp4
 *.wav
 # outputs generated from the examples
@@ -24,3 +25,6 @@ examples/**/video/
 build/
 dist/
 *.egg-info/
+# staging launchers written by scripts/staging/
+nr-staging
+nr-staging.cmd

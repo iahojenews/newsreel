@@ -22,9 +22,17 @@ Weekends have few announcements: look for facts with their own timestamp (commit
 
 ## Recording
 
-Each source in `sources`: `id`, `title`, `publisher`, canonical `url`, `kind` (`primary`/`independent`/`context`), `published_at` (or `null`), `accessed_at`, optionally `screen_label` (short on-screen credit) and `description_label` (short label in the description).
+Each source in `sources`: `id`, `title` (the page's real title), `publisher`, canonical `url`, `kind` (`primary`/`independent`/`context`), `type` (`article`, `paper`, `repo`, `release`, `announcement`, `docs`, `video`, `dataset`, `social`, `filing`, `other`), `published_at` (or `null` plus `undated_reason` when the page has no date, e.g. a repository), `accessed_at`, optionally `screen_label` (short on-screen credit) and `description_label` (short label in the description).
 
 Each story in `stories`: `id`, `kind` (`news`, `repo`, `paper`, `tool`, `context`, `explainer`), `title`, `summary`, `selection_reason`, `included`, `important`, `source_ids`, a stable `event_key` (e.g. `company:product:launch`, `github:owner/name:trending`), `event_date`, `date_status: verified`, `date_evidence {source_id, explanation}`. Context (`kind: context`) explains background and points to `anchor_story_ids`; it is never presented as news.
+
+## References
+
+References are data, not decoration (`newsreel/references.py`):
+- **No reference, no fact.** Every turn that tells a story cites at least one source in `source_ids`. A fact you cannot point to does not go into the script.
+- **An invented reference is an error.** `nr references <episode.json>` opens every source the edition uses and confirms the page answers and that its title matches `title` (writes `script/references.json`). `title_mismatch` or `unreachable`: fix the URL or the title, or drop the fact. `unverifiable` (paywall, bot wall): open it in the browser and record `reference_check: {"status": "manual", "by": "<who>", "note": "<what was seen>"}` in the source.
+- `nr validate --release` fails without the report for the current sources, with a reference that did not pass, with a used source without `type` or date (`published_at` or `undated_reason`), or with a story turn without `source_ids`.
+- The references go out with the edition: listed in the description and the podcast article (with their date) and exported to `deliverables/<stem>-references.json` by `nr description`.
 
 Record useful exclusions (`included: false` + reason): duplicate, outside the window, uncertain date, low relevance. That avoids redoing the research.
 

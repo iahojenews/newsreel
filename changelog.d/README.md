@@ -1,0 +1,8 @@
+# Changelog fragments
+
+Each pull request adds one small file here instead of editing `CHANGELOG.md`, so PRs merged into `beta` in any order never conflict on the changelog.
+
+- Name: `<issue or PR number>.<section>.md`, where section is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security` (for example `25.added.md`). Without a number, use a short slug: `staging.added.md`.
+- Content: one or more Markdown bullet lines (`- ...`), written like the lines in `CHANGELOG.md`.
+
+The release PR (`beta` → `main`) runs `python scripts/collect_changelog.py X.Y.Z`, which moves every fragment into `CHANGELOG.md` under the new version and deletes the fragments. See [docs/branching.md](../docs/branching.md).
