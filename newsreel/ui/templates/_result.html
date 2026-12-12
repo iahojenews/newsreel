@@ -1,0 +1,4 @@
+<div class="result">{% if r.ok %}<span class="ok">{% if r.saved is defined and not r.saved %}{{ r.note or 'Nothing changed' }}{% else %}{{ ok_msg }}{% endif %}</span>
+{% if r.backup %}<span class="mut"> · previous file kept as config/backups/{{ r.backup }}</span>{% endif %}
+{% if r.backup_of_current %}<span class="mut"> · the file before the restore is in config/backups/{{ r.backup_of_current }}</span>{% endif %}
+{% else %}<span class="bad">Not saved.</span><ul>{% for e in r.errors or [] %}<li class="bad">{{ e }}</li>{% endfor %}</ul>{% endif %}</div>

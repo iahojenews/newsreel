@@ -8,6 +8,7 @@ The daily routine runs on its own as a **Claude Code scheduled task** (desktop a
 - `publish_episode_at`: the episode is **scheduled** for this time on the platform.
 - `publish_shorts_at`: spaced Shorts times, without notification.
 - `weekly_edition_day`: on this day the edition is the weekly study (`--kind weekly`).
+- These times can also be edited on the Schedule page of `newsreel serve` (validated, with a backup). That page only changes `schedule.*`: it does not create, start or move the scheduled task. If `produce_at` changes, update the task's own time in the Claude app (or Task Scheduler / cron) to match.
 - TikTok through the API publishes immediately: to post at a slot, create a second scheduled task at that time that runs `nr publish-tiktok <short.json> --send` ([publish-tiktok.md](publish-tiktok.md)).
 
 ## Task prompt

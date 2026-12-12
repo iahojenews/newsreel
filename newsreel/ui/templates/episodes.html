@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}Episodes{% endblock %}
+{% block main %}<h2>Episodes and Shorts</h2>
+<p class="mut">Folder: {{ env.episodes }}. Checks run locally and publish nothing.</p>
+{% if not units.ok %}<p class="bad">{{ units.error }}</p>{% elif not units.data %}<p class="mut">No editions yet.</p>{% endif %}
+{% for u in units.data or [] %}<details class="card"><summary><b>{{ u.title or u.unit }}</b> <span class="mut">{{ u.kind }} · {{ u.date or '' }} · {{ u.status or '' }}</span>
+{% if u.youtube %} · <span class="ok">YouTube {{ u.youtube }}</span>{% endif %}{% if u.pending %} · <span class="warn">{{ u.pending }} pending</span>{% endif %}</summary>
+<div class="row"><div>
+{% for k, p in u.outputs.items() %}{% if p.endswith('.mp4') or p.endswith('.webm') %}<p class="mut">{{ k }}</p><video controls preload="none" src="/file?path={{ p | urlencode }}"></video>
+{% elif p.endswith('.png') or p.endswith('.jpg') or p.endswith('.webp') %}<p class="mut">{{ k }}</p><img class="thumb" src="/file?path={{ p | urlencode }}" alt="{{ k }}">
+{% else %}<p><a href="/file?path={{ p | urlencode }}" target="_blank" rel="noopener">{{ k }}</a></p>{% endif %}{% endfor %}
+{% if not u.outputs %}<p class="mut">No outputs yet.</p>{% endif %}
+</div><div>
+{% if u.kind in ('episode', 'short') %}{% set unit = u.unit %}{% set target = '#jobs-' ~ loop.index %}
+{% for a in ('validate', 'master-check', 'references') %}{% with action=a %}{% include '_run.html' %}{% endwith %}{% endfor %}
+<div id="jobs-{{ loop.index }}"></div>{% endif %}
+</div></div></details>{% endfor %}
+{% endblock %}

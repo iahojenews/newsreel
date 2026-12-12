@@ -1,0 +1,414 @@
+"""`newsreel serve`: the local web UI (FastAPI + Jinja2 + HTMX, ADR-001), in the optional `ui` extra.
+
+Security model (docs/ui-security.md):
+- binds to 127.0.0.1 unless `--host` names another address on purpose (then it warns);
+- a new random token on every start; the printed URL carries it once, after which it lives in an
+  HttpOnly, SameSite=Strict cookie; every request without it gets 401;
+- the Host header must be one of the addresses the server was started for (stops DNS rebinding);
+- every request that changes something is a POST whose Origin (or Referer) must be this server;
+- GET never changes anything; secrets are never read into a page or a response;
+- nothing here publishes: actions come from an allowlist of local commands (doctor, validate, demo...).
+
+Pages: Overview, Episodes, Channel, Brand (+ preview), Voice (+ preview), Schedule, Sources, Model,
+Publishing (read-only), Learning (read-only), Tools, Backups.
+"""
+from __future__ import annotations
+
+import hmac
+import ipaddress
+import json
+import secrets
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import config_model as cm
+from .util import ROOT, cfg, data_dir, episodes_dir, read
+
+UI = Path(__file__).resolve().parent / 'ui'
+LOOPBACK = ('127.0.0.1', 'localhost', '::1')
+COOKIE = 'nr_ui'
+MEDIA_EXT = {'.mp4', '.webm', '.mp3', '.m4a', '.wav', '.png', '.jpg', '.jpeg', '.webp', '.srt', '.vtt', '.txt', '.md', '.csv', '.json'}
+TEXT_EXT = {'.srt', '.vtt', '.txt', '.md', '.csv', '.json'}
+
+# name -> (argv after "python -m newsreel" | None for tests, needs a unit, label). Nothing here publishes.
+ACTIONS = {
+    'doctor': (['doctor'], False, 'Check installation and configuration'),
+    'env': (['env'], False, 'Show the environment'),
+    'config-check': (['config-check'], False, 'Validate the configuration'),
+    'demo': (['demo', '--draft'], False, 'Render the demo Short (draft)'),
+    'demo-full': (['demo'], False, 'Render the demo Short (final quality)'),
+    'preview-brand': (['preview-brand'], False, 'Brand preview on the demo episode'),
+    'preview-voice': (['preview-voice'], False, 'One-sentence voice sample'),
+    'validate': (['validate', '{unit}', '--release'], True, 'validate --release'),
+    'master-check': (['master-check', '{unit}'], True, 'master-check'),
+    'references': (['references', '{unit}'], True, 'check sources'),
+    'queue-dry-run': (['queue-run', '--dry-run'], False, 'Publishing queue: dry run (publishes nothing)'),
+    'metrics-due': (['metrics-due'], False, 'Metric readings due'),
+    'thumbs-pending': (['thumbs-pending'], False, 'Published thumbnails not recorded'),
+    'secrets-status': (['secrets-status'], False, 'Token expiry (values never shown)'),
+    'experiment-check': (['experiment-check'], False, 'Check experiments'),
+    'golden-check': (['golden-check'], False, 'Is the golden set complete?'),
+    'cost-report': (['cost-report'], False, 'Cost per episode'),
+    'tests': (None, False, 'Run the test suite'),
+}
+JOBS: dict[str, dict] = {}
+_LOCK = threading.Lock()
+
+CHANNEL_FIELDS = ('name', 'handle', 'promise', 'language', 'timezone', 'audience')
+FONT_FIELDS = ('display', 'body')
+VOICE_FIELDS = (('speed', float), ('cfg', float), ('steps', int), ('pause_ms', int))
+
+
+# ------------------------------------------------------------------ data
+def rel(p: Path):
+    try:
+        return Path(p).resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def media_path(relpath: str):
+    """A file the UI may show: under episodes/, data/ or examples/, of a known type. Never config/ or tokens."""
+    if not relpath:
+        return None
+    p = (ROOT / urllib.parse.unquote(relpath)).resolve()
+    allowed = [episodes_dir().resolve(), data_dir().resolve(), (ROOT / 'examples').resolve()]
+    if not any(p == a or a in p.parents for a in allowed) or not p.is_file() or p.suffix.lower() not in MEDIA_EXT:
+        return None
+    return p
+
+
+def environment():
+    try:
+        from . import env
+        return env.describe()
+    except ImportError:  # pragma: no cover - older checkouts
+        return {'environment': str(cfg('environment') or 'production')}
+
+
+def _unit(f: Path, kind: str):
+    d = read(f); folder = f.parent
+    outs = {k: rel(folder / v) for k, v in (d.get('outputs') or {}).items() if isinstance(v, str) and (folder / v).exists()}
+    return {'kind': kind, 'unit': rel(f), 'title': d.get('title'), 'status': d.get('status'), 'date': d.get('coverage_date'),
+            'outputs': outs, 'youtube': (d.get('youtube') or {}).get('video_id'), 'tiktok': (d.get('tiktok') or {}).get('publish_id'),
+            'pending': len(d.get('distribution_pending') or [])}
+
+
+def units():
+    root = episodes_dir(); rows = []
+    for ep in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.exists() else []:
+        try:
+            if (ep / 'episode.json').exists():
+                rows.append(_unit(ep / 'episode.json', 'episode'))
+            rows += [_unit(s, 'short') for s in sorted(ep.glob('shorts/*/short.json'))]
+        except (OSError, ValueError, KeyError) as e:
+            rows.append({'kind': 'error', 'unit': rel(ep), 'title': str(e), 'outputs': {}})
+    return rows
+
+
+def section(fn):
+    try:
+        return {'ok': True, 'data': fn()}
+    except ImportError:
+        return {'ok': False, 'error': 'not in this version'}
+    except SystemExit as e:
+        return {'ok': False, 'error': str(e)}
+    except Exception as e:  # noqa: BLE001 - one broken section must not take the page down
+        return {'ok': False, 'error': f'{type(e).__name__}: {e}'}
+
+
+def learning():
+    def q():
+        from . import pubqueue; return pubqueue.status()
+
+    def m():
+        from . import metrics; return metrics.plan()
+
+    def s():
+        from . import vault; return vault.status()  # expiry and where, never values
+
+    def g():
+        from . import golden; return golden.report()
+
+    def t():
+        from . import thumbnails; return thumbnails.pending()
+
+    def x():
+        from . import experiments as ex
+        reg = ex.registry()
+        return [{k: e.get(k) for k in ('id', 'status', 'hypothesis', 'metric', 'window', 'decision')}
+                for e in (ex.load(f.parent.name) for f in sorted(reg.glob('*/prereg.yaml')))] if reg.exists() else []
+    return {'queue': section(q), 'metrics_due': section(m), 'secrets': section(s), 'golden': section(g),
+            'thumbnails_pending': section(t), 'experiments': section(x)}
+
+
+# ------------------------------------------------------------------ jobs
+def command(action: str, unit: str | None = None):
+    if action not in ACTIONS:
+        raise ValueError(f'unknown action {action!r}')
+    argv, needs_unit, _ = ACTIONS[action]
+    if argv is None:
+        return [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.']
+    if needs_unit:
+        p = media_path(unit or '')
+        if p is None or p.name not in ('episode.json', 'short.json'):
+            raise ValueError('unit must be an episode.json or short.json of this project')
+        argv = [str(p) if a == '{unit}' else a for a in argv]
+    return [sys.executable, '-m', 'newsreel', *argv]
+
+
+def start_job(action: str, unit: str | None = None, runner=subprocess.run):
+    cmd = command(action, unit)
+    with _LOCK:
+        if any(j['state'] == 'running' and j['action'] == action for j in JOBS.values()):
+            raise ValueError(f'{action} is already running')
+        jid = f'{int(time.time() * 1000):x}{secrets.token_hex(2)}'
+        job = JOBS[jid] = {'id': jid, 'action': action, 'unit': unit, 'state': 'running', 'started': time.time(), 'output': '', 'code': None}
+
+    def go():
+        try:
+            r = runner(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=4 * 3600)
+            job.update(output=((r.stdout or '') + (r.stderr or ''))[-60_000:], code=r.returncode, state='done' if r.returncode == 0 else 'failed')
+        except Exception as e:  # noqa: BLE001
+            job.update(output=str(e), state='failed')
+        job['ended'] = time.time()
+    threading.Thread(target=go, daemon=True).start()
+    return job
+
+
+def job_result(action: str):
+    """The JSON printed by the newest finished run of an action, if it printed one."""
+    done = sorted((j for j in JOBS.values() if j['action'] == action and j['state'] != 'running'), key=lambda j: -j['started'])
+    if not done:
+        return None
+    try:
+        return json.loads(done[0]['output'][done[0]['output'].index('{'):])
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------------ app
+WILDCARD = ('0.0.0.0', '::')
+
+
+def _hosts(host: str, port: int):
+    """Host headers the server answers to. A wildcard bind (inside a container) answers only to loopback
+    names, so it is reachable only through a port published on the host's 127.0.0.1."""
+    if host in WILDCARD:
+        host = '127.0.0.1'
+    names = {host} | (set(LOOPBACK) if host in LOOPBACK else set())
+    out = set()
+    for n in names:
+        h = f'[{n}]' if ':' in n else n
+        out |= {f'{h}:{port}', h}
+    return out
+
+
+def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    tpl = Jinja2Templates(directory=UI / 'templates')
+    tpl.env.filters['tojson_pretty'] = lambda v: json.dumps(v, ensure_ascii=False, indent=2, default=str)
+    allowed_hosts = _hosts(host, port)
+    origins = {f'http://{h}' for h in allowed_hosts if ':' in h.rsplit(']', 1)[-1]}
+    app.mount('/static', StaticFiles(directory=UI / 'static'), name='static')
+
+    @app.middleware('http')
+    async def guard(request: Request, call_next):
+        if request.headers.get('host', '') not in allowed_hosts:
+            return PlainTextResponse('Unknown host', 421)
+        if request.url.path.startswith('/static/'):
+            return await call_next(request)
+        sent = request.query_params.get('token')
+        if sent and hmac.compare_digest(sent, token):
+            r = RedirectResponse(request.url.path or '/', 303)
+            r.set_cookie(COOKIE, token, httponly=True, samesite='strict', path='/')
+            return r
+        if not hmac.compare_digest(request.cookies.get(COOKIE, ''), token):
+            return PlainTextResponse('Open the address printed by "newsreel serve" (it carries this run\'s token).', 401)
+        if request.method not in ('GET', 'HEAD'):
+            origin = request.headers.get('origin') or ''
+            if not origin:
+                ref = request.headers.get('referer') or ''
+                origin = '{0.scheme}://{0.netloc}'.format(urllib.parse.urlsplit(ref)) if ref else ''
+            if origin not in origins:
+                return PlainTextResponse('Cross-origin request refused', 403)
+        resp = await call_next(request)
+        resp.headers['X-Content-Type-Options'] = 'nosniff'
+        resp.headers['X-Frame-Options'] = 'DENY'
+        resp.headers['Referrer-Policy'] = 'same-origin'
+        resp.headers['Content-Security-Policy'] = ("default-src 'self'; img-src 'self' data:; media-src 'self'; "
+                                                   "style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+
+    def page(request, name, **ctx):
+        env = environment()
+        return tpl.TemplateResponse(request, name, {'env': env, 'path': request.url.path, 'actions': ACTIONS, **ctx})
+
+    async def form(request):
+        return {k: v for k, v in (await request.form()).items()}
+
+    def saved(request, r, ok_msg='Saved'):
+        return tpl.TemplateResponse(request, '_result.html', {'r': r, 'ok_msg': ok_msg})
+
+    # ---------- pages (GET: read only)
+    @app.get('/', response_class=HTMLResponse)
+    def overview(request: Request):
+        return page(request, 'overview.html', units=section(units), conf=cm.check(), learn=learning())
+
+    @app.get('/episodes', response_class=HTMLResponse)
+    def episodes(request: Request):
+        return page(request, 'episodes.html', units=section(units))
+
+    @app.get('/channel', response_class=HTMLResponse)
+    def channel(request: Request):
+        return page(request, 'channel.html', c=cfg('channel') or {}, fields=CHANNEL_FIELDS, host=cfg('host') or {})
+
+    @app.get('/brand', response_class=HTMLResponse)
+    def brand(request: Request):
+        return page(request, 'brand.html', b=cfg('brand') or {}, preview=job_result('preview-brand'))
+
+    @app.get('/voice', response_class=HTMLResponse)
+    def voice(request: Request):
+        from . import previews
+        return page(request, 'voice.html', v=cfg('voice') or {}, fields=[f for f, _ in VOICE_FIELDS], model=previews.voice_model(),
+                    preview=job_result('preview-voice'))
+
+    @app.get('/schedule', response_class=HTMLResponse)
+    def schedule(request: Request):
+        return page(request, 'schedule.html', s=cfg('schedule') or {}, tz=cfg('channel.timezone'))
+
+    @app.get('/sources', response_class=HTMLResponse)
+    def sources(request: Request):
+        return page(request, 'sources.html', sources=cfg('sources') or [], beats=cfg('editorial.beats') or [])
+
+    @app.get('/model', response_class=HTMLResponse)
+    def model(request: Request):
+        return page(request, 'model.html', llm=cfg('llm') or {})
+
+    @app.get('/publishing', response_class=HTMLResponse)
+    def publishing(request: Request):
+        return page(request, 'publishing.html', learn=learning())
+
+    @app.get('/learning', response_class=HTMLResponse)
+    def learning_page(request: Request):
+        return page(request, 'learning.html', learn=learning())
+
+    @app.get('/tools', response_class=HTMLResponse)
+    def tools(request: Request):
+        return page(request, 'tools.html', jobs=sorted(JOBS.values(), key=lambda j: -j['started'])[:30])
+
+    @app.get('/jobs', response_class=HTMLResponse)
+    def jobs(request: Request):
+        return tpl.TemplateResponse(request, '_jobs.html', {'jobs': sorted(JOBS.values(), key=lambda j: -j['started'])[:30]})
+
+    @app.get('/backups', response_class=HTMLResponse)
+    def backups(request: Request):
+        return page(request, 'backups.html', backups=cm.backups())
+
+    @app.get('/file')
+    def file(path: str = ''):
+        p = media_path(path)
+        if not p:
+            return JSONResponse({'error': 'not found'}, 404)
+        return FileResponse(p, media_type='text/plain; charset=utf-8' if p.suffix.lower() in TEXT_EXT else None)
+
+    # ---------- changes (POST only, validated, saved through config_model)
+    @app.post('/channel', response_class=HTMLResponse)
+    async def save_channel(request: Request):
+        f = await form(request)
+        patch = {'channel': {k: f.get(k, '').strip() for k in CHANNEL_FIELDS},
+                 'host': {k: f.get(f'host_{k}', '').strip() for k in ('name', 'role', 'tone')}}
+        return saved(request, cm.save(patch))
+
+    @app.post('/brand', response_class=HTMLResponse)
+    async def save_brand(request: Request):
+        f = await form(request)
+        colors = {k[6:]: v.strip() for k, v in f.items() if k.startswith('color_')}
+        return saved(request, cm.save({'brand': {'colors': colors, 'fonts': {k: f.get(f'font_{k}', '').strip() for k in FONT_FIELDS}}}))
+
+    @app.post('/voice', response_class=HTMLResponse)
+    async def save_voice(request: Request):
+        f = await form(request); v = {}
+        for k, typ in VOICE_FIELDS:
+            try:
+                v[k] = typ(f.get(k, ''))
+            except ValueError:
+                return saved(request, {'ok': False, 'saved': False, 'errors': [f'voice.{k}: not a number']})
+        return saved(request, cm.save({'voice': v}))
+
+    @app.post('/schedule', response_class=HTMLResponse)
+    async def save_schedule(request: Request):
+        f = await form(request)
+        shorts = [t.strip() for t in f.get('publish_shorts_at', '').replace(';', ',').split(',') if t.strip()]
+        patch = {'schedule': {'produce_at': f.get('produce_at', '').strip(), 'publish_episode_at': f.get('publish_episode_at', '').strip(),
+                              'publish_shorts_at': shorts, 'weekly_edition_day': f.get('weekly_edition_day', '').strip()}}
+        return saved(request, cm.save(patch, replace=()), 'Saved. The scheduled task reads these times on its next run.')
+
+    @app.post('/sources', response_class=HTMLResponse)
+    async def save_sources(request: Request):
+        f = await form(request)
+        try:
+            rows = json.loads(f.get('sources') or '[]')
+            assert isinstance(rows, list)
+        except (ValueError, AssertionError):
+            return saved(request, {'ok': False, 'saved': False, 'errors': ['sources: not a JSON list']})
+        return saved(request, cm.save({'sources': rows}, replace=('sources',)))
+
+    @app.post('/model', response_class=HTMLResponse)
+    async def save_model(request: Request):
+        f = await form(request)
+        return saved(request, cm.save({'llm': {'provider': f.get('provider', ''), 'model': f.get('model', '').strip() or None,
+                                               'effort': f.get('effort', '') or None}}))
+
+    @app.post('/backups/restore', response_class=HTMLResponse)
+    async def restore(request: Request):
+        f = await form(request)
+        try:
+            r = cm.restore(f.get('name') or None)
+        except SystemExit as e:
+            r = {'ok': False, 'errors': [str(e)]}
+        return saved(request, r, 'Restored')
+
+    @app.post('/run', response_class=HTMLResponse)
+    async def run(request: Request):
+        f = await form(request)
+        try:
+            start_job(f.get('action', ''), f.get('unit') or None)
+        except ValueError as e:
+            return HTMLResponse(f'<p class="bad">{e}</p>', 400)
+        return tpl.TemplateResponse(request, '_jobs.html', {'jobs': sorted(JOBS.values(), key=lambda j: -j['started'])[:30]})
+
+    return app
+
+
+def serve(host='127.0.0.1', port=8765, open_browser=False):
+    import uvicorn
+    if host in WILDCARD:
+        print('WARNING: listening on every interface, answering only to 127.0.0.1/localhost. Use this inside a container '
+              'whose port is published as 127.0.0.1:PORT:PORT (docs/ui-security.md).', file=sys.stderr, flush=True)
+    elif host not in LOOPBACK:
+        try:
+            ip = ipaddress.ip_address(host)
+            if not (ip.is_private or ip.is_loopback or ip in ipaddress.ip_network('100.64.0.0/10')):
+                raise SystemExit(f'{host} is a public address: newsreel serve only binds to loopback or a private network.')
+        except ValueError:
+            raise SystemExit('--host must be an IP address (e.g. 127.0.0.1 or a VPN address).') from None
+        print(f'WARNING: serving on {host}, not only this computer. Anyone on that network who gets the URL with the token can change the configuration.',
+              file=sys.stderr, flush=True)
+    token = secrets.token_urlsafe(24)
+    shown = '127.0.0.1' if host in WILDCARD else host
+    url = f'http://{"[" + shown + "]" if ":" in shown else shown}:{port}/?token={token}'
+    print(json.dumps({'url': url, 'environment': environment().get('environment'), 'stop': 'Ctrl+C'}), flush=True)
+    if open_browser:
+        import webbrowser; webbrowser.open(url)
+    uvicorn.run(create_app(token, host, port), host=host, port=port, log_level='warning', proxy_headers=False, server_header=False)

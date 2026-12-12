@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Tools{% endblock %}
+{% block main %}<h2>Tools</h2>
+<p class="mut">Local commands only. None of them publishes.</p>
+<div class="card">{% for name, a in actions.items() if not a[1] %}{% with action=name, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endfor %}</div>
+<h3>Runs</h3>{% include '_jobs.html' %}
+{% endblock %}

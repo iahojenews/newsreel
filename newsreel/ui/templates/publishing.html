@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block title %}Publishing{% endblock %}
+{% block main %}<h2>Publishing</h2>
+<p class="mut">Read only. This interface never publishes: the routine publishes when the channel owner authorizes it. {{ env.publishing }}.</p>
+{% for key, label in [('queue', 'Queue'), ('thumbnails_pending', 'Published thumbnails not recorded'), ('secrets', 'Tokens (expiry only)')] %}
+{% set s = learn[key] %}<div class="card"><h3>{{ label }}</h3>{% if s.ok %}<pre>{{ s.data | tojson_pretty }}</pre>{% else %}<span class="mut">{{ s.error }}</span>{% endif %}</div>{% endfor %}
+{% with action='queue-dry-run', target='#jobs' %}{% include '_run.html' %}{% endwith %}<div id="jobs"></div>
+{% endblock %}
