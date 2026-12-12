@@ -171,7 +171,8 @@
   },
   "paths": {
     "episodes": "episodes",
-    "data": "data"
+    "data": "data",
+    "experiments": "experiments"
   },
   "video": {
     "min_scene_types_episode": 8,

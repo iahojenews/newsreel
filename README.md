@@ -91,7 +91,7 @@ newsreel init-project <folder>        start a new channel folder
 newsreel demo-media                   download the demo media
 newsreel cost-report                  tokens, minutes and $ per episode (cost-mark / cost-import)
 ```
-Full list: `newsreel -h`.
+Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-start`, `experiment-assign`, `experiment-log` ([metrics guide](.claude/skills/newsreel/references/metrics.md)). Full list: `newsreel -h`.
 
 ## Documentation
 

@@ -11,6 +11,21 @@ Each edition starts by looking at results and applies **1 or 2 changes**, never 
 - **Podcast:** `nr podcast-check` result per platform; plays from each app's dashboard when available.
 - **Channel:** subscribers and progress toward the partner program requirements (public watch hours, Shorts views, TikTok followers).
 
+## Measurement windows
+
+Every metric is read at a **fixed age** of the video, **once** (`newsreel/windows.py`, `nr windows`):
+
+| Window | Platform | Unit | Read at | Tolerance |
+|---|---|---|---|---|
+| `youtube_episode_48h` | YouTube | episode | 48 h | ± 6 h |
+| `youtube_episode_7d` | YouTube | episode | 7 days | ± 12 h |
+| `youtube_short_24h` / `youtube_short_48h` / `youtube_short_7d` | YouTube | Short | 24 h / 48 h / 7 days | ± 4 / 6 / 12 h |
+| `tiktok_24h` / `tiktok_48h` / `tiktok_7d` | TikTok | Short | 24 h / 48 h / 7 days | ± 4 / 6 / 12 h |
+
+- **Single-read rule:** a window is read once and that number is final. Do not read it again later to "update" it; a second reading of the same window is ignored in comparisons, and a reading outside every window's tolerance is recorded as off-window and left out.
+- Compare only readings of the **same window** (48 h with 48 h). Never compare a 30 h number with a 48 h one, and never add views across platforms: each platform counts a view differently.
+- Old numbers keep their age: a reading without a window says so; do not relabel it.
+
 ## Where to record
 
 - `data/metrics.jsonl`: one line per video and collection (`date`, `video`, `age_h`, numbers). A/B results with `"type": "ab"` and each pair's hypothesis.
@@ -25,6 +40,17 @@ Each edition starts by looking at results and applies **1 or 2 changes**, never 
 - Without enough data, say so. Do not invent a trend.
 - What becomes a rule goes into the guide or into a code check, plus a dated line in `data/lessons.md`.
 
+## Experiments
+
+A change tested on purpose is an **experiment**, preregistered before the first edition that uses it, so the result is read against what was decided beforehand and not against what looks good afterwards.
+
+1. `nr experiment-new <id>` creates `experiments/<id>/prereg.yaml` from the template: hypothesis, **one** variable, variants (control + treatment), unit, platform, primary metric, window (above), `min_samples` (at least 3 per variant), assignment, decision rule and stop rule.
+2. `nr experiment-check <id>` until it passes; `nr experiment-start <id>` freezes the file (its hash goes to `lock.json`; an edit after that is reported).
+3. Each edition that takes part: `nr experiment-assign <unit> <id> <variant>`. The manifest gets `experiment: {id, variant, window, metric}`; `nr validate` fails if the experiment is not running or the variant or window do not match. Record it in `performance_changes` too.
+4. Read the result only from readings of the preregistered window, after `min_samples` per variant, and apply the decision rule as written. Then `nr experiment-end <id> --result "..." --decision "..."` (`--status abandoned` when stopped early, with the reason).
+5. `nr experiment-log` writes `experiments/LOG.md`: every experiment, editions per variant, result and decision. Nothing is deleted from it. To publish it, `nr experiment-log --out docs/experiment-log.md` (see that file).
+
+Rules: at most 1 or 2 running experiments at once and never two on the same variable; a result below the minimum samples or impressions is "inconclusive", not a trend.
 ## Cost per episode
 
 What the agent spends to make one edition, measured the same way every day so model or prompt changes can be compared against a baseline.
