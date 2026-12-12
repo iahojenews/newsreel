@@ -38,6 +38,12 @@ SECRETS = {
     'tiktok': {'env': 'NEWSREEL_TIKTOK_TOKEN', 'config': 'platforms.tiktok.api.token', 'default': '~/.newsreel/tiktok-token.json', 'kind': 'tiktok'},
     'tiktok_app': {'env': 'NEWSREEL_TIKTOK_CLIENT_SECRET', 'config': 'platforms.tiktok.api.app', 'default': '~/.newsreel/tiktok-app.json', 'kind': 'client'},
 }
+# the social publishers (newsreel/social/): NEWSREEL_<NAME>_TOKEN holds the JSON (or just the access token)
+SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
+SECRETS.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',
+                    'kind': 'social'} for n in SOCIAL})
+FIELDS = {'threads': ('access_token', 'user_id'), 'instagram': ('access_token', 'ig_user_id'), 'facebook': ('page_token', 'page_id'),
+          'bluesky': ('handle', 'app_password', 'pds'), 'x': ('access_token', 'refresh_token'), 'linkedin': ('access_token', 'person_urn')}
 TIKTOK_OAUTH = 'https://open.tiktokapis.com/v2/oauth/token/'
 GOOGLE_TESTING_DAYS = 7  # refresh tokens of a Google OAuth app in "Testing" status expire after 7 days
 
@@ -56,7 +62,7 @@ def _expand(p):
 
 def path_of(name):
     s = SECRETS[name]
-    if s['kind'] != 'tiktok' and os.environ.get(s['env']):
+    if s['kind'] not in ('tiktok', 'social') and os.environ.get(s['env']):
         return Path(os.environ[s['env']]).expanduser()
     return _expand(cfg(s['config'], s['default']))
 
@@ -78,6 +84,12 @@ def load(name):
     s = SECRETS[name]
     if s['kind'] == 'tiktok' and os.environ.get(s['env']):
         return {'access_token': os.environ[s['env']]}, f'env {s["env"]}'
+    if s['kind'] == 'social' and os.environ.get(s['env']):
+        raw = os.environ[s['env']].strip()
+        try:
+            return (json.loads(raw) if raw.startswith('{') else {'access_token': raw}), f'env {s["env"]}'
+        except ValueError:
+            raise SystemExit(f'{s["env"]} is not valid JSON.') from None
     if s['kind'] == 'client' and name == 'tiktok_app' and os.environ.get(s['env']) and os.environ.get('NEWSREEL_TIKTOK_CLIENT_KEY'):
         return {'client_key': os.environ['NEWSREEL_TIKTOK_CLIENT_KEY'], 'client_secret': os.environ[s['env']]}, 'env'
     if backend() == 'keyring':
@@ -107,6 +119,22 @@ def save(name, value: dict):
     return str(f)
 
 
+def connect(name, form: dict):
+    """Saves a social platform's secret from the setup wizard's form: only the known fields, never echoed back."""
+    if name not in SOCIAL:
+        raise SystemExit(f'unknown platform {name}')
+    old, _ = load(name)
+    value = {**(old or {}), **{k: form[k].strip() for k in FIELDS[name] if (form.get(k) or '').strip()}}
+    required = [k for k in FIELDS[name][:2] if not value.get(k)]
+    if name == 'x':
+        required = [] if value.get('access_token') else ['access_token']
+    if required:
+        raise SystemExit(f'{name}: missing {", ".join(required)}')
+    if form.get('expires_in_days', '').strip().isdigit():
+        value['expires_at'] = (_now() + timedelta(days=int(form['expires_in_days']))).isoformat(timespec='seconds')
+    return save(name, value)
+
+
 def _when(v):
     if not v:
         return None
@@ -122,7 +150,9 @@ def expiries(name, value: dict):
         return []
     kind = SECRETS[name]['kind']
     out = []
-    if kind == 'tiktok':
+    if kind == 'social':
+        if value.get('expires_at'): out.append(('access_token', _when(value['expires_at'])))
+    elif kind == 'tiktok':
         if value.get('expires_at'): out.append(('access_token', _when(value['expires_at'])))
         if value.get('refresh_expires_at'): out.append(('refresh_token', _when(value['refresh_expires_at'])))
     elif kind == 'google':
@@ -153,6 +183,7 @@ def status(now=None):
         rows.append(row)
     wanted = {'youtube'} if cfg('platforms.youtube.publish_via') == 'api' else set()
     if cfg('platforms.tiktok.publish_via') == 'api': wanted.add('tiktok')
+    wanted |= {n for n in SOCIAL if cfg(f'platforms.{n}.enabled') and cfg(f'platforms.{n}.publish_via', 'api') == 'api'}
     missing = [r['secret'] for r in rows if r['secret'] in wanted and not r['found']]
     alerts = [f'{r["secret"]}: {a}' for r in rows for a in r['alert']] + [f'{m}: missing (needed by publish_via = api)' for m in missing]
     return {'ok': not alerts, 'backend': backend(), 'alert_days': days, 'secrets': rows, 'alerts': alerts}
@@ -214,6 +245,8 @@ def refresh(name=None):
         if not value:
             if name: raise SystemExit(f'{n}: not found')
             continue
+        if n in SOCIAL:
+            out.append({'secret': n, 'error': 'renewed by connecting the account again in the setup wizard'}); continue
         try:
             out.append(tiktok_refresh() if n == 'tiktok' else google_refresh(n))
         except SystemExit as e:
@@ -227,7 +260,7 @@ PATTERNS = {
     'google_refresh_token': re.compile(r'\b1//0[0-9A-Za-z_\-]{30,}'),
     'google_client_secret': re.compile(r'GOCSPX-[0-9A-Za-z_\-]{20,}'),
     'tiktok_token': re.compile(r'\b(?:act|rft)\.[0-9A-Za-z]{30,}'),
-    'json_secret_value': re.compile(r'"(?:refresh_token|client_secret|access_token)"\s*:\s*"(?!\.\.\.|<|\$|example)[^"\s]{16,}"'),
+    'json_secret_value': re.compile(r'"(?:refresh_token|client_secret|access_token|page_token|app_password)"\s*:\s*"(?!\.\.\.|<|\$|example)[^"\s]{16,}"'),
     'private_key': re.compile(r'-----BEGIN (?:RSA |EC )?PRIVATE KEY-----'),
 }
 ALLOW = re.compile(r'example|placeholder|xxxx|act\.example', re.I)

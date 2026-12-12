@@ -19,6 +19,8 @@ def out(x, ok=True):
     return 0 if ok else 1
 
 
+SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')  # newsreel/social/ (kept here so --help needs no import)
+PUB_PLATFORMS = ('youtube', 'tiktok', *SOCIAL)
 NODE_MIN = (22, 19)  # hyperframes' engines.node
 
 
@@ -184,12 +186,19 @@ def main(argv=None):
     a = sub.add_parser('channel-import', help='import the past videos of an existing channel as the baseline (nothing invented)')
     a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True); a.add_argument('--limit', type=int)
     a.add_argument('--from', dest='source', type=Path, help='JSON list in the API shape, instead of calling the API')
-    a = sub.add_parser('queue-add', help='queue a unit for publishing (youtube or tiktok), optionally not before a time')
-    a.add_argument('unit', type=Path); a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True)
+    a = sub.add_parser('queue-add', help='queue a unit for publishing on one platform, optionally not before a time')
+    a.add_argument('unit', type=Path); a.add_argument('--platform', choices=list(PUB_PLATFORMS), required=True)
     a.add_argument('--at', help='ISO time; the job waits until then (default: now)'); a.add_argument('--privacy')
     a = sub.add_parser('queue-run', help='publish the due jobs; retries only temporary errors, never republishes')
     a.add_argument('--max', type=int, help='at most this many jobs'); a.add_argument('--dry-run', action='store_true')
     sub.add_parser('queue-status', help='counts, jobs that need a person, next jobs')
+    a = sub.add_parser('queue-plan', help="queue a Short on every platform this channel publishes to, each at its own slot (platforms.<name>.slots)")
+    a.add_argument('unit', type=Path); a.add_argument('--platform', action='append', choices=list(PUB_PLATFORMS), help='only these (repeatable)')
+    a = sub.add_parser('publish-social', help='posts a Short on Threads, Instagram, Facebook, Bluesky, X or LinkedIn (dry run unless --send)')
+    a.add_argument('platform', choices=list(SOCIAL)); a.add_argument('unit', type=Path)
+    a.add_argument('--send', action='store_true', help='really post (without it, only shows the request)')
+    a = sub.add_parser('social-check', help='check a connected social account (who the token belongs to); posts nothing')
+    a.add_argument('platform', choices=list(SOCIAL))
     a = sub.add_parser('queue-cancel', help='cancel a queued job'); a.add_argument('id')
     a = sub.add_parser('queue-resolve', help='after checking the platform, close a NEEDS_CHECK job'); a.add_argument('id')
     g = a.add_mutually_exclusive_group(required=True); g.add_argument('--published', metavar='VIDEO_ID'); g.add_argument('--not-published', action='store_true')
@@ -301,6 +310,10 @@ def main(argv=None):
     if c == 'related': r = m.related_pending(); return out(r, r['ok'])
     if c == 'publish-youtube':
         from . import youtube_api; r = youtube_api.publish(x.unit, x.privacy, x.dry_run); return out(r, r['ok'])
+    if c == 'publish-social':
+        from . import social; r = social.publish(x.platform, x.unit, dry_run=not x.send); return out(r, r['ok'])
+    if c == 'social-check':
+        from . import social; r = social.connect(x.platform); return out(r, r['ok'])
     if c == 'publish-tiktok':
         from . import tiktok_api; r = tiktok_api.publish(x.unit, x.privacy, dry_run=not x.send); return out(r, r['ok'])
     if c == 'podcast-audio':
@@ -342,6 +355,7 @@ def main(argv=None):
             return out(q.add(x.unit, x.platform, datetime.fromisoformat(x.at).astimezone() if x.at else None, x.privacy))
         if c == 'queue-run': r = q.run(max_jobs=x.max, dry_run=x.dry_run); return out(r, r['ok'])
         if c == 'queue-status': r = q.status(); return out(r, not r['attention'])
+        if c == 'queue-plan': return out(q.plan(x.unit, x.platform))
         if c == 'queue-cancel': return out(q.cancel(x.id))
         if c == 'queue-resolve': return out(q.resolve(x.id, x.published))
     if c.startswith('config-'):

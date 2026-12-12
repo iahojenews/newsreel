@@ -164,6 +164,71 @@
         "#ArtificialIntelligence"
       ]
     },
+    "threads": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/threads-token.json",
+        "version": "v1.0"
+      },
+      "slots": [],
+      "hashtags": []
+    },
+    "instagram": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/instagram-token.json",
+        "version": "v27.0"
+      },
+      "slots": [],
+      "hashtags": [
+        "#AI"
+      ],
+      "link_note": ""
+    },
+    "facebook": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/facebook-token.json",
+        "version": "v27.0"
+      },
+      "slots": [],
+      "hashtags": []
+    },
+    "bluesky": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/bluesky-token.json"
+      },
+      "pds": "https://bsky.social",
+      "slots": [],
+      "hashtags": []
+    },
+    "x": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/x-token.json"
+      },
+      "slots": [],
+      "hashtags": [],
+      "text_max": 280,
+      "max_seconds": 140,
+      "reply_prefix": ""
+    },
+    "linkedin": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/linkedin-token.json",
+        "version": "202611"
+      },
+      "slots": [],
+      "hashtags": []
+    },
     "substack": {
       "enabled": false,
       "publication_url": "",
@@ -186,6 +251,11 @@
         "feed_id": ""
       }
     }
+  },
+  "distribution": {
+    "ai_generated": true,
+    "utm_medium": "social",
+    "public_video_base": ""
   },
   "secrets": {
     "backend": "file",

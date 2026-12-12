@@ -160,6 +160,16 @@ class Content(Section):
     template: Optional[str] = None
 
 
+class Distribution(Section):
+    """Settings shared by the social publishers (newsreel/social/, #73 #74)."""
+    ai_generated: bool = True
+    utm_medium: str = 'social'
+    public_video_base: str = Field('', pattern=r'^(https://\S+)?$')
+
+
+SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
+
+
 class Config(Section):
     environment: Literal['production', 'staging'] = 'production'
     content: Content = Content()
@@ -170,6 +180,17 @@ class Config(Section):
     llm: Llm = Llm()
     sources: list[Source] = []
     paths: Paths = Paths()
+    distribution: Distribution = Distribution()
+    platforms: dict = {}
+
+    @field_validator('platforms')
+    @classmethod
+    def _slots(cls, v):
+        bad = [f'{p}.slots: {x!r} is not HH:MM' for p in ('tiktok', *SOCIAL) for x in ((v.get(p) or {}).get('slots') or []) if not HHMM.match(str(x))]
+        bad += [f'{p}.publish_via must be "api"' for p in SOCIAL if (v.get(p) or {}).get('publish_via', 'api') != 'api']
+        if bad:
+            raise ValueError('; '.join(bad))
+        return v
 
     @field_validator('sources')
     @classmethod

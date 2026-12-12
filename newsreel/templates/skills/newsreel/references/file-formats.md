@@ -12,7 +12,7 @@ The code is the reference: `newsreel/manifest.py` (`init_edition`, `init_short`,
 - `thumbnail`, `thumbnail_variants[3]` (each with `hypothesis`), `thumbnail_published` (`mode` single | ab_test, `variants`, `files`, `sha256`, `hypotheses`, `set_at`, `via`, `winner`; written by `nr thumb-published` or the API upload), `outputs` (video, thumbnail, captions, description, qa, sources), `shorts[]`, `distribution_pending[]`, `substack` and `podcast.check` after publishing.
 
 ## short.json
-The same `script_turns` format, plus `title`, `caption`, `cover`, `parent` ("../../episode.json"), `language`, `tiktok` (`caption`, `hashtags`; after posting `publish_id` or `url`, `scheduled_for`).
+The same `script_turns` format, plus `title`, `caption`, `cover`, `parent` ("../../episode.json"), `language`, `tiktok` (`caption`, `hashtags`; after posting `publish_id` or `url`, `scheduled_for`), optional `ai_generated` (the AI label, default `distribution.ai_generated`), and one object per social platform (`threads`, `instagram`, `facebook`, `bluesky`, `x`, `linkedin`): optional `text` written by hand; after posting `post_id`, `url`, `text`, `ai_generated`, `published_at` (X adds `reply_id` and `write_calls`).
 
 ## script/dossier.json
 One entry per news story (9 dimensions) and per repository (8), checked by `nr check-depth` ([script.md](script.md) §Depth). A dimension that could not be researched is `{"not_found": "what was searched and where"}`.

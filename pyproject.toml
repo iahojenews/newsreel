@@ -38,7 +38,7 @@ Issues = "https://github.com/iahojenews/newsreel/issues"
 Changelog = "https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
-packages = ["newsreel"]
+packages = ["newsreel", "newsreel.social"]
 
 [tool.setuptools.package-data]
 newsreel = ["locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*", "prompts/*.md", "catalog/*.json"]

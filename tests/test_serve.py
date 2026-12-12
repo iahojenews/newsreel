@@ -178,6 +178,19 @@ class SetupWizard(Serve):
             self.assertEqual(json.loads(self.conf.read_text())['channel']['language'], 'pt-BR')
             self.assertEqual(self.post('/setup/nope', {}).status_code, 404)
 
+    def test_connect_account_saves_to_the_vault_and_turns_the_platform_on(self):
+        self.login(); home = self.root / 'home'
+        who = {'ok': True, 'platform': 'bluesky', 'account': {'id': 'did:plc:1', 'name': 'canal.bsky.social'}}
+        with mock.patch.dict('os.environ', {'NEWSREEL_HOME': str(home)}), mock.patch('newsreel.social.connect', lambda p: who):
+            r = self.post('/setup/accounts/bluesky', {'handle': 'canal.bsky.social', 'app_password': 'abcd-efgh-ijkl-mnop'})
+            self.assertIn('canal.bsky.social', r.text); self.assertNotIn('abcd-efgh', r.text)
+            self.assertTrue(json.loads(self.conf.read_text())['platforms']['bluesky']['enabled'])
+            self.assertEqual(json.loads((home / 'bluesky-token.json').read_text())['app_password'], 'abcd-efgh-ijkl-mnop')
+            page = self.c.get('/setup', params={'step': 'accounts'}).text
+            self.assertIn('token saved', page); self.assertNotIn('abcd-efgh', page)
+            self.assertEqual(self.post('/setup/accounts/myspace', {}).status_code, 404)
+            self.assertIn('missing', self.post('/setup/accounts/threads', {}).text)
+
     def test_portuguese_interface(self):
         self.login()
         self.assertIn('Visão geral', self.c.get('/', headers={'Accept-Language': 'pt-BR,pt;q=0.9'}).text)

@@ -91,6 +91,11 @@ def caption(unit, ep):
     return text
 
 
+def _ai(unit, ep):
+    from .social import ai_generated
+    return ai_generated(unit, ep)
+
+
 def build_post(path: Path, privacy: str | None = None):
     """Builds the init request without touching the network (testable)."""
     path = Path(path).resolve(); unit, ep, _ = load_unit(path)
@@ -103,7 +108,7 @@ def build_post(path: Path, privacy: str | None = None):
     size = video.stat().st_size if video.is_file() else 0
     body = {'post_info': {'title': caption(unit, ep), 'privacy_level': privacy, 'disable_duet': False, 'disable_comment': False,
                           'disable_stitch': False, 'video_cover_timestamp_ms': int(cfg('platforms.tiktok.api.cover_ms', 1000)),
-                          'is_aigc': True},  # AI-generated content label
+                          'is_aigc': _ai(unit, ep)},  # AI-generated content label, from the metadata (#73)
             'source_info': {'source': 'FILE_UPLOAD', **(chunk_plan(size) if size else {'video_size': 0})}}
     return {'unit': str(path), 'video': str(video), 'body': body}
 

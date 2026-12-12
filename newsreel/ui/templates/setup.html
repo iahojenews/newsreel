@@ -78,9 +78,18 @@
 
 {% elif step == 'accounts' %}
 <p>{{ t('Each platform is connected through its official API with your own developer app. Passwords are never typed here; tokens stay in ~/.newsreel or the system vault.') }}</p>
-{% if secrets.ok %}<pre>{{ secrets.data | tojson_pretty }}</pre>{% endif %}
-<ul><li>YouTube: <code>docs/youtube.md</code></li><li>TikTok: <code>docs/tiktok.md</code></li><li>{{ t('More platforms (Instagram, Threads, Facebook, Bluesky, X, LinkedIn) are coming in the next version.') }}</li></ul>
-<form hx-post="/setup/accounts" hx-target="#res"><button class="primary">{{ t('Continue (connect later)') }}</button><div id="res"></div></form>
+<ul><li>YouTube: <code>docs/youtube.md</code></li><li>TikTok: <code>docs/tiktok.md</code></li></ul>
+<p class="mut">{{ t('For the platforms below, create the token as docs/distribution.md explains, paste it here and press Connect. newsreel checks who the token belongs to and turns the platform on for this channel. Nothing is published.') }}</p>
+{% for p in social %}
+<details class="card"><summary><strong>{{ p.label }}</strong> {% if p.found %}<span class="ok">· {{ t('token saved') }}</span>{% endif %}{% if p.enabled %}<span class="ok"> · {{ t('on for this channel') }}</span>{% endif %}</summary>
+<form class="stack" hx-post="/setup/accounts/{{ p.name }}" hx-target="#res-{{ p.name }}" autocomplete="off">
+{% for f in p.fields %}<label><span>{{ f }}</span><input name="{{ f }}" {% if f in secret_fields %}type="password"{% endif %} autocomplete="off"{% if p.found %} placeholder="{{ t('leave empty to keep the saved value') }}"{% endif %}></label>{% endfor %}
+<label><span>{{ t('Token expires in (days, optional)') }}</span><input name="expires_in_days" inputmode="numeric"></label>
+<button>{{ t('Connect') }}</button><div id="res-{{ p.name }}"></div></form>
+<p class="mut">docs/distribution.md#{{ p.name }}</p></details>
+{% endfor %}
+{% if secrets.ok %}<details><summary>{{ t('Token expiry (values never shown)') }}</summary><pre>{{ secrets.data | tojson_pretty }}</pre></details>{% endif %}
+<form hx-post="/setup/accounts" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'schedule' %}
 <p>{{ t('When the daily routine runs and when videos go out. The scheduled task in the Claude app runs the routine at these times.') }} {{ tz or '' }}</p>
