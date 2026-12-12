@@ -76,6 +76,8 @@ newsreel demo                           render the example Short
 newsreel init                           create today's edition
 newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
 newsreel thumbs <episode>               A/B/C thumbnails
+newsreel references <episode>           open every source used and confirm it exists and matches its title
+newsreel thumb-published <episode> A    record which thumbnail went on air (or A B C and --winner)
 newsreel validate <unit> --release      everything that must pass before publishing
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)

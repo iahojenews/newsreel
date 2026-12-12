@@ -184,6 +184,8 @@ def description(path: Path):
     out.write_text(body, encoding='utf-8')
     if d.get('format') != 'short':
         write(path.parent / d['outputs'].get('sources', 'sources.json'), d['sources'])
+        from .references import export
+        write(out.parent / (Path(d['outputs']['video']).stem + '-references.json'), export(d))
     return {'description': str(out), 'chars': len(body)}
 
 
@@ -260,6 +262,11 @@ def validate(path: Path, release=False):
 
     if not release:
         return {'ok': not errors, 'errors': errors}
+
+    from . import references as refs
+    for p in refs.field_problems(ep, turns): err('reference', p)
+    if d.get('format') != 'short':
+        for p in refs.release_problems(ep, folder): err('reference_check', p)
 
     # ---- delivery ----
     audio = folder / 'audio'

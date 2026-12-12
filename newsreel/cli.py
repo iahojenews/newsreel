@@ -164,6 +164,12 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('references', help='open every used source and confirm it exists and matches its title (script/references.json)')
+    a.add_argument('unit', type=Path)
+    a = sub.add_parser('thumb-published', help='record which thumbnail went on air (or all variants of the A/B test, or the winner)')
+    a.add_argument('unit', type=Path); a.add_argument('variants', nargs='*', help='A, or A B C for the A/B test')
+    a.add_argument('--winner'); a.add_argument('--via', choices=['browser', 'api'], default='browser')
+    sub.add_parser('thumbs-pending', help='published episodes without the published-thumbnail record or the A/B winner')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -222,6 +228,12 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c == 'references':
+        from . import references; r = references.check(x.unit); return out(r, r['ok'])
+    if c == 'thumb-published':
+        from . import thumbnails; return out(thumbnails.record(x.unit, x.variants, via=x.via, winner=x.winner))
+    if c == 'thumbs-pending':
+        from . import thumbnails; r = thumbnails.pending(); return out(r, r['ok'])
 
 
 if __name__ == '__main__':
