@@ -79,6 +79,7 @@ newsreel thumbs <episode>               A/B/C thumbnails
 newsreel validate <unit> --release      everything that must pass before publishing
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
+newsreel channel-import --platform P     past videos of an existing channel as the baseline (nothing invented)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?
 newsreel podcast-audio <episode>      audio-only file from the episode's MP4
 newsreel locales                        delivery languages available
