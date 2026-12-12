@@ -77,6 +77,7 @@ newsreel init                           create today's edition
 newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
 newsreel thumbs <episode>               A/B/C thumbnails
 newsreel validate <unit> --release      everything that must pass before publishing
+newsreel golden-eval <label>             score a model on the golden set (fact, date, checks); golden-blind for style
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?

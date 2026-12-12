@@ -164,6 +164,14 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('golden-new', help='start a golden-set case from a past episode or as an adversarial case')
+    a.add_argument('id'); g = a.add_mutually_exclusive_group(required=True)
+    g.add_argument('--from', dest='source', type=Path, help='episode.json of an approved past episode'); g.add_argument('--adversarial')
+    sub.add_parser('golden-check', help='is the golden set complete (5-10 past episodes, adversarial cases, expectations)?')
+    a = sub.add_parser('golden-eval', help='score candidates/<label>.json of every case: fact, date, checks'); a.add_argument('label')
+    a = sub.add_parser('golden-blind', help='blind style pairs: reference vs candidate, shuffled'); a.add_argument('label'); a.add_argument('--seed', type=int)
+    a = sub.add_parser('golden-unblind', help='reveal a blind round after votes.json is filled'); a.add_argument('round')
+    sub.add_parser('golden-report', help='every evaluated label side by side')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -221,6 +229,14 @@ def main(argv=None):
         from . import project; return out(project.download_demo_media(x.dest))
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
+    if c.startswith('golden-'):
+        from . import golden
+        if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))
+        if c == 'golden-check': r = golden.check(); return out(r, r['ok'])
+        if c == 'golden-eval': return out(golden.evaluate(x.label))
+        if c == 'golden-blind': return out(golden.blind(x.label, x.seed))
+        if c == 'golden-unblind': return out(golden.unblind(x.round))
+        if c == 'golden-report': return out(golden.report())
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
 
 
