@@ -55,3 +55,7 @@ Each turn has two texts: `text` (caption and screen, correct spelling) and `voic
 ## Synthetic voice pitfalls
 
 Synthesis fails most on the first word of a turn and on words that sound like others. The pitfalls of each language are in [languages.md](languages.md). In any language: if the number in the first word disappears, start with a short word before it ("Only thirty-six percent..."); two numbers in a row blend, so separate them; put acronyms and foreign names in `voice.pronunciations`.
+
+## Comparing models or prompts
+
+Before switching the model or changing this guide for good, run the golden set (`docs/golden-set.md`): `golden-eval <label>` for fact, date and checks, `golden-blind` / `golden-unblind` for style. Change only when the new label is no worse on fact and date.

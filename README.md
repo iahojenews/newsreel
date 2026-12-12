@@ -80,6 +80,7 @@ newsreel thumbs <episode>               A/B/C thumbnails
 newsreel references <episode>           open every source used and confirm it exists and matches its title
 newsreel thumb-published <episode> A    record which thumbnail went on air (or A B C and --winner)
 newsreel validate <unit> --release      everything that must pass before publishing
+newsreel golden-eval <label>            score a model on the golden set (fact, date, checks); golden-blind for style
 newsreel master-check <unit>            the MP4 against the master contract and each platform's limits
 newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
