@@ -42,6 +42,10 @@ newsreel publish-youtube episodes/2026-12-07/shorts/news-1/short.json
 ```
 The command runs `validate --release` first, refuses a unit that already has a `video_id`, uploads with a resumable upload, applies the settings above and writes `youtube.video_id`, `url`, `scheduled_for` and `published_via` to the manifest.
 
+## Metrics (YouTube Analytics API)
+
+`newsreel metrics-collect` reads each published video's numbers in fixed windows (48 h and 7 days for the episode; 24 h, 48 h and 7 days for Shorts) with the YouTube Analytics API v2. Enable **YouTube Analytics API** in the same Google Cloud project; the first run opens the browser to authorize the read-only scope `yt-analytics.readonly`, and the token is saved to `platforms.youtube.api.analytics_token` (default `~/.newsreel/youtube-analytics-token.json`), separate from the upload token. Impressions and impressions CTR are not in the Analytics API: read them in Studio in the same window and record them with `newsreel metrics-manual youtube <video> --set impressions=... impressions_ctr=...`. Details: [metrics guide](../.claude/skills/newsreel/references/metrics.md).
+
 ## Quota
 
 The default project quota is **10,000 units per day**. Approximate costs (check Google's current table): upload 1,600, captions 400, thumbnail 50, each playlist insert 50. An episode with everything is ~2,100 units; a Short ~2,050. That is 4 uploads a day at the default quota. `--dry-run` prints `quota_estimate`.

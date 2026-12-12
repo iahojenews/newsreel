@@ -103,6 +103,7 @@
       "api": {
         "client_secrets": "~/.newsreel/client_secret.json",
         "token": "~/.newsreel/youtube-token.json",
+        "analytics_token": "~/.newsreel/youtube-analytics-token.json",
         "privacy": "schedule"
       },
       "studio_url": "https://studio.youtube.com/",

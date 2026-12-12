@@ -14,7 +14,7 @@ Everything the audience sees or hears is written in the delivery language (`chan
 ## Step 0 — Results and comments (before anything)
 
 1. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
-2. Collect metrics of the last editions (YouTube and TikTok) and monetization progress, as in [metrics.md](metrics.md). Read each metric only in its window (`nr windows`, single-read rule). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`; a change tested on purpose is a preregistered experiment, and this edition is stamped with its variant (`nr experiment-assign`, [metrics.md](metrics.md) §Experiments). Without enough data, say so and draw no conclusion.
+2. `nr metrics-collect` (open windows, once each), then what only Studio shows with `nr metrics-manual`, and monetization progress, as in [metrics.md](metrics.md). Read each metric only in its window (`nr windows`, single-read rule). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`; a change tested on purpose is a preregistered experiment, and this edition is stamped with its variant (`nr experiment-assign`, [metrics.md](metrics.md) §Experiments). Without enough data, say so and draw no conclusion.
 3. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
 4. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
 
