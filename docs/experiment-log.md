@@ -9,3 +9,11 @@ What was tested in the channel, what was adopted and what was discarded, and why
 ## Entries
 
 No experiments yet. The first ones come from the open hypotheses in `data/hypotheses.md`.
+
+## Planned batches (Phase 5, #76–#88)
+
+The preregistered 7-day batch plans, thumbnail archetypes, trademark gate and
+the rules → ranker (30 labelled episodes) → offline model (100+) reading
+stages are defined in [experiments-phase5.md](experiments-phase5.md). No batch
+has run yet, so there are no results to log; entries appear here when a batch
+starts and are completed when it ends.
