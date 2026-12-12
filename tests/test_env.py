@@ -11,7 +11,7 @@ DEMO = Path(__file__).resolve().parents[1] / 'examples' / 'demo'
 
 class Environment(unittest.TestCase):
     def test_default_is_production(self):
-        with mock.patch.dict(os.environ, {}, clear=False):
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(env, 'cfg', return_value=None):
             os.environ.pop('NEWSREEL_ENV', None)
             self.assertEqual(env.current(), 'production')
             self.assertIsNone(env.publish_blocked('YouTube', dry_run=False))
