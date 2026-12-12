@@ -97,7 +97,10 @@ class ContentTypes(unittest.TestCase):
         self.assertEqual(p['minutes'], [10, 15]); self.assertEqual(p['chapters'], 'required')
 
     def test_config_rejects_unknown_pipeline_keys(self):
-        from newsreel import config_model as cm
+        try:
+            from newsreel import config_model as cm
+        except ImportError:
+            self.skipTest('pydantic (the ui extra) is not installed')
         base = cm.merged({})
         bad = json.loads(json.dumps(base)); bad['content']['pipeline'] = {'speed': 2}
         self.assertTrue(cm.validate(bad))
