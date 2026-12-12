@@ -269,6 +269,12 @@ def main(argv=None):
     a = sub.add_parser('llm-decision', help='ADR-002: hybrid vs fully local vs stay on Claude, from metric files only (pending stays pending)')
     a.add_argument('--claude-label'); a.add_argument('--hybrid-label'); a.add_argument('--local-label')
     a.add_argument('--out', type=Path, help='default: data/golden/results/decision-adr-002.md')
+    a = sub.add_parser('lora-dataset', help='curate approved episodes into a LoRA dataset (preparation only; trains nothing)')
+    a.add_argument('--out', type=Path, help='default: data/lora'); a.add_argument('--min-approved', type=int, default=100)
+    a = sub.add_parser('lora-config', help='write the LoRA training config and runbook (preparation only; trains nothing)')
+    a.add_argument('--base-model', required=True); a.add_argument('--dataset', type=Path); a.add_argument('--out', type=Path)
+    a = sub.add_parser('lora-compare', help='before/after golden comparison for a LoRA adapter label')
+    a.add_argument('before_label'); a.add_argument('after_label'); a.add_argument('--out', type=Path)
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
@@ -356,6 +362,13 @@ def main(argv=None):
     if c == 'llm-decision':
         from . import llm_research
         return out(llm_research.decision({'claude': x.claude_label, 'hybrid': x.hybrid_label, 'local': x.local_label}, out=x.out))
+    if c.startswith('lora-'):
+        from . import lora
+        if c == 'lora-dataset':
+            r = lora.export_dataset(x.out, min_approved=x.min_approved); return out(r, r['ready'])
+        if c == 'lora-config': return out(lora.training_config(x.base_model, x.dataset, x.out))
+        if c == 'lora-compare':
+            r = lora.compare(x.before_label, x.after_label, out_dir=x.out); return out(r, r['status'] == 'eligible')
     if c.startswith('golden-'):
         from . import golden
         if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))
