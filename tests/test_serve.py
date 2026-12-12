@@ -10,7 +10,7 @@ try:
 
     from newsreel import config_model as cm
     from newsreel import previews, serve
-except ImportError:  # the ui extra is not installed
+except (ImportError, RuntimeError):  # the ui extra (or httpx, which TestClient needs) is not installed
     serve = None
 from newsreel import util
 
