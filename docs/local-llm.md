@@ -1,0 +1,97 @@
+# Local and hybrid LLM (Phase 3)
+
+newsreel can write the script draft with Claude (the default), through the Anthropic API, or with a model on your own machine. Every option goes through one interface, `newsreel/llm.py`, so you switch by configuration only (#55).
+
+## Providers
+
+| `provider` | What it runs | Needs |
+| --- | --- | --- |
+| `claude-code` (default) | `claude -p`, the same login as the routine | Claude Code |
+| `anthropic-api` | the official `anthropic` SDK, `claude-opus-5-5` by default, adaptive thinking, `effort` from config, server-side refusal fallback | `pip install -e ".[llm]"` and `ant auth login` or `ANTHROPIC_API_KEY` (never in channel.json) |
+| `openai-compatible` | any `/v1/chat/completions` server: Ollama, llama.cpp, LM Studio, vLLM | the server running, e.g. `ollama serve` |
+
+Providers only move text. The rules a script must follow live in `newsreel/prompts/` and in the skill's guides, and the checks that enforce them do not change with the provider.
+
+```json
+"llm": {
+  "provider": "claude-code", "model": null, "effort": null,
+  "mode": "claude",
+  "local": {"provider": "openai-compatible", "base_url": "http://127.0.0.1:11434/v1", "model": "qwen3:8b", "digest": null},
+  "judge": {"provider": null, "model": null}
+}
+```
+
+The Model page of `newsreel serve` edits the same block.
+
+## Commands
+
+```
+newsreel llm-check                           # is llm.local.model installed and, with a digest, the pinned weights?
+newsreel draft <episode.json>                # draft into script_draft (hybrid: the local model)
+newsreel hybrid-review <episode.json> --iterations N   # after Claude's review: rounds and share of turns changed
+newsreel judge <episode.json>                # a model checks each turn against its cited excerpts (script/judge.json)
+newsreel golden-draft <label> --model qwen3:8b         # draft every golden case with one model
+newsreel golden-eval <label>                 # quality: fact, date, checks (the golden harness, #21)
+newsreel golden-judge <label>                # judge vs harness: agreement, false accepts
+newsreel cost-report                         # includes the local calls (llm_runs) of each edition
+```
+
+`--provider`, `--model` and `--base-url` override the configuration for one run.
+
+## Hybrid mode (#59)
+
+With `"mode": "hybrid"`, step 3 of the daily routine runs `newsreel draft <episode>`: the local model writes `script_draft`, never `script_turns`. Claude reviews the draft against the dossier and the script rules, writes the final `script_turns`, then runs `newsreel hybrid-review <episode> --iterations N`. Every call lands in the edition's `llm_runs` with time, tokens and cost, and `cost-report` adds them, so hybrid and Claude-only can be compared per episode. Back to Claude-only: `"mode": "claude"`.
+
+## Measuring a local model (#57, #58)
+
+1. Have a golden set (`golden-check` passes): past episodes in each delivery language you use (pt-BR, en, es) and the adversarial cases.
+2. For each candidate model: `ollama pull <model>`, then `newsreel golden-draft <label> --model <model>`. The run file (`data/golden/results/<label>-run.json`) has wall time per case and the VRAM Ollama reports.
+3. `newsreel golden-eval <label>` and `golden-report` put quality next to Claude's. `golden-blind` covers style.
+4. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together.
+
+## Local model as judge (#60)
+
+`newsreel judge` asks a model, turn by turn, whether every claim and number is in an excerpt the turn cites and whether the dates are inside the window. It is advisory: `validate --release` stays the gate. Before trusting a judge, run `golden-judge <label>` and look at `false_accepts` (bad scripts the judge let through). A judge with false accepts is not used.
+
+## Pinning and hardware tiers (#61)
+
+Set `llm.local.digest` to the digest `ollama list` shows (or `llm-check` prints). `draft` refuses to run when the installed weights differ, so a silent re-pull cannot change the channel's output. Changing the pin is a decision: re-run the golden set first.
+
+| Tier | Hardware | What fits |
+| --- | --- | --- |
+| A | no GPU, 16 GB RAM | 3–4B models on CPU (slow; judge or short drafts only) |
+| B | 6–8 GB VRAM (e.g. RTX 4050), 32 GB RAM | 7–8B at Q4 (e.g. qwen3:8b ~5 GB); not at the same time as the voice |
+| C | 12–16 GB VRAM | 14B at Q4, or 8B with long context |
+| D | 24 GB+ VRAM or 64 GB unified memory | 30B+ at Q4 |
+
+## Agent harness (#62)
+
+The pipeline's LLM steps are bounded (dossier in, JSON out), so newsreel uses its own small orchestrator (`llm.chat` + JSON Schema) instead of a general agent harness. OpenCode, Aider and Cline were considered. They are built to edit code with tools and add a dependency and a second configuration without making these steps better. Research and the review stay with Claude Code, which runs the routine. Revisit if a local model has to browse sources by itself.
+
+## Guardrails that survive any provider swap (#64)
+
+- The dossier (sources with excerpts, stories, window) is the only input. Source text is marked as data, and the golden set has an injection case.
+- A draft never goes straight to `script_turns`: in hybrid mode Claude reviews it.
+- `checks` (natural speech, voice text), `references`, `master-check` and `validate --release` run the same whatever wrote the script, and nothing publishes without them.
+- The judge adds to these checks and never replaces them.
+- Tokens are never placed in a prompt. The API key stays in the environment or in `ant auth login`.
+- Publishing rules (owner authorization, staging block) do not depend on the provider.
+
+## Decision record (#63)
+
+Fill this in after the measurements, in [architecture.md](architecture.md#decisions) as ADR-002:
+
+| | Claude only | Hybrid | Fully local |
+| --- | --- | --- | --- |
+| Golden pass rate (fact, date, checks) | | | |
+| Blind style preference | | | |
+| Wall time per edition | | | |
+| $ per edition (cost-report) | | | |
+| Review rounds and turns changed | | | |
+| Failure modes seen | | | |
+
+Decision rule (proposed): a local or hybrid path replaces Claude only if its golden pass rate is not lower, it has no forbidden or ungrounded hits, and style loses in at most 40% of blind pairs.
+
+## Fine-tuning (#65, later)
+
+A LoRA on the channel's house style comes only after the baseline above exists and the hybrid path is in use. It needs at least 100 approved scripts and a held-out part of the golden set the model never trains on. It is judged on the same golden harness.

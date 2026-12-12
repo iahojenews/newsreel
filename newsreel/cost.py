@@ -169,6 +169,15 @@ def summarize(unit: Path, transcripts=None, until: datetime | None = None):
         s['usd'] = round(s['usd'], 4); s['wall_seconds'] = round(s['wall_seconds'], 1)
         for k in TOKEN_KINDS:
             total['tokens'][k] += s['tokens'][k]
+    all_runs = (read(unit).get('llm_runs') or []) if Path(unit).is_file() else []
+    runs = [r for r in all_runs if r.get('step') != 'review']  # calls outside Claude Code (#59)
+    if runs:
+        total['usd'] = round(total['usd'] + sum(r.get('usd') or 0 for r in runs), 4)
+        total['llm_runs'] = {'calls': len(runs), 'seconds': round(sum(r.get('seconds') or 0 for r in runs), 1),
+                             'usd': round(sum(r.get('usd') or 0 for r in runs), 4), 'by': sorted({f"{r['provider']}:{r.get('model')}" for r in runs})}
+    reviews = [r for r in all_runs if r.get('step') == 'review']
+    if reviews:
+        total['review'] = reviews[-1]
     return {'edition': folder_of(unit).name, 'start': start.isoformat(), 'end': end.isoformat(),
             'sessions': sorted({c['session'] for c in calls if c['session']}), 'transcripts': len(paths),
             'steps': steps, 'total': total, 'unpriced_models': sorted(unpriced),

@@ -25,6 +25,7 @@ classifiers = [
 whisper = ["openai-whisper==20250625"]
 api = ["google-api-python-client>=2.150", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
 vault = ["keyring>=25"]
+llm = ["anthropic>=2.0"]
 ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9"]
 dev = ["ruff>=0.6", "build>=1.0", "httpx>=0.27"]
 
@@ -40,7 +41,7 @@ Changelog = "https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md"
 packages = ["newsreel"]
 
 [tool.setuptools.package-data]
-newsreel = ["locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*"]
+newsreel = ["locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*", "prompts/*.md"]
 [tool.setuptools_scm]
 fallback_version = "0.1.0"
 

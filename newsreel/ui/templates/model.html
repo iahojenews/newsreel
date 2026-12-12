@@ -2,8 +2,13 @@
 {% block main %}<h2>Language model</h2>
 <p class="mut">Which model writes the scripts. With claude-code, the routine uses the model of the Claude session that runs it; API keys are never entered here (they stay in environment variables or ~/.newsreel).</p>
 <form class="stack card" hx-post="/model" hx-target="#res">
-<label><span>llm.provider</span><select name="provider">{% for p in ('claude-code', 'anthropic-api', 'other') %}<option{% if llm.provider == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+<label><span>llm.provider</span><select name="provider">{% for p in ('claude-code', 'anthropic-api', 'openai-compatible') %}<option{% if llm.provider == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
 <label><span>llm.model (empty: the default)</span><input name="model" value="{{ llm.model or '' }}"></label>
 <label><span>llm.effort</span><select name="effort"><option value="">default</option>{% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option{% if llm.effort == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+<h3>Hybrid draft and judge (Phase 3, docs/local-llm.md)</h3>
+<label><span>llm.mode</span><select name="mode">{% for m in ('claude', 'hybrid') %}<option{% if (llm.mode or 'claude') == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<label><span>llm.local.base_url</span><input name="local_base_url" value="{{ (llm.local or {}).base_url or '' }}"></label>
+<label><span>llm.local.model (e.g. qwen3:8b)</span><input name="local_model" value="{{ (llm.local or {}).model or '' }}"></label>
+<label><span>llm.local.digest (pins the weights; empty: not pinned)</span><input name="local_digest" value="{{ (llm.local or {}).digest or '' }}"></label>
 <button class="primary">Save</button><div id="res"></div></form>
 {% endblock %}
