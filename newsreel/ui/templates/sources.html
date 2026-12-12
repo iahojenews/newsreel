@@ -1,10 +1,10 @@
 {% extends 'base.html' %}{% block title %}Sources{% endblock %}
-{% block main %}<h2>News sources</h2>
-<p class="mut">The research step reads these first (references/research.md). Each source: name, url, kind (site, rss, newsletter, social, paper), enabled, weight 0–5 and the beats it covers{% if beats %} ({{ beats | join(', ') }}){% endif %}.</p>
+{% block main %}<h2>{{ t('News sources') }}</h2>
+<p class="mut">{{ t('The research step reads these first (references/research.md). Each source: name, url, kind (site, rss, newsletter, social, paper), enabled, weight 0–5 and the beats it covers') }}{% if beats %} ({{ beats | join(', ') }}){% endif %}.</p>
 <form class="stack card" hx-post="/sources" hx-target="#res">
-<label><span>sources (JSON list)</span><textarea name="sources" spellcheck="false">{{ sources | tojson_pretty }}</textarea></label>
-<button class="primary">Save</button><div id="res"></div></form>
-<details class="card"><summary>Example</summary><pre>[
+<label><span>{{ t('sources (JSON list)') }}</span><textarea name="sources" spellcheck="false">{{ sources | tojson_pretty }}</textarea></label>
+<button class="primary">{{ t('Save') }}</button><div id="res"></div></form>
+<details class="card"><summary>{{ t('Example') }}</summary><pre>[
   {"name": "Anthropic news", "url": "https://www.anthropic.com/news", "kind": "site", "enabled": true, "weight": 3, "beats": ["models"]}
 ]</pre></details>
 {% endblock %}

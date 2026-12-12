@@ -14,6 +14,8 @@ Publishing (read-only), Learning (read-only), Tools, Backups.
 """
 from __future__ import annotations
 
+import contextvars
+import functools
 import hmac
 import ipaddress
 import json
@@ -31,11 +33,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import config_model as cm
-from .util import ROOT, cfg, data_dir, episodes_dir, read
+from .util import ENGINE, ROOT, cfg, data_dir, episodes_dir, read
 
 UI = Path(__file__).resolve().parent / 'ui'
 LOOPBACK = ('127.0.0.1', 'localhost', '::1')
 COOKIE = 'nr_ui'
+ENGINE_BIN = ENGINE / 'node_modules/hyperframes/bin/hyperframes.mjs'
 MEDIA_EXT = {'.mp4', '.webm', '.mp3', '.m4a', '.wav', '.png', '.jpg', '.jpeg', '.webp', '.srt', '.vtt', '.txt', '.md', '.csv', '.json'}
 TEXT_EXT = {'.srt', '.vtt', '.txt', '.md', '.csv', '.json'}
 
@@ -60,7 +63,44 @@ ACTIONS = {
     'cost-report': (['cost-report'], False, 'Cost per episode'),
     'llm-check': (['llm-check'], False, 'Is the local model installed and pinned?'),
     'tests': (None, False, 'Run the test suite'),
+    'install-engine': (['setup-install', 'engine'], False, 'Install the video engine (Node, HyperFrames, Chrome)'),
+    'install-fonts': (['setup-install', 'fonts'], False, 'Download the free fonts'),
+    'install-voice': (['setup-install', 'voice'], False, 'Install the voice (VoxCPM2, ~8 GB)'),
+    'install-voice-cuda': (['setup-install', 'voice', '--cuda'], False, 'Install the voice with NVIDIA CUDA'),
+    'install-captions': (['setup-install', 'captions'], False, 'Install captions and the voice check (Whisper)'),
+    'ollama-pull': (['setup-install', 'ollama-model', '--model', '{model}'], False, 'Download a local LLM (Ollama)'),
 }
+LANGS = {'en': 'English', 'pt-BR': 'Português (Brasil)'}
+LANG_COOKIE = 'nr_lang'
+_LANG: contextvars.ContextVar[str] = contextvars.ContextVar('lang', default='en')
+
+
+@functools.lru_cache(maxsize=None)
+def messages(lang: str) -> dict:
+    """English text -> translation. English is the source, so a missing entry shows the English text."""
+    f = UI / 'i18n' / f'{lang}.json'
+    return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+
+
+def t(text: str, **kw) -> str:
+    out = messages(_LANG.get()).get(text, text) if _LANG.get() != 'en' else text
+    for k, v in kw.items():
+        out = out.replace('{' + k + '}', str(v))
+    return out
+
+
+def pick_lang(cookie: str | None, accept: str | None) -> str:
+    if cookie in LANGS:
+        return cookie
+    for part in (accept or '').split(','):
+        code = part.split(';')[0].strip()
+        if code.lower().startswith('pt'):
+            return 'pt-BR'
+        if code.lower().startswith('en'):
+            return 'en'
+    return 'en'
+
+
 JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
 
@@ -152,11 +192,38 @@ def learning():
             'thumbnails_pending': section(t), 'experiments': section(x)}
 
 
+def _jobs():
+    return sorted(JOBS.values(), key=lambda j: -j['started'])[:30]
+
+
+def _secrets():
+    from . import vault
+    return vault.status()
+
+
+def _delivery_languages():
+    try:
+        from . import i18n as loc
+        return loc.available()
+    except Exception:  # noqa: BLE001
+        return ['en-US', 'pt-BR', 'es-ES']
+
+
+def util_config_exists():
+    from . import util
+    return util.CONFIG.exists()
+
+
 # ------------------------------------------------------------------ jobs
-def command(action: str, unit: str | None = None):
+def command(action: str, unit: str | None = None, model: str | None = None):
     if action not in ACTIONS:
         raise ValueError(f'unknown action {action!r}')
     argv, needs_unit, _ = ACTIONS[action]
+    if argv and '{model}' in argv:
+        from . import hardware
+        if model not in {m['tag'] for m in hardware.catalog()['models']}:
+            raise ValueError('model must be one of the catalog (newsreel/catalog/llm.json)')
+        argv = [model if a == '{model}' else a for a in argv]
     if argv is None:
         return [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.']
     if needs_unit:
@@ -167,8 +234,18 @@ def command(action: str, unit: str | None = None):
     return [sys.executable, '-m', 'newsreel', *argv]
 
 
-def start_job(action: str, unit: str | None = None, runner=subprocess.run):
-    cmd = command(action, unit)
+def _stream(cmd, job):
+    """Runs a command and appends its output to the job as it comes (installs take minutes)."""
+    env = {**__import__('os').environ, 'PYTHONUNBUFFERED': '1'}
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8',
+                         errors='replace', env=env)
+    for line in p.stdout:
+        job['output'] = (job['output'] + line)[-60_000:]
+    return subprocess.CompletedProcess(cmd, p.wait(), '', '')
+
+
+def start_job(action: str, unit: str | None = None, runner=None, model: str | None = None):
+    cmd = command(action, unit, model)
     with _LOCK:
         if any(j['state'] == 'running' and j['action'] == action for j in JOBS.values()):
             raise ValueError(f'{action} is already running')
@@ -177,8 +254,12 @@ def start_job(action: str, unit: str | None = None, runner=subprocess.run):
 
     def go():
         try:
-            r = runner(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=4 * 3600)
-            job.update(output=((r.stdout or '') + (r.stderr or ''))[-60_000:], code=r.returncode, state='done' if r.returncode == 0 else 'failed')
+            if runner is None:
+                r = _stream(cmd, job)
+            else:
+                r = runner(cmd, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=4 * 3600)
+                job['output'] = ((r.stdout or '') + (r.stderr or ''))[-60_000:]
+            job.update(code=r.returncode, state='done' if r.returncode == 0 else 'failed')
         except Exception as e:  # noqa: BLE001
             job.update(output=str(e), state='failed')
         job['ended'] = time.time()
@@ -218,6 +299,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     tpl = Jinja2Templates(directory=UI / 'templates')
     tpl.env.filters['tojson_pretty'] = lambda v: json.dumps(v, ensure_ascii=False, indent=2, default=str)
+    tpl.env.filters['gb'] = lambda b: f'{b / 1024 ** 3:.1f} GB' if b else '?'
+    tpl.env.globals.update(t=t, LANGS=LANGS, lang=lambda: _LANG.get())
     allowed_hosts = _hosts(host, port)
     origins = {f'http://{h}' for h in allowed_hosts if ':' in h.rsplit(']', 1)[-1]}
     app.mount('/static', StaticFiles(directory=UI / 'static'), name='static')
@@ -228,6 +311,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             return PlainTextResponse('Unknown host', 421)
         if request.url.path.startswith('/static/'):
             return await call_next(request)
+        _LANG.set(pick_lang(request.cookies.get(LANG_COOKIE), request.headers.get('accept-language')))
         sent = request.query_params.get('token')
         if sent and hmac.compare_digest(sent, token):
             r = RedirectResponse(request.url.path or '/', 303)
@@ -262,8 +346,84 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         return tpl.TemplateResponse(request, '_result.html', {'r': r, 'ok_msg': ok_msg})
 
     # ---------- pages (GET: read only)
+    @app.post('/lang')
+    async def set_lang(request: Request):
+        f = await form(request)
+        lang = f.get('lang') if f.get('lang') in LANGS else 'en'
+        back = f.get('back') or '/'
+        r = RedirectResponse(back if back.startswith('/') and not back.startswith('//') else '/', 303)
+        r.set_cookie(LANG_COOKIE, lang, samesite='strict', path='/', max_age=365 * 24 * 3600)
+        return r
+
+    @app.get('/setup', response_class=HTMLResponse)
+    def setup(request: Request, step: str = ''):
+        from . import hardware, onboard
+        st = onboard.state()
+        step = step if step in onboard.STEPS else (onboard.next_step(st) or 'machine')
+        ctx = {'step': step, 'steps': onboard.STEPS, 'done': st['done'], 'complete': onboard.complete(st)}
+        if step == 'machine':
+            from .cli import doctor
+            ctx.update(doctor=doctor(), hw=hardware.detect())
+        elif step == 'template':
+            ctx.update(templates=onboard.TEMPLATES, current=cfg('content.template'))
+        elif step == 'channel':
+            ctx.update(c=cfg('channel') or {}, languages=_delivery_languages())
+        elif step == 'llm':
+            ctx.update(rec=hardware.recommend(), llm=cfg('llm') or {}, jobs=_jobs())
+        elif step == 'voice':
+            from . import previews
+            ctx.update(model=previews.voice_model(), hw=hardware.detect(), jobs=_jobs())
+        elif step == 'brand':
+            ctx.update(b=cfg('brand') or {}, engine=(ENGINE_BIN.exists()), jobs=_jobs())
+        elif step == 'accounts':
+            ctx.update(secrets=section(_secrets))
+        elif step == 'schedule':
+            ctx.update(s=cfg('schedule') or {}, tz=cfg('channel.timezone'))
+        elif step == 'test':
+            ctx.update(jobs=_jobs(), units=section(units))
+        return page(request, 'setup.html', **ctx)
+
+    @app.post('/setup/{step}', response_class=HTMLResponse)
+    async def setup_save(request: Request, step: str):
+        from . import onboard
+        if step not in onboard.STEPS:
+            return PlainTextResponse('Unknown step', 404)
+        f = await form(request); r = {'ok': True}
+        if step == 'template':
+            tpl_name = f.get('template', '')
+            if tpl_name not in onboard.TEMPLATES:
+                return saved(request, {'ok': False, 'errors': ['template: choose one']})
+            r = cm.save({**onboard.TEMPLATES[tpl_name]['config'], 'content': {**onboard.TEMPLATES[tpl_name]['config'].get('content', {}), 'template': tpl_name}})
+        elif step == 'channel':
+            r = cm.save({'channel': {k: f.get(k, '').strip() for k in ('name', 'handle', 'promise', 'language', 'timezone', 'audience')}})
+        elif step == 'llm':
+            from . import llm
+            mode = f.get('mode') or 'claude'
+            patch = {'llm': {'provider': f.get('provider') or 'claude-code', 'mode': mode}}
+            local = (f.get('local_model') or '').strip()
+            if local:
+                c = llm.check(llm.Spec('openai-compatible', model=local, base_url=cfg('llm.local.base_url')))
+                if not c['ok']:
+                    return saved(request, {'ok': False, 'errors': [c.get('error') or c.get('note')]})
+                patch['llm']['local'] = {'model': local, 'digest': (c.get('digest') or '')[:64] or None}
+            r = cm.save(patch)
+        elif step == 'schedule':
+            shorts = [x.strip() for x in f.get('publish_shorts_at', '').replace(';', ',').split(',') if x.strip()]
+            r = cm.save({'schedule': {'produce_at': f.get('produce_at', '').strip(), 'publish_episode_at': f.get('publish_episode_at', '').strip(),
+                                      'publish_shorts_at': shorts}})
+        if not r.get('ok'):
+            return saved(request, r)
+        onboard.mark(step)
+        nxt = onboard.next_step()
+        resp = HTMLResponse('')
+        resp.headers['HX-Redirect'] = f'/setup?step={nxt}' if nxt else '/'
+        return resp
+
     @app.get('/', response_class=HTMLResponse)
     def overview(request: Request):
+        from . import onboard
+        if not util_config_exists() and not onboard.state()['done']:
+            return RedirectResponse('/setup', 303)  # first run: the setup wizard
         return page(request, 'overview.html', units=section(units), conf=cm.check(), learn=learning())
 
     @app.get('/episodes', response_class=HTMLResponse)
@@ -385,7 +545,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     async def run(request: Request):
         f = await form(request)
         try:
-            start_job(f.get('action', ''), f.get('unit') or None)
+            start_job(f.get('action', ''), f.get('unit') or None, model=f.get('model') or None)
         except ValueError as e:
             return HTMLResponse(f'<p class="bad">{e}</p>', 400)
         return tpl.TemplateResponse(request, '_jobs.html', {'jobs': sorted(JOBS.values(), key=lambda j: -j['started'])[:30]})

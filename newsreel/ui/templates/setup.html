@@ -1,0 +1,100 @@
+{% extends 'base.html' %}{% block title %}{{ t('Setup') }}{% endblock %}
+{% set names = {'machine': 'This computer', 'template': 'Kind of channel', 'channel': 'Channel and language', 'llm': 'Language model',
+  'voice': 'Voice', 'brand': 'Brand and video engine', 'accounts': 'Publishing accounts', 'schedule': 'Schedule', 'test': 'Test video'} %}
+{% block main %}
+<div class="wizard">
+<ol class="steps">{% for s in steps %}<li class="{{ 'on' if s == step else '' }} {{ 'done' if s in done else '' }}"><a href="/setup?step={{ s }}">{{ t(names[s]) }}</a></li>{% endfor %}</ol>
+<section class="card">
+<h2>{{ t(names[step]) }}</h2>
+
+{% if step == 'machine' %}
+<p>{{ t('newsreel checks what is installed and what this computer can run. Nothing is changed in this step.') }}</p>
+<table>
+<tr><th>{{ t('System') }}</th><td>{{ hw.os }} ({{ hw.arch }}) · {{ hw.cores }} {{ t('cores') }}</td></tr>
+<tr><th>{{ t('Memory (RAM)') }}</th><td>{{ hw.ram_bytes | gb }}</td></tr>
+<tr><th>{{ t('Graphics card') }}</th><td>{% for g in hw.gpus %}{{ g.name }}{% if g.vram_bytes %} · {{ g.vram_bytes | gb }}{% endif %}<br>{% else %}{{ t('none found (models run on the CPU, slower)') }}{% endfor %}</td></tr>
+<tr><th>{{ t('Free disk') }}</th><td>{{ hw.disk_free_bytes | gb }}</td></tr>
+</table>
+<h3>{{ t('Installation') }}</h3>
+<table>{% for r in doctor.checks %}<tr><td class="{{ 'ok' if r.ok else 'bad' }}">{{ '✓' if r.ok else '✗' }}</td><td>{{ r.item }}</td><td class="mut">{{ r.hint }}</td></tr>{% endfor %}</table>
+<p class="mut">{{ t('Missing items are installed in the next steps (voice, video engine) or are optional.') }}</p>
+<form hx-post="/setup/machine" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'template' %}
+<p>{{ t('What will this channel make? You can change it later.') }}</p>
+<form hx-post="/setup/template" hx-target="#res" class="choices">
+{% for key, tp in templates.items() %}<label class="choice"><input type="radio" name="template" value="{{ key }}"{% if current == key or (not current and key == 'daily-news') %} checked{% endif %}>
+<b>{{ t(tp.label) }}</b><span class="mut">{{ t(tp.about) }}</span></label>{% endfor %}
+<button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'channel' %}
+<form class="stack" hx-post="/setup/channel" hx-target="#res">
+<label><span>{{ t('Channel name') }}</span><input name="name" value="{{ c.name or '' }}" required></label>
+<label><span>{{ t('Handle (starts with @)') }}</span><input name="handle" value="{{ c.handle or '' }}" placeholder="@mychannel"></label>
+<label><span>{{ t('Promise (one line: what the audience gets)') }}</span><input name="promise" value="{{ c.promise or '' }}"></label>
+<label><span>{{ t('Audience') }}</span><input name="audience" value="{{ c.audience or '' }}"></label>
+<label><span>{{ t('Language of the videos') }}</span><select name="language">{% for l in (languages + [c.language]) | unique if l %}<option{% if c.language == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+<label><span>{{ t('Time zone (e.g. America/Sao_Paulo)') }}</span><input name="timezone" value="{{ c.timezone or '' }}"></label>
+<button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'llm' %}
+{% set hw = rec.hardware %}
+<p>{{ t('The language model writes and checks the scripts. Use Claude (nothing to download) or a model on this computer. Below: the best local model that fits this machine for each task.') }}</p>
+<p class="mut">{{ t('This computer') }}: {{ hw.ram_bytes | gb }} RAM · {% if hw.vram_bytes %}{{ hw.vram_bytes | gb }} {{ t('of video memory') }}{% else %}{{ t('no graphics card found') }}{% endif %} · {{ hw.disk_free_bytes | gb }} {{ t('free') }}.
+{% if not hw.ollama %}<br><span class="warn">{{ t('Ollama is not installed: local models need it.') }}</span> <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>{% endif %}</p>
+<table><tr><th>{{ t('Task') }}</th><th>{{ t('Recommended') }}</th><th>{{ t('Alternatives') }}</th><th></th></tr>
+{% for task, r in rec.tasks.items() %}<tr><td><b>{{ t(task) }}</b><br><span class="mut">{{ t(r.about) }}</span></td>
+<td>{% if r.best %}<b>{{ r.best.tag }}</b><br><span class="mut">{{ r.best.size_gb }} GB · {{ t(r.best.fit) }}</span>{% else %}<span class="bad">{{ t('nothing fits') }}</span>{% endif %}</td>
+<td>{% for a in r.alternatives %}{{ a.tag }} <span class="mut">({{ a.size_gb }} GB, {{ t(a.fit) }})</span><br>{% endfor %}</td>
+<td>{% if r.best and hw.ollama %}{% with action='ollama-pull', model=r.best.tag, label=t('Download') ~ ' ' ~ r.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</td></tr>{% endfor %}</table>
+<p class="mut">{{ t('gpu') }}: {{ t('runs fully on the graphics card') }} · {{ t('partial') }}: {{ t('part in RAM, slower') }} · {{ t('cpu') }}: {{ t('on the processor, slow') }}. {{ t('A first suggestion: the golden set measures which one works best for your channel.') }}</p>
+<div id="jobs"></div>
+<form class="stack" hx-post="/setup/llm" hx-target="#res">
+<label><span>{{ t('Who writes the scripts') }}</span><select name="provider">
+<option value="claude-code"{% if llm.provider == 'claude-code' %} selected{% endif %}>Claude (Claude Code)</option>
+<option value="anthropic-api"{% if llm.provider == 'anthropic-api' %} selected{% endif %}>Claude (API)</option>
+<option value="openai-compatible"{% if llm.provider == 'openai-compatible' %} selected{% endif %}>{{ t('Local model only') }}</option></select></label>
+<label><span>{{ t('Mode') }}</span><select name="mode"><option value="claude"{% if llm.mode != 'hybrid' %} selected{% endif %}>{{ t('Claude writes (default)') }}</option>
+<option value="hybrid"{% if llm.mode == 'hybrid' %} selected{% endif %}>{{ t('Hybrid: local draft, Claude reviews') }}</option></select></label>
+<label><span>{{ t('Local model (after the download; empty for none)') }}</span><input name="local_model" value="{{ (llm.local or {}).model or '' }}" placeholder="{{ (rec.tasks.script.best or {}).tag or '' }}"></label>
+<button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'voice' %}
+{% if model.available %}<p class="ok">{{ t('The voice model is installed.') }} <span class="mut">{{ model.where }}</span></p>
+{% else %}<p>{{ t('The narration is synthesized on this computer with VoxCPM2 (about 8 GB to download). With an NVIDIA card it is much faster.') }}</p>
+{% with action='install-voice-cuda' if hw.gpus and hw.gpus[0].vendor == 'nvidia' else 'install-voice', label=t('Install the voice'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
+{% with action='install-captions', target='#jobs' %}{% include '_run.html' %}{% endwith %}
+<p class="mut">{{ t('Optional: record your own reference voice later (see references/voice.md).') }}</p>
+{% include '_jobs.html' %}
+<form hx-post="/setup/voice" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'brand' %}
+<p>{{ t('The video engine draws the scenes and thumbnails; the fonts give the channel its look.') }}</p>
+{% if not engine %}{% with action='install-engine', label=t('Install the video engine'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% else %}<p class="ok">{{ t('Video engine installed.') }}</p>{% endif %}
+{% with action='install-fonts', label=t('Download the fonts'), target='#jobs' %}{% include '_run.html' %}{% endwith %}
+<p><a href="/brand">{{ t('Colors, fonts and the thumbnail preview') }} →</a></p>
+{% include '_jobs.html' %}
+<form hx-post="/setup/brand" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'accounts' %}
+<p>{{ t('Each platform is connected through its official API with your own developer app. Passwords are never typed here; tokens stay in ~/.newsreel or the system vault.') }}</p>
+{% if secrets.ok %}<pre>{{ secrets.data | tojson_pretty }}</pre>{% endif %}
+<ul><li>YouTube: <code>docs/youtube.md</code></li><li>TikTok: <code>docs/tiktok.md</code></li><li>{{ t('More platforms (Instagram, Threads, Facebook, Bluesky, X, LinkedIn) are coming in the next version.') }}</li></ul>
+<form hx-post="/setup/accounts" hx-target="#res"><button class="primary">{{ t('Continue (connect later)') }}</button><div id="res"></div></form>
+
+{% elif step == 'schedule' %}
+<p>{{ t('When the daily routine runs and when videos go out. The scheduled task in the Claude app runs the routine at these times.') }} {{ tz or '' }}</p>
+<form class="stack" hx-post="/setup/schedule" hx-target="#res">
+<label><span>{{ t('Produce at (HH:MM)') }}</span><input name="produce_at" value="{{ s.produce_at or '' }}"></label>
+<label><span>{{ t('Publish the episode at (HH:MM)') }}</span><input name="publish_episode_at" value="{{ s.publish_episode_at or '' }}"></label>
+<label><span>{{ t('Shorts at (HH:MM, comma separated)') }}</span><input name="publish_shorts_at" value="{{ (s.publish_shorts_at or []) | join(', ') }}"></label>
+<button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
+
+{% elif step == 'test' %}
+<p>{{ t('Render the demo Short to check that everything works. It publishes nothing.') }}</p>
+{% with action='demo', target='#jobs' %}{% include '_run.html' %}{% endwith %}
+{% include '_jobs.html' %}
+<form hx-post="/setup/test" hx-target="#res"><button class="primary">{{ t('Finish') }}</button><div id="res"></div></form>
+{% endif %}
+</section></div>
+{% endblock %}

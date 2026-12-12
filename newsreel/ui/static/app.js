@@ -7,3 +7,5 @@ document.addEventListener('input', (e) => {
     if (p && /^#[0-9a-fA-F]{6}$/.test(t.value)) p.value = t.value;
   }
 });
+// The language selector submits on change (no inline handlers: the CSP allows only 'self').
+document.addEventListener('change', (e) => { if (e.target.matches('select[data-autosubmit]')) e.target.form.submit(); });

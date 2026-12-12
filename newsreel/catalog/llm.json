@@ -1,0 +1,23 @@
+{
+  "checked": "2026-12-11",
+  "note": "Starting suggestions for Ollama tags. Sizes are the default-quantization download from public lists (computingforgeeks.com/ollama-models-cheat-sheet, stephane-robert.info ollama-models-2026); `ollama show` gives the exact one. Scores (0-5) are a prior only: the golden set (golden-draft + golden-eval) decides for your channel and language.",
+  "tasks": {
+    "script": "Write the narration from the sources (long, structured JSON, the channel's language)",
+    "judge": "Check each sentence against its sources (strict, structured JSON)",
+    "summary": "Summarize and translate source excerpts (short, many calls)"
+  },
+  "models": [
+    {"tag": "qwen3.8:27b", "family": "Qwen 3.8", "params_b": 27, "size_gb": 17, "context_k": 256, "license": "Apache-2.0", "scores": {"script": 5, "judge": 5, "summary": 5}},
+    {"tag": "gemma4:26b", "family": "Gemma 4", "params_b": 26, "size_gb": 18, "context_k": 256, "license": "Gemma", "scores": {"script": 5, "judge": 4, "summary": 5}},
+    {"tag": "mistral-small:24b", "family": "Mistral Small", "params_b": 24, "size_gb": 14, "context_k": 128, "license": "Apache-2.0", "scores": {"script": 4, "judge": 4, "summary": 4}},
+    {"tag": "qwen3:14b", "family": "Qwen 3", "params_b": 14, "size_gb": 9.3, "context_k": 40, "license": "Apache-2.0", "scores": {"script": 4, "judge": 4, "summary": 4}},
+    {"tag": "gemma4:12b", "family": "Gemma 4", "params_b": 12, "size_gb": 8.0, "context_k": 128, "license": "Gemma", "scores": {"script": 4, "judge": 3, "summary": 4}},
+    {"tag": "mistral-nemo:12b", "family": "Mistral NeMo", "params_b": 12, "size_gb": 7.1, "context_k": 128, "license": "Apache-2.0", "scores": {"script": 3, "judge": 3, "summary": 4}},
+    {"tag": "qwen3.5:9b", "family": "Qwen 3.5", "params_b": 9, "size_gb": 6.6, "context_k": 256, "license": "Apache-2.0", "scores": {"script": 4, "judge": 4, "summary": 4}},
+    {"tag": "qwen3:8b", "family": "Qwen 3", "params_b": 8, "size_gb": 5.2, "context_k": 40, "license": "Apache-2.0", "scores": {"script": 3, "judge": 3, "summary": 4}},
+    {"tag": "granite4.2:8b", "family": "Granite 4.2", "params_b": 8, "size_gb": 5.3, "context_k": 128, "license": "Apache-2.0", "scores": {"script": 2, "judge": 4, "summary": 3}},
+    {"tag": "qwen3:4b", "family": "Qwen 3", "params_b": 4, "size_gb": 2.5, "context_k": 40, "license": "Apache-2.0", "scores": {"script": 2, "judge": 2, "summary": 3}},
+    {"tag": "granite4.2:3b", "family": "Granite 4.2", "params_b": 3, "size_gb": 2.2, "context_k": 128, "license": "Apache-2.0", "scores": {"script": 1, "judge": 3, "summary": 3}},
+    {"tag": "llama3.2:3b", "family": "Llama 3.2", "params_b": 3, "size_gb": 2.0, "context_k": 128, "license": "Llama 3.2 Community", "scores": {"script": 1, "judge": 2, "summary": 3}}
+  ]
+}

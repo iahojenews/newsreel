@@ -1,0 +1,120 @@
+"""What this machine has (OS, CPU, RAM, GPU/VRAM, disk) and which local LLM fits each task.
+
+Used by the setup wizard's LLM step: the person sees the machine, the best model that fits for each task
+(script, judge, summary) with alternatives, and chooses what to install. Nothing is installed here.
+Detection uses only the standard library and the GPU vendor's own tool when present (nvidia-smi); any
+part it cannot read is reported as unknown instead of guessed.
+"""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import platform
+import shutil
+import subprocess
+from importlib import resources
+
+from .util import ROOT
+
+GB = 1024 ** 3
+
+
+def _run(cmd, timeout=5):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.stdout if p.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def ram_bytes():
+    sysname = platform.system()
+    try:
+        if sysname == 'Linux':
+            for line in open('/proc/meminfo', encoding='ascii'):
+                if line.startswith('MemTotal:'):
+                    return int(line.split()[1]) * 1024
+        if sysname == 'Darwin':
+            return int(_run(['sysctl', '-n', 'hw.memsize']).strip() or 0) or None
+        if sysname == 'Windows':
+            class MS(ctypes.Structure):
+                _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong), ('ullTotalPhys', ctypes.c_ulonglong),
+                            ('ullAvailPhys', ctypes.c_ulonglong), ('ullTotalPageFile', ctypes.c_ulonglong), ('ullAvailPageFile', ctypes.c_ulonglong),
+                            ('ullTotalVirtual', ctypes.c_ulonglong), ('ullAvailVirtual', ctypes.c_ulonglong), ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
+            m = MS(); m.dwLength = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))  # type: ignore[attr-defined]
+            return int(m.ullTotalPhys)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def gpus(run=_run):
+    """[{name, vram_bytes, vendor}] from nvidia-smi; Apple silicon reports unified memory."""
+    out = []
+    smi = run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader,nounits'])
+    for line in smi.splitlines():
+        if ',' in line:
+            name, mem = line.rsplit(',', 1)
+            try:
+                out.append({'vendor': 'nvidia', 'name': name.strip(), 'vram_bytes': int(float(mem.strip())) * 1024 * 1024})
+            except ValueError:
+                pass
+    if not out and platform.system() == 'Darwin' and platform.machine() == 'arm64':
+        out.append({'vendor': 'apple', 'name': 'Apple silicon (unified memory)', 'vram_bytes': None, 'unified': True})
+    return out
+
+
+def detect(run=_run):
+    g = gpus(run)
+    ram = ram_bytes()
+    disk = shutil.disk_usage(ROOT)
+    vram = max((x['vram_bytes'] or 0 for x in g), default=0) or None
+    if any(x.get('unified') for x in g) and ram:
+        vram = int(ram * 0.65)  # what macOS lets the GPU use by default, roughly
+    return {'os': f'{platform.system()} {platform.release()}', 'arch': platform.machine(), 'cpu': platform.processor() or platform.machine(),
+            'cores': os.cpu_count(), 'ram_bytes': ram, 'gpus': g, 'vram_bytes': vram, 'disk_free_bytes': disk.free,
+            'ollama': bool(shutil.which('ollama'))}
+
+
+def catalog():
+    return json.loads(resources.files('newsreel').joinpath('catalog', 'llm.json').read_text(encoding='utf-8'))
+
+
+def need_gb(m, context_gb=1.0):
+    """Memory to run a model fully on the GPU: weights plus runtime and a modest context."""
+    return round(m['size_gb'] * 1.15 + context_gb, 1)
+
+
+def fit(m, hw):
+    vram = (hw.get('vram_bytes') or 0) / GB
+    ram = (hw.get('ram_bytes') or 0) / GB
+    disk = (hw.get('disk_free_bytes') or 0) / GB
+    if disk and m['size_gb'] + 2 > disk:
+        return 'no_disk'
+    if vram and need_gb(m) <= vram:
+        return 'gpu'
+    if vram and m['size_gb'] <= vram * 1.25 and ram and need_gb(m) <= vram + ram * 0.5:
+        return 'partial'  # most layers on the GPU, the rest in RAM: works, somewhat slower
+    if ram and need_gb(m) <= ram * 0.6:
+        return 'cpu'  # runs, slowly, from RAM (or split between GPU and RAM)
+    return 'too_big'
+
+
+def recommend(hw: dict | None = None, cat: dict | None = None):
+    """For each task: the best model that fits on the GPU (else in RAM), with alternatives and the ones that don't fit."""
+    hw = hw or detect(); cat = cat or catalog()
+    penalty = {'gpu': 0, 'partial': 0.5, 'cpu': 2}  # quality first, speed as a tie-breaker
+    rows = [{**m, 'need_gb': need_gb(m), 'fit': fit(m, hw)} for m in cat['models']]
+    out = {}
+    rank = penalty
+    for task in cat['tasks']:
+        ok = sorted((r for r in rows if r['fit'] in rank), key=lambda r: (penalty[r['fit']] - r['scores'].get(task, 0), r['size_gb']))
+        out[task] = {'about': cat['tasks'][task], 'best': ok[0] if ok else None, 'alternatives': ok[1:4],
+                     'too_big': [r['tag'] for r in rows if r['fit'] not in rank][:4]}
+    return {'hardware': hw, 'tasks': out, 'hosted': [
+        {'provider': 'claude-code', 'about': 'Claude through Claude Code (your Claude plan); nothing to download'},
+        {'provider': 'anthropic-api', 'about': 'Claude through the API (pay per use; key in the environment or `ant auth login`)'}],
+        'checked': cat['checked'], 'note': cat['note'],
+        'voice_note': 'The voice model (VoxCPM2) also uses the GPU; the routine runs LLM and voice one after the other.'}

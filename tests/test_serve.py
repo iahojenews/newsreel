@@ -152,3 +152,72 @@ class Previews(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipIf(serve is None, 'needs the ui extra')
+class SetupWizard(Serve):
+    def test_first_run_opens_the_wizard(self):
+        self.conf.unlink(); self.login()
+        with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
+            r = self.c.get('/')
+            self.assertEqual((r.status_code, r.headers['location']), (303, '/setup'))
+            for step in ('machine', 'template', 'channel', 'llm', 'voice', 'brand', 'accounts', 'schedule', 'test'):
+                self.assertEqual(self.c.get('/setup', params={'step': step}).status_code, 200, step)
+
+    def test_steps_save_through_validation_and_advance(self):
+        self.login()
+        with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
+            r = self.post('/setup/template', {'template': 'podcast'})
+            self.assertEqual(r.headers.get('hx-redirect'), '/setup?step=machine')
+            self.assertEqual(json.loads(self.conf.read_text())['content'], {'type': 'podcast', 'template': 'podcast'})
+            r = self.post('/setup/channel', {'name': 'Canal', 'handle': 'bad handle', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
+            self.assertIn('Not saved', r.text); self.assertNotIn('hx-redirect', r.headers)
+            r = self.post('/setup/channel', {'name': 'Canal', 'handle': '@canal', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo',
+                                             'promise': 'IA sem jargão', 'audience': 'quem usa IA'})
+            self.assertIn('hx-redirect', r.headers)
+            self.assertEqual(json.loads(self.conf.read_text())['channel']['language'], 'pt-BR')
+            self.assertEqual(self.post('/setup/nope', {}).status_code, 404)
+
+    def test_portuguese_interface(self):
+        self.login()
+        self.assertIn('Visão geral', self.c.get('/', headers={'Accept-Language': 'pt-BR,pt;q=0.9'}).text)
+        r = self.post('/lang', {'lang': 'en', 'back': '/channel'})
+        self.assertEqual((r.status_code, r.headers['location']), (303, '/channel'))
+        self.c.cookies.clear(); self.c.cookies.set(serve.COOKIE, self.token); self.c.cookies.set(serve.LANG_COOKIE, 'pt-BR')
+        self.assertIn('Salvar', self.c.get('/channel').text)
+        self.assertEqual(self.post('/lang', {'lang': 'en', 'back': '//evil.example'}).headers['location'], '/')
+
+    def test_model_download_only_from_the_catalog(self):
+        self.login()
+        self.assertEqual(self.post('/run', {'action': 'ollama-pull', 'model': 'evil; rm -rf /'}).status_code, 400)
+        self.assertEqual(serve.command('ollama-pull', model='qwen3:8b')[-1], 'qwen3:8b')
+
+
+class Translations(unittest.TestCase):
+    def test_every_ui_text_has_a_portuguese_translation(self):
+        import importlib.util
+        if importlib.util.find_spec('fastapi') is None:
+            self.skipTest('needs the ui extra')
+        spec = importlib.util.spec_from_file_location('ui_strings', Path(__file__).resolve().parents[1] / 'scripts' / 'ui_strings.py')
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        self.assertEqual(m.missing('pt-BR'), [])
+
+
+class Hardware(unittest.TestCase):
+    def test_recommendation_fits_the_machine(self):
+        from newsreel import hardware
+        gb = 1024 ** 3
+        small = hardware.recommend({'vram_bytes': 6 * gb, 'ram_bytes': 32 * gb, 'disk_free_bytes': 500 * gb})
+        for task, r in small['tasks'].items():
+            self.assertIn(r['best']['fit'], ('gpu', 'partial'), task)
+            self.assertLessEqual(r['best']['size_gb'], 6 * 1.25)
+        big = hardware.recommend({'vram_bytes': 24 * gb, 'ram_bytes': 64 * gb, 'disk_free_bytes': 500 * gb})
+        self.assertGreater(big['tasks']['script']['best']['params_b'], small['tasks']['script']['best']['params_b'])
+        none = hardware.recommend({'vram_bytes': None, 'ram_bytes': 4 * gb, 'disk_free_bytes': 1 * gb})
+        self.assertIsNone(none['tasks']['script']['best'])
+        self.assertTrue(none['hosted'])
+
+    def test_nvidia_smi_parsing(self):
+        from newsreel import hardware
+        g = hardware.gpus(lambda cmd: 'NVIDIA GeForce RTX 4050 Laptop GPU, 6141\n')
+        self.assertEqual(g[0]['name'], 'NVIDIA GeForce RTX 4050 Laptop GPU'); self.assertEqual(g[0]['vram_bytes'], 6141 * 1024 * 1024)
