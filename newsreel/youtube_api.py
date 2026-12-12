@@ -22,6 +22,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import env
 from .manifest import load_unit, validate
 from .util import cfg, read, write
 
@@ -155,7 +156,7 @@ def quota_estimate(thumbnail, captions, playlists):
 
 
 def _expand(p):
-    return Path(str(p)).expanduser()
+    return env.expand(p)
 
 
 def credentials():
@@ -248,6 +249,17 @@ def record(req, vid, result):
     url = f'https://www.youtube.com/{"shorts/" if req["short"] else "watch?v="}{vid}'
     ytm = unit.setdefault('youtube', {})
     ytm.update(video_id=vid, url=url, scheduled_for=req['scheduled_for'], published_via='api', privacy=req['body']['status']['privacyStatus'])
+    if req['thumbnail'] and 'thumbnail' in result.get('done', []):
+        from .thumbnails import by_hash, registry
+        try:
+            v = by_hash(Path(req['unit']).parent, req['thumbnail'])
+            if v:
+                r = registry(Path(req['unit']).parent)[v]
+                unit['thumbnail_published'] = {'mode': 'single', 'variants': [v], 'files': {v: r['file']}, 'sha256': {v: r['sha256']},
+                                               'hypotheses': {v: r.get('hypothesis', '')}, 'set_at': datetime.now().astimezone().isoformat(),
+                                               'via': 'api', 'winner': v}
+        except SystemExit:
+            pass
     dp = unit.setdefault('distribution_pending', [])
     dp += [f'youtube:{p}' for p in result['pending_in_browser'] if f'youtube:{p}' not in dp]
     write(Path(req['unit']), unit)
@@ -264,6 +276,9 @@ def record(req, vid, result):
 
 def publish(path: Path, privacy: str | None = None, dry_run: bool = False):
     privacy = privacy or cfg('platforms.youtube.api.privacy', 'schedule')
+    blocked = env.publish_blocked('YouTube', dry_run)
+    if blocked:
+        return blocked
     v = validate(path, release=True)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}

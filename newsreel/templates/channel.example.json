@@ -1,4 +1,5 @@
 {
+  "environment": "production",
   "channel": {
     "name": "My AI Channel",
     "handle": "@mychannel",
@@ -164,6 +165,10 @@
         "feed_id": ""
       }
     }
+  },
+  "costs": {
+    "transcripts": "~/.claude/projects",
+    "prices": {}
   },
   "paths": {
     "episodes": "episodes",

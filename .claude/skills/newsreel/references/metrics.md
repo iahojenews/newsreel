@@ -59,3 +59,12 @@ A change tested on purpose is an **experiment**, preregistered before the first 
 5. `nr experiment-log` writes `experiments/LOG.md`: every experiment, editions per variant, result and decision. Nothing is deleted from it. To publish it, `nr experiment-log --out docs/experiment-log.md` (see that file).
 
 Rules: at most 1 or 2 running experiments at once and never two on the same variable; a result below the minimum samples or impressions is "inconclusive", not a trend.
+## Cost per episode
+
+What the agent spends to make one edition, measured the same way every day so model or prompt changes can be compared against a baseline.
+
+- The routine marks each step with `nr cost-mark <episode> <step>` ([03-daily-routine.md](03-daily-routine.md)). Marks go to `<edition>/cost/marks.jsonl`.
+- `nr cost-import <episode>` reads the agent's session transcripts (Claude Code: `~/.claude/projects/**/*.jsonl`, or `costs.transcripts`), keeps the calls made after the first mark, assigns each to the step whose mark came last and writes `<edition>/cost/usage.json`: calls, input/output/cache tokens, wall time and $ per step and in total.
+- `nr cost-report` writes `data/cost-baseline.csv` (one row per edition) and the median, mean, min and max of $, minutes and output tokens per episode.
+- $ uses API list prices per million tokens (`costs.prices` overrides the table in `newsreel/cost.py`; check the provider's pricing page). On a subscription plan read it as the equivalent API cost. A model without a price is listed in `unpriced_models`, never guessed.
+- A baseline needs at least 5 editions measured this way; compare medians, not one day. Record a cost change you make on purpose in `performance_changes` like any other change.
