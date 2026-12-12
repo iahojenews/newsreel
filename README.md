@@ -77,6 +77,8 @@ newsreel init                           create today's edition
 newsreel produce <unit>                 checks, voice, voice check, captions, scenes and render
 newsreel thumbs <episode>               A/B/C thumbnails
 newsreel validate <unit> --release      everything that must pass before publishing
+newsreel master-check <unit>            the MP4 against the master contract and each platform's limits
+newsreel metadata <unit>                title, description, tags, cover and AI label per platform
 newsreel publish-youtube <unit>         upload through the YouTube API (optional)
 newsreel publish-tiktok <short> --send  post through the TikTok API (optional, experimental)
 newsreel podcast-check <episode>        is the episode in the RSS feed and on Apple Podcasts?

@@ -164,6 +164,9 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    a = sub.add_parser('master-check', help='measure the delivered MP4 against the master contract and each platform')
+    a.add_argument('unit', type=Path, nargs='?'); a.add_argument('--all', action='store_true', help='every edition, into data/master-measurements.csv')
+    a = sub.add_parser('metadata', help="write the unit's metadata per platform and check each platform's limits"); a.add_argument('unit', type=Path)
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -222,6 +225,13 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c == 'master-check':
+        from . import master
+        if x.all: r = master.measure_all(); return out(r, not r['outside_contract'])
+        if not x.unit: p.error('master-check needs a unit or --all')
+        r = master.master_check(x.unit); return out(r, r['ok'])
+    if c == 'metadata':
+        from . import master; r = master.metadata(x.unit); return out(r, r['ok'])
 
 
 if __name__ == '__main__':
