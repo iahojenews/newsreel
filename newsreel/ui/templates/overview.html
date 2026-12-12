@@ -1,0 +1,18 @@
+{% extends 'base.html' %}{% block title %}Overview{% endblock %}
+{% block main %}<h2>Overview</h2>
+{% set L = learn %}
+<div class="grid">
+<div class="card"><h3>Environment</h3><div class="big">{{ env.environment }}</div><div class="mut">Publishing: {{ env.publishing }}</div></div>
+<div class="card"><h3>Configuration</h3>{% if conf.ok %}<div class="big ok">valid</div>{% else %}<div class="big bad">{{ conf.errors | length }} problem(s)</div>
+<ul>{% for e in conf.errors[:5] %}<li class="bad">{{ e }}</li>{% endfor %}</ul>{% endif %}<div class="mut">{{ conf.file }}{% if not conf.exists %} (not created yet: defaults){% endif %}</div></div>
+<div class="card"><h3>Editions</h3>{% if units.ok %}<div class="big">{{ units.data | selectattr('kind', 'equalto', 'episode') | list | length }}</div>
+<div class="mut">{{ units.data | selectattr('kind', 'equalto', 'short') | list | length }} Shorts</div>{% else %}<span class="bad">{{ units.error }}</span>{% endif %}</div>
+<div class="card"><h3>Publishing queue</h3>{% if L.queue.ok %}<pre>{{ L.queue.data | tojson_pretty | truncate(600) }}</pre>{% else %}<span class="mut">{{ L.queue.error }}</span>{% endif %}</div>
+<div class="card"><h3>Tokens</h3>{% if L.secrets.ok %}<pre>{{ L.secrets.data | tojson_pretty | truncate(600) }}</pre>{% else %}<span class="mut">{{ L.secrets.error }}</span>{% endif %}
+<div class="mut">Expiry and location only; values are never read here.</div></div>
+</div>
+<h3>Latest</h3>
+{% if units.ok and units.data %}<table><tr><th>Kind</th><th>Title</th><th>Date</th><th>Status</th></tr>
+{% for u in units.data[:8] %}<tr><td>{{ u.kind }}</td><td>{{ u.title or u.unit }}</td><td>{{ u.date or '' }}</td><td>{{ u.status or '' }}</td></tr>{% endfor %}</table>
+<p><a href="/episodes">All editions →</a></p>{% else %}<p class="mut">No editions in {{ env.episodes }} yet. Try Tools → Render the demo Short.</p>{% endif %}
+{% endblock %}

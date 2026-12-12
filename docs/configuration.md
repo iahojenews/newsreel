@@ -44,3 +44,8 @@ Sections not in the table are kept as they are.
 ```
 
 The research step starts from the enabled sources, higher weight first ([research guide](../.claude/skills/newsreel/references/research.md) §Where to look). With no sources, research works as before.
+
+## Schedule
+
+The Schedule page of `newsreel serve` edits only `schedule.*` (times in `HH:MM` in the channel time zone, Short times comma separated, weekday of the weekly edition). The runner is still the Claude scheduled task (or Task Scheduler / cron): the page never creates, starts or moves it, so after changing `produce_at`, change the task's time in the Claude app too ([scheduling guide](../.claude/skills/newsreel/references/scheduling.md)).
+

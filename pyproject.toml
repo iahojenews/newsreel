@@ -40,7 +40,7 @@ Changelog = "https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md"
 packages = ["newsreel"]
 
 [tool.setuptools.package-data]
-newsreel = ["locales/*.json", "engine/*.json", "templates/**/*"]
+newsreel = ["locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*"]
 [tool.setuptools_scm]
 fallback_version = "0.1.0"
 

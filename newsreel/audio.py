@@ -102,7 +102,9 @@ def run_tts(unit: Path, quiet=False):
     py = venv_python('.venv-tts')
     if not py: raise SystemExit('Missing .venv-tts environment: run the installer.')
     kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if quiet else {}
-    subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, check=True, **kw)
+    from .previews import VOICE_LOCK_WAIT, voice_lock
+    with voice_lock(wait=VOICE_LOCK_WAIT):  # waits for a UI voice preview instead of running beside it
+        subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, check=True, **kw)
 
 
 # ---------------- captions ----------------

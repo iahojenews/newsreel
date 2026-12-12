@@ -1,0 +1,7 @@
+<div id="jobs"{% if jobs | selectattr('state', 'equalto', 'running') | list %} hx-get="/jobs" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if not jobs %}<p class="mut">No runs yet in this session.</p>{% endif %}
+{% for j in jobs %}<details class="card"{% if loop.first %} open{% endif %}>
+<summary><b>{{ j.action }}</b>{% if j.unit %} <span class="mut">{{ j.unit }}</span>{% endif %} ·
+<span class="{{ 'ok' if j.state == 'done' else 'bad' if j.state == 'failed' else 'warn' }}">{{ j.state }}</span>{% if j.code is not none %} (exit {{ j.code }}){% endif %}</summary>
+<pre>{{ j.output or '…' }}</pre></details>{% endfor %}
+</div>

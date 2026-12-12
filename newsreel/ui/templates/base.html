@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}newsreel{% endblock %} · newsreel</title>
+<link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script></head>
+<body>
+{% set e = env.environment or 'production' %}
+<header><h1><a href="/">newsreel</a></h1><span class="pill {{ e }}">{{ e }}</span>
+<nav>
+{% for href, label in [('/', 'Overview'), ('/episodes', 'Episodes'), ('/channel', 'Channel'), ('/brand', 'Brand'), ('/voice', 'Voice'),
+  ('/schedule', 'Schedule'), ('/sources', 'Sources'), ('/model', 'Model'), ('/publishing', 'Publishing'), ('/learning', 'Learning'),
+  ('/tools', 'Tools'), ('/backups', 'Backups')] %}<a href="{{ href }}"{% if path == href %} class="on"{% endif %}>{{ label }}</a>{% endfor %}
+</nav></header>
+<main>
+{% if e == 'staging' %}<div class="banner">Staging: publishing is blocked (dry run only). Folders: {{ env.episodes }} · {{ env.data }}</div>{% endif %}
+{% if env.problems %}<div class="banner">Isolation problems: {{ env.problems | join('; ') }}</div>{% endif %}
+{% block main %}{% endblock %}
+</main></body></html>

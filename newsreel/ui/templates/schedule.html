@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block title %}Schedule{% endblock %}
+{% block main %}<h2>Schedule</h2>
+<div class="banner">These times are read by the scheduled task (Claude desktop) that runs the routine; this page does not create, start or stop it.
+To change when the task itself wakes up, edit it in the Claude app. Times are in {{ tz or 'the channel time zone' }}.</div>
+<form class="stack card" hx-post="/schedule" hx-target="#res">
+<label><span>schedule.produce_at (HH:MM)</span><input name="produce_at" value="{{ s.produce_at or '' }}" pattern="[0-2][0-9]:[0-5][0-9]"></label>
+<label><span>schedule.publish_episode_at (HH:MM)</span><input name="publish_episode_at" value="{{ s.publish_episode_at or '' }}" pattern="[0-2][0-9]:[0-5][0-9]"></label>
+<label><span>schedule.publish_shorts_at (HH:MM, comma separated)</span><input name="publish_shorts_at" value="{{ (s.publish_shorts_at or []) | join(', ') }}"></label>
+<label><span>schedule.weekly_edition_day</span><select name="weekly_edition_day">
+{% for d in ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday') %}<option{% if s.weekly_edition_day == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+<button class="primary">Save</button><div id="res"></div></form>
+{% endblock %}

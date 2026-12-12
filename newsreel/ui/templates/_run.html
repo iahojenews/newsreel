@@ -1,0 +1,4 @@
+{# one button that runs an allowlisted action; the result shows up in #jobs (Tools) or the given target #}
+<form hx-post="/run" hx-target="{{ target or '#jobs' }}" hx-swap="{{ 'innerHTML' if target and target != '#jobs' else 'outerHTML' }}" style="display:inline">
+<input type="hidden" name="action" value="{{ action }}">{% if unit %}<input type="hidden" name="unit" value="{{ unit }}">{% endif %}
+<button type="submit">{{ label or actions[action][2] }}</button></form>

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block title %}Channel{% endblock %}
+{% block main %}<h2>Channel</h2>
+<form class="stack card" hx-post="/channel" hx-target="#res">
+{% for f in fields %}<label><span>channel.{{ f }}</span><input name="{{ f }}" value="{{ c.get(f) or '' }}"></label>{% endfor %}
+<h3>Host (narrator)</h3>
+{% for f in ('name', 'role', 'tone') %}<label><span>host.{{ f }}</span><input name="host_{{ f }}" value="{{ host.get(f) or '' }}"></label>{% endfor %}
+<button class="primary">Save</button><div id="res"></div></form>
+<p class="mut">Only what differs from config/channel.example.json is written to config/channel.json, after validation; the previous file goes to Backups.</p>
+{% endblock %}

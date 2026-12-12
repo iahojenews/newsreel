@@ -1,0 +1,154 @@
+"""Smoke and security tests of the local UI (#46, #53). Skipped when the ui extra is not installed."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+try:
+    from fastapi.testclient import TestClient
+
+    from newsreel import config_model as cm
+    from newsreel import previews, serve
+except ImportError:  # the ui extra is not installed
+    serve = None
+from newsreel import util
+
+EXAMPLE = Path(__file__).resolve().parents[1] / 'config' / 'channel.example.json'
+BASE = 'http://127.0.0.1:8765'
+PAGES = ('/', '/episodes', '/channel', '/brand', '/voice', '/schedule', '/sources', '/model', '/publishing', '/learning', '/tools', '/backups')
+
+
+@unittest.skipIf(serve is None, 'needs the ui extra (fastapi, jinja2, pydantic)')
+class Serve(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        root = self.root = Path(self.t.name)
+        (root / 'config').mkdir(); (root / 'episodes').mkdir(); (root / 'data').mkdir()
+        example = root / 'config' / 'channel.example.json'
+        example.write_text(EXAMPLE.read_text(encoding='utf-8'), encoding='utf-8')
+        self.conf = root / 'config' / 'channel.json'
+        self.conf.write_text(json.dumps({'channel': {'name': 'Test'}, 'voice': {'model': 'org/none'}}), encoding='utf-8')
+        patches = [mock.patch.object(util, 'EXAMPLE', example), mock.patch.object(util, 'CONFIG', self.conf),
+                   mock.patch.object(serve, 'ROOT', root), mock.patch.object(serve, 'episodes_dir', lambda: root / 'episodes'),
+                   mock.patch.object(serve, 'data_dir', lambda: root / 'data'), mock.patch.object(previews, 'data_dir', lambda: root / 'data'),
+                   mock.patch.object(previews, 'MODELS', root / 'models'), mock.patch.object(previews, 'remote_size', lambda *a, **k: None)]
+        for p in patches:
+            p.start(); self.addCleanup(p.stop)
+        util.reload_config(); self.addCleanup(util.reload_config)
+        self.token = 't0ken'
+        self.c = TestClient(serve.create_app(self.token, '127.0.0.1', 8765), base_url=BASE, follow_redirects=False)
+
+    def login(self):
+        r = self.c.get('/?token=' + self.token)
+        self.assertEqual(r.status_code, 303); self.assertIn('httponly', r.headers['set-cookie'].lower())
+        self.assertIn('samesite=strict', r.headers['set-cookie'].lower())
+        self.c.cookies.set(serve.COOKIE, self.token)
+
+    def post(self, path, data, origin=BASE):
+        return self.c.post(path, data=data, headers={'Origin': origin} if origin else {})
+
+    def test_token_is_required(self):
+        self.assertEqual(self.c.get('/').status_code, 401)
+        self.assertEqual(self.c.get('/?token=wrong').status_code, 401)
+        self.c.cookies.set(serve.COOKIE, 'wrong'); self.assertEqual(self.c.get('/channel').status_code, 401)
+
+    def test_unknown_host_is_refused(self):
+        self.login()
+        self.assertEqual(self.c.get('/', headers={'Host': 'evil.example:8765'}).status_code, 421)
+
+    def test_cross_origin_post_is_refused(self):
+        self.login()
+        self.assertEqual(self.post('/channel', {'name': 'X'}, origin='http://evil.example').status_code, 403)
+        self.assertEqual(self.post('/channel', {'name': 'X'}, origin=None).status_code, 403)
+        self.assertNotIn('"X"', self.conf.read_text())
+
+    def test_pages_render_with_security_headers(self):
+        self.login()
+        for p in PAGES:
+            r = self.c.get(p)
+            self.assertEqual(r.status_code, 200, p)
+            self.assertIn("script-src 'self'", r.headers['content-security-policy'])
+            self.assertEqual(r.headers['x-frame-options'], 'DENY')
+            self.assertNotIn('<script>', r.text, p)  # no inline scripts
+
+    def test_save_validates_and_keeps_a_backup(self):
+        self.login()
+        r = self.post('/schedule', {'produce_at': '25:00', 'publish_episode_at': '06:00', 'publish_shorts_at': '09:00', 'weekly_edition_day': 'sunday'})
+        self.assertIn('Not saved', r.text); self.assertEqual(cm.backups(), [])
+        r = self.post('/schedule', {'produce_at': '22:30', 'publish_episode_at': '06:00', 'publish_shorts_at': '09:00, 18:00', 'weekly_edition_day': 'sunday'})
+        self.assertIn('Saved', r.text)
+        saved = json.loads(self.conf.read_text())
+        self.assertEqual(saved['schedule'], {'produce_at': '22:30', 'publish_shorts_at': ['09:00', '18:00']})  # only the delta
+        self.assertEqual(saved['channel'], {'name': 'Test'}); self.assertEqual(len(cm.backups()), 1)
+
+    def test_sources_and_restore(self):
+        self.login()
+        r = self.post('/sources', {'sources': json.dumps([{'name': 'A', 'url': 'https://a.example/news', 'kind': 'site'}])})
+        self.assertIn('Saved', r.text)
+        self.assertEqual(json.loads(self.conf.read_text())['sources'][0]['name'], 'A')
+        self.assertIn('Not saved', self.post('/sources', {'sources': '{not json'}).text)
+        name = cm.backups()[0]
+        self.assertIn('Restored', self.post('/backups/restore', {'name': name}).text)
+        self.assertNotIn('sources', json.loads(self.conf.read_text()))
+        self.assertIn(name, self.c.get('/backups').text)
+
+    def test_file_serves_only_media_of_the_project(self):
+        self.login()
+        (self.root / 'episodes' / 'e1').mkdir(); (self.root / 'episodes' / 'e1' / 'notes.txt').write_text('hello')
+        self.assertEqual(self.c.get('/file', params={'path': 'episodes/e1/notes.txt'}).text, 'hello')
+        for bad in ('config/channel.json', 'episodes/../config/channel.json', '../etc/passwd', str(self.conf)):
+            self.assertEqual(self.c.get('/file', params={'path': bad}).status_code, 404, bad)
+
+    def test_run_accepts_only_allowlisted_actions(self):
+        self.login()
+        self.assertEqual(self.post('/run', {'action': 'publish-all'}).status_code, 400)
+        self.assertEqual(self.post('/run', {'action': 'validate', 'unit': 'config/channel.json'}).status_code, 400)
+        for name, (argv, _, _) in serve.ACTIONS.items():
+            self.assertFalse(argv and any(a in ('publish', 'upload', 'tiktok-upload', 'queue-run') and '--dry-run' not in argv for a in argv), name)
+
+    def test_get_never_changes_the_configuration(self):
+        self.login(); before = self.conf.read_bytes()
+        for p in PAGES:
+            self.c.get(p, params={'name': 'Changed', 'produce_at': '01:00'})
+        self.assertEqual(self.conf.read_bytes(), before)
+
+
+@unittest.skipIf(serve is None, 'needs the ui extra')
+class Hosts(unittest.TestCase):
+    def test_public_address_is_refused(self):
+        with self.assertRaises(SystemExit):
+            serve.serve('8.8.8.8', 8765)
+
+    def test_hosts(self):
+        self.assertIn('localhost:8765', serve._hosts('127.0.0.1', 8765))
+        self.assertEqual(serve._hosts('100.99.33.204', 8765), {'100.99.33.204:8765', '100.99.33.204'})
+        self.assertNotIn('172.17.0.2:8765', serve._hosts('0.0.0.0', 8765)); self.assertIn('127.0.0.1:8765', serve._hosts('0.0.0.0', 8765))
+
+
+class Previews(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        from newsreel import previews as pv
+        self.pv = pv
+        for p in (mock.patch.object(pv, 'data_dir', lambda: Path(self.t.name)), mock.patch.object(pv, 'MODELS', Path(self.t.name) / 'models'),
+                  mock.patch.object(pv, 'remote_size', lambda *a, **k: 8_000_000_000)):
+            p.start(); self.addCleanup(p.stop)
+
+    def test_voice_preview_never_downloads(self):
+        run = mock.Mock()
+        r = self.pv.voice('Hello', runner=run)
+        self.assertFalse(r['ok']); self.assertEqual(r['reason'], 'model not downloaded'); self.assertEqual(r['size'], '8.0 GB')
+        run.assert_not_called()
+
+    def test_voice_lock_is_exclusive(self):
+        with self.pv.voice_lock():
+            with self.assertRaises(SystemExit):
+                with self.pv.voice_lock(wait=0):
+                    pass
+        with self.pv.voice_lock():  # released
+            pass
+
+
+if __name__ == '__main__':
+    unittest.main()

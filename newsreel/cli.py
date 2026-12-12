@@ -58,7 +58,11 @@ def doctor():
         from . import i18n; loc = i18n.L(); chk(f'delivery language {loc["code"]}', True)
     except SystemExit as e:
         chk('delivery language', False, str(e))
-    return dict(ready=all(r['ok'] for r in rows if r['item'] not in ('logo', 'local VoxCPM model')), checks=rows)
+    import importlib.util
+    ui = [m for m in ('fastapi', 'jinja2', 'pydantic', 'uvicorn', 'multipart') if importlib.util.find_spec(m) is None]
+    chk('ui extra (newsreel serve)', not ui, f'optional, for the local web UI: pip install -e ".[ui]" (missing: {", ".join(ui)})')
+    optional = ('logo', 'local VoxCPM model', 'ui extra (newsreel serve)')
+    return dict(ready=all(r['ok'] for r in rows if r['item'] not in optional), checks=rows)
 
 
 def split_upload(file: Path, name: str, clean=False):
@@ -227,6 +231,11 @@ def main(argv=None):
     sub.add_parser('config-check', help='validate config/channel.json merged with the defaults (needs the ui extra)')
     sub.add_parser('config-backups', help='backups of config/channel.json made before each save')
     a = sub.add_parser('config-restore', help='put a backup of config/channel.json back (newest by default)'); a.add_argument('name', nargs='?')
+    a = sub.add_parser('serve', help='local web UI (needs the ui extra): 127.0.0.1 and a new token on every start')
+    a.add_argument('--host', default='127.0.0.1', help='default 127.0.0.1; another address only on a private network/VPN you trust')
+    a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
+    sub.add_parser('preview-brand', help='A/B/C thumbnails of the demo episode with the saved brand (never touches real editions)')
+    a = sub.add_parser('preview-voice', help='one sentence with the saved voice settings, only if the model is already downloaded'); a.add_argument('--text')
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -313,6 +322,16 @@ def main(argv=None):
         if c == 'config-check': r = cm.check(); return out(r, r['ok'])
         if c == 'config-backups': return out(cm.backups())
         if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
+    if c == 'serve':
+        try:
+            from . import serve
+        except ImportError:
+            raise SystemExit('The UI needs the ui extra: pip install -e ".[ui]"') from None
+        serve.serve(x.host, x.port, x.open); return 0
+    if c == 'preview-brand':
+        from . import previews; return out(previews.brand())
+    if c == 'preview-voice':
+        from . import previews; r = previews.voice(x.text); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
     if c.startswith('secrets-'):
         from . import vault
