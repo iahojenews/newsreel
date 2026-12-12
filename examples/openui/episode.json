@@ -21,7 +21,9 @@
    "screen_label": "GitHub Trending · 07/12/2026",
    "url": "https://github.com/trending?since=daily",
    "kind": "primary",
+   "type": "other",
    "published_at": null,
+   "undated_reason": "repository or live page without a publication date",
    "accessed_at": "2026-12-07T23:25:00-03:00"
   },
   {
@@ -31,7 +33,9 @@
    "screen_label": "GitHub · OpenUI",
    "url": "https://github.com/thesysdev/openui",
    "kind": "primary",
+   "type": "repo",
    "published_at": null,
+   "undated_reason": "repository or live page without a publication date",
    "accessed_at": "2026-12-07T23:25:00-03:00"
   },
   {
@@ -41,7 +45,9 @@
    "screen_label": "openui.com · playground",
    "url": "https://www.openui.com/playground",
    "kind": "primary",
+   "type": "docs",
    "published_at": null,
+   "undated_reason": "repository or live page without a publication date",
    "accessed_at": "2026-12-07T23:25:00-03:00"
   }
  ],

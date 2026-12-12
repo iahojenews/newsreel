@@ -23,6 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import env
 from .manifest import load_unit, source_link, validate
 from .util import cfg, read, write
 
@@ -159,6 +160,9 @@ def publish(path: Path, privacy: str | None = None, dry_run: bool = True, send=h
     """Validates, then (unless dry_run) posts the Short. `send` and `wait` are injectable for tests."""
     import time as _time
     wait = wait or _time.sleep
+    blocked = env.publish_blocked('TikTok', dry_run)
+    if blocked:
+        return blocked
     v = validate(path, release=True)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}

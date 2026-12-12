@@ -42,3 +42,7 @@ It validates the Short, refuses one already posted, checks the privacy levels yo
 | `privacy_level_option_mismatch` | pick a privacy level your account allows |
 
 Tests (`tests/test_tiktok_api.py`) run the whole flow against a fake transport, so the API path is covered without credentials.
+
+## Metrics (Display API)
+
+`newsreel metrics-collect --platform tiktok` reads views, likes, comments and shares of each posted video with the Display API (`POST /v2/video/query/`, up to 20 ids per call). Add the **Display API** product and the `video.list` scope to the app and authorize it (the same token file or `NEWSREEL_TIKTOK_TOKEN`). The video id comes from `tiktok.post_ids` (API posts) or from the `/video/<id>` in `tiktok.url` (browser posts). If the API is not available, the weekly fallback is to read TikTok Studio once a week and record `newsreel metrics-manual tiktok <id> --window tiktok_7d --set views=... likes=...`.

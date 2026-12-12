@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
   pull_request:
 
 # CI only reads the code: the GITHUB_TOKEN gets nothing else.

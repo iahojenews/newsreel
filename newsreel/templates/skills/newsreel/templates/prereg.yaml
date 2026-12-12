@@ -1,0 +1,24 @@
+# Preregistration of one experiment. Written and frozen BEFORE the first edition that uses it.
+# Format: the simple YAML subset newsreel reads (key: value, lists with "- ", one level of nesting).
+# Fill every field; `newsreel experiment-check <id>` says what is missing.
+
+id: EXP_ID
+title: One line that says what is being tested
+created: CREATED
+status: draft            # draft -> running (frozen) -> concluded | abandoned
+hypothesis: If we change X, then Y improves, because Z
+variable: title          # title | thumbnail | opening | time | topic | length | voice | format | other
+variants:
+  - control: what we do today
+  - treatment: the one change being tested
+unit: episode            # episode | short
+platform: youtube        # youtube | tiktok
+metric: ctr              # the primary metric, decided now (views, ctr, avg_view_percentage, retention_30s, ...)
+window: youtube_episode_48h   # a window from references/metrics.md §Measurement windows
+min_samples: 3           # editions per variant before reading the result
+min_impressions: 1000    # below this, a CTR concludes nothing
+assignment: alternate    # alternate | random | ab_test (YouTube's own test)
+decision_rule: Adopt treatment if its median beats control by at least 10% with min_samples each; otherwise keep control
+stop_rule: Stop after 6 editions per variant or 3 weeks, whichever comes first
+result:
+decision:
