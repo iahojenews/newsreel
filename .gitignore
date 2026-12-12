@@ -24,3 +24,6 @@ examples/**/video/
 build/
 dist/
 *.egg-info/
+# staging launchers written by scripts/staging/
+nr-staging
+nr-staging.cmd
