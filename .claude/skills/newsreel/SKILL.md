@@ -33,7 +33,7 @@ These instructions, the code and its messages are in English. **What the audienc
 3. **Nothing is published without `nr validate <unit> --release` passing**, including the voice check. Fix the cause; never loosen a limit to pass.
 4. **The narrator is a narrator, not an expert.** No invented tests, no financial, legal or health advice, no clickbait the video does not pay off.
 5. **Cloned voice only with consent.** The reference in `brand/voice/reference.wav` is the voice of someone who agreed in writing (usually you). Label the content as AI-generated on the platforms.
-6. **Publishing, sending a message, replying to a comment, scheduling a task** only when the channel owner asked or authorized it permanently in the routine's configuration ([scheduling.md](references/scheduling.md)). Passwords, CAPTCHAs and two-step verification stay with the person. Tokens and client secrets live outside the repository.
+6. **Publishing, sending a message, replying to a comment, scheduling a task** only when the channel owner asked or authorized it permanently in the routine's configuration ([scheduling.md](references/scheduling.md)). Passwords, CAPTCHAs and two-step verification stay with the person. Tokens and client secrets live outside the repository. **In staging (`nr env` says `staging`) nothing is published, on any platform and by any means, browser included**: the publishers refuse real sends there and only dry runs are allowed ([docs/staging.md](../../../docs/staging.md)).
 7. **Each correction the owner asks for fixes the current delivery and the rule that caused it** (code, check or guide), so it does not repeat tomorrow. Log the lesson in `data/lessons.md`.
 
 ## Pipeline map
