@@ -14,6 +14,8 @@ The coverage day is a civil day in the channel's time zone: from 00:00 inclusive
 
 Official announcements and blogs, documentation, release notes, repositories (releases, tags, dated commits), papers (first version vs revision), official records and independent coverage. In the delivery language and in English. Do not limit the selection to a fixed list of companies.
 
+**Configured sources** (`sources` in `config/channel.json`, edited in `newsreel serve` or by hand): when the list has enabled entries, check them first, higher `weight` first, and only the `beats` they cover when given; disabled entries are skipped. They are where to start, not a limit: keep looking elsewhere for the day's facts. An empty list changes nothing.
+
 Weekends have few announcements: look for facts with their own timestamp (commit and tag dates, a post ID — on X, `(id >> 22) + 1288834974657` gives the instant in ms —, public mailing-list emails, RSS `pubDate`). Sites with anti-bot walls stay out; do not get around them.
 
 **Trending repository:** capture `https://github.com/trending?since=daily` early the next day, pick a project related to the channel's topic, check license, creation date, last push and README warnings through the public API. Say "trending on GitHub, N stars in a day"; only call it a launch with a dated release.
