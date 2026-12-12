@@ -258,6 +258,9 @@ def validate(path: Path, release=False):
         for x in i18n.setting('editorial.forbidden_closings', []):
             if x.casefold() in low: err('closing_phrase', f'Forbidden sign-off phrase ("{x}"): {t.get("id")}')
 
+    from .experiments import stamp_problems
+    for p in stamp_problems(d): err('experiment', p)
+
     if not release:
         return {'ok': not errors, 'errors': errors}
 

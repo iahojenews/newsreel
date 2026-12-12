@@ -164,6 +164,15 @@ def main(argv=None):
     a.add_argument('folder', type=Path)
     a = sub.add_parser('demo-media', help='download the demo material (examples/openui) from the latest GitHub release')
     a.add_argument('--dest', type=Path, default=None, help='default: examples/openui in the project, where newsreel demo reads it')
+    sub.add_parser('windows', help='the fixed measurement windows (age at which each metric is read, once)')
+    a = sub.add_parser('experiment-new', help='create experiments/<id>/prereg.yaml from the template'); a.add_argument('id')
+    a = sub.add_parser('experiment-check', help='check one or every preregistration'); a.add_argument('id', nargs='?')
+    a = sub.add_parser('experiment-start', help='freeze the preregistration and start the experiment'); a.add_argument('id')
+    a = sub.add_parser('experiment-assign', help='stamp a unit with the experiment, its variant, window and metric')
+    a.add_argument('unit', type=Path); a.add_argument('id'); a.add_argument('variant')
+    a = sub.add_parser('experiment-end', help='close a running experiment with its result and decision'); a.add_argument('id')
+    a.add_argument('--status', choices=['concluded', 'abandoned'], default='concluded'); a.add_argument('--result', required=True); a.add_argument('--decision', required=True)
+    a = sub.add_parser('experiment-log', help='write the log of every experiment (tested, adopted, discarded)'); a.add_argument('--out', type=Path)
     x = p.parse_args(argv); c = x.cmd
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
@@ -222,6 +231,16 @@ def main(argv=None):
     if c == 'podcast-check':
         from . import podcast; r = podcast.check(x.unit); return out(r, r['ok'])
     if c == 'split-upload': return out(split_upload(x.file, x.name, x.clean))
+    if c == 'windows':
+        from .windows import WINDOWS; return out(WINDOWS)
+    if c.startswith('experiment-'):
+        from . import experiments as ex
+        if c == 'experiment-new': return out(ex.new(x.id))
+        if c == 'experiment-check': r = ex.check(x.id); return out(r, r['ok'])
+        if c == 'experiment-start': r = ex.start(x.id); return out(r, r['ok'])
+        if c == 'experiment-assign': return out(ex.assign(x.unit, x.id, x.variant))
+        if c == 'experiment-end': return out(ex.finish(x.id, x.status, x.result, x.decision))
+        if c == 'experiment-log': return out(ex.log(x.out))
 
 
 if __name__ == '__main__':

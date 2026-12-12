@@ -87,7 +87,7 @@ newsreel setup-engine [folder]        install the render engine from the wheel
 newsreel init-project <folder>        start a new channel folder
 newsreel demo-media                   download the demo media
 ```
-Full list: `newsreel -h`.
+Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-start`, `experiment-assign`, `experiment-log` ([metrics guide](.claude/skills/newsreel/references/metrics.md)). Full list: `newsreel -h`.
 
 ## Documentation
 
