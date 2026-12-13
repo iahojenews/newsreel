@@ -8,7 +8,6 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from unittest import mock
 
 from newsreel import bandit, ope
 
