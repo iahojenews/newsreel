@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "newsreel"
 dynamic = ["version"]
-description = "A daily AI news video channel produced on your machine by an agent: voice, scenes, render and publishing, in the language you choose."
+description = "A local-first content platform: define subject, theme and frequency, and produce posts, videos and podcasts on your own machine, with no paid AI licence required."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10,<3.13"
 dependencies = ["numpy>=1.26", "tzdata; platform_system == 'Windows'"]
-keywords = ["ai-news", "video-automation", "youtube-shorts", "tts", "ffmpeg", "claude-code", "youtube", "tiktok", "podcast"]
+keywords = ["local-first", "content-platform", "video-automation", "youtube-shorts", "tts", "ffmpeg", "claude-code", "youtube", "tiktok", "podcast"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: MIT License",
@@ -26,6 +26,9 @@ whisper = ["openai-whisper==20250625"]
 api = ["google-api-python-client>=2.150", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
 vault = ["keyring>=25"]
 llm = ["anthropic>=2.0"]
+# Third-party scheduler adapter (#72): standard library only; the extra exists so the
+# integration is opt-in at install time as well as in config (distribution.scheduler.enabled).
+scheduler = []
 ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9"]
 dev = ["ruff>=0.6", "build>=1.0", "httpx>=0.27"]
 

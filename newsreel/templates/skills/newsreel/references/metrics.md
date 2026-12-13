@@ -60,6 +60,15 @@ A change tested on purpose is an **experiment**, preregistered before the first 
 
 Rules: at most 1 or 2 running experiments at once and never two on the same variable; a result below the minimum samples or impressions is "inconclusive", not a trend.
 
+## Thumbnail bandit and off-policy evaluation (#90, #91)
+
+Once a channel has thumbnail readings, archetypes (big-number, question, face, before-after, object, contrast) are allocated by a Thompson Sampling bandit instead of taste:
+
+1. Stamp each edition with the archetype it used (the thumbnail experiment's variant is the archetype name) and record impressions/CTR (`nr metrics-manual`).
+2. `nr bandit-choose` picks the next archetype and logs the choice **with its propensity**; every archetype keeps at least the exploration floor (default 5%), so no arm starves.
+3. `nr bandit-update` folds the week's readings into the Beta posteriors (weekly batch, each reading once, under 1,000 impressions concludes nothing). `nr bandit-status` shows mean CTR and interval per archetype.
+4. Never promote a new allocation on the bandit's say-so: join the assignment log with rewards and run `nr ope-check <log> --policy '<json>' --incumbent <value>`. IPS/Doubly Robust must clear the incumbent on an overlapped log, or the current policy stays. Method and rationale: [docs/bandit.md](../../../../docs/bandit.md).
+
 ## Cost per episode
 
 What the agent spends to make one edition, measured the same way every day so model or prompt changes can be compared against a baseline.

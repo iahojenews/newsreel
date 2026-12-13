@@ -7,7 +7,8 @@ Configuration (`config/channel.json` -> `llm`):
     "llm": {
       "provider": "claude-code" | "anthropic-api" | "openai-compatible",   # the main writer
       "model": null, "effort": null,
-      "mode": "claude" | "hybrid",          # hybrid: a local draft that Claude reviews (#59)
+      "mode": "claude" | "hybrid" | "local",  # hybrid: local draft, Claude reviews (#59);
+      #                                        local: local draft, owner + checks review, no paid licence (#98)
       "local": {"provider": "openai-compatible", "base_url": "http://127.0.0.1:11434/v1",
                 "model": "qwen3:8b", "digest": null},                     # digest pins the weights (#61)
       "judge": {"provider": "openai-compatible", "model": null}           # the verifier (#60); null = local

@@ -1,6 +1,6 @@
 # Local and hybrid LLM (Phase 3)
 
-newsreel can write the script draft with Claude (the default), through the Anthropic API, or with a model on your own machine. Every option goes through one interface, `newsreel/llm.py`, so you switch by configuration only (#55).
+newsreel can write the script draft with Claude (the default), through the Anthropic API, or with a model on your own machine. Which steps of the whole pipeline still assume a paid licence is audited by `newsreel local-first-check` ([local-first.md](local-first.md), #98). Every option goes through one interface, `newsreel/llm.py`, so you switch by configuration only (#55).
 
 ## Providers
 
@@ -46,6 +46,10 @@ newsreel lora-dataset / lora-config --base-model qwen3:8b / lora-compare <before
 ## Hybrid mode (#59)
 
 With `"mode": "hybrid"`, step 3 of the daily routine runs `newsreel draft <episode>`: the local model writes `script_draft`, never `script_turns`. Claude reviews the draft against the dossier and the script rules, writes the final `script_turns`, then runs `newsreel hybrid-review <episode> --iterations N`. Every call lands in the edition's `llm_runs` with time, tokens and cost, and `cost-report` adds them, so hybrid and Claude-only can be compared per episode. Back to Claude-only: `"mode": "claude"`.
+
+## Local mode (#98)
+
+With `"mode": "local"` there is no hosted model in the loop at all: the local model drafts, the **owner** reviews the draft into `script_turns`, and the deterministic checks plus the local judge gate the result. It needs `llm.local.model`, like hybrid. This is the mode that makes the writing free of any paid AI licence; whether the model is *good enough* is the golden set's call, not the mode's.
 
 ## Measuring a local model (#57, #58)
 

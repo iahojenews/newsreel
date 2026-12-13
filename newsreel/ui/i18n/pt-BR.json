@@ -217,5 +217,6 @@
  "valid": "válida",
  "validate --release": "validate --release",
  "{n} pending": "{n} pendente(s)",
- "{n} problem(s)": "{n} problema(s)"
+ "{n} problem(s)": "{n} problema(s)",
+ "Local only: no paid AI licence": "Só local: sem licença paga de IA"
 }
