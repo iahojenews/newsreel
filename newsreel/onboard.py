@@ -18,6 +18,8 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -120,6 +122,50 @@ def install_voice(cuda=False):
     return {'ok': True, 'step': 'voice'}
 
 
+def ollama_base(env=None):
+    """Where the Ollama server should answer. OLLAMA_HOST may name a bind address
+    (0.0.0.0) that nothing can connect to, so it is read as this computer."""
+    host = ((env if env is not None else os.environ).get('OLLAMA_HOST') or '').strip()
+    if not host:
+        return 'http://127.0.0.1:11434'
+    if '://' not in host:
+        host = 'http://' + host
+    host = host.rstrip('/')
+    for bind in ('0.0.0.0', '[::]', '::'):
+        host = host.replace(f'://{bind}', '://127.0.0.1')
+    return host
+
+
+def ollama_running(base=None, opener=None):
+    try:
+        with (opener or urllib.request.urlopen)(f'{base or ollama_base()}/api/version', timeout=2) as r:
+            return r.status == 200
+    except (OSError, urllib.error.URLError):
+        return False
+
+
+def ensure_ollama(exe, base=None, popen=None, running=None, sleep=time.sleep, tries=60):
+    """Start the Ollama server when it is installed but not running, so a download
+    from the wizard never needs a terminal. Returns True when this call started it."""
+    base = base or ollama_base()
+    running = running or (lambda: ollama_running(base))
+    if running():
+        return False
+    print('Ollama is installed but its server is not running; starting it...', flush=True)
+    kwargs = {'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL, 'stdin': subprocess.DEVNULL}
+    if os.name == 'nt':
+        kwargs['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0)
+    else:
+        kwargs['start_new_session'] = True
+    (popen or subprocess.Popen)([exe, 'serve'], **kwargs)
+    for _ in range(tries):
+        sleep(0.5)
+        if running():
+            print('Ollama server is up.', flush=True)
+            return True
+    raise SystemExit('Ollama did not answer after starting it. Open the Ollama app once, then run this step again.')
+
+
 def pull_model(tag: str):
     from . import hardware
     tags = {m['tag'] for m in hardware.catalog()['models']}
@@ -128,5 +174,6 @@ def pull_model(tag: str):
     exe = shutil.which('ollama')
     if not exe:
         raise SystemExit('Ollama is not installed: get it at https://ollama.com/download, then run this step again.')
+    ensure_ollama(exe)
     _run([exe, 'pull', tag])
     return {'ok': True, 'step': 'ollama-model', 'model': tag}

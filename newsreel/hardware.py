@@ -76,7 +76,27 @@ def detect(run=_run):
         vram = int(ram * 0.65)  # what macOS lets the GPU use by default, roughly
     return {'os': f'{platform.system()} {platform.release()}', 'arch': platform.machine(), 'cpu': platform.processor() or platform.machine(),
             'cores': os.cpu_count(), 'ram_bytes': ram, 'gpus': g, 'vram_bytes': vram, 'disk_free_bytes': disk.free,
-            'ollama': bool(shutil.which('ollama'))}
+            'ollama': bool(shutil.which('ollama')), 'ollama_running': _ollama_running(), 'installed_models': installed_models()}
+
+
+def _ollama_running():
+    if not shutil.which('ollama'):
+        return False
+    from . import onboard
+    return onboard.ollama_running()
+
+
+def installed_models():
+    """Tags already downloaded in Ollama, or [] when its server is not running."""
+    if not shutil.which('ollama'):
+        return []
+    import urllib.request
+    from . import onboard
+    try:
+        with urllib.request.urlopen(f'{onboard.ollama_base()}/api/tags', timeout=2) as r:
+            return sorted(m['name'] for m in json.loads(r.read()).get('models', []))
+    except Exception:  # noqa: BLE001 - a stopped server simply means nothing to list
+        return []
 
 
 def catalog():
@@ -114,7 +134,8 @@ def recommend(hw: dict | None = None, cat: dict | None = None):
         ok = sorted((r for r in rows if r['fit'] in rank), key=lambda r: (penalty[r['fit']] - r['scores'].get(task, 0), r['size_gb']))
         out[task] = {'about': cat['tasks'][task], 'best': ok[0] if ok else None, 'alternatives': ok[1:4],
                      'too_big': [r['tag'] for r in rows if r['fit'] not in rank][:4]}
-    return {'hardware': hw, 'tasks': out, 'hosted': [
+    installed = set(hw.get('installed_models') or [])
+    return {'hardware': hw, 'tasks': out, 'models': [{**r, 'installed': r['tag'] in installed} for r in sorted(rows, key=lambda r: r['size_gb'])], 'hosted': [
         {'provider': 'claude-code', 'about': 'Claude through Claude Code (your Claude plan); nothing to download'},
         {'provider': 'anthropic-api', 'about': 'Claude through the API (pay per use; key in the environment or `ant auth login`)'}],
         'checked': cat['checked'], 'note': cat['note'],

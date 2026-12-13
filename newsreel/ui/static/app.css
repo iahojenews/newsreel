@@ -39,3 +39,35 @@ ol.steps{list-style:none;padding:0;margin:0}ol.steps li a{display:block;padding:
 ol.steps li.on a{background:var(--card);color:var(--fg);border:1px solid var(--line)}ol.steps li.done a::after{content:" ✓";color:var(--ok)}
 .choices{display:grid;gap:8px}.choice{display:grid;grid-template-columns:24px 1fr;gap:2px 8px;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .choice input{width:auto;grid-row:span 2}.choice span{grid-column:2}
+
+/* setup and settings polish */
+:root{--card2:#1c2029;--acc2:#8ab8ff;--radius:12px}
+body{font-size:14.5px;line-height:1.55}
+main{padding:24px 20px 40px}
+.card{border-radius:var(--radius);padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+h2{font-size:20px;letter-spacing:-.01em}
+button,.btn{border-radius:8px;padding:7px 14px;transition:background .15s,border-color .15s}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{border-radius:8px;padding:8px 10px}
+input[type=time]{max-width:180px}
+form.stack label span{font-size:12.5px;font-weight:600;letter-spacing:.01em}
+table th{text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+tbody tr:hover,table tr:hover td{background:rgba(110,168,254,.05)}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;border:1px solid var(--line);vertical-align:1px}
+.fit-gpu{background:#0d3321;color:#6fdc9f;border-color:#1f5f46}
+.fit-partial{background:#12314f;color:#8ab8ff;border-color:#274b73}
+.fit-cpu{background:#3a2d0a;color:#f2cc60;border-color:#6b5516}
+.fit-too_big,.fit-no_disk{background:#3d1714;color:#ff9d97;border-color:#6e2a24}
+.banner{border:1px solid #6b5516}
+.ok-banner{background:#0d3321;color:#6fdc9f;border-color:#1f5f46}
+.alt{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:3px 0}
+.alt button{padding:3px 10px;font-size:12.5px}
+details.catalog{margin:14px 0;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;background:var(--card2)}
+details.catalog summary{cursor:pointer;font-weight:600}
+ol.steps li a{border:1px solid transparent}
+ol.steps li a:hover{background:var(--card)}
+ol.steps li.on a{border-color:#33456b;background:#1b2436}
+.choice{border-radius:var(--radius)}
+.choice:hover{border-color:#33456b}
+.choice:has(input:checked){border-color:var(--acc);background:#16233c}
+@media(max-width:800px){main{padding:16px 12px 32px}.alt{flex-wrap:wrap}}

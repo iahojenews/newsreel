@@ -1,0 +1,2 @@
+- Setup wizard and settings are smarter: the time zone is a select of IANA zones, schedule times use time inputs, the local model is chosen from the catalog, and every catalog model can be downloaded from the language-model step and the Model page, with its fit on this computer and installed state shown.
+- Downloading a local model now starts the Ollama server automatically when it is installed but stopped, instead of failing with a refused connection.
