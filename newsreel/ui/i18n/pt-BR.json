@@ -133,6 +133,7 @@
  "Render the demo Short to check that everything works. It publishes nothing.": "Renderize o Short de demonstração para conferir que tudo funciona. Nada é publicado.",
  "Restore": "Restaurar",
  "Restored": "Restaurado",
+ "Run the installer with the voice (install/install.ps1 or install.sh without -SkipTts), or the first \"newsreel tts\" of a real edition downloads it. The preview never downloads it.": "Rode o instalador com a voz (install/install.ps1 ou install.sh sem -SkipTts), ou o primeiro \"newsreel tts\" de uma edição real baixa o modelo. A prévia nunca baixa.",
  "Run the test suite": "Rodar os testes",
  "Runs": "Execuções",
  "Save": "Salvar",

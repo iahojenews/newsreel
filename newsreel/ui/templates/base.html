@@ -1,6 +1,6 @@
 <!doctype html><html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}newsreel{% endblock %} · newsreel</title>
-<link rel="stylesheet" href="/static/app.css"><script src="/static/htmx.min.js" defer></script><script src="/static/app.js" defer></script></head>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}"><script src="/static/htmx.min.js?v={{ asset_v }}" defer></script><script src="/static/app.js?v={{ asset_v }}" defer></script></head>
 <body>
 {% set e = env.environment or 'production' %}
 {% set groups = [

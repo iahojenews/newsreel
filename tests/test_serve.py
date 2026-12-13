@@ -80,6 +80,7 @@ class Serve(unittest.TestCase):
         self.assertIn('class="on" aria-current="page"><span class="ico"', r.text)
         setup = self.c.get('/setup?step=llm')
         self.assertIn('<span class="n">4</span>', setup.text)  # numbered wizard steps
+        self.assertRegex(r.text, r'/static/app\.css\?v=[0-9a-f]{12}')  # cache-busted assets
 
     def test_save_validates_and_keeps_a_backup(self):
         self.login()
