@@ -105,12 +105,15 @@ newsreel demo-media                   download the demo media
 newsreel cost-report                  tokens, minutes and $ per episode (cost-mark / cost-import)
 newsreel draft <episode>              script draft through the configured LLM (Claude, API or local; hybrid mode)
 newsreel judge <episode>              a model checks each turn against its sources (advisory); llm-check, golden-draft, golden-judge
+newsreel llm-poc --plan               local candidate shortlist and fit; llm-poc compares 2-3 models on the golden set
+newsreel golden-locale-report <label> quality per locale (pt-BR, en, es); llm-decision builds ADR-002 from metrics
+newsreel lora-dataset                 LoRA preparation only (dataset, config, before/after); trains nothing
 ```
 Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-start`, `experiment-assign`, `experiment-log` ([metrics guide](.claude/skills/newsreel/references/metrics.md)). Full list: `newsreel -h`.
 
 ## Documentation
 
-[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [Roadmap](docs/roadmap.md)
+[Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md)
 
 ## In production
 

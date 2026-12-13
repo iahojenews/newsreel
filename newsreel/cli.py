@@ -187,6 +187,8 @@ def main(argv=None):
     a = sub.add_parser('golden-blind', help='blind style pairs: reference vs candidate, shuffled'); a.add_argument('label'); a.add_argument('--seed', type=int)
     a = sub.add_parser('golden-unblind', help='reveal a blind round after votes.json is filled'); a.add_argument('round')
     sub.add_parser('golden-report', help='every evaluated label side by side')
+    a = sub.add_parser('golden-locale-report', help='candidate quality per delivery locale (pt-BR, en, es): golden score + speech/voice checks')
+    a.add_argument('labels', nargs='+')
     a = sub.add_parser('channel-import', help='import the past videos of an existing channel as the baseline (nothing invented)')
     a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True); a.add_argument('--limit', type=int)
     a.add_argument('--from', dest='source', type=Path, help='JSON list in the API shape, instead of calling the API')
@@ -263,6 +265,20 @@ def main(argv=None):
     a = sub.add_parser('golden-draft', help='draft every golden case with one model into candidates/<label>.json (time, memory)')
     a.add_argument('label'); a.add_argument('--role', default='local', choices=('main', 'local')); llm_args(a)
     a = sub.add_parser('golden-judge', help='judge candidates/<label>.json and compare with the golden harness'); a.add_argument('label'); llm_args(a)
+    a = sub.add_parser('llm-poc', help='draft step on every golden case for 2-3 local candidate models: time, tokens, memory, quality')
+    a.add_argument('--model', action='append', dest='models', help='candidate model (repeatable); default: the 6 GB VRAM shortlist')
+    a.add_argument('--label-prefix', default='poc'); a.add_argument('--base-url', dest='base_url')
+    a.add_argument('--plan', action='store_true', help='only show the candidates and their fit on the target machine; call nothing')
+    a.add_argument('--allow-too-big', action='store_true', help='run candidates that do not fit the target machine anyway')
+    a = sub.add_parser('llm-decision', help='ADR-002: hybrid vs fully local vs stay on Claude, from metric files only (pending stays pending)')
+    a.add_argument('--claude-label'); a.add_argument('--hybrid-label'); a.add_argument('--local-label')
+    a.add_argument('--out', type=Path, help='default: data/golden/results/decision-adr-002.md')
+    a = sub.add_parser('lora-dataset', help='curate approved episodes into a LoRA dataset (preparation only; trains nothing)')
+    a.add_argument('--out', type=Path, help='default: data/lora'); a.add_argument('--min-approved', type=int, default=100)
+    a = sub.add_parser('lora-config', help='write the LoRA training config and runbook (preparation only; trains nothing)')
+    a.add_argument('--base-model', required=True); a.add_argument('--dataset', type=Path); a.add_argument('--out', type=Path)
+    a = sub.add_parser('lora-compare', help='before/after golden comparison for a LoRA adapter label')
+    a.add_argument('before_label'); a.add_argument('after_label'); a.add_argument('--out', type=Path)
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
@@ -373,6 +389,21 @@ def main(argv=None):
             if c == 'golden-judge': return out(hybrid.golden_judge(x.label, **ov))
         except llm.LLMError as e:
             raise SystemExit(str(e)) from None
+    if c == 'llm-poc':
+        from . import llm_research
+        if x.plan: return out(llm_research.candidate_plan(x.models))
+        r = llm_research.poc(x.models, label_prefix=x.label_prefix, base_url=x.base_url, allow_too_big=x.allow_too_big)
+        return out(r, any(cand['status'] == 'ran' for cand in r['candidates']))
+    if c == 'llm-decision':
+        from . import llm_research
+        return out(llm_research.decision({'claude': x.claude_label, 'hybrid': x.hybrid_label, 'local': x.local_label}, out=x.out))
+    if c.startswith('lora-'):
+        from . import lora
+        if c == 'lora-dataset':
+            r = lora.export_dataset(x.out, min_approved=x.min_approved); return out(r, r['ready'])
+        if c == 'lora-config': return out(lora.training_config(x.base_model, x.dataset, x.out))
+        if c == 'lora-compare':
+            r = lora.compare(x.before_label, x.after_label, out_dir=x.out); return out(r, r['status'] == 'eligible')
     if c.startswith('golden-'):
         from . import golden
         if c == 'golden-new': return out(golden.new(x.id, x.source, x.adversarial))
@@ -381,6 +412,8 @@ def main(argv=None):
         if c == 'golden-blind': return out(golden.blind(x.label, x.seed))
         if c == 'golden-unblind': return out(golden.unblind(x.round))
         if c == 'golden-report': return out(golden.report())
+        if c == 'golden-locale-report':
+            from . import llm_research; return out(llm_research.locale_report(x.labels))
     if c == 'channel-import':
         from . import channel_import; return out(channel_import.run(x.platform, x.limit, source=x.source))
     if c.startswith('queue-'):
