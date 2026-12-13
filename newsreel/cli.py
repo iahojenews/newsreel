@@ -231,7 +231,7 @@ def main(argv=None):
     a = sub.add_parser('experiment-plan', help='Phase 5 preregistered 7-day batch plan (#76-#85): show it, --create its prereg.yaml, or print the schedule with --start')
     a.add_argument('issue'); a.add_argument('--create', action='store_true'); a.add_argument('--start', help='YYYY-MM-DD, first day of the 7-day batch')
     a.add_argument('--logo-file', help='official logo file (#76/#79; without it the logo plan does not run)')
-    a = sub.add_parser('experiment-analyze', help='aggregate results by archetype/topic with 95% CIs, one fixed window (#86); --issue reads a batch by its decision rule')
+    a = sub.add_parser('experiment-analyze', help='aggregate results by archetype/topic with 95%% CIs, one fixed window (#86); --issue reads a batch by its decision rule')
     a.add_argument('--window'); a.add_argument('--metric'); a.add_argument('--issue')
     a.add_argument('--group-by', default='archetype,topic'); a.add_argument('--from', dest='source', type=Path, help='JSON list of rows instead of data/metrics.jsonl')
     a = sub.add_parser('experiment-ranker', help='lightweight ranker over archetype/hook types: suggests only, from 30 labelled episodes (#87)')
