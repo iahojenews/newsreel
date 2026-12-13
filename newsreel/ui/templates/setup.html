@@ -47,10 +47,10 @@
 <table><tr><th>{{ t('Task') }}</th><th>{{ t('Recommended') }}</th><th>{{ t('Alternatives') }}</th></tr>
 {% for task, r in rec.tasks.items() %}<tr><td><b>{{ t(task) }}</b><br><span class="mut">{{ t(r.about) }}</span></td>
 <td>{% if r.best %}<b>{{ r.best.tag }}</b> <span class="badge fit-{{ r.best.fit }}">{{ t(r.best.fit) }}</span><br><span class="mut">{{ r.best.size_gb }} GB</span>
-{% if hw.ollama %}<br>{% with action='ollama-pull', model=r.best.tag, label=t('Download') ~ ' ' ~ r.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
+{% if r.best.installed %}<br><span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}<br>{% with action='ollama-pull', model=r.best.tag, label=t('Download') ~ ' ' ~ r.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
 {% else %}<span class="bad">{{ t('nothing fits') }}</span>{% endif %}</td>
 <td>{% for a in r.alternatives %}<span class="alt">{{ a.tag }} <span class="mut">({{ a.size_gb }} GB, {{ t(a.fit) }})</span>
-{% if hw.ollama %}{% with action='ollama-pull', model=a.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</span>{% endfor %}</td></tr>{% endfor %}</table>
+{% if a.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}{% with action='ollama-pull', model=a.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</span>{% endfor %}</td></tr>{% endfor %}</table>
 <p class="mut">{{ t('gpu') }}: {{ t('runs fully on the graphics card') }} · {{ t('partial') }}: {{ t('part in RAM, slower') }} · {{ t('cpu') }}: {{ t('on the processor, slow') }}. {{ t('A first suggestion: the golden set measures which one works best for your channel.') }}</p>
 <details class="catalog"><summary>{{ t('All models in the catalog') }}</summary>
 <table><tr><th>{{ t('Model') }}</th><th>{{ t('Size') }}</th><th>{{ t('Fit on this computer') }}</th><th></th></tr>
@@ -58,19 +58,15 @@
 <td>{{ m.size_gb }} GB</td><td><span class="badge fit-{{ m.fit }}">{{ t(m.fit) }}</span>{% if m.fit in ('too_big', 'no_disk') %} <span class="mut">{{ t('downloading is allowed, running it may fail or crawl') }}</span>{% endif %}</td>
 <td>{% if m.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}{% with action='ollama-pull', model=m.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</td></tr>{% endfor %}</table></details>
 <div id="jobs"></div>
-<form class="stack" hx-post="/setup/llm" hx-target="#res">
-<label><span>{{ t('Who writes the scripts') }}</span><select name="provider">
-<option value="claude-code"{% if llm.provider == 'claude-code' %} selected{% endif %}>Claude (Claude Code)</option>
-<option value="anthropic-api"{% if llm.provider == 'anthropic-api' %} selected{% endif %}>Claude (API)</option>
-<option value="openai-compatible"{% if llm.provider == 'openai-compatible' %} selected{% endif %}>{{ t('Local model only') }}</option></select></label>
-<label><span>{{ t('Mode') }}</span><select name="mode"><option value="claude"{% if llm.mode not in ('hybrid', 'local') %} selected{% endif %}>{{ t('Claude writes (default)') }}</option>
-<option value="hybrid"{% if llm.mode == 'hybrid' %} selected{% endif %}>{{ t('Hybrid: local draft, Claude reviews') }}</option>
-<option value="local"{% if llm.mode == 'local' %} selected{% endif %}>{{ t('Local only: no paid AI licence') }}</option></select></label>
-<label><span>{{ t('Local model') }}</span><select name="local_model">
-<option value="">{{ t('none') }}</option>
-{% for m in rec.models %}<option value="{{ m.tag }}"{% if (llm.local or {}).model == m.tag %} selected{% endif %}>{{ m.tag }} ({{ m.size_gb }} GB, {{ t(m.fit) }}{% if m.installed %}, {{ t('installed') }}{% endif %})</option>{% endfor %}
-{% if (llm.local or {}).model and (llm.local or {}).model not in rec.models | map(attribute='tag') | list %}<option selected>{{ llm.local.model }}</option>{% endif %}
-</select></label>
+<h3>{{ t('Who writes the scripts? Choose one:') }}</h3>
+<form hx-post="/setup/llm" hx-target="#res" class="choices">
+<label class="choice"><input type="radio" name="writer" value="local"{% if writer == 'local' %} checked{% endif %}{% if not installed_model %} disabled{% endif %}>
+<b>{{ t('The local model I downloaded') }}{% if installed_model %}: {{ installed_model }} ✓{% endif %}</b>
+<span class="mut">{% if installed_model %}{{ t('Already installed on this computer; it is used automatically, nothing else to select. No paid AI licence.') }}{% else %}{{ t('Download a model above first; then this option uses it automatically.') }}{% endif %}</span></label>
+<label class="choice"><input type="radio" name="writer" value="claude"{% if writer == 'claude' %} checked{% endif %}>
+<b>Claude</b><span class="mut">{{ t('Claude writes the scripts through Claude Code. Nothing to download; uses your Claude plan.') }}</span></label>
+<label class="choice"><input type="radio" name="writer" value="hybrid"{% if writer == 'hybrid' %} checked{% endif %}{% if not installed_model %} disabled{% endif %}>
+<b>{{ t('Hybrid') }}</b><span class="mut">{{ t('The local model drafts, Claude reviews. Needs a downloaded model and your Claude plan.') }}</span></label>
 <button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'voice' %}

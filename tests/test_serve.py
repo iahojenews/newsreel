@@ -125,6 +125,33 @@ class Serve(unittest.TestCase):
 
 
 @unittest.skipIf(serve is None, 'needs the ui extra')
+class CleanOutput(unittest.TestCase):
+    def test_ansi_and_progress_redraws_collapse(self):
+        raw = "\x1b[?25l\x1b[1Gpulling abc: 41%\r\x1b[1Gpulling abc: 42%\n\x1b[?25hverifying\n"
+        self.assertEqual(serve.clean_output(raw), "verifying\npulling abc: 42%")  # newest first
+
+    def test_tail_only(self):
+        raw = "\n".join(f"line {i}" for i in range(100))
+        out = serve.clean_output(raw).splitlines()
+        self.assertEqual((len(out), out[0], out[-1]), (40, "line 99", "line 60"))  # newest first
+
+
+class PickInstalledModel(unittest.TestCase):
+    def rec(self, installed):
+        models = [{'tag': t, 'size_gb': z, 'installed': t in installed}
+                  for t, z in (('small:2b', 2), ('script:9b', 6), ('big:14b', 9))]
+        return {'models': models, 'tasks': {'script': {'best': {'tag': 'script:9b'},
+                'alternatives': [{'tag': 'small:2b'}]}}}
+
+    def test_script_recommendation_wins_when_installed(self):
+        self.assertEqual(serve.pick_installed_model(self.rec({'small:2b', 'script:9b'})), 'script:9b')
+
+    def test_falls_back_to_installed_alternative_then_largest(self):
+        self.assertEqual(serve.pick_installed_model(self.rec({'small:2b'})), 'small:2b')
+        self.assertEqual(serve.pick_installed_model(self.rec({'big:14b'})), 'big:14b')
+        self.assertIsNone(serve.pick_installed_model(self.rec(set())))
+
+
 class Hosts(unittest.TestCase):
     def test_public_address_is_refused(self):
         with self.assertRaises(SystemExit):
@@ -235,7 +262,8 @@ class SetupWizard(Serve):
         self.assertIn('All models in the catalog', llm)
         self.assertIn('name="model" value="llama3.2:3b"', llm)  # not only the recommended ones
         self.assertIn('not running. Pressing Download starts it for you', llm)
-        self.assertIn('<select name="local_model">', llm)
+        self.assertIn('name="writer" value="local"', llm)  # one choice, no model to select
+        self.assertIn('name="writer" value="claude"', llm)
 
     def test_model_download_only_from_the_catalog(self):
         self.login()

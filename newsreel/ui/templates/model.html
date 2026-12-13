@@ -10,7 +10,7 @@
 <label><span>{{ t('llm.local.base_url') }}</span><input name="local_base_url" value="{{ (llm.local or {}).base_url or '' }}"></label>
 <label><span>{{ t('Local model') }}</span><select name="local_model">
 <option value="">{{ t('none') }}</option>
-{% for m in rec.models %}<option value="{{ m.tag }}"{% if (llm.local or {}).model == m.tag %} selected{% endif %}>{{ m.tag }} ({{ m.size_gb }} GB, {{ t(m.fit) }}{% if m.installed %}, {{ t('installed') }}{% endif %})</option>{% endfor %}
+{% for m in rec.models %}<option value="{{ m.tag }}"{% if (llm.local or {}).model == m.tag or (not (llm.local or {}).model and installed_model == m.tag) %} selected{% endif %}>{{ m.tag }} ({{ m.size_gb }} GB, {{ t(m.fit) }}{% if m.installed %}, {{ t('installed') }}{% endif %})</option>{% endfor %}
 {% if (llm.local or {}).model and (llm.local or {}).model not in rec.models | map(attribute='tag') | list %}<option selected>{{ llm.local.model }}</option>{% endif %}
 </select></label>
 <label><span>{{ t('llm.local.digest (pins the weights; empty: not pinned)') }}</span><input name="local_digest" value="{{ (llm.local or {}).digest or '' }}"></label>

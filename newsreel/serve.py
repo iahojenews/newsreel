@@ -20,6 +20,7 @@ import functools
 import hmac
 import ipaddress
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -195,8 +196,37 @@ def learning():
             'thumbnails_pending': section(t), 'experiments': section(x)}
 
 
+_ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\x1b.')
+
+def clean_output(text: str) -> str:
+    """Terminal output as readable text: drop ANSI escapes, keep only the last
+    carriage-return segment of each line (progress bars redraw in place), and
+    show the last 40 lines newest first, so progress is visible without scrolling."""
+    lines = []
+    for raw in _ANSI.sub('', text or '').split('\n'):
+        line = raw.split('\r')[-1].rstrip()
+        if line.strip():
+            lines.append(line)
+    return '\n'.join(reversed(lines[-40:]))  # newest first: no scrolling to see progress
+
+
+def pick_installed_model(rec):
+    """The local model to use when the owner just downloaded one: the script
+    recommendation if installed, else its installed alternatives, else the
+    largest installed catalog model. None when nothing is installed."""
+    installed = {m['tag'] for m in rec['models'] if m.get('installed')}
+    if not installed:
+        return None
+    script = rec['tasks'].get('script') or {}
+    for row in [script.get('best'), *(script.get('alternatives') or [])]:
+        if row and row['tag'] in installed:
+            return row['tag']
+    return max((m for m in rec['models'] if m['tag'] in installed), key=lambda m: m['size_gb'])['tag']
+
+
 def _jobs():
-    return sorted(JOBS.values(), key=lambda j: -j['started'])[:30]
+    return [{**j, 'output': clean_output(j['output'])}
+            for j in sorted(JOBS.values(), key=lambda j: -j['started'])[:30]]
 
 
 def _secrets():
@@ -263,7 +293,7 @@ def command(action: str, unit: str | None = None, model: str | None = None):
 
 def _stream(cmd, job):
     """Runs a command and appends its output to the job as it comes (installs take minutes)."""
-    env = {**__import__('os').environ, 'PYTHONUNBUFFERED': '1'}
+    env = {**__import__('os').environ, 'PYTHONUNBUFFERED': '1', 'NO_COLOR': '1', 'TERM': 'dumb'}
     p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8',
                          errors='replace', env=env)
     for line in p.stdout:
@@ -401,7 +431,10 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             c = cfg('channel') or {}
             ctx.update(c=c, languages=_delivery_languages(), timezones=timezones(c.get('timezone')))
         elif step == 'llm':
-            ctx.update(rec=hardware.recommend(), llm=cfg('llm') or {}, jobs=_jobs())
+            rec = hardware.recommend(); llm = cfg('llm') or {}
+            installed_model = pick_installed_model(rec)
+            writer = llm.get('mode') if llm.get('mode') in ('hybrid', 'local') else ('local' if installed_model and not (llm.get('local') or {}).get('model') else 'claude')
+            ctx.update(rec=rec, llm=llm, jobs=_jobs(), installed_model=installed_model, writer=writer)
         elif step == 'voice':
             from . import previews
             ctx.update(model=previews.voice_model(), hw=hardware.detect(), jobs=_jobs())
@@ -456,10 +489,29 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         elif step == 'channel':
             r = cm.save({'channel': {k: f.get(k, '').strip() for k in ('name', 'handle', 'promise', 'language', 'timezone', 'audience')}})
         elif step == 'llm':
-            from . import llm
-            mode = f.get('mode') or 'claude'
-            patch = {'llm': {'provider': f.get('provider') or 'claude-code', 'mode': mode}}
-            local = (f.get('local_model') or '').strip()
+            from . import hardware, llm
+            writer = f.get('writer') or ''
+            if writer in ('claude', 'local', 'hybrid'):
+                # One clear choice: Claude, or the model already downloaded
+                # here (picked automatically), or hybrid. No model to select.
+                if writer == 'claude':
+                    r = cm.save({'llm': {'provider': 'claude-code', 'mode': 'claude'}})
+                    if not r.get('ok'):
+                        return saved(request, r)
+                    onboard.mark(step)
+                    nxt = onboard.next_step()
+                    resp = HTMLResponse('')
+                    resp.headers['HX-Redirect'] = f'/setup?step={nxt}' if nxt else '/'
+                    return resp
+                local = pick_installed_model(hardware.recommend()) or (cfg('llm.local.model') or '')
+                if not local:
+                    return saved(request, {'ok': False, 'errors': ['Download a local model above first, or choose Claude.']})
+                mode = writer
+                patch = {'llm': {'provider': 'openai-compatible' if writer == 'local' else 'claude-code', 'mode': mode}}
+            else:  # older form fields
+                mode = f.get('mode') or 'claude'
+                patch = {'llm': {'provider': f.get('provider') or 'claude-code', 'mode': mode}}
+                local = (f.get('local_model') or '').strip()
             if local:
                 c = llm.check(llm.Spec('openai-compatible', model=local, base_url=cfg('llm.local.base_url')))
                 if not c['ok']:
@@ -516,7 +568,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     @app.get('/model', response_class=HTMLResponse)
     def model(request: Request):
         from . import hardware
-        return page(request, 'model.html', llm=cfg('llm') or {}, rec=hardware.recommend(), jobs=_jobs())
+        rec = hardware.recommend()
+        return page(request, 'model.html', llm=cfg('llm') or {}, rec=rec, jobs=_jobs(),
+                    installed_model=pick_installed_model(rec))
 
     @app.get('/publishing', response_class=HTMLResponse)
     def publishing(request: Request):
