@@ -15,6 +15,7 @@ Publishing (read-only), Learning (read-only), Tools, Backups.
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import functools
 import hmac
 import ipaddress
@@ -326,7 +327,11 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     tpl = Jinja2Templates(directory=UI / 'templates')
     tpl.env.filters['tojson_pretty'] = lambda v: json.dumps(v, ensure_ascii=False, indent=2, default=str)
     tpl.env.filters['gb'] = lambda b: f'{b / 1024 ** 3:.1f} GB' if b else '?'
-    tpl.env.globals.update(t=t, LANGS=LANGS, lang=lambda: _LANG.get())
+    # Version static assets by content so a browser never keeps yesterday's
+    # CSS/JS after an update (the redesign once rendered with the old sheet).
+    asset_v = hashlib.sha256(b''.join(
+        (UI / 'static' / name).read_bytes() for name in ('app.css', 'app.js', 'htmx.min.js'))).hexdigest()[:12]
+    tpl.env.globals.update(t=t, LANGS=LANGS, lang=lambda: _LANG.get(), asset_v=asset_v)
     allowed_hosts = _hosts(host, port)
     origins = {f'http://{h}' for h in allowed_hosts if ':' in h.rsplit(']', 1)[-1]}
     app.mount('/static', StaticFiles(directory=UI / 'static'), name='static')

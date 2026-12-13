@@ -7,7 +7,7 @@
 <div class="card"><h3>{{ t('Preview') }}</h3>
 {% if model.available %}<p class="mut">{{ t('Model on disk: {path}. Synthesizes one sentence with the saved settings; an unchanged setting comes from the cache. It waits for the voice lock, so it never runs beside the routine\'s voice step.', path=model.where) }}</p>
 {% with action='preview-voice', target='#jobs' %}{% include '_run.html' %}{% endwith %}<div id="jobs"></div>
-{% else %}<p class="warn">{{ t('The voice model ({repo}) is not on this computer, so there is no preview.', repo=model.repo) }} {{ model.how }}</p>{% endif %}
+{% else %}<p class="warn">{{ t('The voice model ({repo}) is not on this computer, so there is no preview.', repo=model.repo) }} {{ t(model.how) }}</p>{% endif %}
 {% if preview and preview.audio %}<p>{{ preview.text }} <span class="mut">({{ preview.seconds }} s{% if preview.fast %}, {{ t('from cache') }}{% endif %})</span></p>
 <audio controls src="/file?path={{ preview.audio | urlencode }}"></audio>{% elif preview and preview.reason %}<p class="bad">{{ preview.reason }}</p>{% endif %}
 </div>
