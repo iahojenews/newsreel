@@ -15,6 +15,10 @@ The daily routine runs on its own as a **Claude Code scheduled task** (desktop a
 
 Use [templates/scheduled-task.md](../templates/scheduled-task.md): it says to read `SKILL.md`, follow [03-daily-routine.md](03-daily-routine.md) from step 0 to publishing and record what stayed pending.
 
+## Several channels
+
+Each channel other than the default lives in `channels/<name>/` (its `channel.json`, episodes, data and its own tokens) and has **its own scheduled task**, whose commands all take `--channel <name>` (or set `NEWSREEL_CHANNEL=<name>` in the task). Two channels never share a queue, a lock or a schedule ([docs/channels.md](../../../../docs/channels.md)).
+
 ## Authorization
 
 Publishing, scheduling and replying to comments are external actions. The task does them only if the owner wrote the authorization in the task's own prompt (the template has the sentence). Without it, the routine stops at `validate --release` and leaves everything ready to publish.

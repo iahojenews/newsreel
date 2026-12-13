@@ -28,3 +28,4 @@ dist/
 # staging launchers written by scripts/staging/
 nr-staging
 nr-staging.cmd
+channels/

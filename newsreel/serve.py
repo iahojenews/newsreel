@@ -33,6 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import config_model as cm
+from . import util
 from .util import ENGINE, ROOT, cfg, data_dir, episodes_dir, read
 
 UI = Path(__file__).resolve().parent / 'ui'
@@ -338,7 +339,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     def page(request, name, **ctx):
         env = environment()
-        return tpl.TemplateResponse(request, name, {'env': env, 'path': request.url.path, 'actions': ACTIONS, **ctx})
+        return tpl.TemplateResponse(request, name, {'env': env, 'path': request.url.path, 'actions': ACTIONS, 'channel_id': util.CHANNEL, **ctx})
 
     async def form(request):
         return {k: v for k, v in (await request.form()).items()}
@@ -542,6 +543,27 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         patch = {'schedule': {'produce_at': f.get('produce_at', '').strip(), 'publish_episode_at': f.get('publish_episode_at', '').strip(),
                               'publish_shorts_at': shorts, 'weekly_edition_day': f.get('weekly_edition_day', '').strip()}}
         return saved(request, cm.save(patch, replace=()), 'Saved. The scheduled task reads these times on its next run.')
+
+    @app.get('/topics', response_class=HTMLResponse)
+    def topics_page(request: Request):
+        from . import topics as tq
+        return page(request, 'topics.html', q=section(lambda: tq.listing(True)), nxt=section(tq.next_topic))
+
+    @app.post('/topics/{op}', response_class=HTMLResponse)
+    async def topics_change(request: Request, op: str):
+        """Topic queue changes (#93). Each answers with a redirect back to the page, so the list redraws."""
+        from . import topics as tq
+        f = await form(request); tid = f.get('id', '')
+        ops = {'add': lambda: tq.add(f.get('subject', ''), f.get('notes', ''), f.get('on') or None, int(f['at']) if f.get('at', '').isdigit() else None),
+               'move': lambda: tq.move(tid, int(f.get('position') or 1)), 'schedule': lambda: tq.schedule(tid, f.get('on') or None),
+               'done': lambda: tq.done(tid), 'skip': lambda: tq.done(tid, skipped=True), 'remove': lambda: tq.remove(tid)}
+        if op not in ops:
+            return PlainTextResponse('Unknown operation', 404)
+        try:
+            ops[op]()
+        except (SystemExit, ValueError) as e:
+            return saved(request, {'ok': False, 'errors': [str(e)]})
+        resp = HTMLResponse(''); resp.headers['HX-Redirect'] = '/topics'; return resp
 
     @app.post('/sources', response_class=HTMLResponse)
     async def save_sources(request: Request):

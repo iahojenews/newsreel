@@ -15,6 +15,8 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('NEWSREEL_ROOT', PKG.parent)).resolve()
 CONFIG = ROOT / 'config' / 'channel.json'
+CHANNEL = None                          # set by use_channel(): None is the default channel (config/channel.json)
+CHANNEL_NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,39}$')
 EXAMPLE = ROOT / 'config' / 'channel.example.json'
 ENGINE = ROOT / 'engine'               # node_modules for HyperFrames, GSAP and icons
 MODELS = ROOT / 'models'               # Whisper and VoxCPM weights
@@ -45,16 +47,48 @@ def _stamp(p: Path):
         return None
 
 
-@lru_cache(4)
-def _config(stamps):
+@lru_cache(8)
+def _config(path, stamps):
     base = read(EXAMPLE)
-    return _merge(base, read(CONFIG)) if CONFIG.exists() else base
+    return _merge(base, read(path)) if path.exists() else base
 
 
 def config():
-    """Channel configuration: config/channel.json on top of the example defaults.
-    Re-read whenever either file changes on disk (a save from `newsreel serve` is seen at once)."""
-    return _config((_stamp(EXAMPLE), _stamp(CONFIG)))
+    """Channel configuration: the channel's file (config/channel.json, or channels/<name>/channel.json)
+    on top of the example defaults. Re-read whenever either file changes on disk."""
+    return _config(CONFIG, (_stamp(EXAMPLE), _stamp(CONFIG)))
+
+
+def channels_dir():
+    return ROOT / 'channels'
+
+
+def channel_dir():
+    """Where this channel's own files live: the project folder for the default channel, channels/<name>/ otherwise."""
+    return channels_dir() / CHANNEL if CHANNEL else ROOT
+
+
+def use_channel(name):
+    """Selects the channel for this process (multi-channel, #95): its configuration, episodes, data and tokens.
+
+    `None` or '' is the default channel (config/channel.json, episodes/, data/), so a single-channel
+    installation works as before. Another channel keeps everything under channels/<name>/."""
+    global CONFIG, CHANNEL
+    name = (name or '').strip().lower() or None
+    if name and not CHANNEL_NAME.match(name):
+        raise SystemExit(f'Channel name {name!r}: use lowercase letters, digits and hyphens (up to 40).')
+    CHANNEL = name
+    CONFIG = channels_dir() / name / 'channel.json' if name else ROOT / 'config' / 'channel.json'
+    _config.cache_clear()
+    return CONFIG
+
+
+def list_channels():
+    out = [{'name': None, 'label': 'default', 'config': str(ROOT / 'config' / 'channel.json'), 'exists': (ROOT / 'config' / 'channel.json').exists()}]
+    if channels_dir().is_dir():
+        out += [{'name': d.name, 'label': d.name, 'config': str(d / 'channel.json'), 'exists': (d / 'channel.json').exists()}
+                for d in sorted(channels_dir().iterdir()) if d.is_dir() and CHANNEL_NAME.match(d.name)]
+    return out
 
 
 def reload_config():
@@ -78,12 +112,18 @@ def project_path(rel):
     return p if p.is_absolute() else ROOT / p
 
 
+def channel_path(rel):
+    """Like project_path, but relative to the channel's own folder (episodes, data)."""
+    p = Path(rel)
+    return p if p.is_absolute() else channel_dir() / p
+
+
 def episodes_dir():
-    return project_path(cfg('paths.episodes', 'episodes'))
+    return channel_path(cfg('paths.episodes', 'episodes'))
 
 
 def data_dir():
-    return project_path(cfg('paths.data', 'data'))
+    return channel_path(cfg('paths.data', 'data'))
 
 
 def venv_python(name):
@@ -142,3 +182,7 @@ def slug(s):
 def fail(msg, code=1):
     print(msg, file=sys.stderr)
     raise SystemExit(code)
+
+
+if os.environ.get('NEWSREEL_CHANNEL'):
+    use_channel(os.environ['NEWSREEL_CHANNEL'])

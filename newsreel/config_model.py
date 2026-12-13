@@ -158,6 +158,20 @@ class Content(Section):
     """What the channel makes (#92; chosen by the setup wizard's channel template, #94)."""
     type: Literal['news-episode', 'long-form', 'podcast', 'text-post'] = 'news-episode'
     template: Optional[str] = None
+    pipeline: dict = {}
+
+    @field_validator('pipeline')
+    @classmethod
+    def _pipeline(cls, v):
+        from .content import TYPES
+        known = set().union(*(t.keys() for t in TYPES.values()))
+        bad = sorted(set(v) - known)
+        if bad:
+            raise ValueError(f'unknown pipeline keys {bad}; known: {sorted(known)}')
+        m = v.get('minutes')
+        if m is not None and not (isinstance(m, list) and len(m) == 2 and all(isinstance(x, (int, float)) and x >= 0 for x in m) and m[0] <= m[1]):
+            raise ValueError('pipeline.minutes must be [min, max] in minutes')
+        return v
 
 
 class Distribution(Section):

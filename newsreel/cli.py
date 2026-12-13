@@ -7,11 +7,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
 
-from .util import CONFIG, ENGINE, FONTS, MODELS, ROOT, cfg, episodes_dir, project_path, read, tool, venv_python
+from . import util
+from .util import ENGINE, FONTS, MODELS, ROOT, cfg, episodes_dir, project_path, read, tool, venv_python
 
 
 def out(x, ok=True):
@@ -34,7 +36,7 @@ def doctor():
     rows = []
     def chk(name, okv, hint=''):
         rows.append(dict(item=name, ok=bool(okv), hint='' if okv else hint))
-    chk('config/channel.json', CONFIG.exists(), 'copy config/channel.example.json and edit it')
+    chk(str(util.CONFIG.relative_to(ROOT)) if util.CONFIG.is_relative_to(ROOT) else str(util.CONFIG), util.CONFIG.exists(), 'copy config/channel.example.json and edit it')
     for t in ('ffmpeg', 'ffprobe', 'node'):
         try: tool(t); chk(t, True)
         except FileNotFoundError: chk(t, False, 'run install/install.ps1 or install.sh')
@@ -136,6 +138,8 @@ def demo(draft=False):
 def main(argv=None):
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
     p = argparse.ArgumentParser(prog='newsreel', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--channel', default=os.environ.get('NEWSREEL_CHANNEL'),
+                   help='which channel (channels/<name>/); default: NEWSREEL_CHANNEL, else the default channel (config/channel.json)')
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('doctor', help='checks installation and configuration')
     sub.add_parser('env', help='which environment this folder is (production or staging) and where its data lives')
@@ -263,7 +267,38 @@ def main(argv=None):
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
+    sub.add_parser('channels', help='the channels on this machine (default plus channels/<name>/)')
+    a = sub.add_parser('channel-new', help='create a channel folder; then `newsreel --channel <name> serve --open` runs the setup wizard for it')
+    a.add_argument('name')
+    a = sub.add_parser('content-type', help="this channel's content type and its pipeline parameters")
+    a = sub.add_parser('topics', help="this channel's topic queue (upcoming topics, in order)"); a.add_argument('--all', action='store_true')
+    a = sub.add_parser('topic-add', help='add a topic to the queue'); a.add_argument('subject'); a.add_argument('--notes', default='')
+    a.add_argument('--on', help='YYYY-MM-DD: use it on that day'); a.add_argument('--at', type=int, help='position (1 = next)')
+    a = sub.add_parser('topic-move', help='move a topic to a position (1 = next)'); a.add_argument('id'); a.add_argument('position', type=int)
+    a = sub.add_parser('topic-schedule', help='set or clear the day of a topic'); a.add_argument('id'); a.add_argument('day', nargs='?')
+    a = sub.add_parser('topic-done', help='mark a topic used (with the edition) or skipped'); a.add_argument('id')
+    a.add_argument('--edition'); a.add_argument('--skip', action='store_true')
+    a = sub.add_parser('topic-remove', help='delete a topic'); a.add_argument('id')
+    a = sub.add_parser('topic-next', help="the topic for today's edition: one scheduled for today or earlier, else the next in order")
+    a.add_argument('--today', help='YYYY-MM-DD')
     x = p.parse_args(argv); c = x.cmd
+    if x.channel:
+        util.use_channel(x.channel); os.environ['NEWSREEL_CHANNEL'] = util.CHANNEL  # jobs started from here stay on this channel
+    if c == 'channels': return out({'current': util.CHANNEL, 'channels': util.list_channels()})
+    if c == 'channel-new':
+        util.use_channel(x.name); d = util.channel_dir(); d.mkdir(parents=True, exist_ok=True)
+        return out({'channel': x.name, 'folder': str(d), 'next': f'newsreel --channel {x.name} serve --open (setup wizard)'})
+    if c == 'content-type':
+        from . import content; return out(content.describe())
+    if c.startswith('topic'):
+        from . import topics as tq
+        if c == 'topics': return out(tq.listing(x.all))
+        if c == 'topic-add': return out(tq.add(x.subject, x.notes, x.on, x.at))
+        if c == 'topic-move': return out(tq.move(x.id, x.position))
+        if c == 'topic-schedule': return out(tq.schedule(x.id, x.day))
+        if c == 'topic-done': return out(tq.done(x.id, x.edition, skipped=x.skip))
+        if c == 'topic-remove': return out(tq.remove(x.id))
+        if c == 'topic-next': r = tq.next_topic(x.today); return out(r, True)
 
     if c == 'doctor': r = doctor(); return out(r, r['ready'])
     if c == 'env':
