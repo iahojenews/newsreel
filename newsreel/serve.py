@@ -211,6 +211,30 @@ def _delivery_languages():
         return ['en-US', 'pt-BR', 'es-ES']
 
 
+COMMON_TIMEZONES = ('America/Sao_Paulo', 'America/Fortaleza', 'America/Manaus', 'America/Rio_Branco',
+                    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+                    'America/Mexico_City', 'America/Bogota', 'America/Lima', 'America/Santiago',
+                    'America/Argentina/Buenos_Aires', 'Europe/London', 'Europe/Lisbon', 'Europe/Madrid',
+                    'Europe/Paris', 'Europe/Berlin', 'Africa/Luanda', 'Asia/Dubai', 'Asia/Kolkata',
+                    'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'UTC')
+
+
+def timezones(current=None):
+    """Every IANA zone for a select, common ones first, the configured one always present."""
+    try:
+        from zoneinfo import available_timezones
+        zones = sorted(z for z in available_timezones() if '/' in z and not z.startswith(('Etc/', 'posix/', 'right/')))
+    except Exception:  # noqa: BLE001 - no tz database: the common list still works
+        zones = []
+    head = list(COMMON_TIMEZONES)
+    out = head + [z for z in zones if z not in head]
+    if current and current not in out:
+        out.insert(0, current)
+    return out
+
+
+
+
 def util_config_exists():
     from . import util
     return util.CONFIG.exists()
@@ -369,7 +393,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         elif step == 'template':
             ctx.update(templates=onboard.TEMPLATES, current=cfg('content.template'))
         elif step == 'channel':
-            ctx.update(c=cfg('channel') or {}, languages=_delivery_languages())
+            c = cfg('channel') or {}
+            ctx.update(c=c, languages=_delivery_languages(), timezones=timezones(c.get('timezone')))
         elif step == 'llm':
             ctx.update(rec=hardware.recommend(), llm=cfg('llm') or {}, jobs=_jobs())
         elif step == 'voice':
@@ -461,7 +486,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/channel', response_class=HTMLResponse)
     def channel(request: Request):
-        return page(request, 'channel.html', c=cfg('channel') or {}, fields=CHANNEL_FIELDS, host=cfg('host') or {})
+        c = cfg('channel') or {}
+        return page(request, 'channel.html', c=c, fields=[f for f in CHANNEL_FIELDS if f not in ('language', 'timezone')],
+                    host=cfg('host') or {}, languages=_delivery_languages(), timezones=timezones(c.get('timezone')))
 
     @app.get('/brand', response_class=HTMLResponse)
     def brand(request: Request):
@@ -483,7 +510,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/model', response_class=HTMLResponse)
     def model(request: Request):
-        return page(request, 'model.html', llm=cfg('llm') or {})
+        from . import hardware
+        return page(request, 'model.html', llm=cfg('llm') or {}, rec=hardware.recommend(), jobs=_jobs())
 
     @app.get('/publishing', response_class=HTMLResponse)
     def publishing(request: Request):

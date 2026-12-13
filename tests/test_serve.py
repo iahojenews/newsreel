@@ -210,6 +210,23 @@ class SetupWizard(Serve):
         self.assertIn('Salvar', self.c.get('/channel').text)
         self.assertEqual(self.post('/lang', {'lang': 'en', 'back': '//evil.example'}).headers['location'], '/')
 
+    def test_timezone_is_a_select_and_every_model_can_be_downloaded(self):
+        self.login()
+        channel = self.c.get('/setup', params={'step': 'channel'}).text
+        self.assertIn('<select name="timezone">', channel)
+        self.assertIn('America/Sao_Paulo', channel)
+        from newsreel import hardware
+        gb = 1024 ** 3
+        fake = {'os': 'Windows 11', 'arch': 'AMD64', 'cores': 16, 'ram_bytes': 32 * gb, 'gpus': [],
+                'vram_bytes': 6 * gb, 'disk_free_bytes': 48 * gb, 'ollama': True,
+                'ollama_running': False, 'installed_models': []}
+        with mock.patch.object(hardware, 'detect', lambda: fake):
+            llm = self.c.get('/setup', params={'step': 'llm'}).text
+        self.assertIn('All models in the catalog', llm)
+        self.assertIn('name="model" value="llama3.2:3b"', llm)  # not only the recommended ones
+        self.assertIn('not running. Pressing Download starts it for you', llm)
+        self.assertIn('<select name="local_model">', llm)
+
     def test_model_download_only_from_the_catalog(self):
         self.login()
         self.assertEqual(self.post('/run', {'action': 'ollama-pull', 'model': 'evil; rm -rf /'}).status_code, 400)
@@ -244,3 +261,33 @@ class Hardware(unittest.TestCase):
         from newsreel import hardware
         g = hardware.gpus(lambda cmd: 'NVIDIA GeForce RTX 4050 Laptop GPU, 6141\n')
         self.assertEqual(g[0]['name'], 'NVIDIA GeForce RTX 4050 Laptop GPU'); self.assertEqual(g[0]['vram_bytes'], 6141 * 1024 * 1024)
+
+
+class OllamaSetup(unittest.TestCase):
+    def test_bind_address_is_read_as_this_computer(self):
+        from newsreel import onboard
+        self.assertEqual(onboard.ollama_base({'OLLAMA_HOST': '0.0.0.0:11434'}), 'http://127.0.0.1:11434')
+        self.assertEqual(onboard.ollama_base({}), 'http://127.0.0.1:11434')
+
+    def test_download_starts_a_stopped_server(self):
+        from newsreel import onboard
+        states = iter([False, False, True])
+        started = []
+        ok = onboard.ensure_ollama('/usr/bin/ollama', popen=lambda cmd, **kw: started.append(cmd),
+                                   running=lambda: next(states), sleep=lambda s: None)
+        self.assertTrue(ok); self.assertEqual(started, [['/usr/bin/ollama', 'serve']])
+
+    def test_running_server_is_left_alone(self):
+        from newsreel import onboard
+        self.assertFalse(onboard.ensure_ollama('/usr/bin/ollama', popen=lambda *a, **k: self.fail('must not start'),
+                                               running=lambda: True, sleep=lambda s: None))
+
+    def test_catalog_lists_every_model_with_its_fit(self):
+        from newsreel import hardware
+        gb = 1024 ** 3
+        rec = hardware.recommend({'vram_bytes': 6 * gb, 'ram_bytes': 32 * gb, 'disk_free_bytes': 48 * gb,
+                                  'installed_models': ['qwen3:8b']})
+        self.assertEqual(len(rec['models']), len(hardware.catalog()['models']))
+        by_tag = {m['tag']: m for m in rec['models']}
+        self.assertTrue(by_tag['qwen3:8b']['installed'])
+        self.assertEqual(by_tag['qwen3.8:27b']['fit'], 'too_big')
