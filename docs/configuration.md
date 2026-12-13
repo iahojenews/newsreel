@@ -34,6 +34,7 @@ Every save from the UI (and `config-restore`):
 | `content` | `type`: `news-episode`, `long-form`, `podcast` or `text-post`; `pipeline`: overrides of the type's parameters (`minutes` as `[min, max]`, `chapters`, `shorts`...; unknown keys refused). `newsreel content-type` shows the result |
 | `distribution` | `ai_generated` (the AI label), `utm_medium`, `public_video_base` (an `https://` address) |
 | `platforms` | `slots` in `HH:MM`; the social platforms publish only through their APIs |
+| `experiments` | `third_party_logo_opt_in` (default `false`): explicit opt-in for a cited company's logo on a thumbnail (#76, trademark risk — see [experiments-phase5.md](experiments-phase5.md)) |
 
 Sections not in the table are kept as they are.
 

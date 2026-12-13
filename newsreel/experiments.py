@@ -199,8 +199,12 @@ def finish(eid: str, status: str, result: str, decision: str):
     return {'id': eid, 'status': status}
 
 
-def assign(unit: Path, eid: str, variant: str):
-    """Stamps the unit's manifest with the experiment, variant, window and metric."""
+def assign(unit: Path, eid: str, variant: str, extra: dict | None = None):
+    """Stamps the unit's manifest with the experiment, variant, window and metric.
+
+    `extra` records what analysis groups by later (archetype, topic, hook,
+    batch day; #86) without changing the preregistered fields.
+    """
     e, _ = load(eid)
     if e.get('status') != 'running':
         raise SystemExit(f'{eid} is {e.get("status")}: only a running experiment takes editions (newsreel experiment-start).')
@@ -210,7 +214,11 @@ def assign(unit: Path, eid: str, variant: str):
     fmt = 'short' if d.get('format') == 'short' else 'episode'
     if fmt != e['unit']:
         raise SystemExit(f'{eid} is about {e["unit"]}s; this unit is a {fmt}.')
-    d['experiment'] = {'id': eid, 'variant': variant, 'window': e['window'], 'metric': e['metric']}
+    stamp = {'id': eid, 'variant': variant, 'window': e['window'], 'metric': e['metric']}
+    for k, v in (extra or {}).items():
+        if k not in stamp and v not in (None, ''):
+            stamp[k] = v
+    d['experiment'] = stamp
     write(unit, d)
     return {'unit': str(unit), **d['experiment']}
 

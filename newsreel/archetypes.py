@@ -1,0 +1,166 @@
+"""Thumbnail archetype taxonomy (#80) and the archetypes tested in #76-#79.
+
+A thumbnail variant may carry an ``archetype`` spec in the episode manifest::
+
+    {"archetype": "big_number_hero", "layout": "number_hero",
+     "colour": "high_contrast_dark", "composition": "big_number",
+     "number": "10x"}
+
+``layout``, ``colour`` and ``composition`` are parameters with a closed
+vocabulary, so episodes stay comparable and aggregable (#86) instead of each
+thumbnail being a free-form one-off. Omitting them takes the archetype's
+defaults. ``newsreel/art.py`` renders from the normalized spec and records it
+in ``video/thumbnail-variants.json``; ``newsreel/thumbnails.py`` copies it
+into ``thumbnail_published`` so metrics can be grouped by archetype.
+
+Trademark risk (#76): a third party's logo is their trademark. Showing the
+official logo of a company an episode cites can imply endorsement, break the
+owner's brand rules, and draw a takedown or a misleading-thumbnail strike,
+even in editorial use. It is therefore **off by default**: the
+``cited_company_logo`` archetype only validates when the channel owner has
+explicitly opted in (``experiments.third_party_logo_opt_in: true`` in
+``config/channel.json``) *and* the spec names the cited company and an
+official logo file. Without either, generation refuses to run. The lower-risk
+alternative is #79, ``brand_name_text``: the company name typeset as plain
+text in the channel's own font, which identifies the subject without using
+the mark itself. This module encodes the gate; it is not legal advice.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+LAYOUTS = ('text_left_object_right', 'text_right_object_left', 'centered_text',
+           'split_face_text', 'number_hero', 'logo_badge', 'brand_text_badge')
+COMPOSITIONS = ('single_object', 'no_face_object', 'face_closeup', 'big_number',
+                'logo_small', 'brand_name_text', 'generic_text')
+# Named palettes, not free hex, so colour is an aggregable parameter. A spec may
+# still override the accent through the existing `accent` field.
+COLOURS = {
+    'channel_dark': {'background': '#11184e', 'accent': '#55ceed', 'text': '#f7f8fc', 'highlight': '#f2c66d'},
+    'high_contrast_dark': {'background': '#05070f', 'accent': '#ffd60a', 'text': '#ffffff', 'highlight': '#ffd60a'},
+    'light': {'background': '#f4f6fb', 'accent': '#1d4ed8', 'text': '#0b1026', 'highlight': '#b45309'},
+    'warm_alert': {'background': '#2a0a0a', 'accent': '#ff7847', 'text': '#fff7ed', 'highlight': '#ffd60a'},
+}
+EMOTIONS = ('surprise', 'concern', 'joy', 'curiosity', 'neutral')
+LOGO_EXTENSIONS = ('.png', '.svg', '.jpg', '.jpeg', '.webp')
+FACE_EXTENSIONS = LOGO_EXTENSIONS
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+ARCHETYPES = {
+    # Control shared by #77/#78: today's thumbnail (big words + one object).
+    'control_generic': {'layout': 'text_left_object_right', 'colour': 'channel_dark',
+                        'composition': 'generic_text', 'required': (), 'issue': 80},
+    'no_face_control': {'layout': 'text_left_object_right', 'colour': 'channel_dark',
+                        'composition': 'no_face_object', 'required': (), 'issue': 77},
+    # #76 treatment. `logo_file` must be the company's official logo, kept
+    # small; see the trademark note in the module docstring.
+    'cited_company_logo': {'layout': 'logo_badge', 'colour': 'channel_dark',
+                           'composition': 'logo_small',
+                           'required': ('cited_company', 'logo_file'), 'issue': 76,
+                           'uses_third_party_logo': True},
+    # #77 treatment: a face with a readable emotion. The image must be of a
+    # person who consented to appear (or a licensed/owned asset).
+    'face_emotion': {'layout': 'split_face_text', 'colour': 'channel_dark',
+                     'composition': 'face_closeup',
+                     'required': ('face_file', 'emotion'), 'issue': 77},
+    # #78 treatment: one big number carries the promise.
+    'big_number_hero': {'layout': 'number_hero', 'colour': 'high_contrast_dark',
+                        'composition': 'big_number', 'required': ('number',), 'issue': 78},
+    # #79: brand name as plain text (lower trademark risk than the logo).
+    'brand_name_text': {'layout': 'brand_text_badge', 'colour': 'channel_dark',
+                        'composition': 'brand_name_text',
+                        'required': ('brand_name',), 'issue': 79},
+}
+
+# Parameters a spec may carry besides the taxonomy itself.
+PARAMS = ('cited_company', 'logo_file', 'face_file', 'emotion', 'number', 'brand_name')
+
+
+def logo_opted_in(config: dict | None) -> bool:
+    """Explicit opt-in only: anything but boolean True is off (#76)."""
+    if not isinstance(config, dict):
+        return False
+    section = config.get('experiments') if isinstance(config.get('experiments'), dict) else config
+    return isinstance(section, dict) and section.get('third_party_logo_opt_in') is True
+
+
+def problems(spec, config: dict | None = None, root: Path | None = None) -> list[str]:
+    """Why this archetype spec cannot run (empty list = it can).
+
+    `spec` is a dict or a bare archetype name. `config` is the channel config
+    (or its `experiments` section); when omitted, the live config is read, so
+    the logo gate cannot be bypassed by forgetting to pass it. `root`, when
+    given, is where `logo_file`/`face_file` must exist.
+    """
+    if isinstance(spec, str):
+        spec = {'archetype': spec}
+    if not isinstance(spec, dict):
+        return ['archetype spec must be a name or an object']
+    name = spec.get('archetype') or 'control_generic'
+    if name not in ARCHETYPES:
+        return [f'unknown thumbnail archetype {name!r} (known: {sorted(ARCHETYPES)})']
+    base = ARCHETYPES[name]
+    out = []
+    if spec.get('layout', base['layout']) not in LAYOUTS:
+        out.append(f'layout must be one of {LAYOUTS}')
+    if spec.get('composition', base['composition']) not in COMPOSITIONS:
+        out.append(f'composition must be one of {COMPOSITIONS}')
+    colour = spec.get('colour', base['colour'])
+    if colour not in COLOURS:
+        out.append(f'colour must be one of {sorted(COLOURS)}')
+    if spec.get('accent') and not HEX.match(str(spec['accent'])):
+        out.append('accent must be #RRGGBB')
+    for key in base['required']:
+        if not str(spec.get(key) or '').strip():
+            out.append(f'{name} needs {key}')
+    if name == 'face_emotion' and spec.get('emotion') not in EMOTIONS:
+        out.append(f'emotion must be one of {EMOTIONS}')
+    if name == 'big_number_hero' and spec.get('number') and not re.search(r'\d', str(spec['number'])):
+        out.append('big_number_hero number must contain a digit')
+    for key, exts in (('logo_file', LOGO_EXTENSIONS), ('face_file', FACE_EXTENSIONS)):
+        value = spec.get(key)
+        if value:
+            if Path(str(value)).suffix.lower() not in exts:
+                out.append(f'{key} must be one of {exts}')
+            elif root is not None and not (Path(root) / str(value)).exists() and not Path(str(value)).exists():
+                out.append(f'{key} {value!r} does not exist: without the file the archetype does not run')
+    if base.get('uses_third_party_logo'):
+        if config is None:
+            from .util import config as live_config
+            config = live_config()
+        if not logo_opted_in(config):
+            out.append('cited_company_logo is off: set experiments.third_party_logo_opt_in to true '
+                       'in config/channel.json only after accepting the trademark risk (#76); '
+                       'brand_name_text (#79) is the lower-risk alternative')
+    return out
+
+
+def normalize(spec, config: dict | None = None, root: Path | None = None) -> dict:
+    """The validated spec with taxonomy defaults filled in (raises SystemExit)."""
+    if isinstance(spec, str):
+        spec = {'archetype': spec}
+    spec = dict(spec or {})
+    bad = problems(spec, config, root)
+    if bad:
+        raise SystemExit('Thumbnail archetype: ' + '; '.join(bad))
+    name = spec.get('archetype') or 'control_generic'
+    base = ARCHETYPES[name]
+    out = {'archetype': name, 'layout': spec.get('layout', base['layout']),
+           'colour': spec.get('colour', base['colour']),
+           'composition': spec.get('composition', base['composition']),
+           'issue': base['issue']}
+    for key in PARAMS:
+        if spec.get(key) not in (None, ''):
+            out[key] = str(spec[key])
+    if spec.get('accent'):
+        out['accent'] = str(spec['accent'])
+    return out
+
+
+def palette(spec: dict) -> dict:
+    """Resolved colours for a normalized spec (accent override wins)."""
+    colours = dict(COLOURS[spec.get('colour', 'channel_dark')])
+    if spec.get('accent'):
+        colours['accent'] = spec['accent']
+    return colours

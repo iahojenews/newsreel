@@ -149,6 +149,12 @@ class Source(Section):
     beats: list[str] = []
 
 
+class Experiments(Section):
+    """Experiment gates (#76): a third-party logo on a thumbnail is off unless
+    the owner explicitly opts in, accepting the trademark risk."""
+    third_party_logo_opt_in: bool = False
+
+
 class Paths(Section):
     episodes: str = 'episodes'
     data: str = 'data'
@@ -194,6 +200,7 @@ class Config(Section):
     llm: Llm = Llm()
     sources: list[Source] = []
     paths: Paths = Paths()
+    experiments: Experiments = Experiments()
     distribution: Distribution = Distribution()
     platforms: dict = {}
 

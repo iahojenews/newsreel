@@ -57,6 +57,7 @@ def record(episode: Path, variants=None, mode=None, via='browser', winner=None, 
     mode = mode or ('ab_test' if len(variants) > 1 else 'single')
     rec = {'mode': mode, 'variants': variants, 'files': {v: reg[v]['file'] for v in variants},
            'sha256': {v: reg[v]['sha256'] for v in variants}, 'hypotheses': {v: reg[v].get('hypothesis', '') for v in variants},
+           'archetypes': {v: reg[v].get('archetype') for v in variants if reg[v].get('archetype')},
            'set_at': (now or datetime.now(timezone.utc)).isoformat(), 'via': via,
            'winner': winner if winner in variants else (variants[0] if mode == 'single' else None)}
     d['thumbnail_published'] = rec; write(episode, d)
