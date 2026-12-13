@@ -3,7 +3,7 @@
   'voice': 'Voice', 'brand': 'Brand and video engine', 'accounts': 'Publishing accounts', 'schedule': 'Schedule', 'test': 'Test video'} %}
 {% block main %}
 <div class="wizard">
-<ol class="steps">{% for s in steps %}<li class="{{ 'on' if s == step else '' }} {{ 'done' if s in done else '' }}"><a href="/setup?step={{ s }}">{{ t(names[s]) }}</a></li>{% endfor %}</ol>
+<ol class="steps">{% for s in steps %}<li class="{{ 'on' if s == step else '' }} {{ 'done' if s in done else '' }}"><a href="/setup?step={{ s }}"><span class="n">{{ '✓' if s in done and s != step else loop.index }}</span>{{ t(names[s]) }}</a></li>{% endfor %}</ol>
 <section class="card">
 <h2>{{ t(names[step]) }}</h2>
 

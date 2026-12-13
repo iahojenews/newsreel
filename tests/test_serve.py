@@ -72,6 +72,15 @@ class Serve(unittest.TestCase):
             self.assertEqual(r.headers['x-frame-options'], 'DENY')
             self.assertNotIn('<script>', r.text, p)  # no inline scripts
 
+    def test_sidebar_groups_navigation(self):
+        self.login()
+        r = self.c.get('/model')
+        for group in ('Configuration', 'Channel', 'Production'):
+            self.assertIn(f'<h4>{group}</h4>', r.text)
+        self.assertIn('class="on" aria-current="page"><span class="ico"', r.text)
+        setup = self.c.get('/setup?step=llm')
+        self.assertIn('<span class="n">4</span>', setup.text)  # numbered wizard steps
+
     def test_save_validates_and_keeps_a_backup(self):
         self.login()
         r = self.post('/schedule', {'produce_at': '25:00', 'publish_episode_at': '06:00', 'publish_shorts_at': '09:00', 'weekly_edition_day': 'sunday'})
