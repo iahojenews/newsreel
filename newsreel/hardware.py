@@ -127,15 +127,15 @@ def recommend(hw: dict | None = None, cat: dict | None = None):
     """For each task: the best model that fits on the GPU (else in RAM), with alternatives and the ones that don't fit."""
     hw = hw or detect(); cat = cat or catalog()
     penalty = {'gpu': 0, 'partial': 0.5, 'cpu': 2}  # quality first, speed as a tie-breaker
-    rows = [{**m, 'need_gb': need_gb(m), 'fit': fit(m, hw)} for m in cat['models']]
+    installed = set(hw.get('installed_models') or [])
+    rows = [{**m, 'need_gb': need_gb(m), 'fit': fit(m, hw), 'installed': m['tag'] in installed} for m in cat['models']]
     out = {}
     rank = penalty
     for task in cat['tasks']:
         ok = sorted((r for r in rows if r['fit'] in rank), key=lambda r: (penalty[r['fit']] - r['scores'].get(task, 0), r['size_gb']))
         out[task] = {'about': cat['tasks'][task], 'best': ok[0] if ok else None, 'alternatives': ok[1:4],
                      'too_big': [r['tag'] for r in rows if r['fit'] not in rank][:4]}
-    installed = set(hw.get('installed_models') or [])
-    return {'hardware': hw, 'tasks': out, 'models': [{**r, 'installed': r['tag'] in installed} for r in sorted(rows, key=lambda r: r['size_gb'])], 'hosted': [
+    return {'hardware': hw, 'tasks': out, 'models': sorted(rows, key=lambda r: r['size_gb']), 'hosted': [
         {'provider': 'claude-code', 'about': 'Claude through Claude Code (your Claude plan); nothing to download'},
         {'provider': 'anthropic-api', 'about': 'Claude through the API (pay per use; key in the environment or `ant auth login`)'}],
         'checked': cat['checked'], 'note': cat['note'],
