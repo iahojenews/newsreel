@@ -106,43 +106,107 @@ class SourcesPage(Page):
 # ------------------------------------------------------------------ Topics
 class TopicsPage(Page):
     title = 'Topics'
-    about = 'Subjects you want covered, in order. The next edition takes the first one due; with none, it follows the news.'
+    about = 'Subjects you want covered, in order or on a day. The next edition takes the first one due; with none, it follows the news.'
+    max_width = 1300
 
     def build(self):
-        box = QGroupBox(t('Add a topic')); f = QFormLayout(box)
-        self.subject = QLineEdit(); self.notes = QLineEdit()
-        self.on = QDateEdit(); self.on.setCalendarPopup(True); self.on.setDate(QDate.currentDate()); self.on_use = QCheckBox(t('On a set day'))
-        add = QPushButton(t('Add')); add.clicked.connect(self.add)
-        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes)
-        day = QHBoxLayout(); day.addWidget(self.on_use); day.addWidget(self.on); day.addStretch(1); f.addRow('', day)
-        f.addRow('', add)
-        self.body.addWidget(box)
-        self.next = QLabel(); self.next.setWordWrap(True); self.body.addWidget(self.next)
-        self.list = QListWidget(); self.list.setMinimumHeight(300); self.body.addWidget(self.list, 1)
+        from PySide6.QtWidgets import QCalendarWidget, QSplitter, QTabWidget
+        tabs = QTabWidget(); self.body.addWidget(tabs, 1)
+
+        # --- queue
+        qw = QWidget(); ql = QVBoxLayout(qw)
+        self.next = QLabel(); self.next.setWordWrap(True); ql.addWidget(self.next)
+        split = QSplitter(Qt.Horizontal)
+        left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0)
+        self.list = QListWidget(); self.list.setMinimumHeight(320); ll.addWidget(self.list, 1)
         up, down = QPushButton(t('Move up')), QPushButton(t('Move down'))
-        done, skip, rem = QPushButton(t('Mark as done')), QPushButton(t('Skip')), QPushButton(t('Remove'))
         up.clicked.connect(lambda: self.move(-1)); down.clicked.connect(lambda: self.move(1))
+        ll.addLayout(_row(up, down))
+        split.addWidget(left)
+        form = QGroupBox(t('Topic')); f = QFormLayout(form)
+        self.subject = QLineEdit(); self.notes = QLineEdit(); self.links = QLineEdit(); self.links.setPlaceholderText(t('Links, separated by spaces'))
+        self.series = QComboBox()
+        self.on = QDateEdit(); self.on.setCalendarPopup(True); self.on.setDate(QDate.currentDate()); self.on_use = QCheckBox(t('On a set day'))
+        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes); f.addRow(t('Links'), self.links); f.addRow(t('Series'), self.series)
+        day = QHBoxLayout(); day.addWidget(self.on_use); day.addWidget(self.on); day.addStretch(1); f.addRow('', day)
+        new, save = QPushButton(t('Add as new')), QPushButton(t('Save changes'))
+        new.clicked.connect(self.add); save.clicked.connect(self.save_current)
+        f.addRow('', _row(new, save))
+        produce, done, skip, rem = QPushButton(t('Produce now')), QPushButton(t('Mark as done')), QPushButton(t('Skip')), QPushButton(t('Remove'))
+        produce.clicked.connect(self.produce)
         done.clicked.connect(lambda: self.op('done')); skip.clicked.connect(lambda: self.op('skip')); rem.clicked.connect(lambda: self.op('remove'))
-        self.body.addLayout(_row(up, down, done, skip, rem))
+        f.addRow('', _row(produce, done, skip, rem))
+        split.addWidget(form); split.setSizes([480, 520])
+        ql.addWidget(split, 1)
+        tabs.addTab(qw, t('Queue'))
+
+        # --- calendar
+        cw = QWidget(); cl = QHBoxLayout(cw)
+        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(420)
+        self.day_list = QListWidget(); self.day_title = QLabel()
+        right = QVBoxLayout(); right.addWidget(self.day_title); right.addWidget(self.day_list, 1)
+        right.addWidget(_muted(t('Pick a topic in Queue and set its day to place it here.')))
+        cl.addWidget(self.cal); cl.addLayout(right, 1)
+        self.cal.selectionChanged.connect(self.show_day)
+        tabs.addTab(cw, t('Calendar'))
+
+        # --- suggestions
+        sw = QWidget(); sl = QVBoxLayout(sw)
+        sl.addWidget(_muted(t('What is rising in the niche now: news, Hacker News, GitHub, Google Trends and Reddit, best match first.')))
+        self.find = QPushButton(t('Find suggestions')); self.find.clicked.connect(self.find_suggestions)
+        sl.addLayout(_row(self.find))
+        self.sugg = QListWidget(); self.sugg.setMinimumHeight(320); sl.addWidget(self.sugg, 1)
+        take, drop, open_ = QPushButton(t('Add to the queue')), QPushButton(t('Discard')), QPushButton(t('Open the link'))
+        take.clicked.connect(self.take); drop.clicked.connect(self.discard); open_.clicked.connect(self.open_link)
+        sl.addLayout(_row(take, drop, open_))
+        tabs.addTab(sw, t('Suggestions'))
+
         self.result = Result(); self.body.addWidget(self.result)
+        self.list.currentItemChanged.connect(lambda *_: self.load_current())
         self.refresh()
 
+    # ---- helpers
     def current(self):
         it = self.list.currentItem()
         return it.data(Qt.UserRole) if it else None
 
-    def _do(self, fn):
+    def _do(self, fn, ok=None):
         try:
-            fn(); self.result.clear_msg()
+            fn(); self.result.ok(ok) if ok else self.result.clear_msg()
         except (SystemExit, ValueError) as e:
             self.result.bad(str(e))
         self.refresh()
 
+    def _fields(self):
+        return {'subject': self.subject.text(), 'notes': self.notes.text(), 'series': self.series.currentData() or '',
+                'links': self.links.text().split(), 'on': self.on.date().toString('yyyy-MM-dd') if self.on_use.isChecked() else None}
+
+    def load_current(self):
+        tp = self.current() or {}
+        self.subject.setText(tp.get('subject', '')); self.notes.setText(tp.get('notes', ''))
+        self.links.setText(' '.join(tp.get('links') or []))
+        self.series.setCurrentIndex(max(0, self.series.findData(tp.get('series') or '')))
+        self.on_use.setChecked(bool(tp.get('on')))
+        if tp.get('on'):
+            self.on.setDate(QDate.fromString(tp['on'], 'yyyy-MM-dd'))
+
+    # ---- actions
     def add(self):
         from .. import topics as tq
-        on = self.on.date().toString('yyyy-MM-dd') if self.on_use.isChecked() else None
-        self._do(lambda: tq.add(self.subject.text(), self.notes.text(), on))
-        self.subject.clear(); self.notes.clear()
+        f = self._fields()
+        self._do(lambda: tq.add(f['subject'], f['notes'], f['on'], None, f['series'] or None, f['links']), t('Added.'))
+
+    def save_current(self):
+        from .. import topics as tq
+        tp = self.current()
+        if not tp:
+            return self.add()
+        f = self._fields()
+
+        def go():
+            tq.update(tp['id'], subject=f['subject'], notes=f['notes'], series=f['series'], links=f['links'])
+            tq.schedule(tp['id'], f['on'])
+        self._do(go, t('Saved.'))
 
     def move(self, delta):
         from .. import topics as tq
@@ -157,26 +221,225 @@ class TopicsPage(Page):
             self._do({'done': lambda: tq.done(tp['id']), 'skip': lambda: tq.done(tp['id'], skipped=True),
                       'remove': lambda: tq.remove(tp['id'])}[name])
 
+    def produce(self):
+        from .. import topics as tq
+        tp = self.current()
+        if not tp or tp['status'] != 'queued':
+            self.result.bad(t('Pick a topic in the queue first.')); return
+        today = QDate.currentDate().toString('yyyy-MM-dd')
+        tq.schedule(tp['id'], today); tq.move(tp['id'], 1)
+        job, err = appcore.start_production()
+        if err:
+            self.result.bad(err)
+        else:
+            self.result.ok(t('Production started. Follow it in Home.'))
+        self.refresh()
+
     def refresh(self):
+        from .. import series as sr
         from .. import topics as tq
         keep = (self.current() or {}).get('id')
-        self.list.clear()
+        self.series.blockSignals(True); self.series.clear(); self.series.addItem(t('(none)'), '')
+        for s in sr.all_series():
+            self.series.addItem(s['name'], s['id'])
+        self.series.blockSignals(False)
+        self.list.blockSignals(True); self.list.clear()
         try:
             rows = tq.listing(True)['topics']; nxt = tq.next_topic()
         except Exception as e:  # noqa: BLE001
-            self.next.setText(str(e)); return
+            self.next.setText(str(e)); self.list.blockSignals(False); return
         nt = (nxt or {}).get('topic') if isinstance(nxt, dict) else None
-        self.next.setText(t('Next edition: {subject}', subject=nt['subject']) if nt else t('No topic due: the next edition follows the news.'))
+        plan = sr.plan(nt)
+        what = t(plan['label']) + (f" · {plan['series']['name']}" if plan.get('series') else '')
+        self.next.setText(t('Next edition: {subject}', subject=f"{nt['subject']} ({what})") if nt
+                          else t('No topic due: the next edition follows the news.') + f' ({what})')
+        names = {s['id']: s['name'] for s in sr.all_series()}
         for tp in rows:
             mark = {'queued': f"{tp.get('position')}.", 'done': '✓', 'skipped': '–'}.get(tp['status'], '')
-            extra = f"  ·  {tp['on']}" if tp.get('on') else ''
-            it = QListWidgetItem(f"{mark} {tp['subject']}{extra}" + (f"\n     {tp['notes']}" if tp.get('notes') else ''))
-            it.setData(Qt.UserRole, tp)
+            extra = ''.join(f'  ·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
+            it = QListWidgetItem(f"{mark} {tp['subject']}{extra}"); it.setData(Qt.UserRole, tp); it.setToolTip(tp.get('notes') or '')
             if tp['status'] != 'queued':
                 it.setForeground(self.palette().placeholderText())
             self.list.addItem(it)
             if tp['id'] == keep:
                 self.list.setCurrentItem(it)
+        self.list.blockSignals(False)
+        self.paint_calendar(); self.show_day()
+        if not self.sugg.count():
+            from .. import suggest
+            self.fill_suggestions(suggest.last())
+
+    def paint_calendar(self):
+        from PySide6.QtGui import QTextCharFormat
+        from .. import topics as tq
+        self.cal.setDateTextFormat(QDate(), QTextCharFormat())
+        fmt = QTextCharFormat(); fmt.setFontWeight(700); fmt.setBackground(self.palette().highlight())
+        fmt.setForeground(self.palette().highlightedText())
+        self.by_day = tq.by_day()
+        for day in self.by_day:
+            self.cal.setDateTextFormat(QDate.fromString(day, 'yyyy-MM-dd'), fmt)
+
+    def show_day(self):
+        day = self.cal.selectedDate().toString('yyyy-MM-dd')
+        self.day_title.setText(self.cal.selectedDate().toString('dd/MM/yyyy'))
+        self.day_list.clear()
+        for tp in getattr(self, 'by_day', {}).get(day, []):
+            self.day_list.addItem(tp['subject'])
+        if not self.day_list.count():
+            self.day_list.addItem(t('Nothing on this day.'))
+
+    def find_suggestions(self):
+        from .. import suggest
+        self.find.setEnabled(False); self.find.setText(t('Looking...'))
+
+        def done(items):
+            self.find.setEnabled(True); self.find.setText(t('Find suggestions')); self.fill_suggestions(items)
+        in_background(suggest.suggest, done=done, failed=lambda m: (self.result.bad(m), done([])))
+
+    def fill_suggestions(self, items):
+        self.sugg.clear()
+        for s in items:
+            it = QListWidgetItem(f"{s['title']}\n     {s.get('origin', '')}"); it.setData(Qt.UserRole, s); it.setToolTip(s.get('url', ''))
+            self.sugg.addItem(it)
+
+    def _sel(self):
+        it = self.sugg.currentItem()
+        return it, (it.data(Qt.UserRole) if it else None)
+
+    def take(self):
+        from .. import suggest
+        it, s = self._sel()
+        if s:
+            try:
+                suggest.accept(s, None, self.series.currentData() or None)
+                self.sugg.takeItem(self.sugg.row(it)); self.result.ok(t('Added.'))
+            except SystemExit as e:
+                self.result.bad(str(e))
+            self.refresh()
+
+    def discard(self):
+        from .. import suggest
+        it, s = self._sel()
+        if s:
+            suggest.drop(s); self.sugg.takeItem(self.sugg.row(it))
+
+    def open_link(self):
+        _it, s = self._sel()
+        if s and s.get('url'):
+            QDesktopServices.openUrl(QUrl(s['url']))
+
+
+# ------------------------------------------------------------------ Series
+class SeriesPage(Page):
+    title = 'Series'
+    about = 'Formats of this channel, each with its own kind of video, days and length. A day without a series makes the default kind.'
+
+    def build(self):
+        top = QGroupBox(t('Default kind of video')); tl = QHBoxLayout(top)
+        self.default = QComboBox(); tl.addWidget(self.default); tl.addStretch(1)
+        self.body.addWidget(top)
+        from PySide6.QtWidgets import QSplitter
+        split = QSplitter(Qt.Horizontal)
+        self.list = QListWidget(); self.list.setMinimumHeight(300); split.addWidget(self.list)
+        box = QGroupBox(t('Series')); f = QFormLayout(box)
+        self.name = QLineEdit(); self.about_ = QLineEdit(); self.kind = QComboBox(); self.playlist = QLineEdit()
+        self.lo, self.hi = QSpinBox(), QSpinBox()
+        for s in (self.lo, self.hi):
+            s.setRange(1, 120); s.setSuffix(' min')
+        mins = QHBoxLayout(); mins.addWidget(self.lo); mins.addWidget(QLabel(t('to'))); mins.addWidget(self.hi); mins.addStretch(1)
+        self.days = {}
+        drow = QHBoxLayout()
+        for d, label in appcore.WEEKDAY_LABELS:
+            c = QCheckBox(t(label)[:3]); self.days[d] = c; drow.addWidget(c)
+        drow.addStretch(1)
+        self.structure = _muted('')
+        f.addRow(t('Name'), self.name); f.addRow(t('What it is'), self.about_); f.addRow(t('Kind'), self.kind)
+        f.addRow(t('Days'), drow); f.addRow(t('Length'), mins); f.addRow(t('Playlist'), self.playlist); f.addRow('', self.structure)
+        new, save, rem = QPushButton(t('Add as new')), QPushButton(t('Save changes')), QPushButton(t('Remove'))
+        new.clicked.connect(self.add); save.clicked.connect(self.save_current); rem.clicked.connect(self.remove)
+        f.addRow('', _row(new, save, rem))
+        split.addWidget(box); split.setSizes([300, 600])
+        self.body.addWidget(split, 1)
+        self.result = Result(); self.body.addWidget(self.result)
+        from .. import content
+        for k, v in content.TYPES.items():
+            if k != 'text-post':
+                self.kind.addItem(t(v['label']), k); self.default.addItem(t(v['label']), k)
+        self.kind.currentIndexChanged.connect(self.show_structure)
+        self.default.activated.connect(self.save_default)
+        self.list.currentItemChanged.connect(lambda *_: self.load_current())
+        self.refresh()
+
+    def show_structure(self):
+        from .. import content
+        st = content.TYPES.get(self.kind.currentData(), {}).get('structure') or []
+        self.structure.setText(t('Structure') + ': ' + ' → '.join(st) if st else '')
+        lo, hi = content.TYPES.get(self.kind.currentData(), {}).get('minutes') or [5, 10]
+        if not self.list.currentItem():
+            self.lo.setValue(lo); self.hi.setValue(hi)
+
+    def save_default(self):
+        self.result.show_save(cm.save({'content': {'type': self.default.currentData()}}))
+
+    def rows(self):
+        from .. import series as sr
+        return sr.all_series()
+
+    def refresh(self):
+        from .. import content
+        self.default.setCurrentIndex(max(0, self.default.findData(content.kind())))
+        keep = self.list.currentItem().data(Qt.UserRole)['id'] if self.list.currentItem() else None
+        self.list.blockSignals(True); self.list.clear()
+        from .. import content as ct
+        for s in self.rows():
+            days = ', '.join(t(lbl)[:3] for d, lbl in appcore.WEEKDAY_LABELS if d in (s.get('days') or []))
+            it = QListWidgetItem(f"{s['name']}\n     {t(ct.TYPES.get(s.get('type'), {}).get('label', ''))} · {days or t('no fixed day')}")
+            it.setData(Qt.UserRole, s); self.list.addItem(it)
+            if s['id'] == keep:
+                self.list.setCurrentItem(it)
+        self.list.blockSignals(False)
+        self.load_current(); self.result.clear_msg()
+
+    def load_current(self):
+        it = self.list.currentItem(); s = it.data(Qt.UserRole) if it else {}
+        self.name.setText(s.get('name', '')); self.about_.setText(s.get('about', '')); self.playlist.setText(s.get('playlist', ''))
+        self.kind.setCurrentIndex(max(0, self.kind.findData(s.get('type') or 'explainer')))
+        for d, c in self.days.items():
+            c.setChecked(d in (s.get('days') or []))
+        lo, hi = s.get('minutes') or [6, 12]
+        self.lo.setValue(lo); self.hi.setValue(hi); self.show_structure()
+
+    def _form(self, sid=None):
+        from .. import series as sr
+        name = self.name.text().strip()
+        return {'id': sid or sr.slug(name), 'name': name, 'about': self.about_.text().strip(), 'type': self.kind.currentData(),
+                'days': [d for d, c in self.days.items() if c.isChecked()], 'minutes': [self.lo.value(), max(self.lo.value(), self.hi.value())],
+                'playlist': self.playlist.text().strip()}
+
+    def _save(self, rows):
+        r = cm.save({'series': rows}, replace=('series',)); self.result.show_save(r)
+        if r.get('ok'):
+            self.refresh()
+
+    def add(self):
+        new = self._form()
+        if not new['name']:
+            self.result.bad(t('Give the series a name.')); return
+        rows = [s for s in self.rows() if s['id'] != new['id']] + [new]
+        self._save(rows)
+
+    def save_current(self):
+        it = self.list.currentItem()
+        if not it:
+            return self.add()
+        cur = it.data(Qt.UserRole); new = self._form(cur['id'])
+        self._save([new if s['id'] == cur['id'] else s for s in self.rows()])
+
+    def remove(self):
+        it = self.list.currentItem()
+        if it:
+            cur = it.data(Qt.UserRole)
+            self._save([s for s in self.rows() if s['id'] != cur['id']])
 
 
 # ------------------------------------------------------------------ Voice

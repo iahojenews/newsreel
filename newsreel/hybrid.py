@@ -68,13 +68,22 @@ def _turns():
     return f'{max(6, round(w / 34))} to {max(8, round(w / 24))}'
 
 
+def _structure(d: dict) -> str:
+    """The series and format brief for an episode (empty for a Short)."""
+    if d.get('format') == 'short':
+        return ''
+    from . import series
+    topic = d.get('topic') if isinstance(d.get('topic'), dict) else ({'subject': d['topic']} if d.get('topic') else None)
+    return series.brief(series.plan(topic))
+
+
 def _fill(template: str, d: dict, **extra):
     from .checks import EMOTIONS
     vals = {'channel': cfg('channel.name') or '', 'promise': cfg('channel.promise') or '', 'audience': cfg('channel.audience') or '',
             'host_name': cfg('host.name') or 'the narrator', 'host_role': cfg('host.role') or 'narrator',
             'host_tone': cfg('host.tone') or 'clear', 'language': d.get('language') or cfg('channel.language') or 'en-US',
             'format': d.get('format') or 'episode', 'episode_turns': _turns(), 'episode_words': _words_target(), 'window_start': d.get('window_start') or '?',
-            'window_end': d.get('window_end') or '?', 'emotions': ', '.join(EMOTIONS), 'sources': _sources(d), 'stories': _stories(d), **extra}
+            'window_end': d.get('window_end') or '?', 'structure': _structure(d), 'emotions': ', '.join(EMOTIONS), 'sources': _sources(d), 'stories': _stories(d), **extra}
     out = template
     for k, v in vals.items():
         out = out.replace('{' + k + '}', str(v))

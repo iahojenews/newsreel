@@ -752,6 +752,14 @@ def start_job(action: str, unit: str | None = None, runner=None, model: str | No
     return job
 
 
+def _next_queued():
+    try:
+        from . import topics as tq
+        return (tq.next_topic() or {}).get('topic')
+    except (SystemExit, OSError, ValueError):
+        return None
+
+
 def start_production(topic: str | None = None):
     """What "Start production" does in every interface: (job, None), or (None, the reason in plain words). Checks
     that the topic is there for a channel that is not news, that the parts are installed and that the writer exists;
@@ -759,8 +767,8 @@ def start_production(topic: str | None = None):
     from . import util
     topic = (topic or '').strip()[:200] or None
     writer = cfg('llm.mode') or 'claude'
-    if not is_news_channel() and not topic:
-        return None, t('Write the topic of the episode first.')
+    if not is_news_channel() and not topic and not _next_queued():
+        return None, t('Write the topic of the episode first, or add one to Topics.')
     missing = [t(p['label']) for p in _parts(cfg('llm.local.model') if writer in ('local', 'hybrid') else None) if not p['ok']]
     if missing:
         return None, t('Install these first: {parts}', parts=', '.join(missing))

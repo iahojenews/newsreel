@@ -309,6 +309,12 @@ def main(argv=None):
     a = sub.add_parser('topics', help="this channel's topic queue (upcoming topics, in order)"); a.add_argument('--all', action='store_true')
     a = sub.add_parser('topic-add', help='add a topic to the queue'); a.add_argument('subject'); a.add_argument('--notes', default='')
     a.add_argument('--on', help='YYYY-MM-DD: use it on that day'); a.add_argument('--at', type=int, help='position (1 = next)')
+    a.add_argument('--series', help='id of the series it belongs to'); a.add_argument('--link', action='append', default=[], help='a link to start from (repeatable)')
+    a = sub.add_parser('topic-suggest', help='topics rising in the niche (news, Hacker News, GitHub, Google Trends, Reddit)')
+    a.add_argument('--limit', type=int, default=20)
+    a = sub.add_parser('topic-accept', help='put the n-th topic of the last suggestion list in the queue'); a.add_argument('n', type=int)
+    a.add_argument('--on'); a.add_argument('--series')
+    a = sub.add_parser('series', help="this channel's series (formats with their own type, days and length)")
     a = sub.add_parser('topic-move', help='move a topic to a position (1 = next)'); a.add_argument('id'); a.add_argument('position', type=int)
     a = sub.add_parser('topic-schedule', help='set or clear the day of a topic'); a.add_argument('id'); a.add_argument('day', nargs='?')
     a = sub.add_parser('topic-done', help='mark a topic used (with the edition) or skipped'); a.add_argument('id')
@@ -360,7 +366,19 @@ def main(argv=None):
     if c.startswith('topic'):
         from . import topics as tq
         if c == 'topics': return out(tq.listing(x.all))
-        if c == 'topic-add': return out(tq.add(x.subject, x.notes, x.on, x.at))
+        if c == 'topic-suggest':
+            from . import suggest
+            return out({'suggestions': suggest.suggest(x.limit)})
+        if c == 'topic-accept':
+            from . import suggest
+            items = suggest.last()
+            if not 1 <= x.n <= len(items):
+                raise SystemExit('No such suggestion: run topic-suggest first.')
+            return out(suggest.accept(items[x.n - 1], x.on, x.series))
+        if c == 'series':
+            from . import series
+            return out({'series': series.all_series(), 'today': series.plan()})
+        if c == 'topic-add': return out(tq.add(x.subject, x.notes, x.on, x.at, x.series, x.link))
         if c == 'topic-move': return out(tq.move(x.id, x.position))
         if c == 'topic-schedule': return out(tq.schedule(x.id, x.day))
         if c == 'topic-done': return out(tq.done(x.id, x.edition, skipped=x.skip))

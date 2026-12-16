@@ -80,7 +80,7 @@ class ToolsPage(Page):
 class MainWindow(QMainWindow):
     GROUPS = (('Configuration', (('home', 'Home'), ('episodes', 'Episodes'))),
               ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
-                           ('sources', 'Sources'), ('topics', 'Topics'))),
+                           ('sources', 'Sources'), ('topics', 'Topics'), ('series', 'Series'))),
               ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('learning', 'Learning'), ('tools', 'Tools'),
                               ('backups', 'Backups'))))
 
@@ -94,11 +94,11 @@ class MainWindow(QMainWindow):
         self.nav.setSpacing(1)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
         from .episodes import EpisodesPage
-        from .more import BackupsPage, LearningPage, ModelPage, PublishingPage, SourcesPage, TopicsPage, VoicePage
+        from .more import BackupsPage, LearningPage, ModelPage, PublishingPage, SeriesPage, SourcesPage, TopicsPage, VoicePage
         factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
                      'schedule': SchedulePage, 'tools': ToolsPage}
         factories.update(voice=VoicePage, sources=SourcesPage, topics=TopicsPage, model=ModelPage, publishing=PublishingPage,
-                         learning=LearningPage, backups=BackupsPage)
+                         learning=LearningPage, backups=BackupsPage, series=SeriesPage)
         for group, items in self.GROUPS:
             head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
             f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)

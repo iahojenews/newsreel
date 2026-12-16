@@ -887,6 +887,14 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
     f = progress_file()
     if f.exists():
         f.unlink()
+    queued = None
+    if not topic:  # a topic due in the queue becomes the edition
+        from . import topics as tq
+        try:
+            queued = (tq.next_topic(today) or {}).get('topic')
+        except (SystemExit, OSError, ValueError):
+            queued = None
+        topic = (queued or {}).get('subject')
     progress('research', 'Creating the edition', topic=topic)
     today = today or manifest.resolve_today()
     suffix = _slug(topic, 30) if topic else ''
@@ -894,6 +902,8 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
     unit = Path(r['episode']).resolve()
     progress('research', 'Edition ready', unit=str(unit), detail=unit.parent.name)
     d = read(unit)
+    if topic and not d.get('topic'):
+        d['topic'] = queued or {'subject': topic}; write(unit, d)
     if not d.get('stories'):
         research(unit, topic)
     if not read(unit).get('script_turns'):
@@ -929,6 +939,9 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
     scenes.render(unit, False)
     progress('render', 'Done', ok=True, done=True)
     d = read(unit); d['status'] = 'rendered'; write(unit, d)
+    if queued:
+        from . import topics as tq
+        tq.done(queued['id'], edition=unit.parent.name)
     return {'ok': True, 'unit': str(unit), 'video': d.get('outputs', {}).get('video')}
 
 

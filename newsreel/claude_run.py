@@ -57,7 +57,18 @@ TOPIC_EPISODE = (
 
 def main(argv: list[str]) -> int:
     topic = argv[1] if len(argv) > 1 and argv[0] == '--topic' else None
-    task = TOPIC_EPISODE.replace('{topic}', topic) if topic else FIRST_EPISODE
+    queued = None
+    if not topic:  # the topic queue first: a topic due today (or the next undated one) becomes the edition
+        from . import topics as tq
+        try:
+            queued = (tq.next_topic() or {}).get('topic')
+        except (SystemExit, OSError, ValueError):
+            queued = None
+    from . import series
+    pl = series.plan(queued or ({'subject': topic} if topic else None))
+    subject = topic or (queued or {}).get('subject')
+    task = (TOPIC_EPISODE.replace('{topic}', subject) if subject else FIRST_EPISODE) + ' ' + series.brief(pl)
+    print(f"{pl['label']}" + (f" · {pl['series']['name']}" if pl.get('series') else '') + (f" · {subject}" if subject else ''), flush=True)
     exe = util.claude_exe()
     if not exe:
         print('Claude Code (the `claude` command) is not installed on this computer.')
@@ -79,6 +90,12 @@ def main(argv: list[str]) -> int:
         if text:
             print(text, flush=True)
     code = p.wait()
+    if queued and not code and not failed:
+        from . import topics as tq
+        try:
+            tq.done(queued['id'])
+        except (SystemExit, OSError):
+            pass
     return code or (1 if failed else 0)
 
 
