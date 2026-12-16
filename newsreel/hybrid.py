@@ -71,7 +71,7 @@ def _turns():
 def _structure(d: dict) -> str:
     """The series and format brief for an episode (empty for a Short)."""
     if d.get('format') == 'short':
-        return ''
+        return d.get('brief') or ''
     from . import series
     topic = d.get('topic') if isinstance(d.get('topic'), dict) else ({'subject': d['topic']} if d.get('topic') else None)
     return series.brief(series.plan(topic))

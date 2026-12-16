@@ -13,7 +13,7 @@ from ..util import ROOT, read
 from .common import Page, t
 from .production import Production
 
-OUTPUT_NAMES = {'description': 'Description', 'captions': 'Captions', 'qa': 'QA', 'sources': 'Sources'}
+OUTPUT_NAMES = {'description': 'Description', 'captions': 'Captions', 'qa': 'QA', 'sources': 'Sources', 'seo': 'Tags and hashtags'}
 
 
 def path(rel: str):
@@ -101,6 +101,9 @@ class Detail(QWidget):
             from .review import ReviewDialog
             add(t('Review and approve') if not u.get('video') else t('Review the script'),
                 lambda: ReviewDialog(u['unit'], self.window()).exec(), not u.get('video'))
+        if u['kind'] == 'episode' and u.get('video'):
+            from .packaging import PackagingDialog
+            add(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())
         preview = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
         if preview.exists() and not u.get('video'):
             add(t('Watch the quick preview'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(preview))))

@@ -242,6 +242,17 @@ class BrandForm(QWidget):
         self.on_saved = on_saved
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
 
+        sty = QGroupBox(t('Style')); sl = QHBoxLayout(sty)
+        self.style_box = QComboBox(); self.style_box.setMinimumWidth(260)
+        use = QPushButton(t('Use this style')); use.clicked.connect(self.use_style)
+        keep = QPushButton(t('Save the current look as a style...')); keep.clicked.connect(self.keep_style)
+        self.drop_style = QPushButton(t('Remove')); self.drop_style.clicked.connect(self.remove_style)
+        self.style_box.currentIndexChanged.connect(lambda _i: self.drop_style.setEnabled(bool((self.style_box.currentData() or {}).get('own'))))
+        for w in (self.style_box, use, keep, self.drop_style):
+            sl.addWidget(w)
+        sl.addStretch(1)
+        lay.addWidget(sty)
+
         logo = QGroupBox(t('Logo')); ll = QHBoxLayout(logo)
         self.logo_view = QLabel(); self.logo_view.setMinimumSize(260, 70); self.logo_view.setAlignment(Qt.AlignCenter)
         self.logo_view.setStyleSheet('border-radius:6px; padding:8px;')
@@ -284,6 +295,21 @@ class BrandForm(QWidget):
         note = QLabel(t('Fonts that are not on this computer yet are downloaded by the Fonts install.')); note.setEnabled(False)
         note.setWordWrap(True); fl.addWidget(note)
         lay.addWidget(fonts)
+
+        snd = QGroupBox(t('Music and effects')); sf = QFormLayout(snd)
+        self.music = QComboBox(); self.music.setMinimumWidth(260)
+        own = QPushButton(t('Your own file...')); own.clicked.connect(self.pick_music)
+        play = QPushButton(t('Listen')); play.clicked.connect(self.play_music)
+        mrow = QHBoxLayout(); mrow.addWidget(self.music); mrow.addWidget(own); mrow.addWidget(play); mrow.addStretch(1)
+        from PySide6.QtWidgets import QSlider
+        self.music_level, self.sfx_level = QSlider(Qt.Horizontal), QSlider(Qt.Horizontal)
+        for sl_ in (self.music_level, self.sfx_level):
+            sl_.setRange(0, 60); sl_.setMaximumWidth(320)
+        sf.addRow(t('Music bed'), mrow); sf.addRow(t('Music level'), self.music_level); sf.addRow(t('Effects level'), self.sfx_level)
+        note = QLabel(t('The beds are made on this computer, so they are free of rights. The music drops while the voice speaks. '
+                        'Effects at zero turn them off.'))
+        note.setEnabled(False); note.setWordWrap(True); sf.addRow('', note)
+        lay.addWidget(snd)
 
         row = QHBoxLayout(); self.save = _save_button(submit); row.addWidget(self.save); row.addStretch(1)
         lay.addLayout(row)
@@ -332,6 +358,80 @@ class BrandForm(QWidget):
             cm.save({'brand': {'logo': 'brand/logo.svg'}})
         self.show_logo(); self.result.ok(t('Logo saved.'))
 
+    def fill_styles(self, keep=None):
+        from .. import styles
+        self.style_box.blockSignals(True); self.style_box.clear(); self.style_box.addItem(t('Choose a style...'), None)
+        for x in styles.all_styles():
+            self.style_box.addItem(t(x['label']) if not x['own'] else x['label'], x)
+        self.style_box.blockSignals(False)
+        i = next((k for k in range(1, self.style_box.count()) if self.style_box.itemData(k)['id'] == keep), 0)
+        self.style_box.setCurrentIndex(i); self.drop_style.setEnabled(bool((self.style_box.currentData() or {}).get('own')))
+
+    def use_style(self):
+        from .. import styles
+        x = self.style_box.currentData()
+        if not x:
+            return
+        r = cm.save(styles.patch(x)); self.result.show_save(r)
+        if r.get('ok'):
+            self.load()
+            if self.on_saved:
+                self.on_saved()
+
+    def keep_style(self):
+        from PySide6.QtWidgets import QInputDialog
+        from .. import styles
+        name, ok = QInputDialog.getText(self, t('Save the current look as a style...'), t('Name'))
+        if ok and name.strip():
+            self.submit()
+            sid = styles.save_current(name)['id']; self.fill_styles(sid); self.result.ok(t('Style saved.'))
+
+    def remove_style(self):
+        from .. import styles
+        x = self.style_box.currentData()
+        if x and x.get('own'):
+            styles.remove(x['id']); self.fill_styles()
+
+    def fill_music(self, current=''):
+        from .. import sound
+        self.music.blockSignals(True); self.music.clear(); self.music.addItem(t('No music'), '')
+        for k, v in sound.MOODS.items():
+            self.music.addItem(t(v[0]), f'brand/music/{k}.wav')
+        if current and self.music.findData(current) < 0:
+            from pathlib import Path
+            self.music.addItem(Path(current).name, current)
+        self.music.setCurrentIndex(max(0, self.music.findData(current)))
+        self.music.blockSignals(False)
+
+    def pick_music(self):
+        import shutil
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog
+        name, _ = QFileDialog.getOpenFileName(self, t('Music bed'), '', 'Audio (*.wav *.mp3 *.m4a *.ogg *.flac)')
+        if name:
+            d = appcore.ROOT / 'brand' / 'music'; d.mkdir(parents=True, exist_ok=True)
+            dst = d / Path(name).name
+            if Path(name).resolve() != dst.resolve():
+                shutil.copy2(name, dst)
+            self.fill_music(f'brand/music/{dst.name}')
+
+    def _music_file(self):
+        rel = self.music.currentData()
+        if not rel:
+            return None
+        p = appcore.ROOT / rel
+        if not p.exists() and p.parent.name == 'music' and p.stem in __import__('newsreel.sound', fromlist=['MOODS']).MOODS:
+            from .. import sound
+            sound.write_bed(p.stem, p.parent)
+        return p if p.exists() else None
+
+    def play_music(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        p = self._music_file()
+        if p:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+
     def use_palette(self, key):
         for k, v in appcore_palettes()[key][1].items():
             if k in self.colors:
@@ -354,6 +454,12 @@ class BrandForm(QWidget):
         self.palette.setExclusive(True)
         fonts = b.get('fonts') or {}
         self.font_display.setText(fonts.get('display') or ''); self.font_body.setText(fonts.get('body') or '')
+        self.fill_music(b.get('music') or '')
+        mg, sg = b.get('music_gain'), b.get('sfx_gain')
+        self.music_level.setValue(round(100 * (.18 if mg is None else float(mg))))
+        self.sfx_level.setValue(round(100 * (.17 if sg is None else float(sg))))
+        if self.style_box.count() == 0:
+            self.fill_styles()
         if ctx['fonts'] in self.font_buttons:
             btn = self.font_buttons[ctx['fonts']]
             btn.blockSignals(True); btn.setChecked(True); btn.blockSignals(False)
@@ -365,7 +471,10 @@ class BrandForm(QWidget):
         return f
 
     def submit(self):
-        r = cm.save({'brand': appcore.brand_form_patch(self.fields())})
+        self._music_file()  # a newsreel bed is made the first time it is chosen
+        patch = {**appcore.brand_form_patch(self.fields()), 'music': self.music.currentData() or '',
+                 'music_gain': self.music_level.value() / 100, 'sfx_gain': self.sfx_level.value() / 100}
+        r = cm.save({'brand': patch})
         self.result.show_save(r)
         if r.get('ok') and self.on_saved:
             self.on_saved()

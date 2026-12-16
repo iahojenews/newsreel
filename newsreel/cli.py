@@ -149,7 +149,7 @@ def main(argv=None):
     a = sub.add_parser('short-init', help='creates the manifest of a Short'); a.add_argument('--episode', type=Path, required=True); a.add_argument('--slug', required=True); a.add_argument('--stories', nargs='+', required=True)
     for name, h in (('history', 'compares stories with previous editions'), ('links', 'UTM targets to shorten'),
                     ('check-speech', 'natural speech'), ('check-voice-text', 'voice text'), ('check-depth', 'depth and dossier'),
-                    ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'),
+                    ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'), ('package', '3 title and thumbnail pairs, chapters, tags and description'),
                     ('description', 'video description'), ('article', 'podcast article'), ('cover', 'Short or podcast cover'),
                     ('podcast-check', 'is the episode in the RSS feed and podcast apps?')):
         a = sub.add_parser(name, help=h); a.add_argument('unit', type=Path)
@@ -421,6 +421,8 @@ def main(argv=None):
     if c == 'produce': r = produce(x.unit.resolve(), x.draft, x.skip_tts); return out(r, r['ok'])
     if c == 'thumbs':
         from . import art; return out(art.thumbs(x.unit))
+    if c == 'package':
+        from . import packaging; return out(packaging.make(x.unit.resolve()))
     if c == 'cover':
         from . import art; return out({'cover': str(art.podcast_cover(x.unit) if x.podcast else art.short_cover(x.unit))})
     if c == 'description': return out(m.description(x.unit.resolve()))

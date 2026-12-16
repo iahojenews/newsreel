@@ -1,0 +1,127 @@
+"""Titles and thumbnails (A/B/C) and the SEO of an episode (#17, #18): pick the main pair, edit the titles, copy the
+description, tags and hashtags, or make them again."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QGuiApplication, QPixmap
+from PySide6.QtWidgets import (QButtonGroup, QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                               QPushButton, QRadioButton, QVBoxLayout)
+
+from ..util import ROOT, read
+from .common import Result, in_background, t
+
+
+class PackagingDialog(QDialog):
+    def __init__(self, unit: str, parent=None):
+        super().__init__(parent)
+        self.unit = (ROOT / unit).resolve()
+        self.setWindowTitle(t('Titles and thumbnails'))
+        self.resize(1180, 780)
+        self.lay = QVBoxLayout(self)
+        self.intro = QLabel(); self.intro.setWordWrap(True); self.intro.setEnabled(False); self.lay.addWidget(self.intro)
+        self.cards = QHBoxLayout(); self.lay.addLayout(self.cards)
+        seo = QGroupBox(t('Search (SEO)')); f = QFormLayout(seo)
+        self.desc = QPlainTextEdit(); self.desc.setReadOnly(True); self.desc.setMinimumHeight(150)
+        self.tags = QLineEdit(); self.tags.setReadOnly(True); self.hashtags = QLineEdit(); self.hashtags.setReadOnly(True)
+        f.addRow(t('Description'), self._with_copy(self.desc)); f.addRow(t('Tags'), self._with_copy(self.tags))
+        f.addRow(t('Hashtags'), self._with_copy(self.hashtags))
+        self.lay.addWidget(seo, 1)
+        self.result = Result(); self.lay.addWidget(self.result)
+        row = QHBoxLayout()
+        self.again = QPushButton(t('Make them again')); self.again.clicked.connect(self.remake)
+        self.save_b = QPushButton(t('Save')); self.save_b.setDefault(True); self.save_b.clicked.connect(self.save)
+        close = QPushButton(t('Close')); close.clicked.connect(self.reject)
+        row.addWidget(self.again); row.addStretch(1); row.addWidget(close); row.addWidget(self.save_b)
+        self.lay.addLayout(row)
+        self.group = QButtonGroup(self)
+        self.load()
+
+    def _with_copy(self, w):
+        box = QHBoxLayout(); box.addWidget(w, 1)
+        b = QPushButton(t('Copy'))
+        b.clicked.connect(lambda: QGuiApplication.clipboard().setText(w.toPlainText() if isinstance(w, QPlainTextEdit) else w.text()))
+        box.addWidget(b, 0, Qt.AlignTop)
+        return box
+
+    def load(self):
+        while self.cards.count():
+            w = self.cards.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        for b in self.group.buttons():
+            self.group.removeButton(b)
+        d = read(self.unit); self.d = d
+        opts = d.get('title_options') or []
+        stem = Path((d.get('outputs') or {}).get('video', 'video.mp4')).stem
+        self.intro.setText(t('A is the main pair: the title and thumbnail the episode goes out with. B and C are tested against it '
+                             '(YouTube "Test and compare").') if opts else
+                           t('No titles to test yet. They are made after the render, or now with "Make them again".'))
+        self.titles = {}
+        for o in opts:
+            box = QGroupBox(o['id']); bl = QVBoxLayout(box)
+            img = QLabel(); img.setAlignment(Qt.AlignCenter); img.setMinimumHeight(200)
+            p = self.unit.parent / 'deliverables' / f"{stem}-thumb-{o['id']}.png"
+            pix = QPixmap(str(p)) if p.exists() else QPixmap()
+            if not pix.isNull():
+                img.setPixmap(pix.scaled(QSize(360, 203), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            else:
+                img.setText(t('No thumbnail yet'))
+            bl.addWidget(img)
+            title = QLineEdit(o['title']); title.setMaxLength(100); self.titles[o['id']] = title
+            count = QLabel(); count.setEnabled(False)
+            title.textChanged.connect(lambda s, c=count: c.setText(t('{n} characters', n=len(s))))
+            count.setText(t('{n} characters', n=len(o['title'])))
+            hyp = QLabel(o.get('hypothesis') or ''); hyp.setWordWrap(True); hyp.setEnabled(False)
+            main = QRadioButton(t('Main (A)')); main.setChecked(o['id'] == 'A'); main.setProperty('opt', o['id'])
+            self.group.addButton(main)
+            for w in (title, count, hyp, main):
+                bl.addWidget(w)
+            self.cards.addWidget(box, 1)
+        desc = self.unit.parent / (d.get('outputs') or {}).get('description', 'none.txt')
+        self.desc.setPlainText(desc.read_text(encoding='utf-8') if desc.exists() else d.get('description_intro') or '')
+        self.tags.setText(', '.join(d.get('tags') or [])); self.hashtags.setText(' '.join(d.get('hashtags') or []))
+        self.save_b.setEnabled(bool(opts))
+
+    def save(self):
+        from .. import packaging
+        from ..util import write
+        d = read(self.unit)
+        for o in d.get('title_options') or []:
+            if o['id'] in self.titles and self.titles[o['id']].text().strip():
+                o['title'] = self.titles[o['id']].text().strip()
+        write(self.unit, d)
+        pick = next((b.property('opt') for b in self.group.buttons() if b.isChecked()), 'A')
+        packaging.choose(self.unit, pick)
+        if pick == 'A':
+            from .. import manifest
+            try:
+                manifest.description(self.unit)
+            except (ValueError, OSError):
+                pass
+            self.load(); self.result.ok(t('Saved.')); return
+        self._busy(t('Drawing the thumbnails again...'))
+
+        def redraw():
+            from .. import art, manifest
+            art.thumbs(self.unit)
+            try:
+                manifest.description(self.unit)
+            except ValueError:
+                pass
+        in_background(redraw, done=lambda _r: self._idle(t('Saved.')), failed=lambda m: self._idle(m, bad=True))
+
+    def remake(self):
+        from .. import make, packaging
+        self._busy(t('Writing titles and drawing thumbnails...'))
+        in_background(lambda: packaging.make(self.unit, make._local_spec()),
+                      done=lambda r: self._idle(t('Done.') + (' ' + '; '.join(r['problems']) if r.get('problems') else '')),
+                      failed=lambda m: self._idle(m, bad=True))
+
+    def _busy(self, msg):
+        self.again.setEnabled(False); self.save_b.setEnabled(False); self.result.ok(msg)
+
+    def _idle(self, msg, bad=False):
+        self.again.setEnabled(True); self.load()
+        (self.result.bad if bad else self.result.ok)(msg)

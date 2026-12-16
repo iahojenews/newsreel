@@ -1033,8 +1033,24 @@ def finish(unit: Path, preview: bool = False) -> dict:
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
-    progress('render', 'Done', ok=True, done=True)
+    if cfg('packaging.auto', True) and read(unit).get('format') != 'short':
+        progress('render', 'Titles, thumbnails and description')
+        try:
+            from . import packaging
+            pk = packaging.make(unit, _local_spec())
+            if pk['problems']:
+                print('  ' + '; '.join(pk['problems']), flush=True)
+        except (SystemExit, llm.LLMError, OSError, ValueError) as e:
+            print(f'  packaging: {e}', flush=True)
     d = read(unit); d['status'] = 'rendered'; write(unit, d)
+    if d.get('format') != 'short':
+        from . import shorts_local
+        if shorts_local.settings()['per_episode']:
+            progress('render', 'Making the Shorts')
+            for r in shorts_local.make_all(unit, _local_spec(), progress=lambda m: progress('render', m)):
+                if not r.get('ok'):
+                    print(f"  Short: {r.get('error') or r.get('stop')}", flush=True)
+    progress('render', 'Done', ok=True, done=True)
     topic = d.get('topic') if isinstance(d.get('topic'), dict) else None
     if topic and topic.get('id'):
         from . import topics as tq

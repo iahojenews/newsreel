@@ -596,9 +596,11 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     sr = 48000; bus = np.zeros(int(duration * sr) + sr); log = []
     def put(at, kind, g):
         x = sfx(kind) * g; a = int(max(at, 0) * sr); bus[a:a + len(x)] += x[:len(bus) - a]; log.append(dict(at=round(at, 2), sound=kind))
+    g = cfg('brand.sfx_gain'); g = .17 if g is None else float(g)
     for k, s in enumerate(scenes):
-        if k: put(s['t'] - .12, 'pass', .13)
-        for m in s['marks']: put(m, SOUND[s['type']], .17)
+        if g <= 0: break
+        if k: put(s['t'] - .12, 'pass', g * .76)
+        for m in s['marks']: put(m, SOUND[s['type']], g)
     out = project / 'assets' / 'sfx.wav'
     with wave.open(str(out), 'wb') as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
@@ -677,7 +679,9 @@ def build(unit: Path):
     (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
     music = cfg('brand.music'); music = project_path(music) if music else None
-    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, .5 if fmt == 'short' else .18)
+    mg = cfg('brand.music_gain')
+    mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
+    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))
 
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
     for k in range(34):

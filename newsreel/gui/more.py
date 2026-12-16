@@ -1,4 +1,4 @@
-"""The rest of the channel's screens, native: Sources, Topics, Voice, Model, Publishing, Learning and Backups.
+﻿"""The rest of the channel's screens, native: Sources, Topics, Voice, Model, Publishing, Learning and Backups.
 Each reads and saves through the same appcore / config_model functions the web pages used."""
 from __future__ import annotations
 
@@ -264,13 +264,13 @@ class TopicsPage(Page):
             self.next.setText(str(e)); self.list.blockSignals(False); return
         nt = (nxt or {}).get('topic') if isinstance(nxt, dict) else None
         plan = sr.plan(nt)
-        what = t(plan['label']) + (f" · {plan['series']['name']}" if plan.get('series') else '')
+        what = t(plan['label']) + (f" Â· {plan['series']['name']}" if plan.get('series') else '')
         self.next.setText(t('Next edition: {subject}', subject=f"{nt['subject']} ({what})") if nt
                           else t('No topic due: the next edition follows the news.') + f' ({what})')
         names = {s['id']: s['name'] for s in sr.all_series()}
         for tp in rows:
-            mark = {'queued': f"{tp.get('position')}.", 'done': '✓', 'skipped': '–'}.get(tp['status'], '')
-            extra = ''.join(f'  ·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
+            mark = {'queued': f"{tp.get('position')}.", 'done': 'âœ“', 'skipped': 'â€“'}.get(tp['status'], '')
+            extra = ''.join(f'  Â·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
             it = QListWidgetItem(f"{mark} {tp['subject']}{extra}"); it.setData(Qt.UserRole, tp); it.setToolTip(tp.get('notes') or '')
             if tp['status'] != 'queued':
                 it.setForeground(self.palette().placeholderText())
@@ -387,7 +387,7 @@ class SeriesPage(Page):
     def show_structure(self):
         from .. import content
         st = content.TYPES.get(self.kind.currentData(), {}).get('structure') or []
-        self.structure.setText(t('Structure') + ': ' + ' → '.join(t(x) for x in st) if st else '')
+        self.structure.setText(t('Structure') + ': ' + ' â†’ '.join(t(x) for x in st) if st else '')
         lo, hi = content.TYPES.get(self.kind.currentData(), {}).get('minutes') or [5, 10]
         if not self.list.currentItem():
             self.lo.setValue(lo); self.hi.setValue(hi)
@@ -407,7 +407,7 @@ class SeriesPage(Page):
         from .. import content as ct
         for s in self.rows():
             days = ', '.join(t(lbl)[:3] for d, lbl in appcore.WEEKDAY_LABELS if d in (s.get('days') or []))
-            it = QListWidgetItem(f"{s['name']}\n     {t(ct.TYPES.get(s.get('type'), {}).get('label', ''))} · {days or t('no fixed day')}")
+            it = QListWidgetItem(f"{s['name']}\n     {t(ct.TYPES.get(s.get('type'), {}).get('label', ''))} Â· {days or t('no fixed day')}")
             it.setData(Qt.UserRole, s); self.list.addItem(it)
             if s['id'] == keep:
                 self.list.setCurrentItem(it)
@@ -458,6 +458,40 @@ class SeriesPage(Page):
             self._save([s for s in self.rows() if s['id'] != cur['id']])
 
 
+# ------------------------------------------------------------------ Shorts
+class ShortsPage(Page):
+    title = 'Shorts'
+    about = 'Vertical videos made after each episode, one story each, told whole so they stand alone.'
+
+    def build(self):
+        box = QGroupBox(t('Shorts of each episode')); f = QFormLayout(box)
+        self.count = QSpinBox(); self.count.setRange(0, 6); self.count.setMaximumWidth(120); self.count.setSpecialValueText(t('None'))
+        self.lo, self.hi = QSpinBox(), QSpinBox()
+        for x in (self.lo, self.hi):
+            x.setRange(15, 180); x.setSuffix(' s')
+        secs = QHBoxLayout(); secs.addWidget(self.lo); secs.addWidget(QLabel(t('to'))); secs.addWidget(self.hi); secs.addStretch(1)
+        self.cta = QLineEdit(); self.cta.setPlaceholderText(t('e.g. Follow for one AI story explained every day'))
+        f.addRow(t('How many'), self.count); f.addRow(t('Length'), secs); f.addRow(t('Closing line'), self.cta)
+        f.addRow('', _muted(t('Each Short gets its own script from the story and its sources, its own voice, scenes and cover. '
+                              'TikTok pays only for videos over one minute. The times they go out are in Schedule.')))
+        self.body.addWidget(box)
+        save = QPushButton(t('Save')); save.setDefault(True); save.clicked.connect(self.submit)
+        self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
+        self.body.addStretch(1)
+        self.refresh()
+
+    def refresh(self):
+        from .. import shorts_local
+        s = shorts_local.settings()
+        self.count.setValue(s['per_episode']); self.lo.setValue(s['min_seconds']); self.hi.setValue(s['max_seconds']); self.cta.setText(s['cta'])
+        self.result.clear_msg()
+
+    def submit(self):
+        lo, hi = self.lo.value(), max(self.lo.value(), self.hi.value())
+        self.result.show_save(cm.save({'shorts': {'per_episode': self.count.value(), 'min_seconds': lo, 'max_seconds': hi,
+                                                  'mode': 'exclusive', 'cta': self.cta.text().strip()}}))
+
+
 # ------------------------------------------------------------------ Voice
 class VoicePage(Page):
     title = 'Voice'
@@ -483,7 +517,7 @@ class VoicePage(Page):
         self.body.addWidget(rec)
 
         st = QGroupBox(t('Reading')); f = QFormLayout(st)
-        self.speed = QDoubleSpinBox(); self.speed.setRange(.5, 2); self.speed.setSingleStep(.05); self.speed.setSuffix('×')
+        self.speed = QDoubleSpinBox(); self.speed.setRange(.5, 2); self.speed.setSingleStep(.05); self.speed.setSuffix('Ã—')
         self.cfgv = QDoubleSpinBox(); self.cfgv.setRange(0, 10); self.cfgv.setSingleStep(.1)
         self.steps = QSpinBox(); self.steps.setRange(1, 200)
         self.pause = QSpinBox(); self.pause.setRange(0, 2000); self.pause.setSuffix(' ms')
@@ -516,7 +550,7 @@ class VoicePage(Page):
         self.steps.setValue(int(v.get('steps', 20))); self.pause.setValue(int(v.get('pause_ms', 110)))
         st = voice_samples.state(); self.takes.clear()
         for r in st['rows']:
-            mark = '✓' if r.get('ok') else ('!' if r.get('file') else '○')
+            mark = 'âœ“' if r.get('ok') else ('!' if r.get('file') else 'â—‹')
             it = QListWidgetItem(f"{mark} {r['n'] + 1}. {r['text']}"); it.setData(Qt.UserRole, r['n']); self.takes.addItem(it)
         self.take_note.setText(t('{good} good takes, {s} seconds.', good=st['good'], s=st['seconds']))
         self.result.clear_msg()
@@ -679,14 +713,14 @@ class PublishingPage(Page):
         rows = sec if isinstance(sec, list) else (sec or {}).get('secrets') or (sec or {}).get('rows') if isinstance(sec, dict) else []
         for r in rows or []:
             alert = '; '.join(r.get('alert') or [])
-            self.acc.addWidget(QLabel(f"{'✓' if r.get('found') else '○'} {r.get('secret')}" + (f'  ·  {alert}' if alert else '')))
+            self.acc.addWidget(QLabel(f"{'âœ“' if r.get('found') else 'â—‹'} {r.get('secret')}" + (f'  Â·  {alert}' if alert else '')))
         if not rows:
             self.acc.addWidget(_muted(t('No account connected yet.')))
         q = learn.get('queue') or {}
         counts = q.get('counts') if isinstance(q, dict) else None
         self.q.addWidget(QLabel(', '.join(f'{k}: {v}' for k, v in (counts or {}).items()) or t('The queue is empty.')))
         for j in (q.get('attention') or []) if isinstance(q, dict) else []:
-            self.q.addWidget(QLabel(f"! {j.get('platform')} · {j.get('unit')} · {j.get('state')} · {j.get('last_error') or ''}"))
+            self.q.addWidget(QLabel(f"! {j.get('platform')} Â· {j.get('unit')} Â· {j.get('state')} Â· {j.get('last_error') or ''}"))
         self.result.clear_msg()
 
     def submit(self):
@@ -730,7 +764,7 @@ def _data(v):
 
 def _line(x) -> str:
     if isinstance(x, dict):
-        return ' · '.join(f'{v}' for k, v in x.items() if v not in (None, '', [], {}))
+        return ' Â· '.join(f'{v}' for k, v in x.items() if v not in (None, '', [], {}))
     return str(x)
 
 

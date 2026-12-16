@@ -1,0 +1,89 @@
+"""The visual style library (#11 of the 16/12 plan): a style is a whole look in one choice (the nine brand colors,
+the title and text fonts and the music bed), so a channel can try another look or keep a few and switch.
+
+Built-in styles come with newsreel; the owner's own are saved in brand/styles/<id>.json ("Save the current look").
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from . import onboard
+from .util import ROOT, cfg
+
+BUILTIN = {  # id -> (label, palette, font pair, music mood)
+    'newsroom': ('Newsroom', 'night', 'modern', 'focus'),
+    'neon': ('Neon', 'ocean', 'technical', 'tech'),
+    'warm-talk': ('Warm talk', 'ember', 'friendly', 'warm'),
+    'nature': ('Nature', 'forest', 'editorial', 'calm'),
+    'magazine': ('Magazine', 'paper', 'editorial', 'calm'),
+    'bold': ('Bold', 'ember', 'bold', 'bright'),
+}
+
+
+def folder():
+    return ROOT / 'brand' / 'styles'
+
+
+def _builtin(sid):
+    label, pal, fonts, mood = BUILTIN[sid]
+    pair = next(p for p in onboard.FONT_PAIRS if p[0] == fonts)
+    cols = dict(onboard.PALETTES[pal][1]); cols['brand'] = cols['primary']
+    return {'id': sid, 'label': label, 'own': False, 'colors': cols, 'fonts': {'display': pair[2], 'body': pair[3]},
+            'music': f'brand/music/{mood}.wav', 'mood': mood}
+
+
+def all_styles() -> list[dict]:
+    out = [_builtin(k) for k in BUILTIN]
+    if folder().exists():
+        for f in sorted(folder().glob('*.json')):
+            try:
+                out.append({**json.loads(f.read_text(encoding='utf-8')), 'id': f.stem, 'own': True})
+            except (OSError, ValueError):
+                continue
+    return out
+
+
+def get(sid: str) -> dict:
+    s = next((x for x in all_styles() if x['id'] == sid), None)
+    if not s:
+        raise SystemExit(f'No style {sid}.')
+    return s
+
+
+def current(name: str) -> dict:
+    b = cfg('brand') or {}
+    return {'label': name.strip()[:40], 'colors': dict(b.get('colors') or {}), 'fonts': dict(b.get('fonts') or {}),
+            'music': b.get('music') or '', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain')}
+
+
+def save_current(name: str) -> dict:
+    if not name.strip():
+        raise SystemExit('Give the style a name.')
+    sid = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40] or 'style'
+    folder().mkdir(parents=True, exist_ok=True)
+    (folder() / f'{sid}.json').write_text(json.dumps(current(name), ensure_ascii=False, indent=2), encoding='utf-8')
+    return {'id': sid}
+
+
+def remove(sid: str):
+    f = folder() / f'{sid}.json'
+    if f.exists():
+        f.unlink()
+
+
+def patch(s: dict) -> dict:
+    """The config patch that applies style `s` (the music bed is generated if it is one of newsreel's)."""
+    if s.get('mood'):
+        from . import sound
+        sound.write_bed(s['mood'], ROOT / 'brand' / 'music')
+    p = {'colors': s['colors'], 'fonts': s['fonts'], 'music': s.get('music') or ''}
+    for k in ('music_gain', 'sfx_gain'):
+        if s.get(k) is not None:
+            p[k] = s[k]
+    return {'brand': p}
+
+
+def apply(sid: str) -> dict:
+    from . import config_model as cm
+    return cm.save(patch(get(sid)))
