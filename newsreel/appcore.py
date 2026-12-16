@@ -488,8 +488,8 @@ def first_episode_cmd(writer: str, topic: str | None = None):
     """What "Start production" runs, never publishing: with Claude as the writer, Claude Code producing the next
     edition; otherwise `newsreel make` (local research, local script, voice, scenes and render)."""
     if writer == 'claude':
-        return [sys.executable, '-m', 'newsreel.claude_run', *(['--topic', topic] if topic else [])]
-    return [sys.executable, '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else [])]  # no library warnings in the log
+        return [console_python(), '-m', 'newsreel.claude_run', *(['--topic', topic] if topic else [])]
+    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else [])]  # no library warnings in the log
 
 
 PRODUCTION_STAGES = (('research', 'Research'), ('script', 'Script'), ('voice', 'Voice'), ('render', 'Render'))
@@ -609,13 +609,13 @@ def command(action: str, unit: str | None = None, model: str | None = None):
             raise ValueError('model must be one of the catalog (newsreel/catalog/llm.json)')
         argv = [model if a == '{model}' else a for a in argv]
     if argv is None:
-        return [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.']
+        return [console_python(), '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.']
     if needs_unit:
         p = media_path(unit or '')
         if p is None or p.name not in ('episode.json', 'short.json'):
             raise ValueError('unit must be an episode.json or short.json of this project')
         argv = [str(p) if a == '{unit}' else a for a in argv]
-    return [sys.executable, '-m', 'newsreel', *argv]
+    return [console_python(), '-m', 'newsreel', *argv]
 
 
 def jobs_dir():
@@ -645,7 +645,7 @@ def _spawn(cmd, job, extra_env=None):
     kw = {'creationflags': getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)} \
         if os.name == 'nt' else {'start_new_session': True}
     with open(log, 'ab') as out:
-        p = subprocess.Popen([sys.executable, '-m', 'newsreel.jobrun', str(status), '--', *cmd], cwd=ROOT, env=env,
+        p = subprocess.Popen([console_python(), '-m', 'newsreel.jobrun', str(status), '--', *cmd], cwd=ROOT, env=env,
                              stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **kw)
     job.update(status=str(status), log=str(log), runner_pid=p.pid)
 
@@ -714,6 +714,16 @@ def load_jobs():
 def all_jobs():
     with _LOCK:
         return [_refresh(j) for j in sorted(JOBS.values(), key=lambda j: -j['started'])[:30]]
+
+
+def console_python() -> str:
+    """python.exe beside pythonw.exe. A job started from pythonw (the installed app) has no console, so every
+    console program under it (npm, git, ffmpeg) would open a window of its own; under python.exe with
+    CREATE_NO_WINDOW they all share one hidden console."""
+    exe = Path(sys.executable)
+    if exe.name.lower() == 'pythonw.exe' and (exe.parent / 'python.exe').exists():
+        return str(exe.parent / 'python.exe')
+    return sys.executable
 
 
 def start_job(action: str, unit: str | None = None, runner=None, model: str | None = None, cmd=None, env=None):

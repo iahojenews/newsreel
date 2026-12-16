@@ -65,13 +65,14 @@ class ToolsPage(Page):
 
     def build(self):
         from .jobs import start
-        row = QHBoxLayout()
-        for action in ('doctor', 'config-check', 'install-engine', 'install-fonts', 'install-voice', 'install-captions'):
-            b = QPushButton(t(appcore.ACTIONS[action][2]))
+        from PySide6.QtWidgets import QGridLayout, QSizePolicy
+        grid = QGridLayout(); grid.setHorizontalSpacing(8); grid.setVerticalSpacing(8)
+        for i, action in enumerate(('doctor', 'config-check', 'install-engine', 'install-fonts', 'install-voice', 'install-captions')):
+            b = QPushButton(t(appcore.ACTIONS[action][2])); b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setToolTip(b.text())
             b.clicked.connect(lambda _c=False, a=action: self.jobs.follow(start(a, self)))
-            row.addWidget(b)
-        row.addStretch(1)
-        self.body.addLayout(row)
+            grid.addWidget(b, i // 2, i % 2)
+        self.body.addLayout(grid)
         self.jobs = JobsView(); self.jobs.setMinimumHeight(420)
         self.body.addWidget(self.jobs, 1)
 

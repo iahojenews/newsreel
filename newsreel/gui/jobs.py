@@ -23,7 +23,8 @@ def job_label(j: dict) -> str:
     state = t(STATE_NAMES.get(j['state'], j['state']))
     if j['state'] == 'failed' and j.get('code') not in (None, 0):
         state += ' ' + t('(code {n})', n=j['code'])
-    return f"{STATE_MARKS.get(j['state'], '')} {name} · {state} · {time.strftime('%d/%m %H:%M', time.localtime(j['started']))}"
+    when = time.strftime('%d/%m %H:%M', time.localtime(j['started']))
+    return f"{STATE_MARKS.get(j['state'], '')} {name}\n     {state} · {when}"
 
 
 def start(action: str, parent=None, **kw) -> dict | None:
@@ -44,7 +45,9 @@ class JobsView(QWidget):
         self.actions = actions
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
         split = QSplitter(Qt.Horizontal)
-        self.list = QListWidget(); self.list.setMinimumWidth(260)
+        self.list = QListWidget(); self.list.setMinimumWidth(320); self.list.setWordWrap(False); self.list.setUniformItemSizes(True)
+        self.list.setTextElideMode(Qt.ElideRight); self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setSpacing(2)
         right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(0, 0, 0, 0)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.hide()
         self.output = QPlainTextEdit(); self.output.setReadOnly(True)
@@ -52,7 +55,7 @@ class JobsView(QWidget):
         f = self.output.font(); f.setFamily('Consolas' if self.output.font().family() else 'monospace'); self.output.setFont(f)
         row = QHBoxLayout(); self.stop = QPushButton(t('Stop')); self.stop.setEnabled(False); row.addStretch(1); row.addWidget(self.stop)
         rl.addWidget(self.bar); rl.addWidget(self.output, 1); rl.addLayout(row)
-        split.addWidget(self.list); split.addWidget(right); split.setStretchFactor(1, 1)
+        split.addWidget(self.list); split.addWidget(right); split.setStretchFactor(1, 1); split.setSizes([340, 600])
         lay.addWidget(split)
         self.list.currentItemChanged.connect(lambda *_: self.show_current())
         self.stop.clicked.connect(self.stop_current)
@@ -72,7 +75,7 @@ class JobsView(QWidget):
         if [(j['id'], j['state']) for j in jobs] != before:
             self.list.blockSignals(True); self.list.clear()
             for j in jobs:
-                it = QListWidgetItem(job_label(j)); it.setData(Qt.UserRole, j['id']); self.list.addItem(it)
+                it = QListWidgetItem(job_label(j)); it.setToolTip(job_label(j).replace('\n     ', ' · ')); it.setData(Qt.UserRole, j['id']); self.list.addItem(it)
                 if j['id'] == current:
                     self.list.setCurrentItem(it)
             if self.list.currentRow() < 0 and jobs:
