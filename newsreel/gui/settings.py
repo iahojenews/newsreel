@@ -319,7 +319,8 @@ class BrandForm(QWidget):
 
     def logo_path(self):
         from ..util import project_path
-        return project_path(cfg('brand.logo') or 'brand/logo.svg')
+        from ..util import brand_rel
+        return project_path(cfg('brand.logo') or brand_rel('logo.svg'))
 
     def show_logo(self):
         from PySide6.QtGui import QPixmap
@@ -352,10 +353,11 @@ class BrandForm(QWidget):
             svg = appcore.logo_svg(Path(name).read_bytes())
         except (OSError, ValueError) as e:
             self.result.bad(str(e)); return
-        d = appcore.ROOT / 'brand'; d.mkdir(parents=True, exist_ok=True)
+        from ..util import brand_dir, brand_rel
+        d = brand_dir(); d.mkdir(parents=True, exist_ok=True)
         (d / 'logo.svg').write_bytes(svg)
-        if not cfg('brand.logo'):
-            cm.save({'brand': {'logo': 'brand/logo.svg'}})
+        if cfg('brand.logo') != brand_rel('logo.svg'):
+            cm.save({'brand': {'logo': brand_rel('logo.svg')}})
         self.show_logo(); self.result.ok(t('Logo saved.'))
 
     def fill_styles(self, keep=None):
@@ -409,11 +411,12 @@ class BrandForm(QWidget):
         from PySide6.QtWidgets import QFileDialog
         name, _ = QFileDialog.getOpenFileName(self, t('Music bed'), '', 'Audio (*.wav *.mp3 *.m4a *.ogg *.flac)')
         if name:
-            d = appcore.ROOT / 'brand' / 'music'; d.mkdir(parents=True, exist_ok=True)
+            from ..util import brand_dir, brand_rel
+            d = brand_dir() / 'music'; d.mkdir(parents=True, exist_ok=True)
             dst = d / Path(name).name
             if Path(name).resolve() != dst.resolve():
                 shutil.copy2(name, dst)
-            self.fill_music(f'brand/music/{dst.name}')
+            self.fill_music(brand_rel('music', dst.name))
 
     def _music_file(self):
         rel = self.music.currentData()

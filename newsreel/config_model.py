@@ -195,7 +195,8 @@ class Paths(Section):
 
 class Content(Section):
     """What the channel makes (#92; chosen by the setup wizard's channel template, #94)."""
-    type: Literal['news-episode', 'long-form', 'podcast', 'text-post'] = 'news-episode'
+    type: Literal['news-episode', 'long-form', 'podcast', 'explainer', 'tutorial', 'ranking', 'story', 'review', 'curiosities',
+                  'text-post'] = 'news-episode'
     template: Optional[str] = None
     pipeline: dict = {}
 

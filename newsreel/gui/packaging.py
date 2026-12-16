@@ -125,3 +125,62 @@ class PackagingDialog(QDialog):
     def _idle(self, msg, bad=False):
         self.again.setEnabled(True); self.load()
         (self.result.bad if bad else self.result.ok)(msg)
+
+
+class ArticleDialog(QDialog):
+    """The newsletter and blog post of an episode (#20): made on first open, then copied or opened."""
+
+    def __init__(self, unit: str, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QTextBrowser
+        self.unit = (ROOT / unit).resolve()
+        self.setWindowTitle(t('Newsletter and blog post'))
+        self.resize(900, 760)
+        lay = QVBoxLayout(self)
+        self.view = QTextBrowser(); self.view.setOpenExternalLinks(True); lay.addWidget(self.view, 1)
+        self.result = Result(); lay.addWidget(self.result)
+        row = QHBoxLayout()
+        self.again = QPushButton(t('Write it again')); self.copy_b = QPushButton(t('Copy for the newsletter'))
+        self.post_b = QPushButton(t('Open the blog post (Markdown)')); close = QPushButton(t('Close'))
+        self.again.clicked.connect(self.write); self.copy_b.clicked.connect(self.copy); self.post_b.clicked.connect(self.open_post)
+        close.clicked.connect(self.reject)
+        for b in (self.again, self.copy_b, self.post_b):
+            row.addWidget(b)
+        row.addStretch(1); row.addWidget(close); lay.addLayout(row)
+        if not self.load():
+            self.write()
+
+    def _files(self):
+        d = read(self.unit); stem = Path(d['outputs']['video']).stem; dl = self.unit.parent / 'deliverables'
+        return dl / f'{stem}-article.html', dl / f'{stem}-post.md', dl / f'{stem}-article.json'
+
+    def load(self) -> bool:
+        html, post, meta = self._files()
+        ok = html.exists()
+        self.view.setHtml(html.read_text(encoding='utf-8') if ok else '')
+        self.copy_b.setEnabled(ok); self.post_b.setEnabled(post.exists())
+        if meta.exists():
+            m = read(meta)
+            self.result.ok(t('{w} words, {s} sections, {n} sources.', w=m.get('words'), s=m.get('sections'), n=m.get('sources')))
+            if m.get('problems'):
+                self.result.bad('; '.join(m['problems'][:3]))
+        return ok
+
+    def write(self):
+        from .. import make, outputs
+        self.again.setEnabled(False); self.result.ok(t('Writing the article from the script and the sources...'))
+        in_background(lambda: outputs.article(self.unit, make._local_spec()),
+                      done=lambda _r: (self.again.setEnabled(True), self.load()),
+                      failed=lambda m: (self.again.setEnabled(True), self.result.bad(m)))
+
+    def copy(self):
+        from PySide6.QtCore import QMimeData
+        html, _post, _m = self._files()
+        md = QMimeData(); md.setHtml(html.read_text(encoding='utf-8')); md.setText(self.view.toPlainText())
+        QGuiApplication.clipboard().setMimeData(md); self.result.ok(t('Copied. Paste it in the newsletter editor.'))
+
+    def open_post(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        _h, post, _m = self._files()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(post)))

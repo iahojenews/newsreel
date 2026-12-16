@@ -24,7 +24,16 @@ from pathlib import Path
 from .util import ROOT, cfg, read, write
 
 SR = 24000
-DIR = ROOT / 'brand' / 'voice' / 'samples'
+
+
+DIR = None  # tests point this elsewhere; None = the open channel's brand/voice/samples
+
+
+def _dir():
+    from .util import brand_dir
+    return DIR if DIR is not None else brand_dir() / 'voice' / 'samples'
+
+
 MIN_S, MAX_S, REF_S = 1.5, 15.0, 18.0
 
 # Short sentences that together cover the sounds of the language, questions, numbers, foreign names and a news
@@ -155,7 +164,7 @@ def measure(x) -> dict:
 
 
 def index() -> dict:
-    f = DIR / 'samples.json'
+    f = _dir() / 'samples.json'
     return read(f) if f.exists() else {'language': language(), 'takes': {}}
 
 
@@ -175,8 +184,8 @@ def save(n: int, data: bytes) -> dict:
         raise ValueError('No such sentence.')
     if len(data) > 25 * 1024 * 1024:
         raise ValueError('The recording must be under 25 MB.')
-    DIR.mkdir(parents=True, exist_ok=True)
-    out = DIR / f'{n:02d}.wav'
+    _dir().mkdir(parents=True, exist_ok=True)
+    out = _dir() / f'{n:02d}.wav'
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'in'; src.write_bytes(data)
         trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,' \
@@ -189,7 +198,7 @@ def save(n: int, data: bytes) -> dict:
     idx = index(); idx.setdefault('language', language())
     idx.setdefault('takes', {})[str(n)] = {'file': out.relative_to(ROOT).as_posix(), **m}
     idx.pop('built', None)
-    write(DIR / 'samples.json', idx)
+    write(_dir() / 'samples.json', idx)
     return idx['takes'][str(n)]
 
 
@@ -197,7 +206,7 @@ def remove(n: int):
     idx = index(); t = (idx.get('takes') or {}).pop(str(n), None)
     if t:
         (ROOT / t['file']).unlink(missing_ok=True)
-        idx.pop('built', None); write(DIR / 'samples.json', idx)
+        idx.pop('built', None); write(_dir() / 'samples.json', idx)
 
 
 def _words(s: str) -> list[str]:
@@ -232,10 +241,11 @@ def build() -> dict:
         else:
             kept.append((r['snr_db'] + 10 * score, n)); print(f'  {n + 1:02d} ✓', flush=True)
     if len(kept) < 3:
-        write(DIR / 'samples.json', idx)
+        write(_dir() / 'samples.json', idx)
         raise SystemExit('Fewer than 3 recordings say their sentence clearly. Record them again in a quiet room.')
     kept.sort(reverse=True)
-    voice = ROOT / 'brand' / 'voice'; parts, total, gap = [], 0.0, np.zeros(int(SR * .35), dtype=np.float32)
+    from .util import brand_dir, brand_rel
+    voice = brand_dir() / 'voice'; parts, total, gap = [], 0.0, np.zeros(int(SR * .35), dtype=np.float32)
     for _score, n in kept:
         x = _decode(ROOT / takes[str(n)]['file']); parts += [x, gap]; total += len(x) / SR
         if total >= REF_S:
@@ -244,15 +254,15 @@ def build() -> dict:
     _save(voice / 'reference.wav', ref)
     best = kept[0][1]; prompt = voice / 'prompt.wav'
     x = _decode(ROOT / takes[str(best)]['file']); _save(prompt, x * (.7 / max(float(np.abs(x).max()), 1e-6)))
-    with open(DIR / 'manifest.jsonl', 'w', encoding='utf-8') as f:
+    with open(_dir() / 'manifest.jsonl', 'w', encoding='utf-8') as f:
         for _score, n in sorted(kept, key=lambda k: k[1]):
             f.write(json.dumps({'audio': str(ROOT / takes[str(n)]['file']), 'text': script(st['language'])[n]}, ensure_ascii=False) + '\n')
     idx['built'] = {'reference_seconds': round(len(ref) / SR, 1), 'takes': len(kept), 'prompt': best}
-    write(DIR / 'samples.json', idx)
-    r = cm.save({'voice': {'reference_wav': 'brand/voice/reference.wav', 'prompt_wav': 'brand/voice/prompt.wav',
+    write(_dir() / 'samples.json', idx)
+    r = cm.save({'voice': {'reference_wav': brand_rel('voice', 'reference.wav'), 'prompt_wav': brand_rel('voice', 'prompt.wav'),
                            'prompt_text': script(st['language'])[best]}})
     print(json.dumps({'reference_seconds': idx['built']['reference_seconds'], 'takes': len(kept),
-                      'manifest': str(DIR / 'manifest.jsonl'), 'saved': r.get('saved')}), flush=True)
+                      'manifest': str(_dir() / 'manifest.jsonl'), 'saved': r.get('saved')}), flush=True)
     return idx['built']
 
 

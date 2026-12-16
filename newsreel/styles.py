@@ -6,7 +6,6 @@ Built-in styles come with newsreel; the owner's own are saved in brand/styles/<i
 from __future__ import annotations
 
 import json
-import re
 
 from . import onboard
 from .util import ROOT, cfg
@@ -60,7 +59,8 @@ def current(name: str) -> dict:
 def save_current(name: str) -> dict:
     if not name.strip():
         raise SystemExit('Give the style a name.')
-    sid = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40] or 'style'
+    from .channels import slug
+    sid = slug(name)
     folder().mkdir(parents=True, exist_ok=True)
     (folder() / f'{sid}.json').write_text(json.dumps(current(name), ensure_ascii=False, indent=2), encoding='utf-8')
     return {'id': sid}

@@ -19,6 +19,7 @@ import urllib.parse
 from pathlib import Path
 
 from .util import ENGINE, ROOT, cfg, data_dir, episodes_dir, read
+from .util import brand_dir, brand_rel
 
 UI = Path(__file__).resolve().parent / 'ui'
 LOOPBACK = ('127.0.0.1', 'localhost', '::1')
@@ -111,7 +112,7 @@ def media_path(relpath: str):
         return None
     p = (ROOT / urllib.parse.unquote(relpath)).resolve()
     allowed = [episodes_dir().resolve(), data_dir().resolve(), (ROOT / 'examples').resolve(),
-               (ROOT / 'brand' / 'voice').resolve()]  # the owner's own voice recordings, to play them back
+               (ROOT / 'brand' / 'voice').resolve(), (brand_dir() / 'voice').resolve()]  # the owner's own voice recordings, to play them back
     if not any(p == a or a in p.parents for a in allowed) or not p.is_file() or p.suffix.lower() not in MEDIA_EXT:
         return None
     return p
@@ -353,7 +354,7 @@ def _hv_ctx(draft: dict, have_config: bool) -> dict:
     tones = (['amigável', 'claro', 'direto', 'leve', 'animado', 'sério', 'sem piadas', 'curioso'] if pt else
              ['friendly', 'clear', 'direct', 'light', 'upbeat', 'serious', 'no jokes', 'curious'])
     from . import voice_samples
-    return {'hv': hv, 'tones': tones, 'weekdays': WEEKDAY_LABELS, 'has_ref': (ROOT / 'brand' / 'voice' / 'reference.wav').exists(),
+    return {'hv': hv, 'tones': tones, 'weekdays': WEEKDAY_LABELS, 'has_ref': (brand_dir() / 'voice' / 'reference.wav').exists(),
             'takes': voice_samples.state(), 'vjob': _voice_build_job(),
             'voice_ready': bool(previews.voice_model().get('available'))}
 
@@ -367,7 +368,7 @@ def _brand_ctx(draft: dict, have_config: bool) -> dict:
     custom = {k: draft[f'color_{k}'] for k in ('primary', 'accent', 'background') if draft.get(f'color_{k}')}
     fam = (cfg('brand.fonts.display'), cfg('brand.fonts.body')) if have_config else (None, None)
     fonts = draft.get('fonts') or next((p[0] for p in onboard.FONT_PAIRS if (p[2], p[3]) == fam), 'modern')
-    logo = ROOT / 'brand' / 'logo.svg'
+    logo = brand_dir() / 'logo.svg'
     return {'palettes': onboard.PALETTES, 'palette': palette, 'custom_colors': custom, 'font_pairs': onboard.FONT_PAIRS,
             'fonts': fonts, 'logo': int(logo.stat().st_mtime) if logo.exists() else None}
 
@@ -379,10 +380,10 @@ def _host_voice_schedule_patch(f: dict) -> dict:
         speed = min(1.5, max(0.7, float(f.get('voice_speed') or 1.0)))
     except ValueError:
         speed = 1.0
-    ref = ROOT / 'brand' / 'voice' / 'reference.wav'
+    ref = brand_dir() / 'voice' / 'reference.wav'
     mine = f.get('voice_mode') == 'mine' and ref.exists()
     out = {'host': {k: v for k, v in host.items() if v},
-           'voice': {'speed': round(speed, 2), 'reference_wav': 'brand/voice/reference.wav' if mine else ''}}
+           'voice': {'speed': round(speed, 2), 'reference_wav': brand_rel('voice', 'reference.wav') if mine else ''}}
     sched = {k: (f.get(k) or '').strip() for k in ('produce_at', 'publish_episode_at', 'weekly_edition_day', 'produce_mode')}
     for k in ('hours_before', 'batch_ahead'):
         if (f.get(k) or '').strip().isdigit():
@@ -422,8 +423,8 @@ def _brand_patch(f: dict) -> dict:
             colors[k] = v.upper()
     pair = next((p for p in onboard.FONT_PAIRS if p[0] == f.get('fonts')), onboard.FONT_PAIRS[0])
     out = {'colors': colors, 'fonts': {'display': pair[2], 'body': pair[3]}}
-    if (ROOT / 'brand' / 'logo.svg').exists():
-        out['logo'] = 'brand/logo.svg'
+    if (brand_dir() / 'logo.svg').exists():
+        out['logo'] = brand_rel('logo.svg')
     return out
 
 

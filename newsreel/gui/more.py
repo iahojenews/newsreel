@@ -264,13 +264,13 @@ class TopicsPage(Page):
             self.next.setText(str(e)); self.list.blockSignals(False); return
         nt = (nxt or {}).get('topic') if isinstance(nxt, dict) else None
         plan = sr.plan(nt)
-        what = t(plan['label']) + (f" Â· {plan['series']['name']}" if plan.get('series') else '')
+        what = t(plan['label']) + (f" · {plan['series']['name']}" if plan.get('series') else '')
         self.next.setText(t('Next edition: {subject}', subject=f"{nt['subject']} ({what})") if nt
                           else t('No topic due: the next edition follows the news.') + f' ({what})')
         names = {s['id']: s['name'] for s in sr.all_series()}
         for tp in rows:
-            mark = {'queued': f"{tp.get('position')}.", 'done': 'âœ“', 'skipped': 'â€“'}.get(tp['status'], '')
-            extra = ''.join(f'  Â·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
+            mark = {'queued': f"{tp.get('position')}.", 'done': '✓', 'skipped': '–'}.get(tp['status'], '')
+            extra = ''.join(f'  ·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
             it = QListWidgetItem(f"{mark} {tp['subject']}{extra}"); it.setData(Qt.UserRole, tp); it.setToolTip(tp.get('notes') or '')
             if tp['status'] != 'queued':
                 it.setForeground(self.palette().placeholderText())
@@ -387,7 +387,7 @@ class SeriesPage(Page):
     def show_structure(self):
         from .. import content
         st = content.TYPES.get(self.kind.currentData(), {}).get('structure') or []
-        self.structure.setText(t('Structure') + ': ' + ' â†’ '.join(t(x) for x in st) if st else '')
+        self.structure.setText(t('Structure') + ': ' + ' → '.join(t(x) for x in st) if st else '')
         lo, hi = content.TYPES.get(self.kind.currentData(), {}).get('minutes') or [5, 10]
         if not self.list.currentItem():
             self.lo.setValue(lo); self.hi.setValue(hi)
@@ -407,7 +407,7 @@ class SeriesPage(Page):
         from .. import content as ct
         for s in self.rows():
             days = ', '.join(t(lbl)[:3] for d, lbl in appcore.WEEKDAY_LABELS if d in (s.get('days') or []))
-            it = QListWidgetItem(f"{s['name']}\n     {t(ct.TYPES.get(s.get('type'), {}).get('label', ''))} Â· {days or t('no fixed day')}")
+            it = QListWidgetItem(f"{s['name']}\n     {t(ct.TYPES.get(s.get('type'), {}).get('label', ''))} · {days or t('no fixed day')}")
             it.setData(Qt.UserRole, s); self.list.addItem(it)
             if s['id'] == keep:
                 self.list.setCurrentItem(it)
@@ -517,7 +517,7 @@ class VoicePage(Page):
         self.body.addWidget(rec)
 
         st = QGroupBox(t('Reading')); f = QFormLayout(st)
-        self.speed = QDoubleSpinBox(); self.speed.setRange(.5, 2); self.speed.setSingleStep(.05); self.speed.setSuffix('Ã—')
+        self.speed = QDoubleSpinBox(); self.speed.setRange(.5, 2); self.speed.setSingleStep(.05); self.speed.setSuffix('×')
         self.cfgv = QDoubleSpinBox(); self.cfgv.setRange(0, 10); self.cfgv.setSingleStep(.1)
         self.steps = QSpinBox(); self.steps.setRange(1, 200)
         self.pause = QSpinBox(); self.pause.setRange(0, 2000); self.pause.setSuffix(' ms')
@@ -550,7 +550,7 @@ class VoicePage(Page):
         self.steps.setValue(int(v.get('steps', 20))); self.pause.setValue(int(v.get('pause_ms', 110)))
         st = voice_samples.state(); self.takes.clear()
         for r in st['rows']:
-            mark = 'âœ“' if r.get('ok') else ('!' if r.get('file') else 'â—‹')
+            mark = '✓' if r.get('ok') else ('!' if r.get('file') else '○')
             it = QListWidgetItem(f"{mark} {r['n'] + 1}. {r['text']}"); it.setData(Qt.UserRole, r['n']); self.takes.addItem(it)
         self.take_note.setText(t('{good} good takes, {s} seconds.', good=st['good'], s=st['seconds']))
         self.result.clear_msg()
@@ -560,11 +560,12 @@ class VoicePage(Page):
         if not name:
             return
         import shutil
-        d = appcore.ROOT / 'brand' / 'voice'; d.mkdir(parents=True, exist_ok=True)
+        from ..util import brand_dir, brand_rel
+        d = brand_dir() / 'voice'; d.mkdir(parents=True, exist_ok=True)
         dest = d / 'reference.wav'
         if Path(name).resolve() != dest.resolve():
             shutil.copy2(name, dest)
-        self.result.show_save(cm.save({'voice': {'reference_wav': 'brand/voice/reference.wav'}}))
+        self.result.show_save(cm.save({'voice': {'reference_wav': brand_rel('voice', 'reference.wav')}}))
         self.refresh()
 
     def listen_ref(self):
@@ -697,12 +698,43 @@ class PublishingPage(Page):
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
         self.accounts = QGroupBox(t('Accounts')); self.acc = QVBoxLayout(self.accounts); self.body.addWidget(self.accounts)
         self.queue = QGroupBox(t('Publishing queue')); self.q = QVBoxLayout(self.queue); self.body.addWidget(self.queue)
+        pod = QGroupBox(t('Podcast (audio only)')); pf = QFormLayout(pod)
+        self.p_title, self.p_author, self.p_base, self.p_cat = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit()
+        self.p_base.setPlaceholderText('https://...'); self.p_cat.setPlaceholderText('Technology')
+        self.p_explicit = QCheckBox(t('Explicit content'))
+        pf.addRow(t('Podcast name'), self.p_title); pf.addRow(t('Author'), self.p_author)
+        pf.addRow(t('Address of the files'), self.p_base); pf.addRow(t('Category'), self.p_cat); pf.addRow('', self.p_explicit)
+        pf.addRow('', _muted(t('newsreel makes the audio of each finished episode, the covers and feed.xml in a folder. Upload that folder '
+                               'to the address above (your site or storage); podcast apps read feed.xml from there.')))
+        make_feed, open_feed = QPushButton(t('Make the feed')), QPushButton(t('Open the folder'))
+        make_feed.clicked.connect(self.make_feed); open_feed.clicked.connect(self.open_feed)
+        pf.addRow('', _row(make_feed, open_feed))
+        self.feed_note = Result(); pf.addRow('', self.feed_note)
+        self.body.addWidget(pod)
         self.refresh()
+
+    def make_feed(self):
+        from .. import outputs
+        self.submit()
+        self.feed_note.ok(t('Making the audio and the feed...'))
+
+        def done(r):
+            msg = t('{n} episodes in the feed.', n=r['episodes']) + (' ' + t(r['note']) if r.get('note') else '')
+            (self.feed_note.bad if r.get('problems') else self.feed_note.ok)(msg + (' ' + '; '.join(r['problems'][:3]) if r.get('problems') else ''))
+        in_background(outputs.feed, done=done, failed=self.feed_note.bad)
+
+    def open_feed(self):
+        from ..util import channel_dir
+        d = channel_dir() / 'podcast'; d.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
 
     def refresh(self):
         plats = cfg('platforms') or {}
         for k, c in self.checks.items():
             c.setChecked(bool((plats.get(k) or {}).get('enabled')))
+        pc = cfg('podcast') or {}
+        self.p_title.setText(pc.get('title') or ''); self.p_author.setText(pc.get('author') or ''); self.p_base.setText(pc.get('base_url') or '')
+        self.p_cat.setText(pc.get('category') or ''); self.p_explicit.setChecked(bool(pc.get('explicit')))
         learn = {k: _data(v) for k, v in appcore.learning().items()}
         for lay in (self.acc, self.q):
             while lay.count():
@@ -713,18 +745,21 @@ class PublishingPage(Page):
         rows = sec if isinstance(sec, list) else (sec or {}).get('secrets') or (sec or {}).get('rows') if isinstance(sec, dict) else []
         for r in rows or []:
             alert = '; '.join(r.get('alert') or [])
-            self.acc.addWidget(QLabel(f"{'âœ“' if r.get('found') else 'â—‹'} {r.get('secret')}" + (f'  Â·  {alert}' if alert else '')))
+            self.acc.addWidget(QLabel(f"{'✓' if r.get('found') else '○'} {r.get('secret')}" + (f'  ·  {alert}' if alert else '')))
         if not rows:
             self.acc.addWidget(_muted(t('No account connected yet.')))
         q = learn.get('queue') or {}
         counts = q.get('counts') if isinstance(q, dict) else None
         self.q.addWidget(QLabel(', '.join(f'{k}: {v}' for k, v in (counts or {}).items()) or t('The queue is empty.')))
         for j in (q.get('attention') or []) if isinstance(q, dict) else []:
-            self.q.addWidget(QLabel(f"! {j.get('platform')} Â· {j.get('unit')} Â· {j.get('state')} Â· {j.get('last_error') or ''}"))
+            self.q.addWidget(QLabel(f"! {j.get('platform')} · {j.get('unit')} · {j.get('state')} · {j.get('last_error') or ''}"))
         self.result.clear_msg()
 
     def submit(self):
-        self.result.show_save(cm.save({'platforms': {k: {'enabled': c.isChecked()} for k, c in self.checks.items()}}))
+        self.result.show_save(cm.save({'platforms': {k: {'enabled': c.isChecked()} for k, c in self.checks.items()},
+                                       'podcast': {'title': self.p_title.text().strip(), 'author': self.p_author.text().strip(),
+                                                   'base_url': self.p_base.text().strip(), 'category': self.p_cat.text().strip(),
+                                                   'explicit': self.p_explicit.isChecked()}}))
 
 
 # ------------------------------------------------------------------ Learning
@@ -764,7 +799,7 @@ def _data(v):
 
 def _line(x) -> str:
     if isinstance(x, dict):
-        return ' Â· '.join(f'{v}' for k, v in x.items() if v not in (None, '', [], {}))
+        return ' · '.join(f'{v}' for k, v in x.items() if v not in (None, '', [], {}))
     return str(x)
 
 

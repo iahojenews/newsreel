@@ -104,6 +104,8 @@ class Detail(QWidget):
         if u['kind'] == 'episode' and u.get('video'):
             from .packaging import PackagingDialog
             add(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())
+            from .packaging import ArticleDialog
+            add(t('Newsletter and blog post'), lambda: ArticleDialog(u['unit'], self.window()).exec())
         preview = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
         if preview.exists() and not u.get('video'):
             add(t('Watch the quick preview'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(preview))))

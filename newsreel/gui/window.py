@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
+from PySide6.QtWidgets import (QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import appcore, desktop, util
@@ -86,7 +86,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('newsreel')
+        from .. import channels
+        self.setWindowTitle(f"{channels.label(util.CHANNEL)} · newsreel")
         self.setMinimumSize(QSize(980, 640))
         self.pages: dict[str, Page] = {}
         self.stack = QStackedWidget()
@@ -144,6 +145,17 @@ class MainWindow(QMainWindow):
         open_data.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(util.data_dir()))))
         app_menu.addAction(open_data)
         app_menu.addSeparator()
+        from .. import channels
+        ch = app_menu.addMenu(t('Channel'))
+        for c in channels.all_channels():
+            a = QAction(c['label'], self); a.setCheckable(True); a.setChecked(c['name'] == util.CHANNEL)
+            a.triggered.connect(lambda _c=False, n=c['name']: self.switch_channel(n)); ch.addAction(a)
+        ch.addSeparator()
+        for label, fn in (('New channel...', self.new_channel), ('New channel from a template...', self.import_template),
+                          ('Export this channel as a template...', self.export_template),
+                          ('Replace this channel with a template...', self.replace_with_template)):
+            a = QAction(t(label), self); a.triggered.connect(fn); ch.addAction(a)
+        app_menu.addSeparator()
         prefs = QAction(t('Preferences...'), self); prefs.setShortcut(QKeySequence.Preferences)
         prefs.setMenuRole(QAction.PreferencesRole); prefs.triggered.connect(self.show_preferences)
         app_menu.addAction(prefs)
@@ -178,14 +190,82 @@ class MainWindow(QMainWindow):
         page.refresh()
         self.stack.setCurrentWidget(page)
 
+    def rebuild(self):
+        self.closeEvent_save()
+        w = MainWindow(); w.show()
+        self.hide(); self.deleteLater()
+
+    def switch_channel(self, name):
+        from .. import channels
+        running = [j for j in appcore._jobs() if j['state'] == 'running']
+        if running and QMessageBox.question(self, t('Channel'), t('A job is running on this channel. It keeps running; switch anyway?')) != QMessageBox.Yes:
+            return
+        channels.use(name); self.settings.setValue('channel', name or '')
+        self.rebuild()
+
+    def new_channel(self):
+        from PySide6.QtWidgets import QInputDialog
+        from .. import channels
+        name, ok = QInputDialog.getText(self, t('New channel...'), t('Name of the channel'))
+        if not ok or not name.strip():
+            return
+        copy = QMessageBox.question(self, t('New channel...'), t('Start from the settings of this channel (sources, voice, style)?'))
+        from .. import config_model as cm
+        base = {k: v for k, v in cm.user().items() if k not in channels.KEEP_OUT} if copy == QMessageBox.Yes else None
+        try:
+            n = channels.create(name, base)
+        except SystemExit as e:
+            QMessageBox.warning(self, t('New channel...'), str(e)); return
+        self.switch_channel(n)
+
+    def import_template(self):
+        from PySide6.QtWidgets import QFileDialog, QInputDialog
+        from .. import channels
+        f, _ = QFileDialog.getOpenFileName(self, t('New channel from a template...'), '', 'newsreel (*.zip)')
+        if not f:
+            return
+        try:
+            meta = channels.read_template(f)
+            name, ok = QInputDialog.getText(self, t('New channel from a template...'), t('Name of the channel'), text=meta.get('name') or '')
+            if not ok or not name.strip():
+                return
+            n = channels.import_new(f, name)
+        except (SystemExit, OSError, ValueError) as e:
+            QMessageBox.warning(self, t('Channel'), str(e)); return
+        self.switch_channel(n)
+
+    def export_template(self):
+        from PySide6.QtWidgets import QFileDialog
+        from .. import channels
+        f, _ = QFileDialog.getSaveFileName(self, t('Export this channel as a template...'), f"{channels.slug(channels.label(util.CHANNEL))}-template.zip",
+                                           'newsreel (*.zip)')
+        if not f:
+            return
+        voice = QMessageBox.question(self, t('Channel'), t('Include the voice reference? Only share it if the voice is yours to share.'),
+                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+        r = channels.export(f, voice)
+        QMessageBox.information(self, t('Channel'), t('Template saved: {file}', file=r['file']))
+
+    def replace_with_template(self):
+        from PySide6.QtWidgets import QFileDialog
+        from .. import channels
+        f, _ = QFileDialog.getOpenFileName(self, t('Replace this channel with a template...'), '', 'newsreel (*.zip)')
+        if not f or QMessageBox.question(self, t('Channel'), t('Replace the settings of this channel? A backup is kept, and the accounts stay.')) != QMessageBox.Yes:
+            return
+        try:
+            r = channels.import_here(f)
+        except (SystemExit, OSError, ValueError) as e:
+            QMessageBox.warning(self, t('Channel'), str(e)); return
+        if not r.get('ok'):
+            QMessageBox.warning(self, t('Channel'), '\n'.join(r.get('errors') or [])); return
+        self.rebuild()
+
     def show_preferences(self):
         from .preferences import Preferences, app_lang
         d = Preferences(self)
         if d.exec() and d.lang_changed:
             appcore._LANG.set(app_lang())
-            self.closeEvent_save()
-            w = MainWindow(); w.show()
-            self.hide(); self.deleteLater()
+            self.rebuild()
 
     def closeEvent_save(self):
         self.settings.setValue('geometry', self.saveGeometry())

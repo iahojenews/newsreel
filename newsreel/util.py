@@ -117,6 +117,16 @@ def project_path(rel):
     return p if p.is_absolute() else ROOT / p
 
 
+def brand_dir():
+    """This channel's brand folder (logo, voice, own music): brand/ for the default channel, channels/<name>/brand/."""
+    return channel_dir() / 'brand'
+
+
+def brand_rel(*parts) -> str:
+    """A file of the channel's brand folder as the config stores it: relative to the project folder."""
+    return brand_dir().joinpath(*parts).relative_to(ROOT).as_posix()
+
+
 def channel_path(rel):
     """Like project_path, but relative to the channel's own folder (episodes, data)."""
     p = Path(rel)

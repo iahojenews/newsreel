@@ -66,6 +66,11 @@ def run(argv=None) -> int:
 
     threading.Thread(target=desktop.tools_on_path, daemon=True).start()  # ffmpeg download never blocks the window
 
+    from PySide6.QtCore import QSettings
+    from .. import channels
+    last = QSettings('newsreel', 'newsreel').value('channel', '') or None
+    if last and any(c['name'] == last for c in channels.all_channels()):
+        channels.use(last)
     from .window import MainWindow
     w = MainWindow()
     w.show()
