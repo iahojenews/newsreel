@@ -113,6 +113,11 @@ def chat(s: Spec, messages: list[dict], system: str = '', schema: dict | None = 
     r.setdefault('usage', {})
     if 'usd' not in r:
         r['usd'] = _usd(r['model'], r['usage']) if s.provider != 'openai-compatible' else 0.0
+    try:
+        from . import ledger
+        ledger.charge(r['usd'], r.get('model'), r.get('seconds', 0))
+    except (OSError, ValueError):  # the cost record never stops a call
+        pass
     if schema is not None and 'data' not in r:
         try:
             r['data'] = _parse(r.get('text', ''))

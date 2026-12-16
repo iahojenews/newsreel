@@ -46,6 +46,10 @@ def progress(stage: str, step: str, **more):
     """Writes where the production is, for the dashboard; prints the step for the log."""
     f = progress_file(); old = read(f) if f.exists() else {}
     state = {**old, 'stage': stage, 'step': step, 'detail': '', 'updated': time.time(), 'pid': __import__('os').getpid(), **more}
+    from . import ledger
+    if more.get('unit'):
+        ledger.start(Path(more['unit']))
+    ledger.stage(None if more.get('done') else stage)
     state.setdefault('started', time.time())
     write(f, state)
     print(f'[{stage}] {step}' + (f' · {more["detail"]}' if more.get('detail') else ''), flush=True)
@@ -901,6 +905,8 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
     suffix = _slug(topic, 30) if topic else ''
     r = manifest.init_edition(today, kind='special' if topic else 'daily', suffix=suffix)
     unit = Path(r['episode']).resolve()
+    from . import ledger
+    ledger.start(unit)
     progress('research', 'Edition ready', unit=str(unit), detail=unit.parent.name)
     d = read(unit)
     if topic and not d.get('topic'):
@@ -954,11 +960,18 @@ def approve(unit: Path, note: str = '') -> dict:
     d = read(unit)
     d['review'] = {**(d.get('review') or {}), 'approved': True, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'note': note}
     write(unit, d)
+    try:
+        from . import notify
+        notify.forget(Path(unit).resolve().parent.name)
+    except (OSError, ValueError):
+        pass
     return d['review']
 
 
 def resume(unit: Path, preview: bool = False) -> dict:
     """Goes on from the first step that is not done: research, script, fact check, review, voice, captions, video."""
+    from . import ledger
+    ledger.start(unit)
     unit = Path(unit).resolve()
     progress('research', 'Going on with the edition', unit=str(unit), detail=unit.parent.name)
     st = state(unit); d = read(unit)
@@ -986,7 +999,7 @@ def resume(unit: Path, preview: bool = False) -> dict:
         progress('review', why, ok=True, waiting=True, unit=str(unit))
         try:
             from . import notify
-            notify.send(why, unit.parent.name)
+            notify.send(why, unit.parent.name, unit=unit)
         except Exception:  # noqa: BLE001 - a notice failing never stops the edition
             pass
         return {'ok': True, 'unit': str(unit), 'stop': 'review'}
@@ -1051,6 +1064,11 @@ def finish(unit: Path, preview: bool = False) -> dict:
                 if not r.get('ok'):
                     print(f"  Short: {r.get('error') or r.get('stop')}", flush=True)
     progress('render', 'Done', ok=True, done=True)
+    try:
+        from . import notify
+        notify.send('Episode ready', d.get('title') or unit.parent.name)
+    except Exception:  # noqa: BLE001 - a notice failing never stops the edition
+        pass
     topic = d.get('topic') if isinstance(d.get('topic'), dict) else None
     if topic and topic.get('id'):
         from . import topics as tq

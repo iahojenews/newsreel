@@ -637,6 +637,21 @@ class ModelPage(Page):
         self.facts = QCheckBox(t('Check each fact of the script against the sources (a claim without a source stops the episode)'))
         ql.addWidget(self.review); ql.addWidget(self.facts)
         self.body.addWidget(qb)
+        nb = QGroupBox(t('Notices on the phone')); nf = QFormLayout(nb)
+        self.n_on = QCheckBox(t('Tell me on the phone when a script waits for review and when an episode is ready'))
+        self.n_approve = QCheckBox(t('Let me approve the script from the phone'))
+        self.n_server = QLineEdit(); self.n_server.setPlaceholderText('https://ntfy.sh')
+        self.n_topic = QLineEdit(); self.n_topic.setReadOnly(True)
+        new_t, test = QPushButton(t('New address')), QPushButton(t('Send a test'))
+        new_t.clicked.connect(lambda: self.n_topic.setText(__import__('newsreel.notify', fromlist=['x']).new_topic()))
+        test.clicked.connect(self.test_notice)
+        nf.addRow('', self.n_on); nf.addRow('', self.n_approve)
+        nf.addRow(t('Server'), self.n_server); nf.addRow(t('Topic (your private address)'), _row(self.n_topic, new_t, test, stretch=False))
+        nf.addRow('', _muted(t('Install the free ntfy app on the phone and subscribe to this topic. Whoever knows the topic reads the '
+                               'notices and can approve, so keep it to yourself. The notice carries only the step and the name of the '
+                               'episode. The approval goes on with the voice and the video; it never publishes. The app checks for '
+                               'approvals every minute while it is open.')))
+        self.body.addWidget(nb)
         save = QPushButton(t('Save')); save.setDefault(True); save.clicked.connect(self.submit)
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
         self.refresh()
@@ -649,6 +664,9 @@ class ModelPage(Page):
         self.base.setText(loc.get('base_url') or 'http://127.0.0.1:11434/v1')
         self.cmodel.setText(llm.get('model') or ''); self.effort.setCurrentIndex(max(0, self.effort.findData(llm.get('effort') or '')))
         self.review.setChecked(bool(cfg('review.before_voice'))); self.facts.setChecked(cfg('review.fact_check') is not False)
+        n = cfg('notify') or {}
+        self.n_on.setChecked(bool(n.get('enabled'))); self.n_approve.setChecked(n.get('approve_from_phone', True) is not False)
+        self.n_server.setText(n.get('server') or ''); self.n_topic.setText(n.get('topic') or '')
         self.rec.setText(t('Looking at this computer...'))
         in_background(self._recommend, done=self.show_rec, failed=lambda m: self.rec.setText(''))
         self.result.clear_msg()
@@ -677,7 +695,24 @@ class ModelPage(Page):
                                                'effort': self.effort.currentData() or None,
                                                'local': {'model': self.model.currentText().strip() or None,
                                                          'base_url': self.base.text().strip() or None}},
-                                       'review': {'before_voice': self.review.isChecked(), 'fact_check': self.facts.isChecked()}}))
+                                       'review': {'before_voice': self.review.isChecked(), 'fact_check': self.facts.isChecked()},
+                                       'notify': self._notify()}))
+
+    def _notify(self):
+        from .. import notify
+        if self.n_on.isChecked() and not self.n_topic.text().strip():
+            self.n_topic.setText(notify.new_topic())
+        return {'enabled': self.n_on.isChecked(), 'approve_from_phone': self.n_approve.isChecked(),
+                'server': self.n_server.text().strip() or 'https://ntfy.sh', 'topic': self.n_topic.text().strip()}
+
+    def test_notice(self):
+        from .. import notify
+        self.submit()
+        if not self.n_on.isChecked():
+            self.result.bad(t('Turn the notices on first.')); return
+        in_background(notify.send, 'newsreel test', t('It works: notices from newsreel arrive here.'),
+                      done=lambda r: self.result.ok(t('Test sent. It should arrive on the phone in a few seconds.')) if r.get('ok')
+                      else self.result.bad(r.get('error') or r.get('skipped') or str(r)), failed=self.result.bad)
 
 
 # ------------------------------------------------------------------ Publishing

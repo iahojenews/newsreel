@@ -315,6 +315,9 @@ def main(argv=None):
     a = sub.add_parser('topic-accept', help='put the n-th topic of the last suggestion list in the queue'); a.add_argument('n', type=int)
     a.add_argument('--on'); a.add_argument('--series')
     a = sub.add_parser('series', help="this channel's series (formats with their own type, days and length)")
+    sub.add_parser('approvals', help='read the approvals sent from the phone and go on with those editions')
+    a = sub.add_parser('notify-test', help='send a test notice to the phone')
+    a = sub.add_parser('results', help='each edition with its latest numbers, cost and time, and the next test to run')
     a = sub.add_parser('topic-move', help='move a topic to a position (1 = next)'); a.add_argument('id'); a.add_argument('position', type=int)
     a = sub.add_parser('topic-schedule', help='set or clear the day of a topic'); a.add_argument('id'); a.add_argument('day', nargs='?')
     a = sub.add_parser('topic-done', help='mark a topic used (with the edition) or skipped'); a.add_argument('id')
@@ -357,6 +360,12 @@ def main(argv=None):
     x = p.parse_args(argv); c = x.cmd
     if x.channel:
         util.use_channel(x.channel); os.environ['NEWSREEL_CHANNEL'] = util.CHANNEL  # jobs started from here stay on this channel
+    if c == 'approvals':
+        from . import notify; return out({'approved': notify.poll()})
+    if c == 'notify-test':
+        from . import notify; return out(notify.send('newsreel test', 'It works: notices from newsreel arrive here.'))
+    if c == 'results':
+        from . import results; r = results.rows(); return out({'editions': r, 'next': results.next_tests(r)})
     if c == 'channels': return out({'current': util.CHANNEL, 'channels': util.list_channels()})
     if c == 'channel-new':
         util.use_channel(x.name); d = util.channel_dir(); d.mkdir(parents=True, exist_ok=True)

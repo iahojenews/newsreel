@@ -56,6 +56,10 @@ def strings() -> set[str]:
     out |= set(re.findall(r"saved\(request, [^\n]*?, '([^']+)'\)", (ROOT / 'newsreel/serve.py').read_text(encoding='utf-8')))
     out |= {'Saved', 'Nothing changed', 'nothing changed', 'blocked (dry run only)', 'allowed when the owner authorizes it'}
     out |= native_strings()
+    from newsreel import results
+    out |= {x for pair in results.TESTS.values() for x in pair}  # results.next_tests, shown by the native Results page
+    out |= {'Waiting for your review of the script', 'Waiting for your review: some claims have no source', 'Episode ready',
+            'Approve', 'newsreel test'}  # make.resume / notify: the notice on the phone
     out |= {'newsreel is already open.', 'newsreel on GitHub'}  # native app, lower-case on purpose
     return {s for s in out if re.search('[A-Za-z]', s) and not re.fullmatch(r'[a-z_]+(\.[a-z_]+)+.*', s)}  # config keys stay as they are
 

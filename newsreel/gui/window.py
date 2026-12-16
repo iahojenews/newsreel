@@ -81,8 +81,8 @@ class MainWindow(QMainWindow):
     GROUPS = (('Configuration', (('home', 'Home'), ('episodes', 'Episodes'))),
               ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
                            ('sources', 'Sources'), ('topics', 'Topics'), ('series', 'Series'), ('shorts', 'Shorts'))),
-              ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('learning', 'Learning'), ('tools', 'Tools'),
-                              ('backups', 'Backups'))))
+              ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('calendar', 'Calendar'), ('results', 'Results'),
+                              ('learning', 'Learning'), ('tools', 'Tools'), ('backups', 'Backups'))))
 
     def __init__(self):
         super().__init__()
@@ -100,6 +100,8 @@ class MainWindow(QMainWindow):
                      'schedule': SchedulePage, 'tools': ToolsPage}
         factories.update(voice=VoicePage, sources=SourcesPage, topics=TopicsPage, model=ModelPage, publishing=PublishingPage,
                          learning=LearningPage, backups=BackupsPage, series=SeriesPage, shorts=ShortsPage)
+        from .results import CalendarPage, ResultsPage
+        factories.update(calendar=CalendarPage, results=ResultsPage)
         for group, items in self.GROUPS:
             head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
             f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)
@@ -123,6 +125,20 @@ class MainWindow(QMainWindow):
         self.go(self.settings.value('page') or 'home')
         from PySide6.QtCore import QTimer
         QTimer.singleShot(4000, self.daily_update_check)
+        self.approvals = QTimer(self); self.approvals.timeout.connect(self.check_phone); self.approvals.start(60_000)
+
+    def check_phone(self):
+        """Approvals sent from the phone (#24): each one goes on with its edition."""
+        from .. import notify
+        from .common import in_background
+        if not notify.settings()['enabled']:
+            return
+
+        def done(got):
+            if got:
+                self.statusBar().showMessage(t('Approved from the phone: {e}. Going on with the voice and the video.',
+                                               e=', '.join(x['edition'] for x in got)), 15000)
+        in_background(notify.poll, done=done)
 
     def daily_update_check(self):
         from .about import install_update, update_text
