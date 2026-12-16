@@ -100,11 +100,29 @@ def _ask_update(window, tag: str):
         print(msg, flush=True)
 
 
+def console_or_log(sys_=sys):
+    """The Windows shortcut runs pythonw.exe, which has no console: sys.stdout and sys.stderr are None, and
+    uvicorn's log setup calls isatty() on them and the app dies before any window opens. Send both to
+    data/desktop.log instead, so a failure leaves a trace there."""
+    if sys_.stdout is not None and sys_.stderr is not None:
+        return None
+    f = data_dir() / 'desktop.log'
+    f.parent.mkdir(parents=True, exist_ok=True)
+    log = open(f, 'a', encoding='utf-8', buffering=1)  # noqa: SIM115 - lives as long as the app
+    log.write(f'\n--- {time.strftime("%Y-%m-%d %H:%M:%S")} newsreel {version()}\n')
+    if sys_.stdout is None:
+        sys_.stdout = log
+    if sys_.stderr is None:
+        sys_.stderr = log
+    return log
+
+
 def main(argv=None) -> int:
     import uvicorn
 
     from . import serve
     os.chdir(ROOT)
+    console_or_log()
     tools_on_path()
     port = free_port()
     token = serve.serve_token('127.0.0.1')
