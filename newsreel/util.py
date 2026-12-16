@@ -55,8 +55,13 @@ def _config(path, stamps):
 
 def config():
     """Channel configuration: the channel's file (config/channel.json, or channels/<name>/channel.json)
-    on top of the example defaults. Re-read whenever either file changes on disk."""
-    return _config(CONFIG, (_stamp(EXAMPLE), _stamp(CONFIG)))
+    on top of the example defaults. Re-read whenever either file changes on disk.
+
+    NEWSREEL_CONFIG_OVERRIDE (JSON) is merged on top for one process: the local UI uses it to preview a
+    voice with answers that are not saved yet, without touching the file."""
+    base = _config(CONFIG, (_stamp(EXAMPLE), _stamp(CONFIG)))
+    over = os.environ.get('NEWSREEL_CONFIG_OVERRIDE')
+    return _merge(base, json.loads(over)) if over else base
 
 
 def channels_dir():

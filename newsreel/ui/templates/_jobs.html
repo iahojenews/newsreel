@@ -1,7 +1,8 @@
 <div id="jobs"{% if jobs | selectattr('state', 'equalto', 'running') | list %} hx-get="/jobs" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
 {% if not jobs %}<p class="mut">{{ t('No runs yet in this session.') }}</p>{% endif %}
-{% for j in jobs %}<details class="card"{% if loop.first %} open{% endif %}>
+{# Runs live on the server, not in the page: closing or reloading it does not stop them. Output comes through serve.clean_output: newest line first. #}
+{% for j in jobs %}<details class="card" data-job="{{ j.id }}"{% if loop.first %} open{% endif %}>
 <summary><b>{{ j.action }}</b>{% if j.unit %} <span class="mut">{{ j.unit }}</span>{% endif %} ·
 <span class="{{ 'ok' if j.state == 'done' else 'bad' if j.state == 'failed' else 'warn' }}">{{ j.state }}</span>{% if j.code is not none %} (exit {{ j.code }}){% endif %}</summary>
-<pre>{{ j.output or '…' }}</pre></details>{% endfor %}
+<pre class="joblog">{{ j.output or '…' }}</pre></details>{% endfor %}
 </div>

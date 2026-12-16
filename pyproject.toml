@@ -29,7 +29,11 @@ llm = ["anthropic>=2.0"]
 # Third-party scheduler adapter (#72): standard library only; the extra exists so the
 # integration is opt-in at install time as well as in config (distribution.scheduler.enabled).
 scheduler = []
-ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9"]
+# Local research for `newsreel make` (RSS + page text), installed with the UI.
+research = ["feedparser>=6.0", "trafilatura>=2.0"]
+ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9", "feedparser>=6.0", "trafilatura>=2.0"]
+# The installed app (newsreel desktop): a window of its own and a bundled ffmpeg.
+desktop = ["pywebview>=5.0", "static-ffmpeg>=2.5"]
 dev = ["ruff>=0.6", "build>=1.0", "httpx>=0.27"]
 
 [project.scripts]

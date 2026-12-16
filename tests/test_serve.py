@@ -1,5 +1,7 @@
 """Smoke and security tests of the local UI (#46, #53). Skipped when the ui extra is not installed."""
 import json
+import os
+import signal
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +14,7 @@ try:
     from newsreel import previews, serve
 except (ImportError, RuntimeError):  # the ui extra (or httpx, which TestClient needs) is not installed
     serve = None
-from newsreel import util
+from newsreel import util, voice_samples
 
 EXAMPLE = Path(__file__).resolve().parents[1] / 'config' / 'channel.example.json'
 BASE = 'http://127.0.0.1:8765'
@@ -32,7 +34,8 @@ class Serve(unittest.TestCase):
         patches = [mock.patch.object(util, 'EXAMPLE', example), mock.patch.object(util, 'CONFIG', self.conf),
                    mock.patch.object(serve, 'ROOT', root), mock.patch.object(serve, 'episodes_dir', lambda: root / 'episodes'),
                    mock.patch.object(serve, 'data_dir', lambda: root / 'data'), mock.patch.object(previews, 'data_dir', lambda: root / 'data'),
-                   mock.patch.object(previews, 'MODELS', root / 'models'), mock.patch.object(previews, 'remote_size', lambda *a, **k: None)]
+                   mock.patch.object(previews, 'MODELS', root / 'models'), mock.patch.object(previews, 'remote_size', lambda *a, **k: None),
+                   mock.patch.object(voice_samples, 'ROOT', root), mock.patch.object(voice_samples, 'DIR', root / 'brand' / 'voice' / 'samples')]
         for p in patches:
             p.start(); self.addCleanup(p.stop)
         util.reload_config(); self.addCleanup(util.reload_config)
@@ -197,9 +200,59 @@ class SetupWizard(Serve):
         self.conf.unlink(); self.login()
         with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
             r = self.c.get('/')
-            self.assertEqual((r.status_code, r.headers['location']), (303, '/setup'))
+            self.assertEqual((r.status_code, r.headers['location']), (303, '/welcome'))
+            self.assertEqual(self.c.get('/welcome').status_code, 200)
             for step in ('machine', 'template', 'channel', 'llm', 'voice', 'brand', 'accounts', 'schedule', 'test'):
                 self.assertEqual(self.c.get('/setup', params={'step': step}).status_code, 200, step)
+
+    def test_welcome_saves_in_one_write_and_skip_opens_the_dashboard(self):
+        self.conf.unlink(); self.login()
+        with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
+            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': '', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
+            self.assertEqual(r.headers.get('hx-reswap'), 'none'); self.assertFalse(self.conf.exists())
+            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': 'IA Hoje', 'language': 'pt-BR',
+                                       'timezone': 'America/Sao_Paulo', 'promise': 'IA sem jargão. Todo dia.',
+                                       'handle_youtube': 'iahoje', 'handle_tiktok': '@ia.hoje'})
+            self.assertEqual(r.status_code, 200); self.assertIn('IA Hoje', r.text)
+            saved = json.loads(self.conf.read_text())
+            self.assertEqual(saved['channel']['handle'], '@iahoje')
+            self.assertEqual(saved['channel']['handles'], {'youtube': '@iahoje', 'tiktok': '@ia.hoje'})
+            self.assertEqual((saved['content']['type'], saved.get('llm', {}).get('mode', 'claude')), ('podcast', 'claude'))
+            self.conf.unlink()
+            self.assertEqual(self.post('/welcome/skip', {}).headers['location'], '/')
+            self.assertNotEqual(self.c.get('/').headers.get('location'), '/welcome')
+
+    def test_welcome_draft_survives_a_reload_and_is_cleared_on_save(self):
+        self.conf.unlink(); self.login()
+        with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
+            self.assertEqual(self.post('/welcome/draft', {'step': '3', 'name': 'IA Hoje', 'writer': 'claude', 'handle_tiktok': '@ia.hoje',
+                                                          'secret': 'dropped'}).status_code, 204)
+            page = self.c.get('/welcome').text
+            self.assertIn('data-start="3"', page); self.assertIn('value="IA Hoje"', page); self.assertIn('@ia.hoje', page)
+            self.post('/welcome', {'writer': 'claude', 'template': 'daily-news', 'name': 'IA Hoje', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
+            self.assertFalse((self.root / 'data' / 'welcome-draft.json').exists())
+
+    def test_jobs_run_on_their_own_and_survive_a_server_restart(self):
+        import time
+        serve.JOBS.clear(); self.addCleanup(serve.JOBS.clear)
+        job = serve.start_job('env')
+        self.assertTrue(Path(job['log']).parent == self.root / 'data' / 'jobs')
+        for _ in range(100):
+            if serve._refresh(job)['state'] != 'running':
+                break
+            time.sleep(0.1)
+        self.assertEqual((job['state'], job['code']), ('done', 0))
+        self.assertIn('environment', job['output'])
+        serve.JOBS.clear(); serve.load_jobs()  # a new server finds the run and its log
+        again = serve.all_jobs()[0]
+        self.assertEqual((again['id'], again['state']), (job['id'], 'done')); self.assertIn('environment', again['output'])
+
+    def test_readable_language_and_time_zone_names(self):
+        from datetime import datetime, timezone
+        self.assertEqual(serve.language_options(['pt-BR', 'xx']), [('pt-BR', 'Português (Brasil)'), ('xx', 'xx')])
+        opts = dict(serve.timezone_options(['America/Sao_Paulo', 'UTC'], now=datetime(2026, 12, 16, tzinfo=timezone.utc)))
+        self.assertEqual(opts['America/Sao_Paulo'], 'São Paulo · America (UTC−03:00)')
+        self.assertEqual(opts['UTC'], 'UTC (UTC+00:00)')
 
     def test_steps_save_through_validation_and_advance(self):
         self.login()
@@ -240,7 +293,7 @@ class SetupWizard(Serve):
 
     def test_portuguese_interface(self):
         self.login()
-        self.assertIn('Visão geral', self.c.get('/', headers={'Accept-Language': 'pt-BR,pt;q=0.9'}).text)
+        self.assertIn('Início', self.c.get('/', headers={'Accept-Language': 'pt-BR,pt;q=0.9'}).text)
         r = self.post('/lang', {'lang': 'en', 'back': '/channel'})
         self.assertEqual((r.status_code, r.headers['location']), (303, '/channel'))
         self.c.cookies.clear(); self.c.cookies.set(serve.COOKIE, self.token); self.c.cookies.set(serve.LANG_COOKIE, 'pt-BR')
@@ -329,3 +382,208 @@ class OllamaSetup(unittest.TestCase):
         by_tag = {m['tag']: m for m in rec['models']}
         self.assertTrue(by_tag['qwen3:8b']['installed'])
         self.assertEqual(by_tag['qwen3.8:27b']['fit'], 'too_big')
+
+
+class WelcomePatches(Serve):
+    def test_schedule_produces_hours_before_publishing_on_chosen_days(self):
+        f = {'publish_episode_at': '07:00', 'produce_at': '23:00', 'produce_mode': 'before', 'hours_before': '4',
+             'days_shown': '1', 'day_monday': '1', 'day_friday': '1', 'approve': '1', 'shorts_none': '1',
+             'voice_mode': 'mine', 'voice_speed': '9', 'host_name': ' Ana ', 'host_role': '', 'host_tone': 'clear'}
+        p = serve._host_voice_schedule_patch(f)
+        self.assertEqual(p['host'], {'name': 'Ana', 'tone': 'clear'})
+        self.assertEqual(p['voice'], {'speed': 1.5, 'reference_wav': ''})  # no recording saved: never point at a missing file
+        s = p['schedule']
+        self.assertEqual((s['days'], s['hours_before'], s['approve_before_publishing'], s['publish_shorts_at']),
+                         (['monday', 'friday'], 4, True, []))
+        from newsreel import config_model as cm
+        self.assertEqual(cm.Schedule(**s).produce_at, '03:00')
+
+    def test_brand_patch_takes_valid_custom_colors_only(self):
+        p = serve._brand_patch({'palette': 'ocean', 'fonts': 'editorial', 'color_primary': '#ff0000', 'color_accent': 'red'})
+        from newsreel import onboard
+        self.assertEqual(p['colors']['primary'], '#FF0000')
+        self.assertEqual(p['colors']['accent'], onboard.PALETTES['ocean'][1]['accent'])
+        self.assertEqual(p['fonts'], {'display': 'Fraunces', 'body': 'Source Sans 3'})
+        self.assertNotIn('logo', p)
+
+    def test_logo_accepts_svg_and_png_only(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+        self.assertEqual(serve.logo_svg(svg), svg)
+        import struct
+        png = b'\x89PNG\r\n\x1a\n' + b'\0\0\0\rIHDR' + struct.pack('>II', 40, 20) + b'\0' * 20
+        self.assertIn(b'viewBox="0 0 40 20"', serve.logo_svg(png))
+        with self.assertRaises(ValueError):
+            serve.logo_svg(b'GIF89a')
+
+
+class StartProduction(Serve):
+    def test_home_shows_the_checklist_and_start_waits_for_parts(self):
+        with mock.patch.object(serve, '_parts', lambda model=None: [{'label': 'Voice', 'ok': False}]):
+            self.login()
+            r = self.c.get('/')
+            self.assertEqual(r.status_code, 200)
+            self.assertIn('Getting the channel ready', r.text)
+            self.assertIn('Start production', r.text)
+            r = self.post('/start-episode', {})
+            self.assertIn('Install these first: Voice', r.text)
+
+    def test_claude_progress_lines_are_readable(self):
+        from newsreel import claude_run
+        ev = {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'Researching.'},
+                                                           {'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'newsreel tts x'}}]}}
+        self.assertEqual(claude_run.line(ev), 'Researching.\n→ Bash: newsreel tts x')
+        self.assertTrue(claude_run.line({'type': 'result', 'result': 'done', 'total_cost_usd': 1.5}).startswith('✓ done'))
+        self.assertIsNone(claude_run.line({'type': 'system'}))
+        self.assertTrue(any('publish' in d for d in claude_run.DENIED))
+
+
+class ServeToken(unittest.TestCase):
+    def test_loopback_token_survives_a_restart_and_other_hosts_get_a_new_one(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'NEWSREEL_HOME': d}):
+            a = serve.serve_token('127.0.0.1')
+            self.assertEqual(serve.serve_token('127.0.0.1'), a)
+            self.assertEqual(oct(os.stat(Path(d) / 'serve-token').st_mode & 0o777), '0o600')
+            self.assertNotEqual(serve.serve_token('10.0.0.5'), a)
+
+
+class LocalMake(unittest.TestCase):
+    def test_duplicates_merge_and_news_search_links_unwrap(self):
+        from newsreel import make
+        with mock.patch.object(make, '_embed', lambda texts: None):
+            out = make.dedupe([{'title': 'OpenAI launches new model GPT today', 'snippet': '', 'url': 'a', 'weight': 1},
+                               {'title': 'OpenAI launches new model GPT', 'snippet': '', 'url': 'b', 'weight': 2},
+                               {'title': 'Chip exports change in Brazil', 'snippet': '', 'url': 'c', 'weight': 1}])
+        self.assertEqual(len(out), 2); self.assertEqual(out[0]['url'], 'b'); self.assertEqual(out[0]['also'], ['a'])
+        self.assertEqual(make._real_url('https://www.bing.com/news/apiclick.aspx?url=https%3a%2f%2fx.com%2fy&c=1'), 'https://x.com/y')
+        self.assertTrue(make.SPONSORED.search('https://oglobo.globo.com/patrocinado/dino/x'))
+
+    def test_automatic_scenes_put_an_action_every_few_spoken_words(self):
+        from newsreel import make
+        turns = [{'id': 't1', 'text': 'Bom dia, hoje temos três notícias importantes sobre inteligência artificial e chips no Brasil.'},
+                 {'id': 't2', 'text': 'A primeira fala de regulação, de dinheiro e de quem ganha com isso tudo agora mesmo.'},
+                 {'id': 't3', 'text': 'Foi isso de hoje, até amanhã.'}]
+        out = make.auto_scenes(turns, 'Título', {'t2': {'title': 'Regulação e dinheiro', 'labels': ['Regulação', 'Dinheiro']}})
+        self.assertEqual(out[0]['scenes'][0]['type'], 'brand')
+        for t in out:
+            for sc in t['scenes']:
+                for w in sc.get('on', []):
+                    self.assertIn(w, t['text'])
+        self.assertNotEqual(out[1]['scenes'][0]['type'], out[0]['scenes'][-1]['type'])
+        self.assertEqual(out[1]['scenes'][0]['title'], 'Regulação e dinheiro')
+        self.assertEqual(out[2]['scenes'][0], {'type': 'brand', 'title': 'Foi isso de hoje'})  # the sign-off closes on the logo
+
+    def test_on_screen_text_is_complete_accented_and_from_the_story(self):
+        from newsreel import make
+        self.assertEqual(make.headline('Hoje temos duas notícias principais que mudam o jogo para estudantes pesquisadores.'),
+                         'Hoje temos duas notícias principais')  # never ends on "que"
+        self.assertEqual(make.brand_title('Regra CAPES: Como usar IA em trabalhos de pós-graduação sem anular a pesquisa'),
+                         'Como usar IA em trabalhos de pós-graduação sem anular a pesquisa')
+        src = 'A CAPES publicou uma portaria nova em 14 de dezembro sobre a pós-graduação.'
+        self.assertIsNone(make._scene_ok('Governo proíbe robôs de vez', [], src, {}, 'pt-BR'))  # invented words
+        self.assertIsNone(make._scene_ok('CAPES publica portaria 15', [], src, {}, 'pt-BR'))  # a number not in the source
+        self.assertEqual(make._scene_ok('CAPES publica portaria nova', ['CAPES', '14 de dezembro', 'dia'], src, {}, 'pt-BR'),
+                         ('CAPES publica portaria nova', ['CAPES', '14 de dezembro']))  # "dia" alone says nothing
+
+    def test_only_spelling_is_taken_from_the_accent_pass(self):
+        from newsreel import make
+        self.assertEqual(make.respell('As noticias reforcam regas claras, doze vezes.', 'As notícias reforçam regras claras, onze vezes.'),
+                         'As notícias reforçam regras claras, doze vezes.')  # a number word never changes
+        self.assertEqual(make.accent('a pos-graduacao e as informacoes', {'pos': 'pós'}, 'pt-BR'), 'a pós-graduação e as informações')
+        self.assertEqual(make.unaccented('a graduacao e as decisoes', 'pt-BR'), ['decisoes', 'graduacao'])
+        self.assertEqual(make.unaccented('a graduacao', 'en-US'), [])
+
+
+class Library(Serve):
+    def test_episodes_page_lists_units_with_a_plain_state_and_hides_examples(self):
+        self.login()
+        ep = self.root / 'episodes' / '2026-12-15'; (ep / 'deliverables').mkdir(parents=True)
+        (ep / 'episode.json').write_text(json.dumps({'title': 'Real one', 'coverage_date': '2026-12-15', 'script_turns': [{'id': 't1', 'text': 'Oi'}],
+                                                     'outputs': {}}), encoding='utf-8')
+        demo = self.root / 'episodes' / 'demo-openui'; demo.mkdir()
+        (demo / 'episode.json').write_text(json.dumps({'title': 'Demo one', 'outputs': {}}), encoding='utf-8')
+        r = self.c.get('/episodes')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('Real one', r.text); self.assertIn('Draft', r.text); self.assertIn('Script', r.text)
+        self.assertIn('Examples that come with newsreel', r.text)  # behind developer mode
+        r = self.c.get('/episodes/script?unit=episodes/2026-12-15/episode.json')
+        self.assertEqual(r.status_code, 200); self.assertIn('Oi', r.text)
+        self.assertEqual(self.c.get('/episodes/script?unit=config/channel.json').status_code, 404)
+
+
+class SplitLong(unittest.TestCase):
+    def test_long_sentences_split_at_a_comma_or_conjunction_near_the_middle(self):
+        from newsreel.make import split_long
+        out = split_long('O recurso já lançou no mês passado para assinantes pagos mas agora está disponível na versão pessoal em inglês para todos.')
+        self.assertEqual(out.count('.'), 2)
+        self.assertTrue(all(len(s.split()) <= 16 for s in out.split('. ')))
+        self.assertEqual(split_long('Frase curta.'), 'Frase curta.')
+
+
+class Faithful(unittest.TestCase):
+    def test_a_local_rewrite_keeps_the_facts_and_the_accents(self):
+        from newsreel.make import faithful
+        o = 'O objetivo é preservar a autonomia dos pesquisadores sem comprometer a integridade científica.'
+        self.assertEqual(faithful(o, 'O objetivo é preservar a autonomia dos pesquisadores. Sem comprometer a integridade cientifica.'),
+                         'O objetivo é preservar a autonomia dos pesquisadores. Sem comprometer a integridade científica.')
+        self.assertIsNone(faithful('na segunda dia doze de dezembro.', 'na segunda dia quatorze de dezembro.'))
+
+
+class LibraryRefresh(Serve):
+    def test_the_list_alone_can_be_fetched_for_the_refresh(self):
+        self.login()
+        ep = self.root / 'episodes' / '2026-12-15'; ep.mkdir(parents=True)
+        (ep / 'episode.json').write_text(json.dumps({'title': 'Fresh one', 'outputs': {}}), encoding='utf-8')
+        r = self.c.get('/episodes/library')
+        self.assertEqual(r.status_code, 200); self.assertIn('Fresh one', r.text); self.assertIn('id="lib-list"', r.text)
+        self.assertNotIn('<nav', r.text)
+
+
+class CancelProduction(unittest.TestCase):
+    def test_a_cancelled_job_records_it_and_stops_its_command(self):
+        import subprocess as sp
+        import sys as _s
+        import tempfile
+        import time as _t
+        from pathlib import Path as P
+        if os.name == 'nt':
+            self.skipTest('POSIX process groups')
+        d = P(tempfile.mkdtemp()); st = d / 'j.json'; st.write_text('{}')
+        p = sp.Popen([_s.executable, '-m', 'newsreel.jobrun', str(st), '--', _s.executable, '-c', 'import time; time.sleep(30)'],
+                     start_new_session=True, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        for _ in range(50):
+            if json.loads(st.read_text()).get('state') == 'running':
+                break
+            _t.sleep(.1)
+        os.killpg(p.pid, signal.SIGTERM); p.wait(10)
+        self.assertEqual(json.loads(st.read_text())['state'], 'cancelled')
+
+
+class VoiceTakes(Serve):
+    def _wav(self, seconds=2.5, amp=.3, noise=.001):
+        import io
+        import math
+        import random
+        import struct
+        import wave
+        b = io.BytesIO(); w = wave.open(b, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+        fr = b''.join(struct.pack('<h', int(32767 * max(-1, min(1, amp * math.sin(2 * math.pi * 220 * i / 24000) * (math.sin(2 * math.pi * 3 * i / 24000) > -.3)
+                                                                 + random.gauss(0, noise))))) for i in range(int(24000 * seconds)))
+        w.writeframes(fr); w.close(); return b.getvalue()
+
+    def test_a_take_is_saved_checked_and_listed(self):
+        self.login()
+        r = self.c.get('/voice'); self.assertEqual(r.status_code, 200); self.assertIn('id="vt"', r.text)
+        r = self.c.post('/voice/take', data={'n': '0'}, files={'voice': ('t.wav', self._wav(), 'audio/wav')}, headers={'Origin': BASE})
+        self.assertEqual(r.status_code, 200, r.text)
+        st = voice_samples.state(); self.assertEqual(st['recorded'], 1); self.assertTrue(st['rows'][0]['ok'], st['rows'][0])
+        self.assertTrue((self.root / 'brand' / 'voice' / 'samples' / '00.wav').exists())
+        r = self.c.post('/voice/take', data={'n': '1'}, files={'voice': ('t.wav', self._wav(.5), 'audio/wav')}, headers={'Origin': BASE})
+        self.assertIn('Too short', r.text)
+        r = self.c.post('/voice/take/remove', data={'n': '0'}, headers={'Origin': BASE})
+        self.assertEqual(voice_samples.state()['good'], 0)
+
+    def test_noise_and_level_are_reported(self):
+        import numpy as np
+        rng = np.random.default_rng(1)
+        self.assertIn('Too much background noise: record in a quieter room.', voice_samples.measure((rng.standard_normal(72000) * .2).astype('float32'))['problems'])
+        self.assertIn('Too quiet: get closer to the microphone.', voice_samples.measure((rng.standard_normal(72000) * .002).astype('float32'))['problems'])

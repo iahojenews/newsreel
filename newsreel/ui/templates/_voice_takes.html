@@ -1,0 +1,22 @@
+{# Guided recordings for a closer voice clone: one short sentence per take, recorded here or uploaded, each checked.
+   Buttons only (no form), so it also sits inside the welcome form. app.js sends each take and swaps this block. #}
+{% set vs = takes %}
+<div class="takes" id="vt">
+<p class="mut">{{ t('Read each sentence in your normal news voice, in a quiet room, about a hand\'s width from the microphone. The more sentences, the closer the clone: 15 is good, all {n} is best.', n=vs.rows | length) }}</p>
+<p class="takes-sum"><b>{{ t('{good} of {n} sentences ready', good=vs.good, n=vs.rows | length) }}</b> <span class="mut">· {{ vs.seconds }} s</span>
+{% if vs.built %}<span class="ok">· ✓ {{ t('Voice built from {k} recordings', k=vs.built.takes) }}</span>{% endif %}</p>
+<ol class="take-list">{% for r in vs.rows %}
+<li class="take {{ 'ok' if r.ok else ('bad' if r.file else 'todo') }}" data-n="{{ r.n }}">
+<span class="take-n">{{ '%02d' % (r.n + 1) }}</span>
+<div class="take-body"><p class="take-text">{{ r.text }}</p>
+{% if r.file %}<p class="take-st">{% if r.ok %}<span class="ok">✓ {{ r.seconds }} s</span>{% else %}<span class="bad">{% for p in r.problems %}{{ t(p) }} {% endfor %}</span>{% endif %}</p>
+<audio controls preload="none" src="/file?path={{ r.file | urlencode }}&v={{ r.seconds }}"></audio>{% endif %}</div>
+<div class="take-acts"><button type="button" class="wl-btn take-rec" data-n="{{ r.n }}">● {{ t('Record again') if r.file else t('Record') }}</button>
+<label class="wl-btn take-up">{{ t('File') }}<input type="file" accept="audio/*" data-n="{{ r.n }}" hidden></label>
+{% if r.file %}<button type="button" class="take-del" data-n="{{ r.n }}" aria-label="{{ t('Delete') }}">×</button>{% endif %}</div>
+</li>{% endfor %}</ol>
+<p class="take-msg" id="vt-msg" role="status"></p>
+<div class="btnrow"><button type="button" class="wl-btn primary" hx-post="/voice/build" hx-target="#vt-job" hx-swap="innerHTML" hx-params="none"{% if vs.good < 5 %} disabled{% endif %}>{{ t('Build the voice from these recordings') }}</button>
+<span class="mut">{{ t('At least 5 sentences. It checks each one with speech recognition and keeps the clearest.') }}</span></div>
+<div id="vt-job">{% if vjob %}{% include '_voice_build.html' %}{% endif %}</div>
+</div>

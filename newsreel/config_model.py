@@ -44,6 +44,16 @@ class Channel(Section):
     language: str = Field(pattern=r'^[a-z]{2}(-[A-Z]{2})?$')
     timezone: str
     audience: str = ''
+    # One public handle per network (they often differ); `handle` stays the one shown on screen.
+    handles: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator('handles')
+    @classmethod
+    def _handles(cls, v):
+        for net, h in v.items():
+            if not re.fullmatch(r'[a-z]{1,20}', net) or not re.fullmatch(r'@[\w.\-]{1,60}', h):
+                raise ValueError(f'handles.{net}: use @name (letters, digits, . _ -)')
+        return v
 
     @field_validator('timezone')
     @classmethod
@@ -60,6 +70,29 @@ class Schedule(Section):
     publish_episode_at: str
     publish_shorts_at: list[str] = []
     weekly_edition_day: Literal[WEEKDAYS] = 'sunday'  # type: ignore[valid-type]
+    # Which days get an episode, and how production is timed (the welcome screen writes these):
+    # before = hours_before the publishing time (produce_at follows it); fixed = produce_at as set;
+    # batch = batch_ahead episodes made ahead of time, each waiting in the approval queue.
+    days: list[Literal[WEEKDAYS]] = list(WEEKDAYS)  # type: ignore[valid-type]
+    produce_mode: Literal['before', 'fixed', 'batch'] = 'fixed'
+    hours_before: int = Field(4, ge=1, le=23)
+    batch_ahead: int = Field(3, ge=1, le=14)
+    approve_before_publishing: bool = True
+
+    @field_validator('days')
+    @classmethod
+    def _days(cls, v):
+        if not v:
+            raise ValueError('choose at least one day for the episode')
+        return [d for d in WEEKDAYS if d in v]
+
+    @model_validator(mode='after')
+    def _produce_before(self):
+        if self.produce_mode == 'before':  # keep produce_at true to the rule, for anything that reads only it
+            h, m = map(int, self.publish_episode_at.split(':'))
+            t = (h * 60 + m - self.hours_before * 60) % (24 * 60)
+            object.__setattr__(self, 'produce_at', f'{t // 60:02d}:{t % 60:02d}')
+        return self
 
     @field_validator('produce_at', 'publish_episode_at')
     @classmethod

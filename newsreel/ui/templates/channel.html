@@ -4,6 +4,8 @@
 {% for f in fields %}<label><span>channel.{{ f }}</span><input name="{{ f }}" value="{{ c.get(f) or '' }}"></label>{% endfor %}
 <label><span>channel.language</span><select name="language">{% for l in (languages + [c.language]) | unique if l %}<option{% if c.language == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
 <label><span>channel.timezone</span><select name="timezone">{% for z in timezones %}<option{% if c.timezone == z %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
+<label><span>{{ t('Episode length') }}</span><select name="minutes">{% for m in (2, 3, 5, 8, 10, 15) %}<option value="{{ m }}"{% if m == minutes %} selected{% endif %}>{{ t('{n} minutes', n=m) }}</option>{% endfor %}</select></label>
+<p class="mut">{{ t('The script is written for this length, and the number of stories follows it (about a minute and a half each).') }}</p>
 <h3>{{ t('Host (narrator)') }}</h3>
 {% for f in ('name', 'role', 'tone') %}<label><span>host.{{ f }}</span><input name="host_{{ f }}" value="{{ host.get(f) or '' }}"></label>{% endfor %}
 <button class="primary">{{ t('Save') }}</button><div id="res"></div></form>

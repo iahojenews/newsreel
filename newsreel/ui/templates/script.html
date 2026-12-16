@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block title %}{{ t('Script') }}{% endblock %}
+{% block main %}<div class="lib">
+<p><a href="/episodes">← {{ t('Episodes') }}</a></p>
+<h2>{{ d.title or t('Untitled') }}</h2>
+<p class="mut">{{ d.coverage_date or '' }}{% if d.script_draft %} · {{ t('written by') }} {{ d.script_draft.by }}{% endif %}</p>
+<ol class="script">{% for x in d.script_turns %}<li><p>{{ x.text }}</p>
+{% if x.source_ids %}<p class="mut">{% for sid in x.source_ids %}{% set s = srcs.get(sid) %}{% if s %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.screen_label or s.publisher }}</a>{% if not loop.last %} · {% endif %}{% endif %}{% endfor %}</p>{% endif %}</li>{% endfor %}</ol>
+{% if d.sources %}<h3>{{ t('Sources') }}</h3><ul>{% for s in d.sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a> <span class="mut">· {{ s.publisher }} · {{ (s.published_at or '')[:10] }}</span></li>{% endfor %}</ul>{% endif %}
+</div>{% endblock %}

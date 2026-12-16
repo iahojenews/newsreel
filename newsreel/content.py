@@ -34,5 +34,18 @@ def pipeline():
     return _merge(TYPES[kind()], cfg('content.pipeline') or {})
 
 
+WORDS_PER_MINUTE = 140  # measured on the local voice, pauses between turns included
+
+
+def target_minutes() -> float:
+    """The episode length the owner chose (content.pipeline.minutes = [min, max]): the middle of the range."""
+    lo, hi = pipeline().get('minutes') or [3, 8]
+    return (lo + hi) / 2
+
+
+def target_words() -> int:
+    return int(target_minutes() * WORDS_PER_MINUTE)
+
+
 def describe():
     return {'type': kind(), 'template': cfg('content.template'), 'pipeline': pipeline(), 'types': sorted(TYPES)}

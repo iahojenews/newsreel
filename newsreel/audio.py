@@ -20,6 +20,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import warnings
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -41,6 +42,8 @@ def lang():
 
 
 def whisper_model(size):
+    if sys.platform == 'darwin':  # numba's compiled word-timing (DTW) crashes on recent macOS; plain Python is fast enough
+        os.environ.setdefault('NUMBA_DISABLE_JIT', '1')
     os.environ['PATH'] = str(Path(tool('ffmpeg')).parent) + os.pathsep + os.environ['PATH']
     import torch
     import whisper

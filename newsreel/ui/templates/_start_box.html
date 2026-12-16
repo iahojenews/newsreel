@@ -1,0 +1,10 @@
+{# The "Start production" call to action, on the last welcome screen, the Home page and Episodes. #}
+<div class="wl-local wl-startbox" id="wl-startbox">
+<b>{% if news %}{{ t('Make the next episode now?') }}{% else %}{{ t('What is the next episode about?') }}{% endif %}</b>
+<p class="mut">{% if writer == 'claude' %}{{ t('Claude Code researches, writes and produces the episode here, step by step. Nothing is published without your OK.') }}{% else %}{{ t('Everything runs on this computer: it reads the day\'s news from your sources and news search, the local model picks the stories and writes the script, then voice, scenes and render. It takes a while (the voice is the slow part). Nothing is published.') }}{% endif %}</p>
+<form hx-post="/start-episode" hx-target="#wl-startbox" hx-swap="innerHTML">
+{% if not news %}<label class="wl-field"><span>{{ t('Topic') }}</span><input name="topic" required maxlength="200" placeholder="{{ t('e.g. how to use AI agents at work') }}"></label>{% endif %}
+<div class="btnrow"><button type="submit" class="wl-btn primary">{{ t('Start production') }}</button>
+<a class="wl-btn" href="/">{{ t('Not now') }}</a></div>
+</form>
+</div>

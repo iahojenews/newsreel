@@ -7,7 +7,9 @@ is a step here, each one a local command the wizard runs as a job with live outp
     newsreel setup-install fonts         the free display and body fonts (OFL) into brand/fonts
     newsreel setup-install voice [--cuda]  .venv-tts with VoxCPM2 and its model (~8 GB)
     newsreel setup-install captions      Whisper in .venv (captions and the voice check)
+    newsreel setup-install ollama        Ollama itself (Homebrew or the official app on macOS, winget on Windows)
     newsreel setup-install ollama-model --model <tag>   `ollama pull <tag>` of a model from the catalog
+    newsreel setup-install local --model <tag>          both: Ollama if missing, then the model
     newsreel hardware                    the machine and the best local LLM per task (newsreel/catalog/llm.json)
 
 Progress lives in data/setup.json: which steps are done and when. Steps can be repeated.
@@ -22,12 +24,42 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
 from .util import ENGINE, ROOT, data_dir, read, write
 
 STEPS = ('machine', 'template', 'channel', 'llm', 'voice', 'brand', 'accounts', 'schedule', 'test')
-FONTS = {'Sora.ttf': 'ofl/sora/Sora%5Bwght%5D.ttf', 'Manrope.ttf': 'ofl/manrope/Manrope%5Bwght%5D.ttf',
-         'Sora-OFL.txt': 'ofl/sora/OFL.txt', 'Manrope-OFL.txt': 'ofl/manrope/OFL.txt'}
+# Free (OFL) families the visual-identity step offers, as paths in github.com/google/fonts. Each one lands in
+# brand/fonts/<Family>.ttf (the engine finds a family by a file name that starts with it) plus its licence.
+FONT_CATALOG = {
+    'Sora': 'ofl/sora/Sora%5Bwght%5D.ttf', 'Manrope': 'ofl/manrope/Manrope%5Bwght%5D.ttf',
+    'Space Grotesk': 'ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf', 'Inter': 'ofl/inter/Inter%5Bopsz,wght%5D.ttf',
+    'Bricolage Grotesque': 'ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf', 'DM Sans': 'ofl/dmsans/DMSans%5Bopsz,wght%5D.ttf',
+    'Fraunces': 'ofl/fraunces/Fraunces%5BSOFT,WONK,opsz,wght%5D.ttf', 'Source Sans 3': 'ofl/sourcesans3/SourceSans3%5Bwght%5D.ttf',
+    'Outfit': 'ofl/outfit/Outfit%5Bwght%5D.ttf', 'Work Sans': 'ofl/worksans/WorkSans%5Bwght%5D.ttf',
+}
+# (key, label, display family, body family)
+FONT_PAIRS = (('modern', 'Modern', 'Sora', 'Manrope'), ('technical', 'Technical', 'Space Grotesk', 'Inter'),
+              ('bold', 'Expressive', 'Bricolage Grotesque', 'DM Sans'), ('editorial', 'Editorial', 'Fraunces', 'Source Sans 3'),
+              ('friendly', 'Friendly', 'Outfit', 'Work Sans'))
+_C = ('background', 'surface', 'primary', 'accent', 'highlight', 'good', 'bad', 'ink', 'soft')
+PALETTES = {  # key -> (label, the nine brand colors)
+    'night': ('Night', dict(zip(_C, ('#0E1116', '#1F3B4D', '#2EC4B6', '#FF9F1C', '#FFD166', '#8AC926', '#EF476F', '#F8F9FA', '#B8C4CC')))),
+    'ocean': ('Ocean', dict(zip(_C, ('#0B1320', '#1C2E4A', '#4CC9F0', '#F72585', '#FFD60A', '#80ED99', '#FF5D73', '#F5F7FA', '#A9B4C2')))),
+    'ember': ('Ember', dict(zip(_C, ('#140F0D', '#3A2018', '#FF6B35', '#F7C59F', '#FFE066', '#7BD389', '#E63946', '#FFF8F0', '#CDB8A8')))),
+    'forest': ('Forest', dict(zip(_C, ('#0D1512', '#1E3A2F', '#52B788', '#F4A261', '#E9C46A', '#95D5B2', '#E76F51', '#F1F7F3', '#A7BDB2')))),
+    'paper': ('Paper', dict(zip(_C, ('#F7F4EE', '#E8E1D5', '#1D3557', '#E63946', '#F4A261', '#2A9D8F', '#C1121F', '#14213D', '#5C677D')))),
+}
+
+
+def font_url(family: str) -> str:
+    return f'https://github.com/google/fonts/raw/main/{FONT_CATALOG[family]}'
+
+
+def font_installed(family: str) -> bool:
+    return any((ROOT / 'brand' / 'fonts').glob(f'{family}*.ttf'))
+
+
 TEMPLATES = {
     'daily-news': {'label': 'Daily news', 'about': 'A daily episode (16:9) with the day\'s stories and vertical Shorts.',
                    'config': {'content': {'type': 'news-episode'}}},
@@ -37,6 +69,16 @@ TEMPLATES = {
                 'config': {'content': {'type': 'podcast'}}},
     'blank': {'label': 'Blank', 'about': 'Defaults only; set everything yourself.', 'config': {'content': {'type': 'news-episode'}}},
 }
+
+
+# What the welcome screen offers to install after the three questions: (key, action in serve.ACTIONS,
+# CLI after "newsreel", label, about). Each one is also a step of the full wizard.
+PARTS = (
+    ('engine', 'install-engine', 'setup-install engine', 'Video engine', 'Draws the scenes and thumbnails (Node and a headless Chrome).'),
+    ('fonts', 'install-fonts', 'setup-install fonts', 'Fonts', 'The display and body fonts chosen for the brand.'),
+    ('voice', 'install-voice', 'setup-install voice', 'Voice', 'Narration made on this computer (about 8 GB).'),
+    ('captions', 'install-captions', 'setup-install captions', 'Captions', 'Word-timed captions and the voice check (Whisper).'),
+)
 
 
 def state_file():
@@ -59,6 +101,50 @@ def mark(step: str, **info):
     return s
 
 
+def note(key: str):
+    """Records a first-run event outside the wizard steps: 'welcome' (the three questions were answered)
+    or 'skipped' (the owner went straight to the dashboard). Either one stops the first-run redirect."""
+    if key not in ('welcome', 'skipped'):
+        raise ValueError(f'unknown event {key!r}')
+    s = state()
+    s[key] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    write(state_file(), s)
+    return s
+
+
+DRAFT_KEYS = ('step', 'template', 'writer', 'name', 'language', 'timezone', 'promise', 'audience', 'palette', 'fonts',
+              'color_primary', 'color_accent', 'color_background', 'host_name', 'host_role', 'host_tone', 'voice_mode', 'voice_speed',
+              'produce_at', 'publish_episode_at', 'weekly_edition_day', 'shorts_none', 'produce_mode', 'hours_before', 'batch_ahead',
+              'days_shown', 'approve')
+
+
+def draft_file():
+    return data_dir() / 'welcome-draft.json'
+
+
+def draft():
+    """The welcome answers typed so far (not yet saved to config/channel.json)."""
+    f = draft_file()
+    return read(f) if f.exists() else {}
+
+
+def save_draft(fields: dict):
+    keep = {k: str(v)[:2000] for k, v in fields.items()
+            if k in DRAFT_KEYS or (k.startswith(('handle_', 'short_', 'day_')) and len(k) <= 30)}
+    write(draft_file(), keep)
+    return keep
+
+
+def clear_draft():
+    draft_file().unlink(missing_ok=True)
+
+
+def first_run(s=None):
+    """True until the owner answers the welcome questions, skips them or completes any wizard step."""
+    s = s or state()
+    return not (s['done'] or s.get('welcome') or s.get('skipped'))
+
+
 def complete(s=None):
     s = s or state()
     return all(k in s['done'] for k in STEPS if k not in ('accounts', 'test'))  # accounts and the test video can wait
@@ -77,9 +163,51 @@ def _run(cmd, cwd=ROOT, env=None):
         raise SystemExit(f'failed ({p.returncode}): {" ".join(str(c) for c in cmd)}')
 
 
+NODE_DIST = 'https://nodejs.org/dist/latest-v22.x/'
+
+
+def portable_node(opener=urllib.request.urlopen) -> Path:
+    """Node.js LTS from nodejs.org into tools/node (checked against the release's SHASUMS256), for a machine
+    without Node: the installed app needs no administrator rights for it."""
+    import hashlib
+    import io
+    import platform
+    import tarfile
+    import zipfile
+    arch = {'arm64': 'arm64', 'aarch64': 'arm64', 'x86_64': 'x64', 'amd64': 'x64'}.get(platform.machine().lower(), 'x64')
+    osn = {'darwin': 'darwin', 'win32': 'win'}.get(sys.platform, 'linux')
+    ext = 'zip' if osn == 'win' else 'tar.gz'
+    with opener(NODE_DIST + 'SHASUMS256.txt', timeout=60) as r:
+        sums = r.read().decode()
+    line = next(x for x in sums.splitlines() if x.endswith(f'-{osn}-{arch}.{ext}'))
+    digest, name = line.split()
+    print('downloading', name, flush=True)
+    with opener(NODE_DIST + name, timeout=600) as r:
+        blob = r.read()
+    if hashlib.sha256(blob).hexdigest() != digest:
+        raise SystemExit(f'{name}: checksum mismatch, not installed.')
+    dest = ROOT / 'tools'; dest.mkdir(exist_ok=True)
+    top = name.rsplit('.' + ext, 1)[0]
+    if ext == 'zip':
+        zipfile.ZipFile(io.BytesIO(blob)).extractall(dest)
+    else:
+        with tarfile.open(fileobj=io.BytesIO(blob)) as tf:
+            tf.extractall(dest, filter='tar') if hasattr(tarfile, 'data_filter') else tf.extractall(dest)  # noqa: S202 - checked archive
+    target = dest / 'node'
+    if target.exists():
+        shutil.rmtree(target)
+    (dest / top).rename(target)
+    return target if osn == 'win' else target / 'bin'
+
+
 def install_engine():
     npm = shutil.which('npm') or shutil.which('npm.cmd')
     node = shutil.which('node')
+    if not npm or not node:  # no Node.js on this machine: the app's own copy under tools/node
+        bindir = portable_node()
+        os.environ['PATH'] = os.pathsep.join([str(bindir), os.environ.get('PATH', '')])
+        npm = shutil.which('npm', path=str(bindir)) or shutil.which('npm.cmd', path=str(bindir))
+        node = shutil.which('node', path=str(bindir))
     if not npm or not node:
         raise SystemExit('Node.js is missing: install the current LTS (https://nodejs.org) and run this step again.')
     _run([npm, 'ci', '--no-audit', '--no-fund'], cwd=ENGINE)
@@ -89,15 +217,26 @@ def install_engine():
 
 
 def install_fonts():
+    """Downloads the display and body families chosen for the brand (brand.fonts), with their OFL licence."""
+    from .util import cfg
     d = ROOT / 'brand' / 'fonts'; d.mkdir(parents=True, exist_ok=True)
     got = []
-    for name, path in FONTS.items():
-        f = d / name
-        if not f.exists():
-            print('downloading', name, flush=True)
-            with urllib.request.urlopen(f'https://github.com/google/fonts/raw/main/{path}', timeout=60) as r:
-                f.write_bytes(r.read())
-            got.append(name)
+    for family in dict.fromkeys((cfg('brand.fonts.display') or 'Sora', cfg('brand.fonts.body') or 'Manrope')):
+        if font_installed(family):
+            print('already here:', family, flush=True)
+            continue
+        if family not in FONT_CATALOG:
+            raise SystemExit(f'{family} is not in the font catalog: put {family}*.ttf in brand/fonts/ yourself.')
+        print('downloading', family, flush=True)
+        with urllib.request.urlopen(font_url(family), timeout=120) as r:
+            (d / f'{family}.ttf').write_bytes(r.read())
+        folder = FONT_CATALOG[family].rsplit('/', 1)[0]
+        try:
+            with urllib.request.urlopen(f'https://github.com/google/fonts/raw/main/{folder}/OFL.txt', timeout=60) as r:
+                (d / f'{family}-OFL.txt').write_bytes(r.read())
+        except OSError:
+            print('licence not downloaded (OFL):', family, flush=True)
+        got.append(family)
     return {'ok': True, 'step': 'fonts', 'downloaded': got}
 
 
@@ -166,12 +305,62 @@ def ensure_ollama(exe, base=None, popen=None, running=None, sleep=time.sleep, tr
     raise SystemExit('Ollama did not answer after starting it. Open the Ollama app once, then run this step again.')
 
 
+OLLAMA_MAC_ZIP = 'https://ollama.com/download/Ollama-darwin.zip'
+
+
+def ollama_exe():
+    """The ollama command: on PATH, or inside an Ollama.app this wizard (or the owner) put in Applications."""
+    exe = shutil.which('ollama')
+    if exe:
+        return exe
+    for app in (os.path.expanduser('~/Applications/Ollama.app'), '/Applications/Ollama.app'):
+        f = os.path.join(app, 'Contents', 'Resources', 'ollama')
+        if os.path.exists(f):
+            return f
+    return None
+
+
+def install_ollama():
+    """Installs Ollama (the local model runner) from a button, then starts its server. On macOS: Homebrew when
+    present, else the official app from ollama.com into ~/Applications (no password needed)."""
+    exe = ollama_exe()
+    if exe:
+        print('Ollama is already installed:', exe, flush=True)
+    elif sys.platform == 'darwin':
+        brew = shutil.which('brew')
+        if brew:
+            _run([brew, 'install', 'ollama'])
+        else:
+            import tempfile
+            dest = os.path.expanduser('~/Applications'); os.makedirs(dest, exist_ok=True)
+            print('downloading', OLLAMA_MAC_ZIP, flush=True)
+            with tempfile.TemporaryDirectory() as tmp:
+                z = os.path.join(tmp, 'ollama.zip')
+                with urllib.request.urlopen(OLLAMA_MAC_ZIP, timeout=600) as r, open(z, 'wb') as f:
+                    shutil.copyfileobj(r, f)
+                _run(['ditto', '-x', '-k', z, dest])  # keeps the app's signature and permissions
+        exe = ollama_exe()
+    elif os.name == 'nt' and shutil.which('winget'):
+        _run([shutil.which('winget'), 'install', '--id', 'Ollama.Ollama', '-e'])
+        exe = ollama_exe()
+    if not exe:
+        raise SystemExit('Could not install Ollama here: get it at https://ollama.com/download, then run this step again.')
+    ensure_ollama(exe)
+    return {'ok': True, 'step': 'ollama', 'exe': exe}
+
+
+def install_local_ai(tag: str):
+    """One button for the local path: Ollama if missing, then the recommended model."""
+    install_ollama()
+    return {**pull_model(tag), 'step': 'local'}
+
+
 def pull_model(tag: str):
     from . import hardware
     tags = {m['tag'] for m in hardware.catalog()['models']}
     if tag not in tags:
         raise SystemExit(f'{tag} is not in the catalog ({", ".join(sorted(tags))})')
-    exe = shutil.which('ollama')
+    exe = ollama_exe()
     if not exe:
         raise SystemExit('Ollama is not installed: get it at https://ollama.com/download, then run this step again.')
     ensure_ollama(exe)

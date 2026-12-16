@@ -261,6 +261,7 @@ def main(argv=None):
     sub.add_parser('config-check', help='validate config/channel.json merged with the defaults (needs the ui extra)')
     sub.add_parser('config-backups', help='backups of config/channel.json made before each save')
     a = sub.add_parser('config-restore', help='put a backup of config/channel.json back (newest by default)'); a.add_argument('name', nargs='?')
+    sub.add_parser('desktop', help='the installed app: the local UI in a window of its own (ui + desktop extras)')
     a = sub.add_parser('serve', help='local web UI (needs the ui extra): 127.0.0.1 and a new token on every start')
     a.add_argument('--host', default='127.0.0.1', help='default 127.0.0.1; another address only on a private network/VPN you trust')
     a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
@@ -296,8 +297,10 @@ def main(argv=None):
     a.add_argument('before_label'); a.add_argument('after_label'); a.add_argument('--out', type=Path)
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
-    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama-model')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
+    a = sub.add_parser('make', help='makes the next episode on this computer: local research, script, voice, render (never publishes)')
+    a.add_argument('--topic'); a.add_argument('--today')
     sub.add_parser('channels', help='the channels on this machine (default plus channels/<name>/)')
     a = sub.add_parser('channel-new', help='create a channel folder; then `newsreel --channel <name> serve --open` runs the setup wizard for it')
     a.add_argument('name')
@@ -483,6 +486,9 @@ def main(argv=None):
         if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
     if c == 'hardware':
         from . import hardware; return out(hardware.recommend())
+    if c == 'make':
+        from . import make
+        return make.main((['--topic', x.topic] if x.topic else []) + (['--today', x.today] if x.today else []))
     if c == 'setup-status':
         from . import onboard; st = onboard.state(); return out({**st, 'complete': onboard.complete(st), 'next': onboard.next_step(st)})
     if c == 'setup-install':
@@ -491,8 +497,15 @@ def main(argv=None):
         if x.part == 'fonts': return out(onboard.install_fonts())
         if x.part == 'voice': return out(onboard.install_voice(x.cuda))
         if x.part == 'captions': return out(onboard.install_captions())
-        if not x.model: raise SystemExit('--model is required for ollama-model')
-        return out(onboard.pull_model(x.model))
+        if x.part == 'ollama': return out(onboard.install_ollama())
+        if not x.model: raise SystemExit(f'--model is required for {x.part}')
+        return out(onboard.install_local_ai(x.model) if x.part == 'local' else onboard.pull_model(x.model))
+    if c == 'desktop':
+        try:
+            from . import desktop
+        except ImportError:
+            raise SystemExit('The app needs the ui and desktop extras: pip install -e ".[ui,desktop]"') from None
+        return desktop.main()
     if c == 'serve':
         try:
             from . import serve

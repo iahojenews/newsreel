@@ -28,6 +28,18 @@ def strings() -> set[str]:
             out |= set(ast.literal_eval(m.group(1)).values())
     from newsreel import hardware, onboard, serve
     out |= {a[2] for a in serve.ACTIONS.values()}
+    out |= {'Language model', 'Writes the scripts on this computer (Ollama).'}  # serve._parts, local writer
+    out |= set(re.findall(r"'label': '([^']+)', 'href'", (ROOT / 'newsreel/serve.py').read_text(encoding='utf-8')))  # serve._home_checklist
+    out |= {'Install these first: {parts}', 'Claude Code is not installed on this computer.',
+            'This page needs its access link. Open the address that "newsreel serve" printed (it carries the access token).'}  # serve.start_episode
+    out |= {lbl for _k, lbl in serve.PRODUCTION_STAGES}  # serve.production_state
+    out |= {'In production', 'Stopped', 'Cancelled', 'Published', 'Waiting for approval', 'Ready', 'Draft',  # serve.unit_state
+            'Description', 'Captions', 'QA', 'Sources', 'Write the topic of the episode first.'}
+    out |= set(re.findall(r"progress\('\w+', '([^']+)'", (ROOT / 'newsreel/make.py').read_text(encoding='utf-8')))  # make.progress steps
+    vs = (ROOT / 'newsreel/voice_samples.py').read_text(encoding='utf-8')  # voice_samples: problems shown per recording
+    out |= set(re.findall(r"problems\.append\('([^']+)'\)", vs)) | set(re.findall(r"raise ValueError\('([^']+)'\)", vs))
+    for _k, _a, _cli, label, about in onboard.PARTS:
+        out |= {label, about}
     for tp in onboard.TEMPLATES.values():
         out |= {tp['label'], tp['about']}
     cat = hardware.catalog()

@@ -41,22 +41,24 @@
 {% set hw = rec.hardware %}
 <p>{{ t('The language model writes and checks the scripts. Use Claude (nothing to download) or a model on this computer. Below: the best local model that fits this machine for each task.') }}</p>
 <p class="mut">{{ t('This computer') }}: {{ hw.ram_bytes | gb }} RAM · {% if hw.vram_bytes %}{{ hw.vram_bytes | gb }} {{ t('of video memory') }}{% else %}{{ t('no graphics card found') }}{% endif %} · {{ hw.disk_free_bytes | gb }} {{ t('free') }}.</p>
-{% if not hw.ollama %}<p class="banner">{{ t('Ollama is not installed: local models need it.') }} <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a></p>
+{% if not hw.ollama %}<div class="banner">{{ t('Local models run with Ollama, which is not installed yet. Install it here, or install it and download the recommended model in one go.') }}
+<div class="btnrow">{% with action='install-ollama', label=t('Install Ollama'), target='#jobs' %}{% include '_run.html' %}{% endwith %}
+{% if rec.tasks.script.best %}{% with action='local-ai', model=rec.tasks.script.best.tag, label=t('Install Ollama and download') ~ ' ' ~ rec.tasks.script.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</div></div>
 {% elif hw.ollama_running %}<p class="banner ok-banner">{{ t('Ollama is installed and running. Downloads happen here, nothing to run in a terminal.') }}</p>
 {% else %}<p class="banner">{{ t('Ollama is installed but not running. Pressing Download starts it for you; nothing to run in a terminal.') }}</p>{% endif %}
 <table><tr><th>{{ t('Task') }}</th><th>{{ t('Recommended') }}</th><th>{{ t('Alternatives') }}</th></tr>
 {% for task, r in rec.tasks.items() %}<tr><td><b>{{ t(task) }}</b><br><span class="mut">{{ t(r.about) }}</span></td>
 <td>{% if r.best %}<b>{{ r.best.tag }}</b> <span class="badge fit-{{ r.best.fit }}">{{ t(r.best.fit) }}</span><br><span class="mut">{{ r.best.size_gb }} GB</span>
-{% if r.best.installed %}<br><span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}<br>{% with action='ollama-pull', model=r.best.tag, label=t('Download') ~ ' ' ~ r.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
+{% if r.best.installed %}<br><span class="ok">✓ {{ t('installed') }}</span>{% else %}<br>{% with action='ollama-pull' if hw.ollama else 'local-ai', model=r.best.tag, label=t('Download') ~ ' ' ~ r.best.tag, target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
 {% else %}<span class="bad">{{ t('nothing fits') }}</span>{% endif %}</td>
 <td>{% for a in r.alternatives %}<span class="alt">{{ a.tag }} <span class="mut">({{ a.size_gb }} GB, {{ t(a.fit) }})</span>
-{% if a.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}{% with action='ollama-pull', model=a.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</span>{% endfor %}</td></tr>{% endfor %}</table>
+{% if a.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% else %}{% with action='ollama-pull' if hw.ollama else 'local-ai', model=a.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</span>{% endfor %}</td></tr>{% endfor %}</table>
 <p class="mut">{{ t('gpu') }}: {{ t('runs fully on the graphics card') }} · {{ t('partial') }}: {{ t('part in RAM, slower') }} · {{ t('cpu') }}: {{ t('on the processor, slow') }}. {{ t('A first suggestion: the golden set measures which one works best for your channel.') }}</p>
 <details class="catalog"><summary>{{ t('All models in the catalog') }}</summary>
 <table><tr><th>{{ t('Model') }}</th><th>{{ t('Size') }}</th><th>{{ t('Fit on this computer') }}</th><th></th></tr>
 {% for m in rec.models %}<tr><td><b>{{ m.tag }}</b><br><span class="mut">{{ m.family }} · {{ m.license }}</span></td>
 <td>{{ m.size_gb }} GB</td><td><span class="badge fit-{{ m.fit }}">{{ t(m.fit) }}</span>{% if m.fit in ('too_big', 'no_disk') %} <span class="mut">{{ t('downloading is allowed, running it may fail or crawl') }}</span>{% endif %}</td>
-<td>{% if m.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% elif hw.ollama %}{% with action='ollama-pull', model=m.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</td></tr>{% endfor %}</table></details>
+<td>{% if m.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% else %}{% with action='ollama-pull' if hw.ollama else 'local-ai', model=m.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</td></tr>{% endfor %}</table></details>
 <div id="jobs"></div>
 <h3>{{ t('Who writes the scripts? Choose one:') }}</h3>
 <form hx-post="/setup/llm" hx-target="#res" class="choices">

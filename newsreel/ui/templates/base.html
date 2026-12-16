@@ -4,7 +4,7 @@
 <body>
 {% set e = env.environment or 'production' %}
 {% set groups = [
-  ('Configuration', [('/setup', 'Setup', '◈'), ('/', 'Overview', '▦'), ('/episodes', 'Episodes', '▤')]),
+  ('Configuration', [('/', 'Home', '⌂'), ('/welcome', 'Quick start', '✧'), ('/setup', 'Setup', '◈'), ('/episodes', 'Episodes', '▤')]),
   ('Channel', [('/channel', 'Channel', '◎'), ('/brand', 'Brand', '✦'), ('/voice', 'Voice', '♪'),
                ('/schedule', 'Schedule', '◷'), ('/sources', 'Sources', '☰'), ('/topics', 'Topics', '≡')]),
   ('Production', [('/model', 'Model', '⬡'), ('/publishing', 'Publishing', '↗'), ('/learning', 'Learning', '↗'),

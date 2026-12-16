@@ -1,0 +1,12 @@
+{# The last welcome screen, swapped into #wl-main after the answers are saved. #}
+<div class="wl-progress" aria-hidden="true"><span style="width:100%"></span></div>
+<section class="wl-step wl-done">
+<div class="wl-mark ok" aria-hidden="true">✓</div>
+<h1>{{ t('{name} is ready.', name=name) }}</h1>
+<p class="wl-lead">{{ t('To make videos, this computer still needs a few parts. Install them now or whenever you like.') }}</p>
+{% include '_welcome_parts.html' %}
+<div id="jobs"></div>
+{% include '_start_box.html' %}
+<p class="wl-skip"><a class="wl-link" href="/setup">{{ t('Full setup: brand, voice, accounts and schedule') }} →</a></p>
+<div class="dev-only wl-dev-note"><p>{{ t('Saved to') }} <code>{{ file }}</code>{% if backup %} · {{ t('previous file kept as') }} config/backups/{{ backup }}{% endif %}</p></div>
+</section>

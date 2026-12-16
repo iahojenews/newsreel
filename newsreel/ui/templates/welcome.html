@@ -1,0 +1,226 @@
+<!doctype html><html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ t('Welcome') }} · newsreel</title>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}"><script src="/static/htmx.min.js?v={{ asset_v }}" defer></script><script src="/static/app.js?v={{ asset_v }}" defer></script></head>
+{# First run: one clean screen at a time, no sidebar. Developer mode shows the config it writes and the CLI behind each step. #}
+<body class="welcome{{ ' dev' if dev else '' }}">
+<header class="wl-top">
+<span class="wl-brand">newsreel</span>{% if env.environment == 'staging' %}<span class="pill staging">staging</span>{% endif %}
+<span class="spacer"></span>
+<label class="wl-dev" title="{{ t('Shows the configuration each answer writes and the matching commands.') }}"><input type="checkbox" id="wl-dev-toggle"{% if dev %} checked{% endif %}><span class="switch" aria-hidden="true"></span>{{ t('Developer mode') }}</label>
+<form method="post" action="/lang" class="lang"><input type="hidden" name="back" value="/welcome">
+<select name="lang" aria-label="{{ t('Language') }}" data-autosubmit>{% for code, name in LANGS.items() %}<option value="{{ code }}"{% if lang() == code %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<noscript><button>OK</button></noscript></form>
+</header>
+
+<div class="wl-shell">
+<main class="wl-main" id="wl-main">
+<div class="wl-progress" aria-hidden="true"><span id="wl-bar"></span></div>
+<form id="wl-form" data-start="{{ start_step }}" hx-post="/welcome" hx-target="#wl-main" hx-swap="innerHTML" autocomplete="off">
+
+<section class="wl-step" data-step="0">
+<div class="wl-mark" aria-hidden="true">▶</div>
+<h1>{{ t('Let\'s set up your channel.') }}</h1>
+<p class="wl-lead">{{ t('A few quick steps, with suggestions ready. Everything can be changed later.') }}</p>
+<div class="wl-actions"><button type="button" class="wl-btn primary" data-next>{{ t('Get started') }}</button></div>
+<p class="wl-skip"><button type="submit" class="wl-link" form="wl-skip">{{ t('Skip to the full dashboard') }} →</button></p>
+<div class="dev-only wl-dev-note">
+<p>{{ t('Prefer the terminal? Everything here is also a command:') }}</p>
+<pre>.venv/bin/python -m newsreel doctor
+.venv/bin/python -m newsreel hardware
+$EDITOR config/channel.json   # {{ t('copied from config/channel.example.json') }}</pre>
+<p class="mut">{{ t('Environment') }}: <b>{{ env.environment }}</b> · {{ t('data in') }} <code>{{ env.data }}</code></p>
+</div>
+</section>
+
+<section class="wl-step" data-step="1" hidden>
+<p class="wl-kicker">1 / 8</p>
+<h1>{{ t('How will the channel be made?') }}</h1>
+<p class="wl-lead">{{ t('Voice, captions, scenes and render always run on this computer. This choice is about who researches and writes.') }}</p>
+<div class="wl-cards">
+<label class="wl-card"><input type="radio" name="writer" value="claude"{% if writer == 'claude' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">✦</span><b>{{ t('With the agent on this computer') }}</b><span class="wl-tag">{{ t('Recommended') }}</span>
+<span class="mut">{{ t('Claude Code researches the news, writes the scripts and runs the daily routine. Uses your Claude plan.') }}</span>
+{% if claude_cli %}<span class="ok wl-status">✓ {{ t('Claude Code found on this computer') }}</span>
+{% else %}<span class="warn wl-status">{{ t('Claude Code is not installed yet:') }} <a href="https://claude.com/download" target="_blank" rel="noopener">claude.com/download</a></span>{% endif %}
+<span class="mut wl-soon">Codex · {{ t('coming soon') }}</span></label>
+<label class="wl-card"><input type="radio" name="writer" value="local"{% if writer == 'local' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">⬡</span><b>{{ t('Local, no AI licence') }}</b>{% if best %}<span class="wl-tag ok">{{ best.tag }}</span>{% endif %}
+<span class="mut">{{ t('A free model on this computer writes the scripts. Research and the daily schedule are still done by you (or an agent).') }}</span>
+{% if installed_model %}<span class="ok wl-status">✓ {{ t('Model ready:') }} {{ installed_model }}</span>
+{% elif best %}<span class="mut wl-status">{{ t('Recommended for this computer:') }} {{ best.tag }} · {{ best.size_gb }} GB</span>
+{% else %}<span class="warn wl-status">{{ t('This computer is too small for the local models in the catalog.') }}</span>{% endif %}</label>
+<label class="wl-card dev-only"><input type="radio" name="writer" value="hybrid"{% if writer == 'hybrid' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">⇄</span><b>{{ t('Hybrid') }}</b>
+<span class="mut">{{ t('The local model drafts, Claude reviews. Needs a downloaded model and your Claude plan.') }}</span></label>
+</div>
+<div class="wl-local" data-show-for="local hybrid"{% if writer == 'claude' %} hidden{% endif %}>
+{% if installed_model %}<p class="ok">✓ {{ t('Already installed. Nothing to download.') }}</p>
+{% elif best %}<p>{{ t('The model runs with Ollama. One button installs what is missing; you can keep going while it downloads.') }}</p>
+<div class="btnrow wl-center">{% set busy = jobs | selectattr('action', 'equalto', 'local-ai') | selectattr('state', 'equalto', 'running') | list %}
+{% if busy %}<p class="mut">{{ t('Downloading now; the progress is below. You can keep going.') }}</p>{% else %}{% with action='local-ai', model=best.tag, label=(t('Download') ~ ' ' ~ best.tag if ollama else t('Install Ollama and download') ~ ' ' ~ best.tag), target='#jobs' %}{% include '_wl_run.html' %}{% endwith %}{% endif %}</div>
+<code class="dev-only">newsreel setup-install local --model {{ best.tag }}</code>{% endif %}
+{% if jobs %}{% include '_jobs.html' %}{% else %}<div id="jobs"></div>{% endif %}
+</div>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="2" hidden>
+<p class="wl-kicker">2 / 8</p>
+<h1>{{ t('What will your channel make?') }}</h1>
+<div class="wl-cards">
+{% for key, icon in [('daily-news', '◉'), ('long-form', '▭'), ('podcast', '◖')] %}{% set tp = templates[key] %}
+<label class="wl-card"><input type="radio" name="template" value="{{ key }}"{% if current_template == key or (not current_template and key == 'daily-news') %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">{{ icon }}</span><b>{{ t(tp.label) }}</b><span class="mut">{{ t(tp.about) }}</span></label>{% endfor %}
+<label class="wl-card dev-only"><input type="radio" name="template" value="blank"{% if current_template == 'blank' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">○</span><b>{{ t(templates['blank'].label) }}</b><span class="mut">{{ t(templates['blank'].about) }}</span></label>
+</div>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="3" hidden>
+<p class="wl-kicker">3 / 8</p>
+<h1>{{ t('What is it called?') }}</h1>
+<input class="wl-big" name="name" value="{{ c.name or '' }}" placeholder="{{ t('Channel name') }}" aria-label="{{ t('Channel name') }}" maxlength="80" data-required>
+<p class="wl-hint" id="wl-name-hint" hidden>{{ t('Give the channel a name to continue.') }}</p>
+<div class="wl-row">
+<label><span>{{ t('Language of the videos') }}</span><select name="language">{% for code, label in languages %}<option value="{{ code }}"{% if code == default_language %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span>{{ t('Time zone') }}</span><select name="timezone" id="wl-tz" data-search="{{ t('Search a city or country') }}">{% for z, label in timezones %}<option value="{{ z }}"{% if c.timezone == z %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+</div>
+<p class="wl-note">{{ t('Scripts, captions and descriptions are written in this language. The time zone sets the news day and the schedule.') }}</p>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="4" hidden>
+<p class="wl-kicker">4 / 8</p>
+<h1>{{ t('Tell us about the channel.') }}</h1>
+<p class="wl-lead">{{ t('This guides which stories are picked and how the scripts sound. Optional, but it helps a lot.') }}</p>
+<label class="wl-field"><span>{{ t('What the audience gets') }}</span>
+<textarea name="promise" rows="3" maxlength="400" placeholder="{{ t('e.g. The day\'s AI news explained in plain language, without hype, in under ten minutes.') }}">{{ c.promise or '' }}</textarea></label>
+<label class="wl-field"><span>{{ t('Who it is for') }}</span>
+<textarea name="audience" rows="3" maxlength="400" placeholder="{{ t('e.g. People who use AI at work and want to keep up without reading everything.') }}">{{ c.audience or '' }}</textarea></label>
+<details class="wl-more"{% if dev %} open{% endif %}><summary>{{ t('Profiles on social networks (optional)') }}</summary>
+<p class="wl-note">{{ t('Each network can have a different @. The YouTube one (or the first you fill in) appears at the end of the videos.') }}</p>
+<div class="wl-handles">{% for net, label in networks %}<label><span>{{ label }}</span><input name="handle_{{ net }}" value="{{ handles.get(net) or (c.handle if net == 'youtube' and c.handle and c.handle != '@mychannel' else '') }}" placeholder="@" autocapitalize="off" spellcheck="false"></label>{% endfor %}</div>
+</details>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="5" hidden>
+<p class="wl-kicker">5 / 8</p>
+<h1>{{ t('Who presents the news?') }}</h1>
+<p class="wl-lead">{{ t('The host narrates and explains. Never an expert: someone who tells the story clearly.') }}</p>
+<input class="wl-big" name="host_name" value="{{ hv.host_name }}" placeholder="{{ t('Host name') }}" aria-label="{{ t('Host name') }}" maxlength="60">
+<label class="wl-field"><span>{{ t('Role') }}</span><input name="host_role" value="{{ hv.host_role }}"></label>
+<label class="wl-field"><span>{{ t('Tone') }}</span><input name="host_tone" id="wl-tone" value="{{ hv.host_tone }}"></label>
+<div class="wl-chips" data-chips-for="wl-tone">{% for tone in tones %}<button type="button" class="chip">{{ tone }}</button>{% endfor %}</div>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="6" hidden>
+<p class="wl-kicker">6 / 8</p>
+<h1>{{ t('What does the host sound like?') }}</h1>
+<p class="wl-lead">{{ t('The narration is made on this computer. Use the model\'s own voice, or give it a voice to imitate.') }}</p>
+<div class="wl-cards">
+<label class="wl-card"><input type="radio" name="voice_mode" value="model"{% if hv.voice_mode != 'mine' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">♪</span><b>{{ t('The model\'s voice') }}</b><span class="mut">{{ t('Nothing to record. Good to start; you can change it later.') }}</span></label>
+<label class="wl-card"><input type="radio" name="voice_mode" value="mine"{% if hv.voice_mode == 'mine' %} checked{% endif %}>
+<span class="wl-ico" aria-hidden="true">●</span><b>{{ t('A voice of my own') }}</b><span class="mut">{{ t('Record 15 to 30 seconds here, or upload a clean recording. Only use a voice you have the right to use.') }}</span></label>
+</div>
+<div class="wl-local" data-show-for-voice="mine"{% if hv.voice_mode != 'mine' %} hidden{% endif %}>
+<p>{{ t('Read this aloud, calmly, in a quiet room:') }}</p>
+<blockquote class="wl-read">{{ t('Good morning! Today we look at the news that moved the week, what it means and what changes in practice. Let\'s go, step by step, without jargon.') }}</blockquote>
+<div class="btnrow wl-center"><button type="button" class="wl-btn" id="wl-rec">{{ t('Record') }}</button>
+<label class="wl-btn wl-filebtn">{{ t('Upload a file') }}<input type="file" id="wl-voice-file" accept="audio/*"></label></div>
+<p class="wl-note" id="wl-rec-status">{% if has_ref %}✓ {{ t('A reference voice is saved.') }}{% endif %}</p>
+<details class="wl-more"{% if takes.recorded %} open{% endif %}><summary>{{ t('Closer clone (recommended): read several short sentences') }}</summary>
+{% include '_voice_takes.html' %}</details>
+</div>
+<label class="wl-field"><span>{{ t('Speed') }} <b id="wl-speed-v">{{ hv.voice_speed }}×</b></span><input type="range" name="voice_speed" min="0.8" max="1.3" step="0.05" value="{{ hv.voice_speed }}" id="wl-speed"></label>
+<div class="btnrow wl-center">{% if voice_ready %}<button type="button" class="wl-btn" hx-post="/welcome/voice-sample" hx-include="#wl-form" hx-target="#wl-voice-sample" hx-swap="outerHTML">▶ {{ t('Hear a sample') }}</button>
+{% else %}<p class="mut">{{ t('The voice is not installed yet: you can hear it after installing it on the last screen.') }}</p>{% endif %}</div>
+{% include '_voice_sample.html' %}
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="7" hidden>
+<p class="wl-kicker">7 / 8</p>
+<h1>{{ t('What does the channel look like?') }}</h1>
+<p class="wl-lead">{{ t('Colors, fonts and logo for the scenes and thumbnails. The preview shows the result.') }}</p>
+<div class="wl-brand" id="wl-brand">
+<div class="wl-thumb" id="wl-thumb" aria-hidden="true">
+<div class="wl-thumb-top">{% if logo %}<img src="/welcome/logo?v={{ logo }}" alt="" id="wl-thumb-logo">{% else %}<img alt="" id="wl-thumb-logo" hidden>{% endif %}<span id="wl-thumb-name">{{ c.name or t('Channel name') }}</span></div>
+<p class="wl-thumb-kicker">{{ t('TODAY IN AI') }}</p>
+<p class="wl-thumb-title">{{ t('The model that') }} <mark>{{ t('changed the week') }}</mark></p>
+<p class="wl-thumb-body">{{ t('What happened, why it matters and what changes for you.') }}</p>
+</div>
+<div class="wl-brand-side">
+<p class="wl-label">{{ t('Colors') }}</p>
+<div class="wl-palettes">{% for key, (label, cols) in palettes.items() %}
+<label class="wl-palette" title="{{ t(label) }}"><input type="radio" name="palette" value="{{ key }}"{% if key == palette %} checked{% endif %}
+ data-bg="{{ cols.background }}" data-surface="{{ cols.surface }}" data-primary="{{ cols.primary }}" data-accent="{{ cols.accent }}" data-highlight="{{ cols.highlight }}" data-ink="{{ cols.ink }}" data-soft="{{ cols.soft }}">
+<span class="sw"><i style="background:{{ cols.background }}"></i><i style="background:{{ cols.primary }}"></i><i style="background:{{ cols.accent }}"></i></span><small>{{ t(label) }}</small></label>{% endfor %}</div>
+<details class="wl-more wl-custom"{% if custom_colors %} open{% endif %}><summary>{{ t('Use my own colors') }}</summary>
+<div class="wl-colors">{% for k, label in [('background', 'Background'), ('primary', 'Main color'), ('accent', 'Accent')] %}
+<label><span>{{ t(label) }}</span><input type="color" {{ 'name' if custom_colors.get(k) else 'data-name' }}="color_{{ k }}" value="{{ custom_colors.get(k) or palettes[palette][1][k] }}" data-color="{{ k }}"></label>{% endfor %}</div></details>
+<p class="wl-label">{{ t('Fonts') }}</p>
+<div class="wl-fonts">{% for key, label, display, body in font_pairs %}
+<label class="wl-font"><input type="radio" name="fonts" value="{{ key }}" data-display="{{ display }}" data-body="{{ body }}"{% if key == fonts %} checked{% endif %}>
+<b class="ff" data-family="{{ display }}">Aa</b><span><b>{{ t(label) }}</b><small class="mut">{{ display }} + {{ body }}</small></span></label>{% endfor %}</div>
+<p class="wl-label">{{ t('Logo') }} <span class="mut">({{ t('optional') }})</span></p>
+<label class="wl-upload"><input type="file" id="wl-logo" accept=".svg,.png,image/svg+xml,image/png"><span id="wl-logo-label">{{ t('Logo saved. Choose another file to replace it.') if logo else t('Choose an SVG or PNG (transparent background works best)') }}</span></label>
+<p class="wl-hint" id="wl-logo-err" hidden></p>
+</div>
+</div>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="button" class="wl-btn primary" data-next>{{ t('Continue') }}</button></div>
+</section>
+
+<section class="wl-step" data-step="8" hidden>
+<p class="wl-kicker">8 / 8</p>
+<h1>{{ t('When do the videos come out?') }}</h1>
+<p class="wl-lead">{{ t('First when the episode goes out, then when it is made. Times in your time zone.') }}</p>
+<input type="hidden" name="days_shown" value="1">
+<label class="wl-field wl-narrow"><span>{{ t('Episode length') }}</span><select name="minutes">{% for m in (2, 3, 5, 8, 10, 15) %}<option value="{{ m }}"{% if m == hv.minutes %} selected{% endif %}>{{ t('{n} minutes', n=m) }}</option>{% endfor %}</select></label>
+<p class="wl-label">{{ t('Episode days') }}</p>
+<div class="wl-chips wl-days">{% for d, label in weekdays %}<label class="chip"><input type="checkbox" name="day_{{ d }}" value="1" data-day="{{ d }}"{% if d in hv.days %} checked{% endif %}>{{ t(label)[:3] }}</label>{% endfor %}</div>
+<label class="wl-field wl-narrow"><span>{{ t('Publish the episode at') }}</span><input type="time" name="publish_episode_at" id="wl-pub" value="{{ hv.publish_episode_at }}"></label>
+<p class="wl-label">{{ t('When should it be made?') }}</p>
+<div class="wl-cards wl-cards-3">
+<label class="wl-card"><input type="radio" name="produce_mode" value="before"{% if hv.produce_mode == 'before' %} checked{% endif %}>
+<b>{{ t('Some hours before') }}</b><span class="mut">{{ t('Ready just in time, with the freshest news.') }}</span>
+<span class="wl-inline"><input type="number" name="hours_before" min="1" max="23" value="{{ hv.hours_before }}" id="wl-hours"> {{ t('hours before publishing') }}</span></label>
+<label class="wl-card"><input type="radio" name="produce_mode" value="fixed"{% if hv.produce_mode == 'fixed' %} checked{% endif %}>
+<b>{{ t('At a fixed time') }}</b><span class="mut">{{ t('For when you are not using the computer, such as at night.') }}</span>
+<span class="wl-inline"><input type="time" name="produce_at" value="{{ hv.produce_at }}" id="wl-fixed"></span></label>
+<label class="wl-card"><input type="radio" name="produce_mode" value="batch"{% if hv.produce_mode == 'batch' %} checked{% endif %}>
+<b>{{ t('Several ahead') }}</b><span class="mut">{{ t('Makes a few episodes in advance; you approve each before it goes out.') }}</span>
+<span class="wl-inline"><input type="number" name="batch_ahead" min="1" max="14" value="{{ hv.batch_ahead }}" id="wl-batch"> {{ t('episodes ahead') }}</span></label>
+</div>
+<label class="wl-toggle"><input type="checkbox" name="approve" value="1" id="wl-approve"{% if hv.approve %} checked{% endif %}><span class="switch" aria-hidden="true"></span>{{ t('I approve each episode before it is published') }}</label>
+<details class="wl-more"><summary>{{ t('Shorts and weekly edition') }}</summary>
+<p class="wl-label">{{ t('Shorts during the day') }}</p>
+<input type="hidden" name="shorts_none" value="1">
+<div class="wl-chips wl-times">{% for h in ['07:00', '09:00', '12:00', '15:00', '18:00', '21:00'] %}
+<label class="chip"><input type="checkbox" name="short_{{ h | replace(':', '') }}" value="1"{% if h in hv.shorts %} checked{% endif %}>{{ h }}</label>{% endfor %}</div>
+<label class="wl-field wl-narrow"><span>{{ t('Weekly edition on') }}</span><select name="weekly_edition_day">{% for d, label in weekdays %}<option value="{{ d }}"{% if d == hv.weekly_edition_day %} selected{% endif %}>{{ t(label) }}</option>{% endfor %}</select></label>
+</details>
+<p class="wl-summary" id="wl-sched-summary" data-every="{{ t('Every day') }}" data-weekdays="{{ t('Mon to Fri') }}" data-none="{{ t('No episode day chosen yet.') }}"
+ data-tpl-before="{{ t('{days}: made at {make}, published at {pub}{approval}.') }}" data-tpl-batch="{{ t('{days}: published at {pub}, with {n} episodes made ahead{approval}.') }}"
+ data-approval="{{ t(', after your approval') }}" data-labels="{% for d, label in weekdays %}{{ t(label)[:3] }}{{ ',' if not loop.last }}{% endfor %}"></p>
+<p class="wl-note">{{ t('Nothing is published without your OK: until you connect an account, the videos stay on this computer.') }}</p>
+<div id="wl-res"></div>
+<div class="wl-actions"><button type="button" class="wl-btn" data-back>{{ t('Back') }}</button><button type="submit" class="wl-btn primary">{{ t('Create channel') }}</button></div>
+</section>
+
+</form>
+<form id="wl-skip" method="post" action="/welcome/skip" hidden></form>
+</main>
+
+<aside class="wl-aside dev-only" aria-label="{{ t('Developer mode') }}">
+<h3>{{ t('Written to') }} <code>config/channel.json</code></h3>
+<pre id="wl-preview">{}</pre>
+<h3>{{ t('Shortcuts') }}</h3>
+<p class="mut"><kbd>Enter</kbd> {{ t('continue') }} · <kbd>Esc</kbd> {{ t('back') }}</p>
+<p class="mut">{{ t('Only the keys you change are written; the rest comes from config/channel.example.json and is validated before saving.') }}</p>
+</aside>
+</div>
+</body></html>

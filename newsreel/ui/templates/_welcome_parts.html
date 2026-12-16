@@ -1,0 +1,8 @@
+{# What is left to install; refreshed whenever a run's output refreshes (HX-Trigger: jobsChanged). #}
+<ul class="wl-parts" id="wl-parts" hx-get="/welcome/parts" hx-trigger="jobsChanged from:body" hx-swap="outerHTML">
+{% for p in parts %}<li class="{{ 'ok' if p.ok else '' }}">
+<span class="wl-dot" aria-hidden="true">{{ '✓' if p.ok else '' }}</span>
+<span class="wl-part"><b>{{ t(p.label) }}</b><span class="mut">{{ t(p.about) }}</span><code class="dev-only">newsreel {{ p.cli }}</code></span>
+{% if p.ok %}<span class="ok">{{ t('installed') }}</span>{% else %}{% with action=p.action, model=p.model, label=t('Install'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
+</li>{% endfor %}
+</ul>

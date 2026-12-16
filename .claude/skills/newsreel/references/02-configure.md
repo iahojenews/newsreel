@@ -6,11 +6,12 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 
 | Block | Field | What it does |
 |---|---|---|
-| `channel` | `name`, `handle` | channel name on screen, at the end of Shorts and in the history |
-| | `promise` | the channel's promise in one sentence; guides story choice, title and script |
+| `channel` | `name`, `handle` | channel name on screen, at the end of Shorts and in the history; `handle` is the one drawn on screen |
+| | `handles` | optional, one `@name` per network when they differ (`{"youtube": "@iahoje", "tiktok": "@ia.hoje"}`); the welcome screen fills it and uses the YouTube one (else the first) as `handle` |
+| | `promise` | the channel's promise, one or two sentences; guides story choice, title and script (the voice sample reads only its first sentence) |
 | | **`language`** | **delivery language** (`en-US`, `pt-BR`, ...): script, captions, transcription, on-screen labels, description and article. Needs a file in `newsreel/locales/` ([languages.md](languages.md)) |
 | | `timezone` | time zone of the coverage day and of the schedule |
-| | `audience` | who the script talks to |
+| | `audience` | who the script talks to (a short paragraph is fine) |
 | `host` | `name`, `role`, `tone` | the narrator. It narrates and explains; it is not an expert and does not test products |
 | `voice` | `reference_wav`, `speed`, `cfg`, `steps`, `pause_ms` | voice ([voice.md](voice.md)) |
 | | `pronunciations` | `{"spelling": "how to say it"}`; replaced only in the synthesis input, the caption keeps the right spelling |
@@ -29,6 +30,9 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | `links` | `shortener`, `short_domain` | `none` or the name of the shortener you use in the browser, and its domain |
 | | `utm_source` | added to every link that leaves the channel |
 | `schedule` | times | production (night before), episode and Shorts publishing |
+| | `days` | weekdays that get an episode (default: every day) |
+| | `produce_mode` | `fixed` (produce at `produce_at`), `before` (`hours_before` the episode's publishing time; `produce_at` is derived) or `batch` (`batch_ahead` episodes made ahead, each waiting for approval) |
+| | `approve_before_publishing` | when true (default), a finished episode waits in the approval queue until the owner approves it |
 | `platforms` | `youtube`, `tiktok`, `substack`, `directories` | turns each platform on, how it publishes (`publish_via`), category, playlists, times, RSS feed and podcast directory pages |
 | `video` | `min_scene_types_*`, `burn_captions_episode` | minimum scene variety; burned-in captions in the episode |
 

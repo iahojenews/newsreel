@@ -76,11 +76,16 @@ def detect(run=_run):
         vram = int(ram * 0.65)  # what macOS lets the GPU use by default, roughly
     return {'os': f'{platform.system()} {platform.release()}', 'arch': platform.machine(), 'cpu': platform.processor() or platform.machine(),
             'cores': os.cpu_count(), 'ram_bytes': ram, 'gpus': g, 'vram_bytes': vram, 'disk_free_bytes': disk.free,
-            'ollama': bool(shutil.which('ollama')), 'ollama_running': _ollama_running(), 'installed_models': installed_models()}
+            'ollama': _ollama_installed(), 'ollama_running': _ollama_running(), 'installed_models': installed_models()}
+
+
+def _ollama_installed():
+    from . import onboard
+    return bool(onboard.ollama_exe())
 
 
 def _ollama_running():
-    if not shutil.which('ollama'):
+    if not _ollama_installed():
         return False
     from . import onboard
     return onboard.ollama_running()
@@ -88,7 +93,7 @@ def _ollama_running():
 
 def installed_models():
     """Tags already downloaded in Ollama, or [] when its server is not running."""
-    if not shutil.which('ollama'):
+    if not _ollama_installed():
         return []
     import urllib.request
     from . import onboard

@@ -7,11 +7,11 @@
 | Threat | Defense |
 | --- | --- |
 | Another device on the network opens the page | Binds to `127.0.0.1` by default. Another address only with `--host`, only a private, CGNAT (VPN) or loopback IP, and with a warning. A public IP is refused. |
-| Another program or user on the same computer, or a link someone sends you | A new random token on every start. The printed URL carries it once; then it lives in an `HttpOnly`, `SameSite=Strict` cookie. Every request without it gets 401. |
+| Another program or user on the same computer, or a link someone sends you | A random token. On loopback it is kept in `~/.newsreel/serve-token` (mode 600) so a restart does not lock out an open page; delete that file to rotate it. On any other address it is new on every start. The printed URL carries it once; then it lives in an `HttpOnly`, `SameSite=Strict` cookie. Every request without it gets 401. |
 | A web page you visit sends requests to `127.0.0.1` (CSRF) | Every change is a `POST` whose `Origin` (or `Referer`) must be this server; otherwise 403. The `SameSite=Strict` cookie is not sent from other sites. |
 | DNS rebinding (an evil domain that resolves to `127.0.0.1`) | The `Host` header must be one of the addresses the server was started for; otherwise 421. |
 | A link that changes something when opened | `GET` never changes anything. Changes only through the forms (POST). |
-| Reading files outside the project, or the configuration through the media route | `/file` serves only known media and text types under `episodes/`, `data/` and `examples/`. Never `config/`, tokens or paths with `..`. |
+| Reading files outside the project, or the configuration through the media route | `/file` serves only known media and text types under `episodes/`, `data/`, `examples/` and `brand/voice/` (the owner's own voice recordings, to play them back). Never `config/`, tokens or paths with `..`. |
 | Leaking secrets | Tokens stay in `~/.newsreel/` or environment variables and are never read into a page. The UI shows only where each one lives and when it expires (`secrets-status`). There is no field for an API key. |
 | Running arbitrary commands | `/run` takes only names from a fixed allowlist (`ACTIONS` in `newsreel/serve.py`): doctor, checks, demo, previews, a dry run of the queue. A unit must be an `episode.json` or `short.json` of the project. |
 | Saving a broken configuration | Every save is validated (`newsreel/config_model.py`). An invalid one is not written. A valid one writes only the delta over the defaults, atomically, after a backup in `config/backups/` (the last 30). |
@@ -26,7 +26,7 @@ To open the UI from your phone or laptop on a private VPN (Tailscale, NordVPN Me
 newsreel serve --host 100.99.33.204 --port 8765
 ```
 
-Anyone on that VPN who gets the URL with the token can change the configuration, so share the URL only with yourself, and stop the server (Ctrl+C) when you are done. The token changes on every start. Windows Firewall may ask to allow Python on that network; allow it only for private networks.
+Anyone on that VPN who gets the URL with the token can change the configuration, so share the URL only with yourself, and stop the server (Ctrl+C) when you are done. On a VPN or private address the token changes on every start. Windows Firewall may ask to allow Python on that network; allow it only for private networks.
 
 ## Docker
 

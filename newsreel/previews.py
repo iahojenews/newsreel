@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -82,6 +83,22 @@ def voice_model(check_remote=False):
                    '"newsreel tts" of a real edition downloads it. The preview never downloads it.'}
 
 
+def _stale(f: Path) -> bool:
+    try:
+        pid = int(f.read_text().strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 @contextmanager
 def voice_lock(wait: float = 0, poll: float = 2.0):
     """One voice job at a time on this machine (preview or the routine's tts step)."""
@@ -93,6 +110,8 @@ def voice_lock(wait: float = 0, poll: float = 2.0):
             os.write(fd, str(os.getpid()).encode()); os.close(fd)
             break
         except FileExistsError:
+            if _stale(f):  # left by a run that was killed or cancelled: its process is gone
+                f.unlink(missing_ok=True); continue
             if time.monotonic() >= end:
                 raise SystemExit(f'The voice is busy (another synthesis is running; {f}). Try again after it finishes.') from None
             time.sleep(poll)
@@ -104,7 +123,7 @@ def voice_lock(wait: float = 0, poll: float = 2.0):
 
 def sample_text():
     name = cfg('channel.name') or ''
-    promise = cfg('channel.promise') or ''
+    promise = re.split(r'(?<=[.!?])\s', (cfg('channel.promise') or '').strip(), maxsplit=1)[0]  # first sentence only
     return f'{name}. {promise}.'.strip(' .') + '.'
 
 

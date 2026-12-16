@@ -1,0 +1,8 @@
+{# The voice sample of the welcome screen. It polls itself while the sample is being made. #}
+{% set running = job and job.state == 'running' %}
+<div id="wl-voice-sample" hx-target="this" hx-get="/welcome/voice-sample" hx-trigger="{{ 'every 2s' if running else 'jobsChanged from:body' }}" hx-swap="outerHTML">
+{% if running %}<p class="mut"><span class="spin" aria-hidden="true"></span> {{ t('Making the sample… the first one loads the voice model and can take a minute or two.') }} <b>{{ elapsed }} s</b></p>
+{% elif res and res.audio %}<audio controls autoplay src="/file?path={{ res.audio | urlencode }}&amp;v={{ job.id }}"></audio><p class="mut">{{ res.text }}</p>
+{% elif job %}<p class="bad" role="alert">{{ t('The sample failed.') }} {{ t((res or {}).get('reason') or 'See the details below.') }}</p>
+{% if job.output %}<details><summary>{{ t('Details') }}</summary><pre class="joblog">{{ job.output[:3000] }}</pre></details>{% endif %}{% endif %}
+</div>
