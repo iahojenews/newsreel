@@ -17,7 +17,8 @@ from .common import Page, Result, t
 MINUTES = (2, 3, 5, 8, 10, 15)
 SHORT_TIMES = ('07:00', '09:00', '12:00', '15:00', '18:00', '21:00')
 COLOR_NAMES = {'background': 'Background', 'surface': 'Surface', 'primary': 'Main color', 'accent': 'Accent',
-               'highlight': 'Highlight', 'good': 'Positive', 'bad': 'Negative', 'ink': 'Text', 'soft': 'Secondary text'}
+               'highlight': 'Highlight', 'good': 'Positive', 'bad': 'Negative', 'ink': 'Text', 'soft': 'Secondary text',
+               'brand': 'Brand color'}
 
 
 def _select(combo: QComboBox, value):
@@ -241,6 +242,16 @@ class BrandForm(QWidget):
         self.on_saved = on_saved
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
 
+        logo = QGroupBox(t('Logo')); ll = QHBoxLayout(logo)
+        self.logo_view = QLabel(); self.logo_view.setMinimumSize(260, 70); self.logo_view.setAlignment(Qt.AlignCenter)
+        self.logo_view.setStyleSheet('border-radius:6px; padding:8px;')
+        pick = QPushButton(t('Choose a file...')); pick.clicked.connect(self.pick_logo)
+        self.logo_note = QLabel(t('SVG or PNG. Use the version that reads on the background color.')); self.logo_note.setEnabled(False)
+        self.logo_note.setWordWrap(True)
+        col = QVBoxLayout(); col.addWidget(pick, 0, Qt.AlignLeft); col.addWidget(self.logo_note); col.addStretch(1)
+        ll.addWidget(self.logo_view); ll.addLayout(col, 1)
+        lay.addWidget(logo)
+
         pal = QGroupBox(t('Colors')); pl = QVBoxLayout(pal)
         hint = QLabel(t('Pick a ready palette, or adjust each color below.')); hint.setEnabled(False); pl.addWidget(hint)
         row = QHBoxLayout(); self.palette = QButtonGroup(self); self.palette_buttons = {}
@@ -280,6 +291,47 @@ class BrandForm(QWidget):
         self.save.clicked.connect(self.submit)
         self.load()
 
+    def logo_path(self):
+        from ..util import project_path
+        return project_path(cfg('brand.logo') or 'brand/logo.svg')
+
+    def show_logo(self):
+        from PySide6.QtGui import QPixmap
+        p = self.logo_path()
+        self.logo_view.setStyleSheet('border-radius:6px; padding:8px; background:%s;' % self.colors['background'].value)
+        pix = QPixmap()
+        if p.exists():
+            try:
+                from PySide6.QtCore import QRectF
+                from PySide6.QtGui import QImage, QPainter
+                from PySide6.QtSvg import QSvgRenderer
+                r = QSvgRenderer(str(p)); size = r.defaultSize().scaled(240, 60, Qt.KeepAspectRatio)
+                img = QImage(size, QImage.Format_ARGB32); img.fill(Qt.transparent)
+                pa = QPainter(img); r.render(pa, QRectF(0, 0, size.width(), size.height())); pa.end()
+                pix = QPixmap.fromImage(img)
+            except Exception:  # noqa: BLE001 - no SVG module: the name stands in
+                pix = QPixmap()
+        if pix.isNull():
+            self.logo_view.setText(cfg('channel.name') or t('No logo yet'))
+        else:
+            self.logo_view.setPixmap(pix)
+
+    def pick_logo(self):
+        from PySide6.QtWidgets import QFileDialog
+        name, _ = QFileDialog.getOpenFileName(self, t('Logo'), '', 'SVG / PNG (*.svg *.png)')
+        if not name:
+            return
+        from pathlib import Path
+        try:
+            svg = appcore.logo_svg(Path(name).read_bytes())
+        except (OSError, ValueError) as e:
+            self.result.bad(str(e)); return
+        d = appcore.ROOT / 'brand'; d.mkdir(parents=True, exist_ok=True)
+        (d / 'logo.svg').write_bytes(svg)
+        if not cfg('brand.logo'):
+            cm.save({'brand': {'logo': 'brand/logo.svg'}})
+        self.show_logo(); self.result.ok(t('Logo saved.'))
+
     def use_palette(self, key):
         for k, v in appcore_palettes()[key][1].items():
             if k in self.colors:
@@ -292,10 +344,14 @@ class BrandForm(QWidget):
         ctx = appcore._brand_ctx({}, appcore.util_config_exists())
         b = cfg('brand') or {}
         cols = {**appcore_palettes()['night'][1], **(b.get('colors') or {})}
+        cols.setdefault('brand', cols.get('primary'))
         for k, sw in self.colors.items():
             sw.set(cols.get(k) or '#000000')
-        if ctx['palette'] in self.palette_buttons:
-            self.palette_buttons[ctx['palette']].setChecked(True)
+        self.show_logo()
+        self.palette.setExclusive(False)
+        for k, btn in self.palette_buttons.items():  # marked only when the saved colors are exactly that palette
+            btn.setChecked(all(cols.get(c, '').lower() == v.lower() for c, v in appcore_palettes()[k][1].items()))
+        self.palette.setExclusive(True)
         fonts = b.get('fonts') or {}
         self.font_display.setText(fonts.get('display') or ''); self.font_body.setText(fonts.get('body') or '')
         if ctx['fonts'] in self.font_buttons:

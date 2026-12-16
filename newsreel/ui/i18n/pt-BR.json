@@ -611,5 +611,10 @@
   "Language of newsreel": "Idioma do newsreel",
   "Appearance": "Aparência",
   "Look for a new version once a day": "Procurar uma versão nova uma vez por dia",
-  "The language of the videos is set per channel, in Channel.": "O idioma dos vídeos é definido por canal, em Canal."
+  "The language of the videos is set per channel, in Channel.": "O idioma dos vídeos é definido por canal, em Canal.",
+  "Brand color": "Cor da marca",
+  "Choose a file...": "Escolher arquivo...",
+  "SVG or PNG. Use the version that reads on the background color.": "SVG ou PNG. Use a versão que aparece bem sobre a cor de fundo.",
+  "No logo yet": "Ainda sem logo",
+  "Logo saved.": "Logo salvo."
 }
