@@ -30,8 +30,8 @@ llm = ["anthropic>=2.0"]
 # integration is opt-in at install time as well as in config (distribution.scheduler.enabled).
 scheduler = []
 # Local research for `newsreel make` (RSS + page text), installed with the UI.
-research = ["feedparser>=6.0", "trafilatura>=2.0"]
-ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9", "feedparser>=6.0", "trafilatura>=2.0"]
+research = ["feedparser>=6.0", "trafilatura>=2.0", "pypdf>=4"]
+ui = ["pydantic>=2.7,<3", "fastapi>=0.115", "jinja2>=3.1", "uvicorn>=0.30", "python-multipart>=0.0.9", "feedparser>=6.0", "trafilatura>=2.0", "pypdf>=4"]
 # The installed app (newsreel desktop): a window of its own and a bundled ffmpeg.
 desktop = ["pywebview>=5.0", "static-ffmpeg>=2.5"]
 # The native app (newsreel app, ADR-003): Qt widgets in the system's own style. LGPL, linked dynamically.

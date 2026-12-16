@@ -144,6 +144,8 @@ def _unit(f: Path, kind: str):
 def unit_state(u: dict, prod: dict | None) -> str:
     """The plain-language state of a unit: in production, stopped, published, waiting for approval, ready or draft."""
     if prod and prod.get('unit') == u['unit']:
+        if prod.get('waiting'):
+            return 'Waiting for your review'
         if prod['job']['state'] == 'running':
             return 'In production'
         if prod['job']['state'] == 'failed':
@@ -484,6 +486,16 @@ def is_news_channel() -> bool:
     return (cfg('content.type') or 'news-episode') == 'news-episode'
 
 
+def resume_cmd(unit, approve=False, preview=False):
+    """Goes on with an edition from the step where it stopped (after the review, a failure or for a preview)."""
+    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', '--resume', str(unit),
+            *(['--approve'] if approve else []), *(['--preview'] if preview else [])]
+
+
+def resume_production(unit, approve=False, preview=False):
+    return start_job('first-episode', cmd=resume_cmd(unit, approve, preview))
+
+
 def first_episode_cmd(writer: str, topic: str | None = None):
     """What "Start production" runs, never publishing: with Claude as the writer, Claude Code producing the next
     edition; otherwise `newsreel make` (local research, local script, voice, scenes and render)."""
@@ -492,7 +504,7 @@ def first_episode_cmd(writer: str, topic: str | None = None):
     return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else [])]  # no library warnings in the log
 
 
-PRODUCTION_STAGES = (('research', 'Research'), ('script', 'Script'), ('voice', 'Voice'), ('render', 'Render'))
+PRODUCTION_STAGES = (('research', 'Research'), ('script', 'Script'), ('review', 'Review'), ('voice', 'Voice'), ('render', 'Render'))
 _STAGE_HINTS = (('render', re.compile(r'\b(render|build|snapshot|thumbs)\b', re.I)),
                 ('voice', re.compile(r'\b(tts|voice-check|captions|produce)\b', re.I)),
                 ('script', re.compile(r'\b(script_turns|check-speech|check-voice-text|check-depth|draft|dossier)\b', re.I)))
@@ -521,8 +533,8 @@ def production_state():
         step = (job['output'] or '').strip().split('\n', 1)[0][:160]
     keys = [k for k, _l in PRODUCTION_STAGES]
     at = keys.index(stage) if stage in keys else 0
-    done = job['state'] == 'done'
-    return {'job': job, 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
+    done = job['state'] == 'done' and not p.get('waiting')
+    return {'job': job, 'waiting': bool(p.get('waiting')), 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
             'stages': [{'key': k, 'label': lbl, 'state': 'done' if done or i < at else ('now' if i == at else 'todo')}
                        for i, (k, lbl) in enumerate(PRODUCTION_STAGES)],
             'elapsed': int((job.get('ended') or time.time()) - job['started'])}

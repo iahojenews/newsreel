@@ -128,7 +128,8 @@ class Production(QWidget):
         lay.addWidget(self.topic)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
         self.cancel = QPushButton(t('Cancel production'))
-        row.addWidget(self.start); row.addWidget(self.cancel); row.addStretch(1); lay.addLayout(row)
+        self.review = QPushButton(t('Review the script now')); self.review.clicked.connect(self.open_review)
+        row.addWidget(self.start); row.addWidget(self.cancel); row.addWidget(self.review); row.addStretch(1); lay.addLayout(row)
         self.stages = QHBoxLayout(); lay.addLayout(self.stages)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
         lay.addWidget(self.bar)
@@ -149,6 +150,13 @@ class Production(QWidget):
         else:
             self.result.clear_msg()
         self.refresh()
+
+    def open_review(self):
+        prod = appcore.production_state()
+        if prod and prod.get('unit'):
+            from .review import ReviewDialog
+            ReviewDialog(prod['unit'], self.window()).exec()
+            self.refresh()
 
     def stop(self):
         if QMessageBox.question(self, t('Cancel production'),
@@ -192,6 +200,8 @@ class Production(QWidget):
                 step = t(prod['step']) if prod.get('step') else '…'
                 detail = f" · {prod['detail']}" if prod.get('detail') else ''
                 self.step.setText(f"{step}{detail} · {prod['elapsed'] // 60} min")
+            elif prod.get('waiting'):
+                self.step.setText(t('The script is ready and waits for your review before the voice.'))
             elif j['state'] == 'done':
                 self.step.setText('✓ ' + t('Production finished.'))
             elif j['state'] == 'cancelled':
@@ -202,6 +212,7 @@ class Production(QWidget):
                 self.log.setPlainText(j.get('output') or '')
         else:
             self.step.setText('')
+        self.review.setVisible(bool(prod and prod.get('waiting') and not running))
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
         if self.last_state == 'running' and state != 'running':

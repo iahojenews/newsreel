@@ -68,6 +68,12 @@ def main(argv: list[str]) -> int:
     pl = series.plan(queued or ({'subject': topic} if topic else None))
     subject = topic or (queued or {}).get('subject')
     task = (TOPIC_EPISODE.replace('{topic}', subject) if subject else FIRST_EPISODE) + ' ' + series.brief(pl)
+    from .util import cfg
+    if cfg('review.before_voice'):
+        task += (' The owner reviews every script before the voice: stop once the script and its checks are written '
+                 '(status "scripted"), do not synthesize the voice nor render; the app goes on after the approval.')
+    if (queued or {}).get('files'):
+        task += ' Use as the only sources these files of the owner: ' + '; '.join(queued['files']) + '.'
     print(f"{pl['label']}" + (f" · {pl['series']['name']}" if pl.get('series') else '') + (f" · {subject}" if subject else ''), flush=True)
     exe = util.claude_exe()
     if not exe:

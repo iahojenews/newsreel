@@ -740,11 +740,15 @@ def snapshot(project, at, out):
     shutil.copy2(src if src.is_absolute() else project / src, out); return out
 
 
-def render(unit: Path, draft=False):
+def render(unit: Path, draft=False, preview=False):
+    """The MP4 with its master; preview=True is a quick draft in video/preview.mp4 that leaves the real one alone."""
     from .audio import master
     unit = unit.resolve(); d = read(unit); project = unit.parent / 'video' / 'project'
     if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
-    out = unit.parent / d['outputs']['video']; out.parent.mkdir(parents=True, exist_ok=True)
+    out = unit.parent / ('video/preview.mp4' if preview else d['outputs']['video']); out.parent.mkdir(parents=True, exist_ok=True)
+    if preview:
+        hf(project, ['render', '--quality', 'draft', '--workers', '4', '-o', str(out)], 'render-preview.log')
+        return {'video': str(out)}
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
     hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')

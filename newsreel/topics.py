@@ -67,7 +67,7 @@ def listing(all_=False):
     return {'channel': cfg('channel.name'), 'topics': [{'position': i + 1 if t['status'] == 'queued' else None, **t} for i, t in enumerate(rows)]}
 
 
-def add(subject, notes='', on=None, at=None, series=None, links=None):
+def add(subject, notes='', on=None, at=None, series=None, links=None, files=None):
     subject = (subject or '').strip()
     if not subject:
         raise SystemExit('A topic needs a subject.')
@@ -76,7 +76,8 @@ def add(subject, notes='', on=None, at=None, series=None, links=None):
         raise SystemExit(f'"{subject}" is already in the queue.')
     t = {'id': hashlib.sha256(f'{subject}{_now()}'.encode()).hexdigest()[:8], 'subject': subject[:300], 'notes': (notes or '').strip()[:2000],
          'on': _day(on), 'status': 'queued', 'created_at': _now(),
-         **({'series': series} if series else {}), **({'links': [u.strip() for u in links if u.strip()][:10]} if links else {})}
+         **({'series': series} if series else {}), **({'links': [u.strip() for u in links if u.strip()][:10]} if links else {}),
+         **({'files': [str(f) for f in files if str(f).strip()][:20]} if files else {})}
     queued = _queued(q); others = [x for x in q['topics'] if x['status'] != 'queued']
     pos = len(queued) if not at else max(0, min(int(at) - 1, len(queued)))
     queued.insert(pos, t); q['topics'] = queued + others; save(q)
@@ -111,6 +112,10 @@ def update(tid, **fields):
     for k in ('subject', 'notes', 'series'):
         if k in fields and fields[k] is not None:
             t[k] = str(fields[k]).strip()[:2000] if k == 'notes' else str(fields[k]).strip()[:300]
+    if fields.get('files') is not None:
+        t['files'] = [str(f) for f in fields['files'] if str(f).strip()][:20]
+        if not t['files']:
+            t.pop('files')
     if fields.get('links') is not None:
         t['links'] = [u.strip() for u in fields['links'] if u.strip()][:10]
     if not t.get('series'):

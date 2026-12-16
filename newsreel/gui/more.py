@@ -126,8 +126,12 @@ class TopicsPage(Page):
         form = QGroupBox(t('Topic')); f = QFormLayout(form)
         self.subject = QLineEdit(); self.notes = QLineEdit(); self.links = QLineEdit(); self.links.setPlaceholderText(t('Links, separated by spaces'))
         self.series = QComboBox()
+        self.files = QLineEdit(); self.files.setPlaceholderText(t('PDF, Word, text or subtitles of your own (optional)'))
+        pick = QPushButton(t('Choose files...')); pick.clicked.connect(self.pick_files)
+        files_row = QHBoxLayout(); files_row.addWidget(self.files, 1); files_row.addWidget(pick)
         self.on = QDateEdit(); self.on.setCalendarPopup(True); self.on.setDate(QDate.currentDate()); self.on_use = QCheckBox(t('On a set day'))
-        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes); f.addRow(t('Links'), self.links); f.addRow(t('In the series'), self.series)
+        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes); f.addRow(t('Links'), self.links); f.addRow(t('Your material'), files_row)
+        f.addRow(t('In the series'), self.series)
         day = QHBoxLayout(); day.addWidget(self.on_use); day.addWidget(self.on); day.addStretch(1); f.addRow('', day)
         new, save = QPushButton(t('Add as new')), QPushButton(t('Save changes'))
         new.clicked.connect(self.add); save.clicked.connect(self.save_current)
@@ -177,14 +181,24 @@ class TopicsPage(Page):
             self.result.bad(str(e))
         self.refresh()
 
+    def pick_files(self):
+        from ..materials import KINDS
+        paths, _ = QFileDialog.getOpenFileNames(self, t('Choose files'), '', t('Documents') + ' (' + ' '.join('*' + k for k in KINDS) + ')')
+        if paths:
+            have = [x for x in self.files.text().split(';') if x.strip()]
+            self.files.setText(';'.join(have + [p for p in paths if p not in have]))
+            if not self.subject.text().strip():
+                self.subject.setText(Path(paths[0]).stem.replace('_', ' ').replace('-', ' '))
+
     def _fields(self):
         return {'subject': self.subject.text(), 'notes': self.notes.text(), 'series': self.series.currentData() or '',
+                'files': [x.strip() for x in self.files.text().split(';') if x.strip()],
                 'links': self.links.text().split(), 'on': self.on.date().toString('yyyy-MM-dd') if self.on_use.isChecked() else None}
 
     def load_current(self):
         tp = self.current() or {}
         self.subject.setText(tp.get('subject', '')); self.notes.setText(tp.get('notes', ''))
-        self.links.setText(' '.join(tp.get('links') or []))
+        self.links.setText(' '.join(tp.get('links') or [])); self.files.setText(';'.join(tp.get('files') or []))
         self.series.setCurrentIndex(max(0, self.series.findData(tp.get('series') or '')))
         self.on_use.setChecked(bool(tp.get('on')))
         if tp.get('on'):
@@ -194,7 +208,7 @@ class TopicsPage(Page):
     def add(self):
         from .. import topics as tq
         f = self._fields()
-        self._do(lambda: tq.add(f['subject'], f['notes'], f['on'], None, f['series'] or None, f['links']), t('Added.'))
+        self._do(lambda: tq.add(f['subject'], f['notes'], f['on'], None, f['series'] or None, f['links'], f['files']), t('Added.'))
 
     def save_current(self):
         from .. import topics as tq
@@ -204,7 +218,7 @@ class TopicsPage(Page):
         f = self._fields()
 
         def go():
-            tq.update(tp['id'], subject=f['subject'], notes=f['notes'], series=f['series'], links=f['links'])
+            tq.update(tp['id'], subject=f['subject'], notes=f['notes'], series=f['series'], links=f['links'], files=f['files'])
             tq.schedule(tp['id'], f['on'])
         self._do(go, t('Saved.'))
 
@@ -583,6 +597,11 @@ class ModelPage(Page):
             self.effort.addItem(e, e)
         cf.addRow(t('Model'), self.cmodel); cf.addRow(t('Effort'), self.effort)
         self.body.addWidget(cb)
+        qb = QGroupBox(t('Before the voice')); ql = QVBoxLayout(qb)
+        self.review = QCheckBox(t('I review and approve every script before the voice'))
+        self.facts = QCheckBox(t('Check each fact of the script against the sources (a claim without a source stops the episode)'))
+        ql.addWidget(self.review); ql.addWidget(self.facts)
+        self.body.addWidget(qb)
         save = QPushButton(t('Save')); save.setDefault(True); save.clicked.connect(self.submit)
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
         self.refresh()
@@ -594,6 +613,7 @@ class ModelPage(Page):
         self.model.clear(); self.model.addItem(loc.get('model') or '')
         self.base.setText(loc.get('base_url') or 'http://127.0.0.1:11434/v1')
         self.cmodel.setText(llm.get('model') or ''); self.effort.setCurrentIndex(max(0, self.effort.findData(llm.get('effort') or '')))
+        self.review.setChecked(bool(cfg('review.before_voice'))); self.facts.setChecked(cfg('review.fact_check') is not False)
         self.rec.setText(t('Looking at this computer...'))
         in_background(self._recommend, done=self.show_rec, failed=lambda m: self.rec.setText(''))
         self.result.clear_msg()
@@ -621,7 +641,8 @@ class ModelPage(Page):
         self.result.show_save(cm.save({'llm': {'mode': mode, 'provider': provider, 'model': self.cmodel.text().strip() or None,
                                                'effort': self.effort.currentData() or None,
                                                'local': {'model': self.model.currentText().strip() or None,
-                                                         'base_url': self.base.text().strip() or None}}}))
+                                                         'base_url': self.base.text().strip() or None}},
+                                       'review': {'before_voice': self.review.isChecked(), 'fact_check': self.facts.isChecked()}}))
 
 
 # ------------------------------------------------------------------ Publishing

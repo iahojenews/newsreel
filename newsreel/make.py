@@ -883,6 +883,7 @@ def script(unit: Path) -> dict:
 
 # ------------------------------------------------------------------ all of it
 def make(topic: str | None = None, today: str | None = None) -> dict:
+    """Research, script and checks of a new edition; then the review stop or, without one, voice and video."""
     from . import manifest
     f = progress_file()
     if f.exists():
@@ -904,14 +905,102 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
     d = read(unit)
     if topic and not d.get('topic'):
         d['topic'] = queued or {'subject': topic}; write(unit, d)
-    if not d.get('stories'):
-        research(unit, topic)
-    if not read(unit).get('script_turns'):
+    return resume(unit)
+
+
+def material_research(unit: Path, topic: dict) -> dict:
+    """An edition from the owner's own material (#5): the files and links of the topic are its sources."""
+    from . import materials
+    s = _local_spec()
+    progress('research', 'Reading your material')
+    sources, texts = materials.sources_for(topic, unit.parent / 'research', read_page)
+    if not sources:
+        raise SystemExit('None of the files or links of this topic could be read.')
+    ids = [x['id'] for x in sources]
+    story = {'id': 'st1', 'kind': 'explainer', 'title': topic['subject'], 'summary': topic.get('notes') or topic['subject'],
+             'selection_reason': 'own material', 'included': True, 'important': True, 'source_ids': ids,
+             'event_key': f'material:{_slug(topic["subject"])}', 'event_date': None, 'date_status': 'not_applicable'}
+    progress('research', 'Writing the dossier')
+    ans = dossier_entry(s, story, '\n\n'.join(f'[{x}] {texts[x][:8000]}' for x in ids))
+    dossier = {'st1': {k: ({'not_found': 'Not in your material'} if 'NOT FOUND' in v.upper() else {'text': v, 'source_ids': ids})
+                       for k, v in ans.items()}}
+    d = read(unit)
+    d.update(title=topic['subject'], sources=sources, stories=[story], status='researched',
+             research={'by': s.label, 'material': [x['url'] for x in sources], 'topic': topic['subject']})
+    write(unit, d); write(unit.parent / 'script' / 'dossier.json', {'stories': dossier})
+    return {'stories': 1, 'sources': len(sources)}
+
+
+def state(unit: Path) -> dict:
+    """Which steps of an edition are done, so a stopped one goes on from where it stopped (#25)."""
+    unit = Path(unit).resolve(); d = read(unit); aud = unit.parent / 'audio'
+    vc = read(aud / 'voice-check.json') if (aud / 'voice-check.json').exists() else {}
+    out = unit.parent / (d.get('outputs') or {}).get('video', 'video/none.mp4')
+    from . import factcheck
+    fc = factcheck.load(unit)
+    return {'research': bool(d.get('stories')), 'script': bool(d.get('script_turns')),
+            'factcheck': fc is not None, 'factcheck_ok': bool(fc and fc.get('ok')),
+            'approved': bool((d.get('review') or {}).get('approved')),
+            'voice': (aud / 'final.wav').exists() and bool(vc.get('pass')),
+            'captions': (aud / 'captions-aligned.json').exists(), 'video': out.exists() and d.get('status') == 'rendered'}
+
+
+def needs_review() -> bool:
+    return bool(cfg('review.before_voice'))
+
+
+def approve(unit: Path, note: str = '') -> dict:
+    """The owner read the script and the fact check: the voice may start."""
+    d = read(unit)
+    d['review'] = {**(d.get('review') or {}), 'approved': True, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'note': note}
+    write(unit, d)
+    return d['review']
+
+
+def resume(unit: Path, preview: bool = False) -> dict:
+    """Goes on from the first step that is not done: research, script, fact check, review, voice, captions, video."""
+    unit = Path(unit).resolve()
+    progress('research', 'Going on with the edition', unit=str(unit), detail=unit.parent.name)
+    st = state(unit); d = read(unit)
+    topic = d.get('topic') if isinstance(d.get('topic'), dict) else None
+    if not st['research']:
+        if topic and (topic.get('files') or topic.get('links')):
+            material_research(unit, topic)
+        else:
+            research(unit, (topic or {}).get('subject'))
+    if not st['script']:
         script(unit)
+    if not st['factcheck'] and cfg('review.fact_check', True) and read(unit).get('sources'):
+        from . import factcheck
+        progress('script', 'Checking each fact against the sources')
+        try:
+            fc = factcheck.check(unit, _local_spec())
+            progress('script', 'Fact check done', detail=f"{len(fc['claims'])} claims, {fc['unsupported']} without a source")
+        except (llm.LLMError, SystemExit) as e:
+            progress('script', 'Fact check could not run', detail=str(e)[:200])
+    st = state(unit)
+    if not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
+        why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
+            'Waiting for your review: some claims have no source'
+        d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)
+        progress('review', why, ok=True, waiting=True, unit=str(unit))
+        try:
+            from . import notify
+            notify.send(why, unit.parent.name)
+        except Exception:  # noqa: BLE001 - a notice failing never stops the edition
+            pass
+        return {'ok': True, 'unit': str(unit), 'stop': 'review'}
+    return finish(unit, preview)
+
+
+def finish(unit: Path, preview: bool = False) -> dict:
+    """Voice, captions, scenes and video of an approved script; preview=True renders a quick draft (#7)."""
     import os
-    over = json.loads(os.environ.get('NEWSREEL_CONFIG_OVERRIDE') or '{}')
-    over.setdefault('editorial', {})['repo_segment'] = False  # no repository segment in a local edition
-    os.environ['NEWSREEL_CONFIG_OVERRIDE'] = json.dumps(over)
+    unit = Path(unit).resolve(); st = state(unit)
+    if not any(x.get('kind') == 'repo' for x in read(unit).get('stories') or []):
+        over = json.loads(os.environ.get('NEWSREEL_CONFIG_OVERRIDE') or '{}')
+        over.setdefault('editorial', {})['repo_segment'] = False  # an edition without a repository segment
+        os.environ['NEWSREEL_CONFIG_OVERRIDE'] = json.dumps(over)
     from . import audio, scenes, util
     util.reload_config()
     per, general = _problems(unit)
@@ -923,34 +1012,55 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
         progress('script', 'Stopped: the script did not pass the speech checks', detail=', '.join(list(per)[:6]), ok=False,
                  fail={**per, '_general': general})
         return {'ok': False, 'unit': str(unit), 'stop': 'speech checks', 'fail': per, 'general': general}
-    progress('voice', 'Synthesizing the voice (the first time loads the voice model)')
-    audio.run_tts(unit)
-    progress('voice', 'Checking what was said')
-    v = audio.voice_check(unit, fix=True)
-    if not v['pass_']:
-        progress('voice', 'Stopped: some turns did not sound right', ok=False)
-        return {'ok': False, 'unit': str(unit), 'stop': 'voice check', 'voice': v}
-    progress('voice', 'Aligning the captions')
-    audio.captions(unit)
+    if not st['voice']:
+        progress('voice', 'Synthesizing the voice (the first time loads the voice model)')
+        audio.run_tts(unit)
+        progress('voice', 'Checking what was said')
+        v = audio.voice_check(unit, fix=True)
+        if not v['pass_']:
+            progress('voice', 'Stopped: some turns did not sound right', ok=False)
+            return {'ok': False, 'unit': str(unit), 'stop': 'voice check', 'voice': v}
+    if not st['captions'] or not st['voice']:
+        progress('voice', 'Aligning the captions')
+        audio.captions(unit)
     progress('render', 'Building the scenes')
     pace(unit)
     scenes.build(unit)
+    if preview:
+        progress('render', 'Rendering a quick preview')
+        out = scenes.render(unit, True, preview=True)
+        progress('render', 'Preview ready', ok=True, done=True, preview=out['video'])
+        return {'ok': True, 'unit': str(unit), 'preview': out['video']}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
     progress('render', 'Done', ok=True, done=True)
     d = read(unit); d['status'] = 'rendered'; write(unit, d)
-    if queued:
+    topic = d.get('topic') if isinstance(d.get('topic'), dict) else None
+    if topic and topic.get('id'):
         from . import topics as tq
-        tq.done(queued['id'], edition=unit.parent.name)
+        try:
+            tq.done(topic['id'], edition=unit.parent.name)
+        except SystemExit:
+            pass
     return {'ok': True, 'unit': str(unit), 'video': d.get('outputs', {}).get('video')}
 
 
 def main(argv=None) -> int:
     a = argparse.ArgumentParser(prog='newsreel make', description='makes the next episode on this computer (never publishes)')
     a.add_argument('--topic'); a.add_argument('--today')
+    a.add_argument('--resume', type=Path, help='episode.json of an edition to go on with from where it stopped')
+    a.add_argument('--approve', action='store_true', help='with --resume: the script is reviewed, go on with the voice')
+    a.add_argument('--preview', action='store_true', help='with --resume: a quick draft video instead of the final one')
     x = a.parse_args(argv)
     try:
-        r = make(x.topic, x.today)
+        if x.resume:
+            if progress_file().exists():
+                progress_file().unlink()  # a new run: the old state would read as this one's
+            if x.approve:
+                approve(x.resume)
+            r = resume(x.resume, x.preview)
+        else:
+            r = make(x.topic, x.today)
     except (SystemExit, llm.LLMError, OSError) as e:
         f = progress_file(); stage = (read(f).get('stage') if f.exists() else None) or 'research'
         progress(stage, 'Stopped', detail=str(e)[:300], ok=False)

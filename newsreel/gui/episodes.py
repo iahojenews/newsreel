@@ -97,6 +97,20 @@ class Detail(QWidget):
             add(t('Listen'), lambda: open_file(u['audio']))
         if u.get('has_script'):
             add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec())
+        if u.get('has_script') and u['kind'] == 'episode' and not u.get('published'):
+            from .review import ReviewDialog
+            add(t('Review and approve') if not u.get('video') else t('Review the script'),
+                lambda: ReviewDialog(u['unit'], self.window()).exec(), not u.get('video'))
+        preview = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
+        if preview.exists() and not u.get('video'):
+            add(t('Watch the quick preview'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(preview))))
+        if u.get('state') in ('Stopped', 'Cancelled', 'Draft') and u['kind'] == 'episode' and not u.get('video'):
+            def go_on(_c=False, unit=u['unit']):
+                try:
+                    appcore.resume_production(ROOT / unit)
+                except ValueError as e:
+                    self.extra.setText(str(e))
+            add(t('Go on from where it stopped'), go_on)
         for k, p in (u.get('outputs') or {}).items():
             if k not in ('video', 'thumbnail', 'cover'):
                 add(t(OUTPUT_NAMES.get(k, k)), lambda _c=False, p=p: open_file(p))
