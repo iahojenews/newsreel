@@ -1,4 +1,4 @@
-﻿"""The rest of the channel's screens, native: Sources, Topics, Voice, Model, Publishing, Learning and Backups.
+"""The rest of the channel's screens, native: Sources, Topics, Voice, Model, Publishing, Learning and Backups.
 Each reads and saves through the same appcore / config_model functions the web pages used."""
 from __future__ import annotations
 
