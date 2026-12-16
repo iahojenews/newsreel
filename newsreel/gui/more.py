@@ -127,7 +127,7 @@ class TopicsPage(Page):
         self.subject = QLineEdit(); self.notes = QLineEdit(); self.links = QLineEdit(); self.links.setPlaceholderText(t('Links, separated by spaces'))
         self.series = QComboBox()
         self.on = QDateEdit(); self.on.setCalendarPopup(True); self.on.setDate(QDate.currentDate()); self.on_use = QCheckBox(t('On a set day'))
-        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes); f.addRow(t('Links'), self.links); f.addRow(t('Series'), self.series)
+        f.addRow(t('Subject'), self.subject); f.addRow(t('Notes'), self.notes); f.addRow(t('Links'), self.links); f.addRow(t('In the series'), self.series)
         day = QHBoxLayout(); day.addWidget(self.on_use); day.addWidget(self.on); day.addStretch(1); f.addRow('', day)
         new, save = QPushButton(t('Add as new')), QPushButton(t('Save changes'))
         new.clicked.connect(self.add); save.clicked.connect(self.save_current)
@@ -341,7 +341,7 @@ class SeriesPage(Page):
         from PySide6.QtWidgets import QSplitter
         split = QSplitter(Qt.Horizontal)
         self.list = QListWidget(); self.list.setMinimumHeight(300); split.addWidget(self.list)
-        box = QGroupBox(t('Series')); f = QFormLayout(box)
+        box = QGroupBox(t('The series')); f = QFormLayout(box)
         self.name = QLineEdit(); self.about_ = QLineEdit(); self.kind = QComboBox(); self.playlist = QLineEdit()
         self.lo, self.hi = QSpinBox(), QSpinBox()
         for s in (self.lo, self.hi):
@@ -373,7 +373,7 @@ class SeriesPage(Page):
     def show_structure(self):
         from .. import content
         st = content.TYPES.get(self.kind.currentData(), {}).get('structure') or []
-        self.structure.setText(t('Structure') + ': ' + ' → '.join(st) if st else '')
+        self.structure.setText(t('Structure') + ': ' + ' → '.join(t(x) for x in st) if st else '')
         lo, hi = content.TYPES.get(self.kind.currentData(), {}).get('minutes') or [5, 10]
         if not self.list.currentItem():
             self.lo.setValue(lo); self.hi.setValue(hi)
@@ -397,6 +397,8 @@ class SeriesPage(Page):
             it.setData(Qt.UserRole, s); self.list.addItem(it)
             if s['id'] == keep:
                 self.list.setCurrentItem(it)
+        if self.list.currentRow() < 0 and self.list.count():
+            self.list.setCurrentRow(0)
         self.list.blockSignals(False)
         self.load_current(); self.result.clear_msg()
 
