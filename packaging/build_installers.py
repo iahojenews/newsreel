@@ -89,6 +89,14 @@ def windows(ver: str) -> Path:
             if p.is_file():
                 z.write(p, p.relative_to(work))
     print(f'{out} ({n} files, {out.stat().st_size / 1e6:.1f} MB)')
+    makensis = shutil.which('makensis')  # the setup .exe (brew install makensis, apt install nsis, or NSIS on Windows)
+    if makensis:
+        exe = DIST / f'newsreel-{ver}-windows-setup.exe'
+        subprocess.run([makensis, '-V2', f'-DVERSION={ver}', f'-DSRC={top}', f'-DOUT={exe}', str(PKG / 'windows' / 'newsreel.nsi')],
+                       check=True)
+        print(f'{exe} ({exe.stat().st_size / 1e6:.1f} MB)')
+    else:
+        print('makensis not found: the Windows setup .exe was not built (the .zip was)')
     return out
 
 
