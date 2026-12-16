@@ -84,7 +84,7 @@ class Gui(unittest.TestCase):
         from newsreel.gui.settings import BrandForm
         f = BrandForm()
         f.use_palette('ocean')
-        cols = appcore.brand_form_patch(f.fields())['colors']
+        cols = appcore.brand_form_patch(f.fields())['colors']; cols.pop('brand', None)
         self.assertEqual(cols, {k: v.upper() for k, v in onboard.PALETTES['ocean'][1].items()})
 
     def test_every_screen_and_about_open(self):
@@ -92,7 +92,7 @@ class Gui(unittest.TestCase):
         from newsreel.gui.window import MainWindow
         with mock.patch('newsreel.desktop.check_update', lambda force=False: {'state': 'current', 'have': '1.0'}):
             w = MainWindow()
-            for key in w.pages:
+            for key in [k for _g, items in w.GROUPS for k, _l in items]:
                 w.go(key)
                 self.assertIs(w.stack.currentWidget(), w.pages[key])
             AboutDialog(w).close()

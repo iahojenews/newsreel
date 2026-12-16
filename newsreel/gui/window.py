@@ -94,11 +94,11 @@ class MainWindow(QMainWindow):
         self.nav.setSpacing(1)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
         from .episodes import EpisodesPage
-        from .legacy import SCREENS, LegacyPage
+        from .more import BackupsPage, LearningPage, ModelPage, PublishingPage, SourcesPage, TopicsPage, VoicePage
         factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
                      'schedule': SchedulePage, 'tools': ToolsPage}
-        for key, title, about, path in SCREENS:
-            factories.setdefault(key, lambda k=key, ti=title, ab=about, pa=path: LegacyPage(k, ti, ab, pa))
+        factories.update(voice=VoicePage, sources=SourcesPage, topics=TopicsPage, model=ModelPage, publishing=PublishingPage,
+                         learning=LearningPage, backups=BackupsPage)
         for group, items in self.GROUPS:
             head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
             f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)
