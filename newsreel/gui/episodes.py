@@ -1,0 +1,164 @@
+"""Episodes: everything made on this computer, as a native gallery. Each item shows its thumbnail and plain state;
+the panel beside it opens the video or audio in the system's player, shows the script with its sources and opens
+the files. Nothing here publishes."""
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                               QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
+
+from .. import appcore
+from ..util import ROOT, read
+from .common import Page, t
+from .production import Production
+
+OUTPUT_NAMES = {'description': 'Description', 'captions': 'Captions', 'qa': 'QA', 'sources': 'Sources'}
+
+
+def path(rel: str):
+    return ROOT / rel if rel else None
+
+
+def open_file(rel: str):
+    p = path(rel)
+    if p and p.exists():
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+
+
+class ScriptDialog(QDialog):
+    """The script, turn by turn, with the sources each turn cites."""
+
+    def __init__(self, unit: str, parent=None):
+        super().__init__(parent)
+        d = read(ROOT / unit)
+        self.setWindowTitle(d.get('title') or t('Untitled'))
+        self.resize(760, 640)
+        lay = QVBoxLayout(self)
+        view = QTextBrowser(); view.setOpenExternalLinks(True)
+        srcs = {x['id']: x for x in d.get('sources') or []}
+        esc = lambda s: (s or '').replace('&', '&amp;').replace('<', '&lt;')  # noqa: E731
+        parts = [f"<h2>{esc(d.get('title') or t('Untitled'))}</h2><p>{esc(d.get('coverage_date') or '')}</p><ol>"]
+        for x in d.get('script_turns') or []:
+            cites = ' · '.join(f'<a href="{s["url"]}">{esc(s.get("screen_label") or s.get("publisher"))}</a>'
+                               for s in (srcs.get(i) for i in x.get('source_ids') or []) if s)
+            parts.append(f"<li><p>{esc(x.get('text'))}</p>{f'<p><small>{cites}</small></p>' if cites else ''}</li>")
+        parts.append('</ol>')
+        if d.get('sources'):
+            parts.append(f"<h3>{t('Sources')}</h3><ul>")
+            parts += [f'<li><a href="{s["url"]}">{esc(s.get("title"))}</a> · {esc(s.get("publisher"))} · {(s.get("published_at") or "")[:10]}</li>'
+                      for s in d['sources']]
+            parts.append('</ul>')
+        view.setHtml(''.join(parts))
+        lay.addWidget(view)
+        box = QDialogButtonBox(QDialogButtonBox.Close); box.rejected.connect(self.reject); lay.addWidget(box)
+
+
+class Detail(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.lay = QVBoxLayout(self); self.lay.setContentsMargins(12, 0, 0, 0)
+        self.preview = QLabel(); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumHeight(200)
+        self.meta = QLabel(); self.meta.setEnabled(False)
+        self.title = QLabel(); self.title.setWordWrap(True)
+        f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.2); self.title.setFont(f)
+        self.summary = QLabel(); self.summary.setWordWrap(True)
+        self.buttons = QVBoxLayout()
+        self.extra = QLabel(); self.extra.setWordWrap(True)
+        for w in (self.preview, self.meta, self.title, self.summary):
+            self.lay.addWidget(w)
+        self.lay.addLayout(self.buttons); self.lay.addWidget(self.extra); self.lay.addStretch(1)
+        self.show_unit(None)
+
+    def show_unit(self, u: dict | None):
+        while self.buttons.count():
+            w = self.buttons.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        if not u:
+            self.preview.clear(); self.meta.clear(); self.summary.clear(); self.extra.clear()
+            self.title.setText(t('Choose an episode on the left.'))
+            return
+        thumb = path(u.get('thumb'))
+        pix = QPixmap(str(thumb)) if thumb and thumb.exists() else QPixmap()
+        self.preview.setPixmap(pix.scaled(QSize(420, 236), Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pix.isNull() else QPixmap())
+        self.preview.setVisible(not pix.isNull())
+        kind = t('Short') if u['kind'] == 'short' else t('Episode')
+        stories = f" · {t('{n} stories', n=u['stories'])}" if u.get('stories') else ''
+        self.meta.setText(f"{kind} · {u.get('date') or ''}{stories} · {t(u.get('state') or 'Draft')}")
+        self.title.setText(u.get('title') or t('Untitled'))
+        self.summary.setText(u.get('summary') or '')
+
+        def add(label, fn, primary=False):
+            b = QPushButton(label); b.clicked.connect(fn); b.setDefault(primary); self.buttons.addWidget(b)
+        if u.get('video'):
+            add(t('Watch'), lambda: open_file(u['video']), True)
+        if u.get('audio'):
+            add(t('Listen'), lambda: open_file(u['audio']))
+        if u.get('has_script'):
+            add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec())
+        for k, p in (u.get('outputs') or {}).items():
+            if k not in ('video', 'thumbnail', 'cover'):
+                add(t(OUTPUT_NAMES.get(k, k)), lambda _c=False, p=p: open_file(p))
+        add(t('Open the folder'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str((ROOT / u['unit']).parent))))
+        notes = []
+        if u.get('youtube'):
+            notes.append(f"YouTube · {u['youtube']}")
+        if u.get('pending'):
+            notes.append(t('{n} pending', n=u['pending']))
+        self.extra.setText('\n'.join(notes))
+
+
+class EpisodesPage(Page):
+    title = 'Episodes'
+    about = 'Everything made on this computer: episodes, Shorts, thumbnails, scripts and audio. Nothing here is published until you say so.'
+    max_width = 1400
+
+    def build(self):
+        self.production = Production(); self.body.addWidget(self.production)
+        self.production.finished.connect(self.refresh)
+        split = QSplitter(Qt.Horizontal)
+        self.list = QListWidget(); self.list.setViewMode(QListWidget.IconMode); self.list.setIconSize(QSize(192, 108))
+        self.list.setResizeMode(QListWidget.Adjust); self.list.setMovement(QListWidget.Static); self.list.setSpacing(8)
+        self.list.setWordWrap(True); self.list.setGridSize(QSize(216, 170)); self.list.setMinimumHeight(420)
+        self.empty = QLabel(); self.empty.setWordWrap(True); self.empty.setEnabled(False)
+        left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0); ll.addWidget(self.empty); ll.addWidget(self.list, 1)
+        self.detail = Detail()
+        split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
+        self.body.addWidget(split, 1)
+        self.list.currentItemChanged.connect(lambda cur, _p: self.detail.show_unit(cur.data(Qt.UserRole) if cur else None))
+        row = QHBoxLayout(); self.examples = QPushButton(t('Show the examples that come with newsreel')); self.examples.setCheckable(True)
+        self.examples.toggled.connect(lambda _on: self.refresh()); row.addWidget(self.examples); row.addStretch(1)
+        self.body.addLayout(row)
+        self.refresh()
+
+    def refresh(self):
+        prod = appcore.production_state()
+        s = appcore.section(appcore.units)
+        rows = [u for u in s.get('data') or [] if u.get('kind') in ('episode', 'short')]
+        for u in rows:
+            u['state'] = appcore.unit_state(u, prod)
+        show = [u for u in rows if self.examples.isChecked() or not u.get('example')]
+        current = self.list.currentItem().data(Qt.UserRole)['unit'] if self.list.currentItem() else None
+        self.list.clear()
+        for u in show:
+            thumb = path(u.get('thumb'))
+            icon = QIcon(str(thumb)) if thumb and thumb.exists() else QIcon()
+            label = f"{u.get('title') or t('Untitled')}\n{t(u['state'])}"
+            it = QListWidgetItem(icon, label); it.setData(Qt.UserRole, u); it.setToolTip(u.get('title') or '')
+            self.list.addItem(it)
+            if u['unit'] == current:
+                self.list.setCurrentItem(it)
+        if not s.get('ok'):
+            self.empty.setText(s.get('error') or '')
+        elif not show:
+            running = prod and prod['job']['state'] == 'running'
+            self.empty.setText(t('The episode in production shows up here once its edition is created.') if running
+                               else t('No episodes yet. The first one appears here as soon as production starts.'))
+        else:
+            self.empty.clear()
+        self.empty.setVisible(bool(self.empty.text()))
+        if self.list.currentRow() < 0 and self.list.count():
+            self.list.setCurrentRow(0)
+        self.detail.show_unit(self.list.currentItem().data(Qt.UserRole) if self.list.currentItem() else None)
+        self.production.refresh()

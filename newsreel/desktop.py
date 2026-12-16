@@ -173,7 +173,7 @@ def app_menu(webview, window, base_url, t):
     from webview.menu import Menu, MenuAction, MenuSeparator
 
     def about():
-        window.load_url(base_url + '/about')
+        window.load_url((base_url() if callable(base_url) else base_url) + '/about')
 
     def check():
         r = check_update(force=True)
@@ -188,51 +188,67 @@ def app_menu(webview, window, base_url, t):
                               MenuSeparator(), MenuAction(t('Quit'), window.destroy)])]
 
 
-def main(argv=None) -> int:
-    import uvicorn
+LOADING = """<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{height:100%;margin:0;background:#0b0e14;color:#f8f9fa;font:15px 'Segoe UI',system-ui,-apple-system,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+b{font-size:30px;letter-spacing:.5px}span{color:#b8c4cc}
+i{width:34px;height:34px;border:3px solid #1f3b4d;border-top-color:#2ec4b6;border-radius:50%;animation:r .9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}</style></head><body><i></i><b>newsreel</b><span>{text}</span></body></html>"""
 
-    from . import serve, winproc
+
+def main(argv=None) -> int:
+    """The window opens first, with a loading screen; the local server starts behind it and the window moves to it
+    as soon as it answers. Clicking the icon always shows something within about a second."""
     os.chdir(ROOT)
     console_or_log()
+    from . import winproc
     winproc.hide_consoles()
-    serve._LANG.set(desktop_lang())
-    # ffmpeg may be downloaded on the first start: never before the window shows
-    threading.Thread(target=tools_on_path, daemon=True).start()
-    port = free_port()
-    token = serve.serve_token('127.0.0.1')
-    url = f'http://127.0.0.1:{port}/?token={token}'
-    server = uvicorn.Server(uvicorn.Config(serve.create_app(token, '127.0.0.1', port), host='127.0.0.1', port=port,
-                                           log_level='warning', proxy_headers=False, server_header=False))
-    th = threading.Thread(target=server.run, daemon=True); th.start()
-    for _ in range(100):
-        if server.started:
-            break
-        time.sleep(.1)
-    print(json.dumps({'url': url, 'version': version()}), flush=True)
+    from .appcore import _LANG, t as _t
+    _LANG.set(desktop_lang())
+    lang = _LANG.get()
+
+    def t(text, **kw):  # the menu and dialogs run on other threads: pin the language
+        tok = _LANG.set(lang)
+        try:
+            return _t(text, **kw)
+        finally:
+            _LANG.reset(tok)
     try:
         import webview
     except ImportError:
         webview = None
+    state = {}
+
+    def serve_in_background():
+        import uvicorn
+
+        from . import serve
+        serve._LANG.set(lang)
+        threading.Thread(target=tools_on_path, daemon=True).start()  # ffmpeg may be downloaded: never blocks
+        port = free_port()
+        token = serve.serve_token('127.0.0.1')
+        url = f'http://127.0.0.1:{port}/?token={token}'
+        server = uvicorn.Server(uvicorn.Config(serve.create_app(token, '127.0.0.1', port), host='127.0.0.1', port=port,
+                                               log_level='warning', proxy_headers=False, server_header=False))
+        th = threading.Thread(target=server.run, daemon=True); th.start()
+        for _ in range(200):
+            if server.started:
+                break
+            time.sleep(.05)
+        state.update(server=server, thread=th, port=port)
+        print(json.dumps({'url': url, 'version': version()}), flush=True)
+        return url
+
     if webview is None:
-        webbrowser.open(url)
-        th.join(); return 0
-    lang = serve._LANG.get()
+        webbrowser.open(serve_in_background())
+        state['thread'].join(); return 0
 
-    def t(text, **kw):  # the menu and dialogs run on other threads: pin the language
-        tok = serve._LANG.set(lang)
-        try:
-            return serve.t(text, **kw)
-        finally:
-            serve._LANG.reset(tok)
-
-    window = webview.create_window('newsreel', url, width=1320, height=880, min_size=(900, 600),
-                                   background_color=BACKGROUND)
-    window_menu = app_menu(webview, window, f'http://127.0.0.1:{port}', t)
-
+    window = webview.create_window('newsreel', html=LOADING.replace('{text}', t('Opening...')), width=1320, height=880,
+                                   min_size=(900, 600), background_color=BACKGROUND)
     asked = []
 
-    def loaded():  # once, after the first page: a slow network never delays the window
-        if asked:
+    def loaded():  # once, after the first real page: a slow network never delays the window
+        if asked or not state.get('port'):
             return
         asked.append(1)
 
@@ -242,14 +258,20 @@ def main(argv=None) -> int:
                 _ask_update(window, tag, t)
         threading.Thread(target=check, daemon=True).start()
     window.events.loaded += loaded
+
+    def boot():
+        url = serve_in_background()
+        window.load_url(url)
+
     storage = data_dir() / 'window'
     storage.mkdir(parents=True, exist_ok=True)
+    window_menu = app_menu(webview, window, lambda: f"http://127.0.0.1:{state.get('port', 8765)}", t)
     # private_mode=False keeps the language picked in the UI between starts
-    webview.start(menu=window_menu, private_mode=False, storage_path=str(storage), **window_icon())
-    server.should_exit = True
-    th.join(timeout=5)
+    webview.start(boot, menu=window_menu, private_mode=False, storage_path=str(storage), **window_icon())
+    if state.get('server'):
+        state['server'].should_exit = True
+        state['thread'].join(timeout=5)
     return 0
-
 
 if __name__ == '__main__':
     sys.exit(main())

@@ -61,7 +61,7 @@ def strings() -> set[str]:
 
 
 # Text in the native app's code that is not shown to people (names of programs, fonts, formats).
-NOT_SHOWN = {'Consolas', 'HH:mm', 'Qt', 'Qt for Python (PySide6, LGPL)', 'VoxCPM2 (OpenBMB)', 'Whisper (OpenAI)', 'Ollama',
+NOT_SHOWN = {'Consolas', 'HH:mm', 'Qt', 'YouTube · ', 'Qt for Python (PySide6, LGPL)', 'VoxCPM2 (OpenBMB)', 'Whisper (OpenAI)', 'Ollama',
              'HyperFrames, Node.js, Chromium', 'FFmpeg', 'Google Fonts (SIL Open Font License)'}
 
 

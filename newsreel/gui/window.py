@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
+from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import appcore, desktop, util
 from ..util import cfg
 from .about import AboutDialog, check_for_updates
-from .common import Page, Result, t
+from .common import Page, t
 from .jobs import JobsView
 from .settings import BrandPage, ChannelPage, SchedulePage
 
@@ -22,27 +22,32 @@ class HomePage(Page):
         super().__init__(parent)
 
     def build(self):
+        from .production import Parts, Production
         self.name = QLabel(); f = self.name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); self.name.setFont(f)
         self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setEnabled(False)
         self.body.addWidget(self.name); self.body.addWidget(self.summary)
-        self.checklist = QVBoxLayout(); self.body.addLayout(self.checklist)
-        row = QHBoxLayout()
-        self.start = QPushButton(t('Start production')); self.start.setDefault(True)
-        self.start.clicked.connect(self.start_production)
-        row.addWidget(self.start); row.addStretch(1); self.body.addLayout(row)
-        self.result = Result(); self.body.addWidget(self.result)
+        box = QGroupBox(); bl = QVBoxLayout(box); self.production = Production(); bl.addWidget(self.production)
+        self.body.addWidget(box)
+        self.parts_box = QGroupBox(t('Parts installed on this computer')); pl = QVBoxLayout(self.parts_box)
+        self.parts = Parts(); pl.addWidget(self.parts); self.body.addWidget(self.parts_box)
+        self.parts.changed.connect(self.refresh)
+        self.check_box = QGroupBox(); self.checklist = QVBoxLayout(self.check_box); self.body.addWidget(self.check_box)
         self.refresh()
 
     def refresh(self):
         self.name.setText(cfg('channel.name') or 'newsreel')
         self.summary.setText(appcore.schedule_summary())
+        self.parts_box.setVisible(bool(self.parts.missing()))
         while self.checklist.count():
             w = self.checklist.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/welcome/finish': 'tools',
-                   '/voice': 'channel', '/publishing': 'tools'}
-        for item in appcore._home_checklist():
+        items = [i for i in appcore._home_checklist() if i['href'] != '/welcome/finish']
+        left = [i for i in items if not i['ok']]
+        self.check_box.setTitle(t('Getting the channel ready') + ' · ' + t('{done} of {total} done', done=len(items) - len(left), total=len(items))
+                                if left else t('Everything is set'))
+        targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/voice': 'channel', '/publishing': 'tools'}
+        for item in items:
             row = QWidget(); rl = QHBoxLayout(row); rl.setContentsMargins(0, 0, 0, 0)
             mark = QLabel('✓' if item['ok'] else '○'); mark.setFixedWidth(18)
             label = QLabel(t(item['label'])); label.setEnabled(not item['ok'])
@@ -51,14 +56,7 @@ class HomePage(Page):
                 b = QPushButton(t('Open')); b.clicked.connect(lambda _c=False, k=targets.get(item['href'], 'tools'): self.go(k))
                 rl.addWidget(b)
             self.checklist.addWidget(row)
-
-    def start_production(self):
-        job, err = appcore.start_production()
-        if err:
-            self.result.bad(err)
-        else:
-            self.result.ok(t('Production started. Follow it in Tools.'))
-            self.go('tools', job)
+        self.production.refresh()
 
 
 class ToolsPage(Page):
@@ -79,7 +77,7 @@ class ToolsPage(Page):
 
 
 class MainWindow(QMainWindow):
-    GROUPS = (('Configuration', (('home', 'Home'),)),
+    GROUPS = (('Configuration', (('home', 'Home'), ('episodes', 'Episodes'))),
               ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('schedule', 'Schedule'))),
               ('Production', (('tools', 'Tools'),)))
 
@@ -92,7 +90,8 @@ class MainWindow(QMainWindow):
         self.nav = QListWidget(); self.nav.setFrameShape(QListWidget.NoFrame)
         self.nav.setSpacing(1)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
-        factories = {'home': lambda: HomePage(self.go), 'channel': ChannelPage, 'brand': BrandPage,
+        from .episodes import EpisodesPage
+        factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
                      'schedule': SchedulePage, 'tools': ToolsPage}
         for group, items in self.GROUPS:
             head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)

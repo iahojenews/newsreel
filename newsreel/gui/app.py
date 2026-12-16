@@ -20,15 +20,34 @@ def icon_path():
     return None
 
 
+def splash(app):
+    """Shown the moment the app starts, before the screens are built: the icon, the name and "Opening..."."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+    from PySide6.QtWidgets import QSplashScreen
+    pix = QPixmap(420, 240); pix.fill(QColor('#0b0e14'))
+    p = QPainter(pix); p.setRenderHint(QPainter.Antialiasing)
+    ico = app.windowIcon().pixmap(72, 72)
+    p.drawPixmap(174, 44, ico)
+    p.setPen(QColor('#f8f9fa')); f = QFont(app.font()); f.setPointSize(20); f.setBold(True); p.setFont(f)
+    p.drawText(pix.rect().adjusted(0, 120, 0, -60), Qt.AlignHCenter | Qt.AlignTop, 'newsreel')
+    f.setPointSize(10); f.setBold(False); p.setFont(f); p.setPen(QColor('#b8c4cc'))
+    p.drawText(pix.rect().adjusted(0, 168, 0, -20), Qt.AlignHCenter | Qt.AlignTop, appcore.t('Opening...'))
+    p.end()
+    s = QSplashScreen(pix, Qt.WindowStaysOnTopHint)
+    s.show(); app.processEvents()
+    return s
+
+
 def run(argv=None) -> int:
+    from PySide6.QtCore import QDir, QLockFile
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
     desktop.console_or_log()
     winproc.hide_consoles()
     appcore._LANG.set(desktop.desktop_lang())
     desktop.window_icon()  # the taskbar groups the window as newsreel, not as python
-    from PySide6.QtCore import QLockFile, QDir
-    from PySide6.QtGui import QIcon
-    from PySide6.QtWidgets import QApplication, QMessageBox
-
     app = QApplication(sys.argv if argv is None else ['newsreel', *argv])
     app.setApplicationName('newsreel'); app.setApplicationDisplayName('newsreel')
     app.setOrganizationName('newsreel'); app.setApplicationVersion(desktop.version())
@@ -41,10 +60,12 @@ def run(argv=None) -> int:
     if not lock.tryLock(100):
         QMessageBox.information(None, 'newsreel', appcore.t('newsreel is already open.'))
         return 0
+    s = splash(app)
 
     threading.Thread(target=desktop.tools_on_path, daemon=True).start()  # ffmpeg download never blocks the window
 
     from .window import MainWindow
     w = MainWindow()
     w.show()
+    s.finish(w)
     return app.exec()

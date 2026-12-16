@@ -578,5 +578,13 @@
   "When episodes are made and published.": "Quando os episódios são feitos e publicados.",
   "newsreel is already open.": "O newsreel já está aberto.",
   "newsreel on GitHub": "O newsreel no GitHub",
-  "{days}: made {n} hours before, published at {pub}{approval}.": "{days}: produz {n} horas antes, publica às {pub}{approval}."
+  "{days}: made {n} hours before, published at {pub}{approval}.": "{days}: produz {n} horas antes, publica às {pub}{approval}.",
+  "Opening...": "Abrindo...",
+  "Installing...": "Instalando...",
+  "Starting...": "Iniciando...",
+  "The install stopped. See Tools for the details.": "A instalação parou. Veja os detalhes em Ferramentas.",
+  "You can close this window: production keeps going and shows up here when you open newsreel again. Nothing is published.": "Pode fechar esta janela: a produção continua e aparece aqui quando você abrir o newsreel de novo. Nada é publicado.",
+  "Choose an episode on the left.": "Escolha um episódio à esquerda.",
+  "Open the folder": "Abrir a pasta",
+  "Show the examples that come with newsreel": "Mostrar os exemplos que vêm com o newsreel"
 }
