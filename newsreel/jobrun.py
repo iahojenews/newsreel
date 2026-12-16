@@ -18,8 +18,6 @@ from pathlib import Path
 
 
 def main(argv=None) -> int:
-    from . import winproc
-    winproc.hide_consoles()  # nothing it starts opens a window on Windows
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) < 3 or argv[1] != '--':
         print('usage: python -m newsreel.jobrun <status.json> -- <command...>', file=sys.stderr)
