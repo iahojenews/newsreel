@@ -533,7 +533,117 @@ class VoicePage(Page):
         hl.addLayout(_row(b))
         self.jobs = JobsView(actions=('preview-voice', 'voice-build')); self.jobs.setMinimumHeight(220); hl.addWidget(self.jobs)
         self.body.addWidget(hear)
+
+        hb = QGroupBox(t('More hosts')); hv = QVBoxLayout(hb)
+        self.talk = QCheckBox(t('Episodes are a conversation between the hosts'))
+        hv.addWidget(self.talk)
+        hv.addWidget(_muted(t('The main host is the one in Channel, with the voice above. Each other host needs a reference recording of '
+                              'their own voice. In a conversation, the script says who speaks each turn.')))
+        self.hosts = QTableWidget(0, 5)
+        self.hosts.setHorizontalHeaderLabels([t('Name'), t('Role'), t('Tone'), t('Reference voice'), t('Speed')])
+        self.hosts.horizontalHeader().setStretchLastSection(False); self.hosts.verticalHeader().setVisible(False)
+        self.hosts.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch); self.hosts.setMinimumHeight(140)
+        hv.addWidget(self.hosts)
+        add, voice, drop, save = (QPushButton(t('Add a host')), QPushButton(t('Choose the voice of the selected host...')),
+                                  QPushButton(t('Remove')), QPushButton(t('Save')))
+        add.clicked.connect(lambda: self._host_row({'name': '', 'role': t('co-host'), 'tone': '', 'reference_wav': '', 'speed': 1.0}))
+        voice.clicked.connect(self.pick_host_voice); drop.clicked.connect(lambda: self.hosts.removeRow(self.hosts.currentRow()))
+        save.clicked.connect(self.save_hosts)
+        hv.addLayout(_row(add, voice, drop, save)); self.host_result = Result(); hv.addWidget(self.host_result)
+        self.body.addWidget(hb)
+
+        ab = QGroupBox(t('Avatar (optional)')); af = QFormLayout(ab)
+        self.av_on = QCheckBox(t('Show the host on the video'))
+        self.av_image = QLineEdit(); self.av_image.setReadOnly(True)
+        av_pick = QPushButton(t('Choose a photo...')); av_pick.clicked.connect(self.pick_avatar)
+        self.av_pos = QComboBox()
+        for k, label in (('bottom-right', 'Bottom right'), ('bottom-left', 'Bottom left'), ('top-right', 'Top right'), ('top-left', 'Top left')):
+            self.av_pos.addItem(t(label), k)
+        self.av_size = QSpinBox(); self.av_size.setRange(10, 40); self.av_size.setSuffix(' %')
+        self.av_engine = QComboBox()
+        self.av_engine.addItem(t('Photo that reacts to the voice (built in)'), 'photo')
+        self.av_engine.addItem(t('Lip sync with a program I installed'), 'command')
+        self.av_cmd = QLineEdit(); self.av_cmd.setPlaceholderText('python inference.py --source_image {image} --driven_audio {audio} --result {out}')
+        self.av_shorts = QCheckBox(t('Also on the Shorts'))
+        af.addRow('', self.av_on); af.addRow(t('Photo'), _row(self.av_image, av_pick, stretch=False))
+        af.addRow(t('Position'), self.av_pos); af.addRow(t('Size'), self.av_size); af.addRow(t('How it moves'), self.av_engine)
+        af.addRow(t('Command line'), self.av_cmd); af.addRow('', self.av_shorts)
+        af.addRow('', _muted(t('The built-in avatar is the photo in a circle that grows a little and lights up while the host speaks. '
+                               'Real lip sync needs a program such as SadTalker, MuseTalk or LivePortrait installed on this computer; '
+                               'put its command line above with {image}, {audio} and {out}. The video without the avatar is kept.')))
+        av_save = QPushButton(t('Save')); av_save.clicked.connect(self.save_avatar)
+        af.addRow('', _row(av_save)); self.av_result = Result(); af.addRow('', self.av_result)
+        self.body.addWidget(ab)
         self.refresh()
+
+    def pick_avatar(self):
+        import shutil
+        from ..util import brand_dir, brand_rel
+        name, _ = QFileDialog.getOpenFileName(self, t('Choose a photo...'), '', t('Images') + ' (*.png *.jpg *.jpeg *.webp)')
+        if not name:
+            return
+        d = brand_dir(); d.mkdir(parents=True, exist_ok=True)
+        dest = d / ('avatar' + Path(name).suffix.lower())
+        if Path(name).resolve() != dest.resolve():
+            shutil.copy2(name, dest)
+        self.av_image.setText(brand_rel(dest.name))
+
+    def save_avatar(self):
+        if self.av_on.isChecked() and not self.av_image.text():
+            self.av_result.bad(t('Choose a photo first.')); return
+        if self.av_on.isChecked() and self.av_engine.currentData() == 'command' and '{out}' not in self.av_cmd.text():
+            self.av_result.bad(t('The command line needs {image}, {audio} and {out}.')); return
+        self.av_result.show_save(cm.save({'avatar': {'enabled': self.av_on.isChecked(), 'image': self.av_image.text(),
+                                                     'position': self.av_pos.currentData(), 'size': self.av_size.value() / 100,
+                                                     'engine': self.av_engine.currentData(), 'command': self.av_cmd.text().strip(),
+                                                     'shorts': self.av_shorts.isChecked()}}))
+
+    def _host_row(self, h):
+        r = self.hosts.rowCount(); self.hosts.insertRow(r)
+        for j, k in enumerate(('name', 'role', 'tone', 'reference_wav')):
+            it = QTableWidgetItem(str(h.get(k) or ''))
+            if k == 'reference_wav':
+                it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+            if j == 0:
+                it.setData(Qt.UserRole, h.get('id') or '')
+            self.hosts.setItem(r, j, it)
+        sp = QDoubleSpinBox(); sp.setRange(.5, 2); sp.setSingleStep(.05); sp.setSuffix('×'); sp.setValue(float(h.get('speed') or 1.0))
+        self.hosts.setCellWidget(r, 4, sp)
+
+    def pick_host_voice(self):
+        import shutil
+        from ..util import brand_dir, brand_rel
+        from ..channels import slug
+        r = self.hosts.currentRow()
+        if r < 0:
+            self.host_result.bad(t('Select a host first.')); return
+        name, _ = QFileDialog.getOpenFileName(self, t('Reference voice'), '', 'WAV (*.wav)')
+        if not name:
+            return
+        who = slug((self.hosts.item(r, 0) or QTableWidgetItem('host')).text() or f'host-{r + 2}')
+        d = brand_dir() / 'voice'; d.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(name, d / f'{who}.wav')
+        self.hosts.item(r, 3).setText(brand_rel('voice', f'{who}.wav'))
+
+    def save_hosts(self):
+        from ..channels import slug
+        out = []
+        for r in range(self.hosts.rowCount()):
+            name = (self.hosts.item(r, 0).text() if self.hosts.item(r, 0) else '').strip()
+            if not name:
+                continue
+            hid = self.hosts.item(r, 0).data(Qt.UserRole) or slug(name)
+            out.append({'id': hid if hid != 'host' else f'{hid}-{r + 2}', 'name': name,
+                        'role': (self.hosts.item(r, 1).text() if self.hosts.item(r, 1) else '').strip(),
+                        'tone': (self.hosts.item(r, 2).text() if self.hosts.item(r, 2) else '').strip(),
+                        'reference_wav': (self.hosts.item(r, 3).text() if self.hosts.item(r, 3) else '').strip(),
+                        'speed': round(self.hosts.cellWidget(r, 4).value(), 2)})
+        if self.talk.isChecked() and not out:
+            self.host_result.bad(t('A conversation needs at least one more host.')); return
+        if self.talk.isChecked() and any(not h['reference_wav'] for h in out):
+            self.host_result.bad(t('Every host needs a reference voice.')); return
+        self.host_result.show_save(cm.save({'hosts': out, 'presentation': {'mode': 'conversation' if self.talk.isChecked() else 'solo'}},
+                                           replace=('hosts',)))
 
     def ref_path(self) -> Path | None:
         from ..util import project_path
@@ -554,6 +664,16 @@ class VoicePage(Page):
             it = QListWidgetItem(f"{mark} {r['n'] + 1}. {r['text']}"); it.setData(Qt.UserRole, r['n']); self.takes.addItem(it)
         self.take_note.setText(t('{good} good takes, {s} seconds.', good=st['good'], s=st['seconds']))
         self.result.clear_msg()
+        self.talk.setChecked((cfg('presentation.mode') or 'solo') == 'conversation')
+        self.hosts.setRowCount(0)
+        for h in cfg('hosts') or []:
+            self._host_row(h)
+        from .. import avatar
+        a = avatar.settings(); raw = cfg('avatar') or {}
+        self.av_on.setChecked(bool(raw.get('enabled'))); self.av_image.setText(a['image'])
+        self.av_pos.setCurrentIndex(max(0, self.av_pos.findData(a['position']))); self.av_size.setValue(int(round(a['size'] * 100)))
+        self.av_engine.setCurrentIndex(max(0, self.av_engine.findData(a['engine']))); self.av_cmd.setText(a['command'])
+        self.av_shorts.setChecked(a['shorts'])
 
     def pick_ref(self):
         name, _ = QFileDialog.getOpenFileName(self, t('Reference voice'), '', 'WAV (*.wav)')

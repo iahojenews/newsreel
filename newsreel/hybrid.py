@@ -104,7 +104,10 @@ def _checks(d, turns):
 
 
 def draft_turns(d: dict, s: llm.Spec, transport=None):
-    r = llm.chat(s, [{'role': 'user', 'content': _fill(prompt('draft'), d)}], schema=DRAFT_SCHEMA, transport=transport)
+    from . import hosts
+    talk = hosts.conversation()
+    text = _fill(prompt('draft'), d) + (hosts.brief() if talk else '')
+    r = llm.chat(s, [{'role': 'user', 'content': text}], schema=hosts.schema(DRAFT_SCHEMA) if talk else DRAFT_SCHEMA, transport=transport)
     turns = (r.get('data') or {}).get('script_turns') or []
     if not turns:
         raise llm.LLMError(f'{s.label} returned no turns')

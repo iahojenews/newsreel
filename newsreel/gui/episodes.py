@@ -106,6 +106,7 @@ class Detail(QWidget):
             add(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())
             from .packaging import ArticleDialog
             add(t('Newsletter and blog post'), lambda: ArticleDialog(u['unit'], self.window()).exec())
+            add(t('Dub into another language...'), lambda: self.dub(u))
         preview = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
         if preview.exists() and not u.get('video'):
             add(t('Watch the quick preview'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(preview))))
@@ -126,6 +127,27 @@ class Detail(QWidget):
         if u.get('pending'):
             notes.append(t('{n} pending', n=u['pending']))
         self.extra.setText('\n'.join(notes))
+
+    def dub(self, u):
+        """Picks a language and starts the dub; the progress shows in Tools."""
+        from PySide6.QtWidgets import QInputDialog
+        from .. import i18n
+        have = read(ROOT / u['unit']).get('language') or ''
+        langs = [(c, appcore.LANGUAGE_NAMES.get(c, c)) for c in i18n.available() if c.split('-')[0] != have.split('-')[0]]
+        name, ok = QInputDialog.getItem(self, t('Dub into another language...'),
+                                        t('Language of the new version (same voice, new captions and screens):'),
+                                        [n for _c, n in langs], 0, False)
+        if not ok:
+            return
+        code = next(c for c, n in langs if n == name)
+        try:
+            job = appcore.dub_production(u['unit'], code)
+        except ValueError as e:
+            self.extra.setText(str(e)); return
+        self.extra.setText(t('Dubbing into {lang}. The new video goes in the dub folder of this episode.', lang=name))
+        win = self.window()
+        if hasattr(win, 'go'):
+            win.go('tools', job)
 
 
 class EpisodesPage(Page):

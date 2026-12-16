@@ -62,28 +62,41 @@ def synthesize(unit: Path):
     unit = unit.resolve(); d = read(unit); turns = d['script_turns']
     assert turns, 'Empty script'
     out = unit.parent / 'audio'; out.mkdir(exist_ok=True)
-    ref = cfg('voice.reference_wav'); ref = project_path(ref) if ref else None
-    if ref and not ref.exists():
-        raise SystemExit(f'Voice reference {ref} does not exist. Record yours (see references/voice.md) or clear voice.reference_wav.')
-    ref_hash = hashlib.sha256(ref.read_bytes()).hexdigest() if ref else None
-    # Continuation prompt: one recorded sentence with its exact text (brand/voice/prompt.wav, made from the guided
-    # recordings). Given audio plus transcript, the model follows the timbre and rhythm more closely.
-    pw, pt = cfg('voice.prompt_wav'), (cfg('voice.prompt_text') or '').strip()
-    prompt = project_path(pw) if pw and pt and ref else None
-    prompt = prompt if prompt and prompt.exists() else None
-    prompt_hash = hashlib.sha256(prompt.read_bytes() + pt.encode()).hexdigest() if prompt else None
-    speed, cfg_v, steps = float(cfg('voice.speed')), float(cfg('voice.cfg')), int(cfg('voice.steps'))
-    pron = cfg('voice.pronunciations') or {}
+    from . import hosts
+    voices = {}
+
+    def voice(speaker):
+        """Reference recording, continuation prompt and speed of a host, loaded once."""
+        h = hosts.voice_for(speaker)
+        if h['id'] in voices:
+            return voices[h['id']]
+        ref = project_path(h['reference_wav']) if h.get('reference_wav') else None
+        if ref and not ref.exists():
+            raise SystemExit(f'Voice reference {ref} does not exist. Record yours (see references/voice.md) or clear the reference of {h["name"]}.')
+        ref_hash = hashlib.sha256(ref.read_bytes()).hexdigest() if ref else None
+        # Continuation prompt: one recorded sentence with its exact text (brand/voice/prompt.wav, made from the guided
+        # recordings). Given audio plus transcript, the model follows the timbre and rhythm more closely.
+        pw, pt = h.get('prompt_wav'), (h.get('prompt_text') or '').strip()
+        prompt = project_path(pw) if pw and pt and ref else None
+        prompt = prompt if prompt and prompt.exists() else None
+        prompt_hash = hashlib.sha256(prompt.read_bytes() + pt.encode()).hexdigest() if prompt else None
+        voices[h['id']] = v = dict(ref=ref, ref_hash=ref_hash, prompt=prompt, pt=pt, prompt_hash=prompt_hash, speed=float(h.get('speed') or 1.0))
+        return v
+
+    cfg_v, steps = float(cfg('voice.cfg')), int(cfg('voice.steps'))
+    # The pronunciation fixes are spellings of the channel's language: a dub into another language keeps the words.
+    pron = {} if d.get('dub_of') else (cfg('voice.pronunciations') or {})
     ovp = out / 'seed-overrides.json'; overrides = read(ovp) if ovp.exists() else {}
     model, sr, clips = None, 48000, []
     for i, t in enumerate(turns):
         seed = int(overrides.get(t['id'], t.get('seed', 1000 + i))); t['seed'] = seed
+        v = voice(t.get('speaker')); ref, prompt, pt, speed = v['ref'], v['prompt'], v['pt'], v['speed']
         spoken = t.get('voice_text') or t['text']
         for written, phonetic in pron.items():
             spoken = re.sub(r'\b' + re.escape(written) + r'\b', phonetic, spoken, flags=re.I)
         spoken = ('' if prompt else style_prefix(t)) + spoken  # in continuation mode the instruction would be read aloud
-        params = dict(text=spoken, ref=ref_hash, model=cfg('voice.model'), seed=seed, cfg=cfg_v, steps=steps,
-                      **({'prompt': prompt_hash} if prompt_hash else {}))
+        params = dict(text=spoken, ref=v['ref_hash'], model=cfg('voice.model'), seed=seed, cfg=cfg_v, steps=steps,
+                      **({'prompt': v['prompt_hash']} if v['prompt_hash'] else {}))
         key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:24]
         raw = out / f'{key}.wav'
         if not raw.exists():
@@ -101,7 +114,7 @@ def synthesize(unit: Path):
             sf.write(raw, audio, sr); write(out / f'{key}.json', params)
         audio, rate = sf.read(raw, dtype='float32'); sr = rate
         trimmed = out / f'{key}-trim.wav'; sf.write(trimmed, trim(audio, rate), rate)
-        mix = out / f'{key}-mix.wav'
+        mix = out / f'{key}-mix{"" if speed == 1.0 else f"-{speed:g}"}.wav'
         subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', str(trimmed), '-af',
                         f'highpass=f=70,atempo={speed},loudnorm=I=-19:TP=-2:LRA=11', '-ar', '48000', '-ac', '1', str(mix)], check=True)
         clips.append((t, key, mix)); print(json.dumps({'turn': t['id'], 'cache': key}), flush=True)

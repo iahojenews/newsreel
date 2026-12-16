@@ -1,0 +1,187 @@
+{
+  "name": "Italiano",
+  "whisper": "it",
+  "decimal": ",",
+  "thousands": ".",
+  "percent_words": "per cento",
+  "speech": {
+    "written_markers": [
+      "inoltre",
+      "altresì",
+      "tuttavia",
+      "nondimeno",
+      "ciononostante",
+      "d'ora in poi",
+      "finora",
+      "suddetto",
+      "mediante il quale",
+      "nel quale",
+      "a tal proposito",
+      "in termini di",
+      "(?:è|risulta) (?:importante|interessante) (?:notare|sottolineare|menzionare)",
+      "va notato",
+      "al fine di",
+      "per quanto riguarda",
+      "rispetto a",
+      "in relazione a",
+      "rispettivamente",
+      "utilizzare",
+      "pertanto",
+      "di conseguenza",
+      "in conclusione",
+      "per riassumere",
+      "in sintesi",
+      "prima di",
+      "dopo di",
+      "da un lato",
+      "dall'altro",
+      "in primo luogo",
+      "in secondo luogo",
+      "detto ciò",
+      "in tal senso",
+      "ossia",
+      "ovvero"
+    ],
+    "openers": [
+      "secondo ",
+      "in base a ",
+      "sulla base di ",
+      "nonostante ",
+      "dopo ",
+      "in seguito a ",
+      "alla luce di ",
+      "quanto a ",
+      "durante ",
+      "oltre a ",
+      "riguardo a ",
+      "nel caso di ",
+      "rispetto a ",
+      "al di là di "
+    ],
+    "number_words": [
+      "due",
+      "tre",
+      "quattro",
+      "cinque",
+      "sei",
+      "sette",
+      "otto",
+      "nove",
+      "dieci",
+      "undici",
+      "dodici",
+      "tredici",
+      "quattordici",
+      "quindici",
+      "sedici",
+      "diciassette",
+      "diciotto",
+      "diciannove",
+      "venti",
+      "trenta",
+      "quaranta",
+      "cinquanta",
+      "sessanta",
+      "settanta",
+      "ottanta",
+      "novanta",
+      "cento",
+      "mille",
+      "mila",
+      "milione",
+      "milioni",
+      "miliardo",
+      "miliardi"
+    ],
+    "number_glue": [
+      "e",
+      "per cento",
+      "virgola"
+    ],
+    "passive": "\\b(?:è|sono|fu|furono|sarà|saranno|era|erano|è stato|è stata|sono stati|sono state)\\s+\\w+(?:ato|ata|ati|ate|uto|uta|uti|ute|ito|ita|iti|ite)\\b",
+    "chain": {
+      "pattern": "\\b(?:di|del|della)\\b",
+      "max": 3,
+      "words": [
+        "di",
+        "del",
+        "della"
+      ]
+    },
+    "adverb_suffix": "mente",
+    "enclitic": "(?!)"
+  },
+  "voice": {
+    "fillers": [
+      "allora",
+      "beh",
+      "dunque",
+      "ecco",
+      "e",
+      "ma",
+      "ok",
+      "certo",
+      "senti",
+      "guarda"
+    ],
+    "expand_raw": [
+      [
+        "\\bdel\\b",
+        "di il"
+      ],
+      [
+        "\\bal\\b",
+        "a il"
+      ]
+    ],
+    "contractions": {},
+    "number_words_extra": [
+      "zero",
+      "uno",
+      "una",
+      "primo",
+      "secondo",
+      "terzo",
+      "metà",
+      "doppio",
+      "per cento"
+    ],
+    "ambiguous_number_words": [
+      "uno",
+      "una",
+      "secondo"
+    ]
+  },
+  "boilerplate": [
+    "iscriv",
+    "campanella",
+    "nei commenti",
+    "nella descrizione",
+    "link qui sotto"
+  ],
+  "link_in_description": "descrizione",
+  "labels": {
+    "source": "Fonte: {label}",
+    "chapters": "Capitoli",
+    "sources": "Fonti",
+    "full_episode": "Episodio completo: {url}",
+    "all_sources": "Tutte le fonti",
+    "sources_inline": "Fonti:",
+    "on_youtube": "Su YouTube:",
+    "episode": "EPISODIO",
+    "season_tag": "S{year} · EP {day}",
+    "follow": "Segui {channel}",
+    "opening": "Apertura"
+  },
+  "defaults": {
+    "forbidden_closings": [
+      "per ricapitolare",
+      "per riassumere",
+      "in sintesi",
+      "è tutto per oggi",
+      "per oggi è tutto"
+    ],
+    "legal_notice": "Questo video è stato realizzato con l'aiuto dell'intelligenza artificiale, con voce e immagini sintetiche. Le fonti sono nella descrizione.",
+    "follow_line": "Seguici per capire l'IA, un giorno alla volta"
+  }
+}

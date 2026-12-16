@@ -302,6 +302,11 @@ def main(argv=None):
     sub.add_parser('setup-status', help='which setup wizard steps are done')
     a = sub.add_parser('make', help='makes the next episode on this computer: local research, script, voice, render (never publishes)')
     a.add_argument('--topic'); a.add_argument('--today')
+    a.add_argument('--resume', help='episode.json of an edition to go on with from where it stopped')
+    a.add_argument('--approve', action='store_true', help='with --resume: the script is reviewed, go on with the voice')
+    a.add_argument('--preview', action='store_true', help='with --resume: a quick draft video instead of the final one')
+    a = sub.add_parser('dub', help='the same episode in another language, with the same voice (never publishes)')
+    a.add_argument('unit'); a.add_argument('language')
     sub.add_parser('channels', help='the channels on this machine (default plus channels/<name>/)')
     a = sub.add_parser('channel-new', help='create a channel folder; then `newsreel --channel <name> serve --open` runs the setup wizard for it')
     a.add_argument('name')
@@ -518,7 +523,11 @@ def main(argv=None):
         from . import hardware; return out(hardware.recommend())
     if c == 'make':
         from . import make
-        return make.main((['--topic', x.topic] if x.topic else []) + (['--today', x.today] if x.today else []))
+        return make.main((['--topic', x.topic] if x.topic else []) + (['--today', x.today] if x.today else [])
+                         + (['--resume', x.resume] if x.resume else []) + (['--approve'] if x.approve else [])
+                         + (['--preview'] if x.preview else []))
+    if c == 'dub':
+        from . import dub; return dub.main([x.unit, x.language])
     if c == 'setup-status':
         from . import onboard; st = onboard.state(); return out({**st, 'complete': onboard.complete(st), 'next': onboard.next_step(st)})
     if c == 'setup-install':

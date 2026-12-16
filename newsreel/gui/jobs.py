@@ -19,7 +19,7 @@ STATE_MARKS = {'running': '⏳', 'done': '✓', 'failed': '✗', 'cancelled': '�
 
 def job_label(j: dict) -> str:
     action = appcore.ACTIONS.get(j['action'])
-    name = t(action[2]) if action else t({'first-episode': 'Production', 'voice-build': 'Voice model'}.get(j['action'], j['action']))
+    name = t(action[2]) if action else t({'first-episode': 'Production', 'voice-build': 'Voice model', 'dub': 'Dubbing'}.get(j['action'], j['action']))
     state = t(STATE_NAMES.get(j['state'], j['state']))
     if j['state'] == 'failed' and j.get('code') not in (None, 0):
         state += ' ' + t('(code {n})', n=j['code'])

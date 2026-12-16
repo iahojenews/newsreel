@@ -1046,6 +1046,12 @@ def finish(unit: Path, preview: bool = False) -> dict:
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
+    from . import avatar
+    if avatar.settings()['enabled']:
+        progress('render', 'Laying the avatar over the video')
+        av = avatar.apply(unit)
+        if not av.get('ok'):
+            print(f"  avatar: {av.get('error')}", flush=True)
     if cfg('packaging.auto', True) and read(unit).get('format') != 'short':
         progress('render', 'Titles, thumbnails and description')
         try:
@@ -1056,7 +1062,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         except (SystemExit, llm.LLMError, OSError, ValueError) as e:
             print(f'  packaging: {e}', flush=True)
     d = read(unit); d['status'] = 'rendered'; write(unit, d)
-    if d.get('format') != 'short':
+    if d.get('format') != 'short' and not d.get('dub_of'):
         from . import shorts_local
         if shorts_local.settings()['per_episode']:
             progress('render', 'Making the Shorts')
@@ -1069,7 +1075,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         notify.send('Episode ready', d.get('title') or unit.parent.name)
     except Exception:  # noqa: BLE001 - a notice failing never stops the edition
         pass
-    topic = d.get('topic') if isinstance(d.get('topic'), dict) else None
+    topic = d.get('topic') if isinstance(d.get('topic'), dict) and not d.get('dub_of') else None
     if topic and topic.get('id'):
         from . import topics as tq
         try:

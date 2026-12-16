@@ -493,6 +493,11 @@ def resume_cmd(unit, approve=False, preview=False):
             *(['--approve'] if approve else []), *(['--preview'] if preview else [])]
 
 
+def dub_production(unit, language):
+    """The same episode in another language (#12), as a job."""
+    return start_job('dub', cmd=[console_python(), '-W', 'ignore', '-m', 'newsreel', 'dub', str(unit), language])
+
+
 def resume_production(unit, approve=False, preview=False):
     return start_job('first-episode', cmd=resume_cmd(unit, approve, preview))
 
