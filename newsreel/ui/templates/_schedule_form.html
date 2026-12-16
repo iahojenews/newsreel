@@ -1,0 +1,25 @@
+{# The schedule form shared by the Schedule page and the Setup wizard: the same choices as the welcome screen. #}
+<form class="stack card" hx-post="{{ post_to or '/schedule' }}" hx-target="#res">
+<p class="mut">{{ t('Now') }}: {{ summary }}{% if tz %} · {{ t('Time zone') }}: {{ tz }}{% endif %}</p>
+<input type="hidden" name="days_shown" value="1"><input type="hidden" name="shorts_none" value="1">
+<span class="wl-label">{{ t('Episode days') }}</span>
+<div class="wl-chips wl-days" style="justify-content:flex-start">{% for d, label in weekdays %}<label class="chip"><input type="checkbox" name="day_{{ d }}" value="1"{% if d in hv.days %} checked{% endif %}>{{ t(label)[:3] }}</label>{% endfor %}</div>
+<label><span>{{ t('Publish the episode at') }}</span><input type="time" name="publish_episode_at" value="{{ hv.publish_episode_at }}"></label>
+<span class="wl-label">{{ t('When should it be made?') }}</span>
+<div class="wl-cards wl-cards-3" style="margin-top:4px">
+<label class="wl-card"><input type="radio" name="produce_mode" value="before"{% if hv.produce_mode == 'before' %} checked{% endif %}>
+<b>{{ t('Some hours before') }}</b><span class="mut">{{ t('Ready just in time, with the freshest news.') }}</span>
+<span class="wl-inline"><input type="number" name="hours_before" min="1" max="23" value="{{ hv.hours_before }}"> {{ t('hours before publishing') }}</span></label>
+<label class="wl-card"><input type="radio" name="produce_mode" value="fixed"{% if hv.produce_mode == 'fixed' %} checked{% endif %}>
+<b>{{ t('At a fixed time') }}</b><span class="mut">{{ t('For when you are not using the computer, such as at night.') }}</span>
+<span class="wl-inline"><input type="time" name="produce_at" value="{{ hv.produce_at }}"></span></label>
+<label class="wl-card"><input type="radio" name="produce_mode" value="batch"{% if hv.produce_mode == 'batch' %} checked{% endif %}>
+<b>{{ t('Several ahead') }}</b><span class="mut">{{ t('Makes a few episodes in advance; you approve each before it goes out.') }}</span>
+<span class="wl-inline"><input type="number" name="batch_ahead" min="1" max="14" value="{{ hv.batch_ahead }}"> {{ t('episodes ahead') }}</span></label>
+</div>
+<label class="wl-toggle"><input type="checkbox" name="approve" value="1"{% if hv.approve %} checked{% endif %}><span class="switch" aria-hidden="true"></span>{{ t('I approve each episode before it is published') }}</label>
+<span class="wl-label">{{ t('Shorts during the day') }}</span>
+<div class="wl-chips wl-times" style="justify-content:flex-start">{% for h in ['07:00', '09:00', '12:00', '15:00', '18:00', '21:00'] %}
+<label class="chip"><input type="checkbox" name="short_{{ h | replace(':', '') }}" value="1"{% if h in hv.shorts %} checked{% endif %}>{{ h }}</label>{% endfor %}</div>
+<label><span>{{ t('Weekly edition on') }}</span><select name="weekly_edition_day">{% for d, label in weekdays %}<option value="{{ d }}"{% if d == hv.weekly_edition_day %} selected{% endif %}>{{ t(label) }}</option>{% endfor %}</select></label>
+<button class="primary">{{ t(submit or 'Save') }}</button><div id="res"></div></form>

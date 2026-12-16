@@ -15,9 +15,12 @@
 <tr><th>{{ t('Graphics card') }}</th><td>{% for g in hw.gpus %}{{ g.name }}{% if g.vram_bytes %} · {{ g.vram_bytes | gb }}{% endif %}<br>{% else %}{{ t('none found (models run on the CPU, slower)') }}{% endfor %}</td></tr>
 <tr><th>{{ t('Free disk') }}</th><td>{{ hw.disk_free_bytes | gb }}</td></tr>
 </table>
-<h3>{{ t('Installation') }}</h3>
-<table>{% for r in doctor.checks %}<tr><td class="{{ 'ok' if r.ok else 'bad' }}">{{ '✓' if r.ok else '✗' }}</td><td>{{ r.item }}</td><td class="mut">{{ r.hint }}</td></tr>{% endfor %}</table>
-<p class="mut">{{ t('Missing items are installed in the next steps (voice, video engine) or are optional.') }}</p>
+<h3>{{ t('What newsreel needs') }}</h3>
+<p class="mut">{{ t('Everything installs from here, with the progress below. Nothing to type in a terminal.') }}</p>
+{% include '_welcome_parts.html' %}
+{% include '_jobs.html' %}
+<details><summary>{{ t('Technical details') }}</summary>
+<table>{% for r in doctor.checks %}<tr><td class="{{ 'ok' if r.ok else 'bad' }}">{{ '✓' if r.ok else '✗' }}</td><td>{{ r.item }}</td><td class="mut">{{ r.hint }}</td></tr>{% endfor %}</table></details>
 <form hx-post="/setup/machine" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'template' %}
@@ -28,14 +31,7 @@
 <button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'channel' %}
-<form class="stack" hx-post="/setup/channel" hx-target="#res">
-<label><span>{{ t('Channel name') }}</span><input name="name" value="{{ c.name or '' }}" required></label>
-<label><span>{{ t('Handle (starts with @)') }}</span><input name="handle" value="{{ c.handle or '' }}" placeholder="@mychannel"></label>
-<label><span>{{ t('Promise (one line: what the audience gets)') }}</span><input name="promise" value="{{ c.promise or '' }}"></label>
-<label><span>{{ t('Audience') }}</span><input name="audience" value="{{ c.audience or '' }}"></label>
-<label><span>{{ t('Language of the videos') }}</span><select name="language">{% for l in (languages + [c.language]) | unique if l %}<option{% if c.language == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-<label><span>{{ t('Time zone') }}</span><select name="timezone">{% for z in timezones %}<option{% if c.timezone == z %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
-<button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
+{% with post_to='/setup/channel', submit='Save and continue' %}{% include '_channel_form.html' %}{% endwith %}
 
 {% elif step == 'llm' %}
 {% set hw = rec.hardware %}
@@ -76,7 +72,7 @@
 {% else %}<p>{{ t('The narration is synthesized on this computer with VoxCPM2 (about 8 GB to download). With an NVIDIA card it is much faster.') }}</p>
 {% with action='install-voice-cuda' if hw.gpus and hw.gpus[0].vendor == 'nvidia' else 'install-voice', label=t('Install the voice'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}
 {% with action='install-captions', target='#jobs' %}{% include '_run.html' %}{% endwith %}
-<p class="mut">{{ t('Optional: record your own reference voice later (see references/voice.md).') }}</p>
+<p class="mut">{{ t('Optional: record your own reference voice later, on the Voice page.') }} <a href="/voice">{{ t('Voice') }} →</a></p>
 {% include '_jobs.html' %}
 <form hx-post="/setup/voice" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
@@ -84,32 +80,30 @@
 <p>{{ t('The video engine draws the scenes and thumbnails; the fonts give the channel its look.') }}</p>
 {% if not engine %}{% with action='install-engine', label=t('Install the video engine'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% else %}<p class="ok">{{ t('Video engine installed.') }}</p>{% endif %}
 {% with action='install-fonts', label=t('Download the fonts'), target='#jobs' %}{% include '_run.html' %}{% endwith %}
-<p><a href="/brand">{{ t('Colors, fonts and the thumbnail preview') }} →</a></p>
 {% include '_jobs.html' %}
+{% include '_brand_form.html' %}
+<p><a href="/brand">{{ t('Thumbnail preview') }} →</a></p>
 <form hx-post="/setup/brand" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'accounts' %}
 <p>{{ t('Each platform is connected through its official API with your own developer app. Passwords are never typed here; tokens stay in ~/.newsreel or the system vault.') }}</p>
-<ul><li>YouTube: <code>docs/youtube.md</code></li><li>TikTok: <code>docs/tiktok.md</code></li></ul>
-<p class="mut">{{ t('For the platforms below, create the token as docs/distribution.md explains, paste it here and press Connect. newsreel checks who the token belongs to and turns the platform on for this channel. Nothing is published.') }}</p>
+{% set docs = 'https://github.com/iahojenews/newsreel/blob/main/docs/' %}
+<ul><li>YouTube: <a href="{{ docs }}youtube.md" target="_blank" rel="noopener">{{ t('step-by-step guide') }}</a></li><li>TikTok: <a href="{{ docs }}tiktok.md" target="_blank" rel="noopener">{{ t('step-by-step guide') }}</a></li></ul>
+<p class="mut">{{ t('For the platforms below, create the token as the guide explains, paste it here and press Connect. newsreel checks who the token belongs to and turns the platform on for this channel. Nothing is published.') }}</p>
 {% for p in social %}
 <details class="card"><summary><strong>{{ p.label }}</strong> {% if p.found %}<span class="ok">· {{ t('token saved') }}</span>{% endif %}{% if p.enabled %}<span class="ok"> · {{ t('on for this channel') }}</span>{% endif %}</summary>
 <form class="stack" hx-post="/setup/accounts/{{ p.name }}" hx-target="#res-{{ p.name }}" autocomplete="off">
 {% for f in p.fields %}<label><span>{{ f }}</span><input name="{{ f }}" {% if f in secret_fields %}type="password"{% endif %} autocomplete="off"{% if p.found %} placeholder="{{ t('leave empty to keep the saved value') }}"{% endif %}></label>{% endfor %}
 <label><span>{{ t('Token expires in (days, optional)') }}</span><input name="expires_in_days" inputmode="numeric"></label>
 <button>{{ t('Connect') }}</button><div id="res-{{ p.name }}"></div></form>
-<p class="mut">docs/distribution.md#{{ p.name }}</p></details>
+<p class="mut"><a href="{{ docs }}distribution.md#{{ p.name }}" target="_blank" rel="noopener">{{ t('How to create this token') }} →</a></p></details>
 {% endfor %}
 {% if secrets.ok %}<details><summary>{{ t('Token expiry (values never shown)') }}</summary><pre>{{ secrets.data | tojson_pretty }}</pre></details>{% endif %}
 <form hx-post="/setup/accounts" hx-target="#res"><button class="primary">{{ t('Continue') }}</button><div id="res"></div></form>
 
 {% elif step == 'schedule' %}
-<p>{{ t('When the daily routine runs and when videos go out. The scheduled task in the Claude app runs the routine at these times.') }} {{ tz or '' }}</p>
-<form class="stack" hx-post="/setup/schedule" hx-target="#res">
-<label><span>{{ t('Produce at (HH:MM)') }}</span><input type="time" name="produce_at" value="{{ s.produce_at or '' }}"></label>
-<label><span>{{ t('Publish the episode at (HH:MM)') }}</span><input type="time" name="publish_episode_at" value="{{ s.publish_episode_at or '' }}"></label>
-<label><span>{{ t('Shorts at (HH:MM, comma separated)') }}</span><input name="publish_shorts_at" value="{{ (s.publish_shorts_at or []) | join(', ') }}"></label>
-<button class="primary">{{ t('Save and continue') }}</button><div id="res"></div></form>
+<p>{{ t('When the daily routine runs and when videos go out. The scheduled task in the Claude app runs the routine at these times.') }}</p>
+{% with post_to='/setup/schedule', submit='Save and continue' %}{% include '_schedule_form.html' %}{% endwith %}
 
 {% elif step == 'test' %}
 <p>{{ t('Render the demo Short to check that everything works. It publishes nothing.') }}</p>

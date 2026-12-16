@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Publishing{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ t('Publishing') }}{% endblock %}
 {% block main %}<h2>{{ t('Publishing') }}</h2>
 <p class="mut">{{ t('Read only. This interface never publishes: the routine publishes when the channel owner authorizes it.') }} {{ t(env.publishing) }}.</p>
 {% for key, label in [('queue', 'Queue'), ('thumbnails_pending', 'Published thumbnails not recorded'), ('secrets', 'Tokens (expiry only)')] %}

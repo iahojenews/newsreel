@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Voice{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ t('Voice') }}{% endblock %}
 {% block main %}<h2>{{ t('Voice') }}</h2>
 <form class="stack card" hx-post="/voice" hx-target="#res">
 {% set hints = {'speed': '0.5 to 2', 'cfg': '0 to 10 (how closely it follows the reference)', 'steps': '1 to 200 (quality vs time)', 'pause_ms': '0 to 2000 ms between sentences'} %}

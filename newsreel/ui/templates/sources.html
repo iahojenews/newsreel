@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Sources{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ t('Sources') }}{% endblock %}
 {% block main %}<h2>{{ t('News sources') }}</h2>
 <p class="mut">{{ t('The research step reads these first (references/research.md). Each source: name, url, kind (site, rss, newsletter, social, paper), enabled, weight 0–5 and the beats it covers') }}{% if beats %} ({{ beats | join(', ') }}){% endif %}.</p>
 <form class="stack card" hx-post="/sources" hx-target="#res">

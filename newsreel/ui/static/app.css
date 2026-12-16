@@ -30,6 +30,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sidebar a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:var(--radius-s);color:var(--mut);text-decoration:none;font-size:13.5px;border:1px solid transparent}
 .sidebar a:hover{background:var(--card2);color:var(--fg)}
 .sidebar a.on{background:#1b2436;color:#fff;border-color:var(--line2)}
+.sidebar a.about{margin-top:18px;font-size:12px;border-top:1px solid var(--line);border-radius:0;padding-top:12px}
 .sidebar .ico{width:16px;text-align:center;flex:none}
 main{padding:24px 28px 48px;max-width:1180px;width:100%;margin:auto;
   background:radial-gradient(900px 300px at 20% -10%,rgba(22,35,60,.35),transparent)}
@@ -75,11 +76,11 @@ button:disabled{opacity:.55;cursor:default}
 form[hx-post="/run"]{margin:0 6px 8px 0}
 
 /* forms */
-form.stack label{display:block;margin:0 0 14px}
-form.stack label span{display:block;color:var(--mut);font-size:12.5px;font-weight:600;letter-spacing:.01em;margin-bottom:5px}
+form.stack label:not(.wl-palette):not(.wl-font):not(.chip):not(.wl-card):not(.wl-toggle){display:block;margin:0 0 14px}
+form.stack label:not(.wl-palette):not(.wl-font):not(.chip):not(.wl-card):not(.wl-toggle)>span{display:block;color:var(--mut);font-size:12.5px;font-weight:600;letter-spacing:.01em;margin-bottom:5px}
 @media(min-width:900px){
   form.stack{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
-  form.stack>h3,form.stack>p,form.stack>div,form.stack>button,form.stack>.choices,form.stack>.colors,form.stack>details{grid-column:1/-1}
+  form.stack>h3,form.stack>p,form.stack>div,form.stack>.wl-label,form.stack>.wl-toggle,form.stack>button,form.stack>.choices,form.stack>.colors,form.stack>details{grid-column:1/-1}
   form.stack label:has(textarea){grid-column:1/-1}
 }
 input,select,textarea{width:100%;background:var(--input);color:var(--fg);border:1px solid #2a3140;border-radius:var(--radius-s);padding:9px 11px;font:inherit}

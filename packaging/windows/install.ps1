@@ -1,5 +1,6 @@
-# newsreel for Windows: copies the app into %LOCALAPPDATA%\Newsreel (keeping the channel's data on an update),
+﻿# newsreel for Windows: copies the app into %LOCALAPPDATA%\Newsreel (keeping the channel's data on an update),
 # installs its Python environment with uv and adds newsreel to the Start menu and the desktop. No administrator rights.
+param([switch]$NoLaunch)  # -NoLaunch: the setup .exe opens the app itself, from its own window
 $ErrorActionPreference = 'Stop'
 # Run from the built installer (an app\ folder beside this script) or from the repository itself
 # (GitHub's "Download ZIP" of a branch: packaging\windows\ inside it).
@@ -14,6 +15,10 @@ $vf = Join-Path $src 'VERSION'
 $version = if (Test-Path $vf) { (Get-Content $vf).Trim() } else { '0.2.1.dev0' }
 Write-Host "Instalando o newsreel $version em $app"
 New-Item -ItemType Directory -Force -Path $app | Out-Null
+# An open newsreel holds files of its environment: close it before updating (its data is saved as it goes)
+Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -like '*-m newsreel desktop*' } |
+  ForEach-Object { Write-Host 'Fechando o newsreel aberto para atualizar...'; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # keep.txt: a line ending in / is a folder, any other line a file (both stay untouched on an update)
 $xd = @(); $xf = @()
 foreach ($line in Get-Content $keepFile) {
@@ -23,20 +28,20 @@ foreach ($line in Get-Content $keepFile) {
 }
 # /E copies and never deletes: the channel's data in the app folder is never at risk
 robocopy $src $app /E /NFL /NDL /NJH /NJS /NP /XD $xd /XF $xf | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "A copia falhou (robocopy $LASTEXITCODE)." }
+if ($LASTEXITCODE -ge 8) { throw "A cópia falhou (robocopy $LASTEXITCODE)." }
 $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uv) {
-  Write-Host 'Instalando o uv (gerenciador de Python)...'
+  Write-Host 'Baixando o instalador de componentes (uv)...'
   $env:UV_NO_MODIFY_PATH = '1'
   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
   $uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
 }
 Set-Location $app
 $py = Join-Path $app '.venv\Scripts\python.exe'
-if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Nao foi possivel criar o ambiente Python.' } }
+if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do newsreel.' } }
 $env:SETUPTOOLS_SCM_PRETEND_VERSION = $version
 & $uv pip install --python $py -e '.[ui,research,desktop]'
-if ($LASTEXITCODE) { throw 'A instalacao das dependencias falhou.' }
+if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
 $pyw = Join-Path $app '.venv\Scripts\pythonw.exe'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
@@ -45,5 +50,7 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetF
   $ico = Join-Path $app 'packaging\windows\newsreel.ico'; if (Test-Path $ico) { $lnk.IconLocation = $ico }
   $lnk.Save()
 }
-Write-Host 'Pronto. Abrindo o newsreel...'
-Start-Process $pyw -ArgumentList '-m newsreel desktop' -WorkingDirectory $app
+if (-not $NoLaunch) {
+  Write-Host 'Pronto. Abrindo o newsreel...'
+  Start-Process $pyw -ArgumentList '-m newsreel desktop' -WorkingDirectory $app
+} else { Write-Host 'Pronto.' }

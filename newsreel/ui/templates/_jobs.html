@@ -2,7 +2,8 @@
 {% if not jobs %}<p class="mut">{{ t('No runs yet in this session.') }}</p>{% endif %}
 {# Runs live on the server, not in the page: closing or reloading it does not stop them. Output comes through serve.clean_output: newest line first. #}
 {% for j in jobs %}<details class="card" data-job="{{ j.id }}"{% if loop.first %} open{% endif %}>
-<summary><b>{{ j.action }}</b>{% if j.unit %} <span class="mut">{{ j.unit }}</span>{% endif %} ·
-<span class="{{ 'ok' if j.state == 'done' else 'bad' if j.state == 'failed' else 'warn' }}">{{ j.state }}</span>{% if j.code is not none %} (exit {{ j.code }}){% endif %}</summary>
+{% set names = {'running': 'running', 'done': 'done', 'failed': 'failed', 'cancelled': 'cancelled'} %}
+<summary><b>{{ t(actions[j.action][2]) if actions and j.action in actions else j.action }}</b>{% if j.unit %} <span class="mut">{{ j.unit }}</span>{% endif %} ·
+<span class="{{ 'ok' if j.state == 'done' else 'bad' if j.state == 'failed' else 'warn' }}">{{ t(names.get(j.state, j.state)) }}</span>{% if j.code is not none and j.state == 'failed' %} <span class="mut">({{ t('code') }} {{ j.code }})</span>{% endif %}</summary>
 <pre class="joblog">{{ j.output or '…' }}</pre></details>{% endfor %}
 </div>

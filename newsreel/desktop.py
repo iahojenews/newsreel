@@ -40,15 +40,17 @@ def _num(v: str) -> tuple:
     return tuple(int(x) for x in v.lstrip('v').split('-')[0].split('.') if x.isdigit())
 
 
-def newer_release(opener=urllib.request.urlopen, now=time.time) -> str | None:
-    """The latest release's tag when it is newer than this install (checked at most once a day)."""
+def check_update(force=False, opener=urllib.request.urlopen, now=time.time) -> dict:
+    """What the About page and the daily check show: {'state': 'new'|'current'|'error', 'tag', 'have', 'at'}.
+    Asks GitHub at most once a day unless force (the "Check for updates" button)."""
     f = data_dir() / 'update-check.json'
     try:
         last = json.loads(f.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         last = {}
-    if now() - last.get('at', 0) < 86400:
-        tag = last.get('tag')
+    have = version()
+    if not force and now() - last.get('at', 0) < 86400:
+        tag, at = last.get('tag'), last.get('at')
     else:
         try:
             req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases/latest',
@@ -56,10 +58,18 @@ def newer_release(opener=urllib.request.urlopen, now=time.time) -> str | None:
             with opener(req, timeout=10) as r:
                 tag = json.loads(r.read()).get('tag_name')
         except (OSError, ValueError):
-            return None
+            return {'state': 'error', 'tag': None, 'have': have, 'at': None}
+        at = now()
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({'at': now(), 'tag': tag}), encoding='utf-8')
-    return tag if tag and _num(tag) > _num(version()) else None
+        f.write_text(json.dumps({'at': at, 'tag': tag}), encoding='utf-8')
+    state = 'new' if tag and _num(tag) > _num(have) else 'current'
+    return {'state': state, 'tag': tag, 'have': have, 'at': at}
+
+
+def newer_release(opener=urllib.request.urlopen, now=time.time) -> str | None:
+    """The latest release's tag when it is newer than this install (checked at most once a day)."""
+    r = check_update(opener=opener, now=now)
+    return r['tag'] if r['state'] == 'new' else None
 
 
 def tools_on_path(env=os.environ):
@@ -90,8 +100,9 @@ def free_port(preferred: int = 8765) -> int:
     raise SystemExit('No free port on 127.0.0.1.')
 
 
-def _ask_update(window, tag: str):
-    from .serve import t
+def _ask_update(window, tag: str, t=None):
+    if t is None:
+        from .serve import t
     msg = t('Version {tag} of newsreel is available (you have {have}). Open the download page?', tag=tag, have=version())
     try:
         if window.create_confirmation_dialog('newsreel', msg):
@@ -117,13 +128,76 @@ def console_or_log(sys_=sys):
     return log
 
 
+APP_ID = 'newsreel.desktop'
+
+
+def window_icon(os_name=os.name) -> dict:
+    """The app's own icon on its window and taskbar button. Without it Windows shows pythonw.exe's icon and
+    groups the window with any other Python program."""
+    if os_name != 'nt':
+        return {}
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except Exception:  # noqa: BLE001 - only the taskbar grouping is lost
+        pass
+    ico = ROOT / 'packaging' / 'windows' / 'newsreel.ico'
+    return {'icon': str(ico)} if ico.exists() else {}
+
+
+def desktop_lang(names=None) -> str:
+    """The language of the app's own menu and dialogs: the system's (the pages follow the window's)."""
+    if names is None:
+        import locale
+        names = [os.environ.get('LC_ALL', ''), os.environ.get('LANG', '')]
+        try:
+            names.append(locale.getlocale()[0] or '')
+        except ValueError:
+            pass
+        if os.name == 'nt':
+            try:
+                import ctypes
+                buf = ctypes.create_unicode_buffer(85)
+                ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85)
+                names.append(buf.value)
+            except Exception:  # noqa: BLE001
+                pass
+    return 'pt-BR' if any(n.lower().startswith(('pt', 'portuguese')) for n in names if n) else 'en'
+
+
+BACKGROUND = '#0b0e14'  # the UI's --bg: no white flash while the first page loads
+
+
+def app_menu(webview, window, base_url, t):
+    """The window's own menu (the menu bar on macOS): About, Check for updates, Quit."""
+    from webview.menu import Menu, MenuAction, MenuSeparator
+
+    def about():
+        window.load_url(base_url + '/about')
+
+    def check():
+        r = check_update(force=True)
+        if r['state'] == 'new':
+            _ask_update(window, r['tag'], t)
+        else:
+            msg = (t('newsreel {have} is up to date.', have=r['have']) if r['state'] == 'current'
+                   else t('Could not reach GitHub to check for updates. Try again later.'))
+            window.create_confirmation_dialog('newsreel', msg)
+
+    return [Menu('newsreel', [MenuAction(t('About newsreel'), about), MenuAction(t('Check for updates'), check),
+                              MenuSeparator(), MenuAction(t('Quit'), window.destroy)])]
+
+
 def main(argv=None) -> int:
     import uvicorn
 
-    from . import serve
+    from . import serve, winproc
     os.chdir(ROOT)
     console_or_log()
-    tools_on_path()
+    winproc.hide_consoles()
+    serve._LANG.set(desktop_lang())
+    # ffmpeg may be downloaded on the first start: never before the window shows
+    threading.Thread(target=tools_on_path, daemon=True).start()
     port = free_port()
     token = serve.serve_token('127.0.0.1')
     url = f'http://127.0.0.1:{port}/?token={token}'
@@ -142,7 +216,18 @@ def main(argv=None) -> int:
     if webview is None:
         webbrowser.open(url)
         th.join(); return 0
-    window = webview.create_window('newsreel', url, width=1320, height=880, min_size=(900, 600))
+    lang = serve._LANG.get()
+
+    def t(text, **kw):  # the menu and dialogs run on other threads: pin the language
+        tok = serve._LANG.set(lang)
+        try:
+            return serve.t(text, **kw)
+        finally:
+            serve._LANG.reset(tok)
+
+    window = webview.create_window('newsreel', url, width=1320, height=880, min_size=(900, 600),
+                                   background_color=BACKGROUND)
+    window_menu = app_menu(webview, window, f'http://127.0.0.1:{port}', t)
 
     asked = []
 
@@ -154,10 +239,13 @@ def main(argv=None) -> int:
         def check():
             tag = newer_release()
             if tag:
-                _ask_update(window, tag)
+                _ask_update(window, tag, t)
         threading.Thread(target=check, daemon=True).start()
     window.events.loaded += loaded
-    webview.start()
+    storage = data_dir() / 'window'
+    storage.mkdir(parents=True, exist_ok=True)
+    # private_mode=False keeps the language picked in the UI between starts
+    webview.start(menu=window_menu, private_mode=False, storage_path=str(storage), **window_icon())
     server.should_exit = True
     th.join(timeout=5)
     return 0

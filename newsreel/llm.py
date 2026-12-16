@@ -34,6 +34,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+from . import util
 from .util import cfg
 
 PROVIDERS = ('claude-code', 'anthropic-api', 'openai-compatible')
@@ -123,7 +124,7 @@ def chat(s: Spec, messages: list[dict], system: str = '', schema: dict | None = 
 
 # ------------------------------------------------------------------ claude-code
 def _claude_code(s, messages, system, schema, max_tokens, transport):
-    exe = shutil.which('claude')
+    exe = util.claude_exe()
     if not exe and transport is None:
         raise LLMError('claude CLI not found: install Claude Code or pick another llm.provider')
     prompt = '\n\n'.join(f'[{m["role"]}]\n{m["content"]}' for m in messages) if len(messages) > 1 else messages[0]['content']

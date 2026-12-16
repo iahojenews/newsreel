@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 
+from . import util
+
 ALLOWED = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite',
            'Bash(.venv/bin/python -m newsreel *)', 'Bash(.venv/bin/newsreel *)',
            'Bash(.venv/Scripts/python.exe -m newsreel *)', 'Bash(python -m newsreel *)',
@@ -57,7 +59,7 @@ TOPIC_EPISODE = (
 def main(argv: list[str]) -> int:
     topic = argv[1] if len(argv) > 1 and argv[0] == '--topic' else None
     task = TOPIC_EPISODE.replace('{topic}', topic) if topic else FIRST_EPISODE
-    exe = shutil.which('claude')
+    exe = util.claude_exe()
     if not exe:
         print('Claude Code (the `claude` command) is not installed on this computer.')
         return 127

@@ -25,8 +25,8 @@
 <p class="wl-skip"><button type="submit" class="wl-link" form="wl-skip">{{ t('Skip to the full dashboard') }} →</button></p>
 <div class="dev-only wl-dev-note">
 <p>{{ t('Prefer the terminal? Everything here is also a command:') }}</p>
-<pre>.venv/bin/python -m newsreel doctor
-.venv/bin/python -m newsreel hardware
+<pre>newsreel doctor
+newsreel hardware
 $EDITOR config/channel.json   # {{ t('copied from config/channel.example.json') }}</pre>
 <p class="mut">{{ t('Environment') }}: <b>{{ env.environment }}</b> · {{ t('data in') }} <code>{{ env.data }}</code></p>
 </div>

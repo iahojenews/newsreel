@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Topics{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ t('Topics') }}{% endblock %}
 {% block main %}<h2>{{ t('Topic queue') }}</h2>
 <p class="mut">{{ t('Topics you want this channel to cover, in order. The daily edition takes a topic scheduled for today (or earlier), else the first one without a day; with an empty queue it follows the beats.') }}</p>
 {% if nxt.ok %}<div class="card"><h3>{{ t('Today') }} ({{ nxt.data.day }})</h3>{% if nxt.data.topic %}<strong>{{ nxt.data.topic.subject }}</strong>{% else %}<span class="mut">{{ t('Nothing in the queue for today: the edition follows the beats.') }}</span>{% endif %}</div>{% endif %}

@@ -140,6 +140,23 @@ def venv_python(name):
     return None
 
 
+def claude_exe(home=None, env=None):
+    """The Claude Code command: on PATH, from its own installer (~/.local/bin, npm), or the copy the Claude desktop
+    app keeps for itself (Windows: %LOCALAPPDATA%\\Claude-Data\\claude_*\\claude-code\\<version>\\...). None when absent."""
+    import shutil
+    env = os.environ if env is None else env
+    exe = shutil.which('claude', path=env.get('PATH'))
+    if exe:
+        return exe
+    home = Path(home or Path.home())
+    local = Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local')
+    cands = [home / '.local' / 'bin' / 'claude.exe', home / '.local' / 'bin' / 'claude', home / '.claude' / 'local' / 'claude',
+             Path(env.get('APPDATA') or home / 'AppData' / 'Roaming') / 'npm' / 'claude.cmd']
+    bundled = sorted(local.glob('Claude-Data/claude_*/claude-code/*/*/claude.exe'), key=lambda p: p.stat().st_mtime, reverse=True)
+    mac = sorted((home / 'Library' / 'Application Support' / 'Claude' / 'claude-code').glob('*/claude'), reverse=True)
+    return next((str(p) for p in [*cands, *bundled, *mac] if p.is_file()), None)
+
+
 @lru_cache(None)
 def tool(name):
     """Path to ffmpeg/ffprobe/node/npx. Honors NEWSREEL_<NAME>."""

@@ -87,9 +87,9 @@ class Serve(unittest.TestCase):
 
     def test_save_validates_and_keeps_a_backup(self):
         self.login()
-        r = self.post('/schedule', {'produce_at': '25:00', 'publish_episode_at': '06:00', 'publish_shorts_at': '09:00', 'weekly_edition_day': 'sunday'})
+        r = self.post('/schedule', {'produce_at': '25:00', 'publish_episode_at': '06:00', 'shorts_none': '1', 'short_0900': '1', 'weekly_edition_day': 'sunday'})
         self.assertIn('Not saved', r.text); self.assertEqual(cm.backups(), [])
-        r = self.post('/schedule', {'produce_at': '22:30', 'publish_episode_at': '06:00', 'publish_shorts_at': '09:00, 18:00', 'weekly_edition_day': 'sunday'})
+        r = self.post('/schedule', {'produce_at': '22:30', 'publish_episode_at': '06:00', 'shorts_none': '1', 'short_0900': '1', 'short_1800': '1', 'weekly_edition_day': 'sunday'})
         self.assertIn('Saved', r.text)
         saved = json.loads(self.conf.read_text())
         self.assertEqual(saved['schedule'], {'produce_at': '22:30', 'publish_shorts_at': ['09:00', '18:00']})  # only the delta

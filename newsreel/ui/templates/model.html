@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Model{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ t('Model') }}{% endblock %}
 {% block main %}<h2>{{ t('Language model') }}</h2>
 <p class="mut">{{ t('Which model writes the scripts. With claude-code, the routine uses the model of the Claude session that runs it; API keys are never entered here (they stay in environment variables or ~/.newsreel).') }}</p>
 <form class="stack card" hx-post="/model" hx-target="#res">

@@ -39,7 +39,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import config_model as cm
-from . import util
+from . import desktop, util
 from .util import ENGINE, ROOT, cfg, data_dir, episodes_dir, read
 
 UI = Path(__file__).resolve().parent / 'ui'
@@ -447,6 +447,43 @@ def _brand_patch(f: dict) -> dict:
     return out
 
 
+def _channel_ctx() -> dict:
+    """What the channel form (Channel page and Setup wizard) starts from: readable languages and time zones."""
+    c = cfg('channel') or {}
+    codes = list(dict.fromkeys([*_delivery_languages(), *([c['language']] if c.get('language') else [])]))
+    return {'c': c, 'minutes': _minutes_now(), 'host': cfg('host') or {}, 'languages': language_options(codes),
+            'timezones': timezone_options(timezones(c.get('timezone')))}
+
+
+def channel_form_patch(f: dict) -> dict:
+    return {'channel': {k: f.get(k, '').strip() for k in CHANNEL_FIELDS},
+            'host': {k: f.get(f'host_{k}', '').strip() for k in ('name', 'role', 'tone')}, **_minutes_patch(f)}
+
+
+def _schedule_ctx() -> dict:
+    tz = cfg('channel.timezone')
+    return {**_hv_ctx({}, True), 'summary': schedule_summary(), 'tz': timezone_options([tz])[0][1] if tz else None}
+
+
+def schedule_form_patch(f: dict) -> dict:
+    """schedule from the Schedule page and the Setup wizard: the same fields and rules as the welcome screen."""
+    return {'schedule': _host_voice_schedule_patch(f).get('schedule', {})}
+
+
+def brand_form_patch(f: dict) -> dict:
+    """brand from the Brand page (and the Setup wizard): a palette or font pair picked there wins; otherwise the
+    colors and font families typed one by one are kept."""
+    from . import onboard
+    colors = {k[6:]: v.strip() for k, v in f.items() if k.startswith('color_') and re.fullmatch(r'#[0-9a-fA-F]{6}', v.strip())}
+    if f.get('palette') in onboard.PALETTES and f.get('palette') != f.get('palette_was'):
+        colors = dict(onboard.PALETTES[f['palette']][1])
+    fonts = {k: f.get(f'font_{k}', '').strip() for k in FONT_FIELDS}
+    pair = next((p for p in onboard.FONT_PAIRS if p[0] == f.get('fonts')), None)
+    if pair and f.get('fonts') != f.get('fonts_was'):
+        fonts = {'display': pair[2], 'body': pair[3]}
+    return {'colors': colors, 'fonts': {k: v for k, v in fonts.items() if v}}
+
+
 def schedule_summary() -> str:
     """The saved schedule in one plain sentence, like the welcome screen shows it."""
     days = cfg('schedule.days') or [d for d, _l in WEEKDAY_LABELS]
@@ -785,7 +822,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     # CSS/JS after an update (the redesign once rendered with the old sheet).
     asset_v = hashlib.sha256(b''.join(
         (UI / 'static' / name).read_bytes() for name in ('app.css', 'app.js', 'htmx.min.js'))).hexdigest()[:12]
-    tpl.env.globals.update(t=t, LANGS=LANGS, lang=lambda: _LANG.get(), asset_v=asset_v)
+    tpl.env.globals.update(t=t, LANGS=LANGS, lang=lambda: _LANG.get(), asset_v=asset_v, app_version=desktop.version())
     allowed_hosts = _hosts(host, port)
     origins = {f'http://{h}' for h in allowed_hosts if ':' in h.rsplit(']', 1)[-1]}
     app.mount('/static', StaticFiles(directory=UI / 'static'), name='static')
@@ -849,12 +886,12 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         ctx = {'step': step, 'steps': onboard.STEPS, 'done': st['done'], 'complete': onboard.complete(st)}
         if step == 'machine':
             from .cli import doctor
-            ctx.update(doctor=doctor(), hw=hardware.detect())
+            model = cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None
+            ctx.update(doctor=doctor(), hw=hardware.detect(), parts=_parts(model), jobs=_jobs())
         elif step == 'template':
             ctx.update(templates=onboard.TEMPLATES, current=cfg('content.template'))
         elif step == 'channel':
-            c = cfg('channel') or {}
-            ctx.update(c=c, languages=_delivery_languages(), timezones=timezones(c.get('timezone')))
+            ctx.update(_channel_ctx())
         elif step == 'llm':
             rec = hardware.recommend(); llm = cfg('llm') or {}
             installed_model = pick_installed_model(rec)
@@ -864,7 +901,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             from . import previews
             ctx.update(model=previews.voice_model(), hw=hardware.detect(), jobs=_jobs())
         elif step == 'brand':
-            ctx.update(b=cfg('brand') or {}, engine=(ENGINE_BIN.exists()), jobs=_jobs())
+            ctx.update(b=cfg('brand') or {}, engine=(ENGINE_BIN.exists()), jobs=_jobs(), **_brand_ctx({}, True))
         elif step == 'accounts':
             from . import social, vault
             found = {r['secret']: r for r in (section(_secrets).get('data') or {}).get('secrets', [])}
@@ -872,7 +909,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
                                                            'found': (found.get(n) or {}).get('found'), 'enabled': bool(cfg(f'platforms.{n}.enabled'))}
                                                           for n in social.PLATFORMS], secret_fields=SECRET_FIELDS)
         elif step == 'schedule':
-            ctx.update(s=cfg('schedule') or {}, tz=cfg('channel.timezone'))
+            ctx.update(_schedule_ctx())
         elif step == 'test':
             ctx.update(jobs=_jobs(), units=section(units))
         return page(request, 'setup.html', **ctx)
@@ -912,7 +949,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
                 return saved(request, {'ok': False, 'errors': ['template: choose one']})
             r = cm.save({**onboard.TEMPLATES[tpl_name]['config'], 'content': {**onboard.TEMPLATES[tpl_name]['config'].get('content', {}), 'template': tpl_name}})
         elif step == 'channel':
-            r = cm.save({'channel': {k: f.get(k, '').strip() for k in ('name', 'handle', 'promise', 'language', 'timezone', 'audience')}})
+            r = cm.save(channel_form_patch(f))
         elif step == 'llm':
             from . import hardware, llm
             writer = f.get('writer') or ''
@@ -944,9 +981,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
                 patch['llm']['local'] = {'model': local, 'digest': (c.get('digest') or '')[:64] or None}
             r = cm.save(patch)
         elif step == 'schedule':
-            shorts = [x.strip() for x in f.get('publish_shorts_at', '').replace(';', ',').split(',') if x.strip()]
-            r = cm.save({'schedule': {'produce_at': f.get('produce_at', '').strip(), 'publish_episode_at': f.get('publish_episode_at', '').strip(),
-                                      'publish_shorts_at': shorts}})
+            r = cm.save(schedule_form_patch(f))
         if not r.get('ok'):
             return saved(request, r)
         onboard.mark(step)
@@ -980,7 +1015,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
                     current_template=draft.get('template') or (cfg('content.template') if have else None),
                     c=c, handles=handles, languages=language_options(languages), default_language=default_language,
                     timezones=timezone_options(timezones(c.get('timezone'))), networks=HANDLE_NETWORKS, installed_model=installed_model, writer=writer,
-                    best=(rec['tasks'].get('script') or {}).get('best'), ollama=rec['hardware'].get('ollama'), claude_cli=bool(_sh.which('claude')),
+                    best=(rec['tasks'].get('script') or {}).get('best'), ollama=rec['hardware'].get('ollama'), claude_cli=bool(util.claude_exe()),
                     actions=ACTIONS, jobs=_jobs(), start_step=int(draft.get('step') or 0), **_brand_ctx(draft, have), **_hv_ctx(draft, have))
 
     @app.post('/welcome/draft')
@@ -1166,7 +1201,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         missing = [t(p['label']) for p in _parts(cfg('llm.local.model') if writer in ('local', 'hybrid') else None) if not p['ok']]
         if missing:
             return HTMLResponse(f'<p class="bad" role="alert">{html.escape(t("Install these first: {parts}", parts=", ".join(missing)))}</p>')
-        if writer == 'claude' and not shutil.which('claude'):
+        if writer == 'claude' and not util.claude_exe():
             return HTMLResponse(f'<p class="bad" role="alert">{html.escape(t("Claude Code is not installed on this computer."))}</p>')
         try:
             start_job('first-episode', cmd=first_episode_cmd(writer, topic))
@@ -1225,13 +1260,11 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/channel', response_class=HTMLResponse)
     def channel(request: Request):
-        c = cfg('channel') or {}
-        return page(request, 'channel.html', c=c, minutes=_minutes_now(), fields=[f for f in CHANNEL_FIELDS if f not in ('language', 'timezone')],
-                    host=cfg('host') or {}, languages=_delivery_languages(), timezones=timezones(c.get('timezone')))
+        return page(request, 'channel.html', **_channel_ctx())
 
     @app.get('/brand', response_class=HTMLResponse)
     def brand(request: Request):
-        return page(request, 'brand.html', b=cfg('brand') or {}, preview=job_result('preview-brand'))
+        return page(request, 'brand.html', b=cfg('brand') or {}, preview=job_result('preview-brand'), **_brand_ctx({}, True))
 
     @app.get('/voice', response_class=HTMLResponse)
     def voice(request: Request):
@@ -1300,7 +1333,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/schedule', response_class=HTMLResponse)
     def schedule(request: Request):
-        return page(request, 'schedule.html', s=cfg('schedule') or {}, tz=cfg('channel.timezone'))
+        return page(request, 'schedule.html', **_schedule_ctx())
 
     @app.get('/sources', response_class=HTMLResponse)
     def sources(request: Request):
@@ -1326,13 +1359,28 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         return page(request, 'tools.html', jobs=_jobs())
 
     def jobs_view(request):
-        r = tpl.TemplateResponse(request, '_jobs.html', {'jobs': _jobs()})
+        r = tpl.TemplateResponse(request, '_jobs.html', {'jobs': _jobs(), 'actions': ACTIONS})
         r.headers['HX-Trigger'] = 'jobsChanged'  # lets status lists (the welcome parts) refresh with the log
         return r
 
     @app.get('/jobs', response_class=HTMLResponse)
     def jobs(request: Request):
         return jobs_view(request)
+
+    def _about_update(request, r):
+        return tpl.TemplateResponse(request, '_about_update.html', {'u': r, 'releases': desktop.RELEASES})
+
+    @app.get('/about', response_class=HTMLResponse)
+    def about(request: Request):
+        import platform
+        info = {'version': desktop.version(), 'os': f'{platform.system()} {platform.release()}',
+                'app_dir': str(ROOT), 'data_dir': str(util.data_dir())}
+        return page(request, 'about.html', info=info, u=desktop.check_update(), releases=desktop.RELEASES,
+                    repo=f'https://github.com/{desktop.REPO}')
+
+    @app.post('/about/check', response_class=HTMLResponse)
+    def about_check(request: Request):
+        return _about_update(request, desktop.check_update(force=True))
 
     @app.get('/backups', response_class=HTMLResponse)
     def backups(request: Request):
@@ -1348,16 +1396,16 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     # ---------- changes (POST only, validated, saved through config_model)
     @app.post('/channel', response_class=HTMLResponse)
     async def save_channel(request: Request):
-        f = await form(request)
-        patch = {'channel': {k: f.get(k, '').strip() for k in CHANNEL_FIELDS},
-                 'host': {k: f.get(f'host_{k}', '').strip() for k in ('name', 'role', 'tone')}, **_minutes_patch(f)}
-        return saved(request, cm.save(patch))
+        return saved(request, cm.save(channel_form_patch(await form(request))))
 
     @app.post('/brand', response_class=HTMLResponse)
     async def save_brand(request: Request):
         f = await form(request)
-        colors = {k[6:]: v.strip() for k, v in f.items() if k.startswith('color_')}
-        return saved(request, cm.save({'brand': {'colors': colors, 'fonts': {k: f.get(f'font_{k}', '').strip() for k in FONT_FIELDS}}}))
+        res = cm.save({'brand': brand_form_patch(f)})
+        r = saved(request, res)
+        if res.get('ok') and (f.get('palette') != f.get('palette_was') or f.get('fonts') != f.get('fonts_was')):
+            r.headers['HX-Refresh'] = 'true'  # redraw the colors and fonts the palette or pair just set
+        return r
 
     @app.post('/voice', response_class=HTMLResponse)
     async def save_voice(request: Request):
@@ -1371,11 +1419,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.post('/schedule', response_class=HTMLResponse)
     async def save_schedule(request: Request):
-        f = await form(request)
-        shorts = [t.strip() for t in f.get('publish_shorts_at', '').replace(';', ',').split(',') if t.strip()]
-        patch = {'schedule': {'produce_at': f.get('produce_at', '').strip(), 'publish_episode_at': f.get('publish_episode_at', '').strip(),
-                              'publish_shorts_at': shorts, 'weekly_edition_day': f.get('weekly_edition_day', '').strip()}}
-        return saved(request, cm.save(patch, replace=()), 'Saved. The scheduled task reads these times on its next run.')
+        return saved(request, cm.save(schedule_form_patch(await form(request))), 'Saved. The scheduled task reads these times on its next run.')
 
     @app.get('/topics', response_class=HTMLResponse)
     def topics_page(request: Request):

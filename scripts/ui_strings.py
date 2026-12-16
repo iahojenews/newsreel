@@ -40,6 +40,15 @@ def strings() -> set[str]:
     out |= set(re.findall(r"problems\.append\('([^']+)'\)", vs)) | set(re.findall(r"raise ValueError\('([^']+)'\)", vs))
     for _k, _a, _cli, label, about in onboard.PARTS:
         out |= {label, about}
+    out |= {label for label, _cols in onboard.PALETTES.values()} | {p[1] for p in onboard.FONT_PAIRS}  # brand choices
+    for s in ('set color_names', 'set field_names'):  # labels kept in a dict inside a template
+        for f in (ROOT / 'newsreel/ui/templates').glob('_*_form.html'):
+            m = re.search(s + r' = (\{.*?\}) %', f.read_text(encoding='utf-8'), re.S)
+            if m:
+                out |= set(ast.literal_eval(m.group(1)).values())
+    out |= {'Quit', 'About newsreel', 'Check for updates', 'newsreel {have} is up to date.',  # desktop menu and dialogs
+            'Could not reach GitHub to check for updates. Try again later.',
+            'Version {tag} of newsreel is available (you have {have}). Open the download page?'}
     for tp in onboard.TEMPLATES.values():
         out |= {tp['label'], tp['about']}
     cat = hardware.catalog()
