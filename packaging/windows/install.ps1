@@ -17,7 +17,7 @@ Write-Host "Instalando o newsreel $version em $app"
 New-Item -ItemType Directory -Force -Path $app | Out-Null
 # An open newsreel holds files of its environment: close it before updating (its data is saved as it goes)
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -like '*-m newsreel desktop*' } |
+  Where-Object { $_.CommandLine -like '*-m newsreel*' } |
   ForEach-Object { Write-Host 'Fechando o newsreel aberto para atualizar...'; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # keep.txt: a line ending in / is a folder, any other line a file (both stay untouched on an update)
 $xd = @(); $xf = @()
@@ -40,17 +40,17 @@ Set-Location $app
 $py = Join-Path $app '.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do newsreel.' } }
 $env:SETUPTOOLS_SCM_PRETEND_VERSION = $version
-& $uv pip install --python $py -e '.[ui,research,desktop]'
+& $uv pip install --python $py -e '.[ui,research,desktop,gui]'
 if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
 $pyw = Join-Path $app '.venv\Scripts\pythonw.exe'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
   $lnk = $shell.CreateShortcut((Join-Path $dir 'newsreel.lnk'))
-  $lnk.TargetPath = $pyw; $lnk.Arguments = '-m newsreel desktop'; $lnk.WorkingDirectory = $app
+  $lnk.TargetPath = $pyw; $lnk.Arguments = '-m newsreel app'; $lnk.WorkingDirectory = $app
   $ico = Join-Path $app 'packaging\windows\newsreel.ico'; if (Test-Path $ico) { $lnk.IconLocation = $ico }
   $lnk.Save()
 }
 if (-not $NoLaunch) {
   Write-Host 'Pronto. Abrindo o newsreel...'
-  Start-Process $pyw -ArgumentList '-m newsreel desktop' -WorkingDirectory $app
+  Start-Process $pyw -ArgumentList '-m newsreel app' -WorkingDirectory $app
 } else { Write-Host 'Pronto.' }

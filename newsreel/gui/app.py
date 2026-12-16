@@ -46,7 +46,6 @@ def run(argv=None) -> int:
 
     desktop.console_or_log()
     winproc.hide_consoles()
-    appcore._LANG.set(desktop.desktop_lang())
     desktop.window_icon()  # the taskbar groups the window as newsreel, not as python
     app = QApplication(sys.argv if argv is None else ['newsreel', *argv])
     app.setApplicationName('newsreel'); app.setApplicationDisplayName('newsreel')
@@ -55,6 +54,9 @@ def run(argv=None) -> int:
     ico = icon_path()
     if ico:
         app.setWindowIcon(QIcon(str(ico)))
+    from .preferences import app_lang, apply_look
+    appcore._LANG.set(app_lang())
+    apply_look(app)
 
     lock = QLockFile(os.path.join(QDir.tempPath(), 'newsreel-app.lock'))
     if not lock.tryLock(100):

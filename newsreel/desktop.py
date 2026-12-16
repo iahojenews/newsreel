@@ -15,6 +15,7 @@ import socket
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -37,33 +38,102 @@ def version() -> str:
 
 
 def _num(v: str) -> tuple:
-    return tuple(int(x) for x in v.lstrip('v').split('-')[0].split('.') if x.isdigit())
+    """A version to compare: (release numbers, post number). 0.2.1 < 0.2.1.post80+g5c6de73 < 0.2.1.post81 < 0.3.0."""
+    v = (v or '').strip().lstrip('v').split('+')[0].split('-')[0]
+    base, _, post = v.partition('.post')
+    nums = tuple(int(x) for x in base.split('.') if x.isdigit())
+    return nums, int(post) if post.isdigit() else -1
 
 
-def check_update(force=False, opener=urllib.request.urlopen, now=time.time) -> dict:
-    """What the About page and the daily check show: {'state': 'new'|'current'|'error', 'tag', 'have', 'at'}.
-    Asks GitHub at most once a day unless force (the "Check for updates" button)."""
+def is_beta(v: str) -> bool:
+    """Built from a branch (0.2.1.post80+g5c6de73) rather than a released tag: it follows the pre-releases too."""
+    return '.post' in v or '+g' in v or 'dev' in v
+
+
+ASSET_ENDS = {'nt': '-windows-setup.exe', 'darwin': '-mac.dmg'}
+
+
+def _asset_version(name: str) -> str | None:
+    m = __import__('re').match(r'newsreel-(.+?)-(windows-setup\.exe|windows\.zip|mac\.dmg)$', name)
+    return m.group(1) if m else None
+
+
+def _newest(releases: list, have: str, platform_key: str) -> dict:
+    """The newest installer for this system among the releases (pre-releases only for a beta build)."""
+    end = ASSET_ENDS.get(platform_key, '-windows-setup.exe')
+    best = {}
+    for r in releases:
+        if r.get('draft') or (r.get('prerelease') and not is_beta(have)):
+            continue
+        for a in r.get('assets') or []:
+            ver = _asset_version(a.get('name', '')) if a.get('name', '').endswith(end) else None
+            if ver and (not best or _num(ver) > _num(best['tag'])):
+                best = {'tag': ver, 'url': a.get('browser_download_url'), 'page': r.get('html_url'), 'size': a.get('size')}
+        if not r.get('assets') and r.get('tag_name') and not best:
+            best = {'tag': r['tag_name'], 'url': None, 'page': r.get('html_url'), 'size': None}
+    return best
+
+
+def check_update(force=False, opener=urllib.request.urlopen, now=time.time, platform_key=None) -> dict:
+    """What About and the daily check show: {'state': 'new'|'current'|'error', 'tag', 'have', 'at', 'url', 'page'}.
+    The newest installer for this system on GitHub, pre-releases included when this is a beta build. Asks GitHub at
+    most once a day unless force (the "Check for updates" button)."""
     f = data_dir() / 'update-check.json'
     try:
         last = json.loads(f.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         last = {}
     have = version()
-    if not force and now() - last.get('at', 0) < 86400:
-        tag, at = last.get('tag'), last.get('at')
+    platform_key = platform_key or ('darwin' if sys.platform == 'darwin' else os.name)
+    if not force and now() - last.get('at', 0) < 86400 and 'url' in last:
+        found, at = last, last.get('at')
     else:
         try:
-            req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases/latest',
+            req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=20',
                                          headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'newsreel-desktop'})
             with opener(req, timeout=10) as r:
-                tag = json.loads(r.read()).get('tag_name')
+                data = json.loads(r.read())
         except (OSError, ValueError):
-            return {'state': 'error', 'tag': None, 'have': have, 'at': None}
+            return {'state': 'error', 'tag': None, 'have': have, 'at': None, 'url': None, 'page': RELEASES}
+        found = _newest(data if isinstance(data, list) else [data], have, platform_key)
         at = now()
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({'at': at, 'tag': tag}), encoding='utf-8')
+        f.write_text(json.dumps({**found, 'at': at, 'url': found.get('url')}), encoding='utf-8')
+    tag = found.get('tag')
     state = 'new' if tag and _num(tag) > _num(have) else 'current'
-    return {'state': state, 'tag': tag, 'have': have, 'at': at}
+    return {'state': state, 'tag': tag, 'have': have, 'at': at, 'url': found.get('url'), 'page': found.get('page') or RELEASES,
+            'size': found.get('size')}
+
+
+def download_update(url: str, progress=None, opener=urllib.request.urlopen) -> Path:
+    """Downloads the installer to the temporary folder; progress(done_bytes, total_bytes) while it comes."""
+    import tempfile
+    name = url.rsplit('/', 1)[-1] or 'newsreel-setup'
+    out = Path(tempfile.gettempdir()) / urllib.parse.unquote(name)
+    req = urllib.request.Request(url, headers={'User-Agent': 'newsreel-desktop'})
+    with opener(req, timeout=60) as r, open(out.with_suffix(out.suffix + '.part'), 'wb') as w:
+        total = int(r.headers.get('Content-Length') or 0) if hasattr(r, 'headers') else 0
+        done = 0
+        while True:
+            chunk = r.read(256 * 1024)
+            if not chunk:
+                break
+            w.write(chunk); done += len(chunk)
+            if progress:
+                progress(done, total)
+    os.replace(out.with_suffix(out.suffix + '.part'), out)
+    return out
+
+
+def run_installer(path: Path) -> None:
+    """Starts the downloaded installer on its own: on Windows the setup closes this app, updates it and opens it
+    again; on macOS the disk image opens for the app to be dragged to Applications."""
+    import subprocess
+    if os.name == 'nt':
+        subprocess.Popen([str(path)], close_fds=True,
+                         creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
+    else:
+        subprocess.Popen(['open', str(path)])
 
 
 def newer_release(opener=urllib.request.urlopen, now=time.time) -> str | None:

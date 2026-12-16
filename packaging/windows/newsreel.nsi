@@ -47,7 +47,7 @@ Section "newsreel"
   WriteRegDWORD HKCU "${UNINST}" "NoRepair" 1
   DetailPrint "Pronto. Abrindo o newsreel..."
   SetOutPath "$INSTDIR"
-  Exec '"$INSTDIR\.venv\Scripts\pythonw.exe" -m newsreel desktop'
+  Exec '"$INSTDIR\.venv\Scripts\pythonw.exe" -m newsreel app'
 SectionEnd
 
 Section "Uninstall"

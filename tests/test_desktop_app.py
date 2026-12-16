@@ -24,10 +24,16 @@ def test_hide_consoles_adds_no_window_on_windows_only():
     assert cls(['x'], creationflags=detached).kwargs['creationflags'] == detached  # never combined
 
 
-def _opener(tag):
+def _opener(*releases):
     def op(req, timeout=10):
-        return io.BytesIO(json.dumps({'tag_name': tag}).encode())
+        return io.BytesIO(json.dumps(list(releases)).encode())
     return op
+
+
+def _rel(tag, asset_ver, pre=False):
+    name = f'newsreel-{asset_ver}-windows-setup.exe'
+    return {'tag_name': tag, 'prerelease': pre, 'html_url': f'https://x/{tag}',
+            'assets': [{'name': name, 'browser_download_url': f'https://x/{name}', 'size': 1}]}
 
 
 def _fail(req, timeout=10):
@@ -37,12 +43,26 @@ def _fail(req, timeout=10):
 def test_check_update_states(tmp_path, monkeypatch):
     monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
     monkeypatch.setattr(desktop, 'version', lambda: '0.2.1.post79+gabc')
-    assert desktop.check_update(force=True, opener=_opener('v0.3.0'), now=lambda: 100)['state'] == 'new'
-    assert desktop.check_update(force=True, opener=_opener('v0.2.1'), now=lambda: 200)['state'] == 'current'
+    u = desktop.check_update(force=True, opener=_opener(_rel('v0.3.0', '0.3.0')), now=lambda: 100, platform_key='nt')
+    assert u['state'] == 'new' and u['url'].endswith('0.3.0-windows-setup.exe')
+    assert desktop.check_update(force=True, opener=_opener(_rel('v0.2.1', '0.2.1')), now=lambda: 200, platform_key='nt')['state'] == 'current'
+    # a beta build follows the pre-releases: a later build of the branch is an update
+    u = desktop.check_update(force=True, opener=_opener(_rel('desktop-beta', '0.2.1.post81+gdef', pre=True)), now=lambda: 210, platform_key='nt')
+    assert (u['state'], u['tag']) == ('new', '0.2.1.post81+gdef')
     # within a day the saved answer is used; the button (force) asks again
-    assert desktop.check_update(opener=_fail, now=lambda: 300)['state'] == 'current'
+    assert desktop.check_update(opener=_fail, now=lambda: 300, platform_key='nt')['state'] == 'new'
     assert desktop.check_update(force=True, opener=_fail, now=lambda: 300)['state'] == 'error'
-    assert desktop.newer_release(opener=_fail, now=lambda: 400) is None
+
+
+def test_released_build_ignores_prereleases(tmp_path, monkeypatch):
+    monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(desktop, 'version', lambda: '0.2.1')
+    u = desktop.check_update(force=True, opener=_opener(_rel('beta', '0.2.1.post90+gx', pre=True)), now=lambda: 1, platform_key='nt')
+    assert u['state'] == 'current'
+
+
+def test_versions_compare_with_post_numbers():
+    assert desktop._num('0.2.1') < desktop._num('0.2.1.post80+g5c6de73') < desktop._num('0.2.1.post81+gx') < desktop._num('v0.3.0')
 
 
 def test_desktop_lang():

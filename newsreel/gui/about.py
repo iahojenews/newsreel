@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import platform
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QLabel, QMessageBox, QPushButton,
-                               QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QMessageBox,
+                               QProgressDialog, QPushButton, QVBoxLayout)
 
 from .. import desktop, util
 from .common import in_background, t
@@ -44,8 +44,9 @@ class AboutDialog(QDialog):
             link.setOpenExternalLinks(True); link.setWordWrap(True); form.addRow(label, link)
         lay.addLayout(form)
         self.update_line = QLabel(); self.update_line.setWordWrap(True); lay.addWidget(self.update_line)
-        self.download = QPushButton(t('Open the download page')); self.download.hide()
-        self.download.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(desktop.RELEASES)))
+        self.download = QPushButton(t('Download and install')); self.download.hide()
+        self.download.clicked.connect(lambda: install_update(self, self.u))
+        self.u = {}
         lay.addWidget(self.download)
         repo = f'https://github.com/{desktop.REPO}'
         by = QLabel(f"<b>{t('Created by')}</b><br>{t('Created by Felipe Venturini, for the IA Hoje channel, and kept by the newsreel contributors.')}"
@@ -68,18 +69,53 @@ class AboutDialog(QDialog):
                       failed=lambda _m: self.show_update({'state': 'error'}))
 
     def show_update(self, u: dict):
+        self.u = u
         self.check.setEnabled(True)
         self.update_line.setText(update_text(u))
         self.download.setVisible(u.get('state') == 'new')
 
 
+def install_update(parent, u: dict):
+    """Downloads the new installer with a progress bar and starts it: it closes newsreel, updates it and opens it
+    again (on macOS the disk image opens). Without an installer for this system, the download page opens."""
+    if not u.get('url'):
+        QDesktopServices.openUrl(QUrl(u.get('page') or desktop.RELEASES)); return
+    dlg = QProgressDialog(t('Downloading newsreel {tag}...', tag=u['tag']), t('Cancel'), 0, 100, parent)
+    dlg.setWindowTitle(t('Update')); dlg.setWindowModality(Qt.WindowModal); dlg.setMinimumDuration(0); dlg.setValue(0)
+    bridge = _Progress(); bridge.step.connect(lambda done, total: dlg.setValue(int(done * 100 / total)) if total else None)
+    stop = []
+
+    def progress(done, total):
+        if stop:
+            raise OSError('cancelled')
+        bridge.step.emit(done, total)
+    dlg.canceled.connect(lambda: stop.append(1))
+
+    def done(path):
+        dlg.close()
+        if QMessageBox.question(parent, t('Update'), t('newsreel {tag} was downloaded. Install it now? newsreel closes and opens again by itself.', tag=u['tag'])) \
+                == QMessageBox.Yes:
+            desktop.run_installer(path)
+            QApplication.quit()
+
+    def failed(msg):
+        dlg.close()
+        if not stop:
+            QMessageBox.warning(parent, t('Update'), t('The download failed. Try again later.') + f'\n\n{msg}')
+    in_background(desktop.download_update, u['url'], progress, done=done, failed=failed)
+
+
+class _Progress(QObject):
+    step = Signal(int, int)
+
+
 def check_for_updates(parent):
-    """Menu > Check for updates: ask GitHub now and say the answer in a native message box."""
+    """Menu > Check for updates: ask GitHub now; when there is a new version, offer to download and install it."""
     def show(u):
         if u.get('state') == 'new':
-            if QMessageBox.question(parent, t('Check for updates'), update_text(u) + '\n\n' + t('Open the download page?')) \
+            if QMessageBox.question(parent, t('Check for updates'), update_text(u) + '\n\n' + t('Download and install it now?')) \
                     == QMessageBox.Yes:
-                QDesktopServices.openUrl(QUrl(desktop.RELEASES))
+                install_update(parent, u)
         else:
             QMessageBox.information(parent, t('Check for updates'), update_text(u))
     in_background(desktop.check_update, force=True, done=show, failed=lambda _m: show({'state': 'error'}))

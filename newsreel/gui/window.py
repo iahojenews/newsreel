@@ -46,7 +46,7 @@ class HomePage(Page):
         left = [i for i in items if not i['ok']]
         self.check_box.setTitle(t('Getting the channel ready') + ' · ' + t('{done} of {total} done', done=len(items) - len(left), total=len(items))
                                 if left else t('Everything is set'))
-        targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/voice': 'channel', '/publishing': 'tools'}
+        targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/voice': 'voice', '/publishing': 'publishing'}
         for item in items:
             row = QWidget(); rl = QHBoxLayout(row); rl.setContentsMargins(0, 0, 0, 0)
             mark = QLabel('✓' if item['ok'] else '○'); mark.setFixedWidth(18)
@@ -78,8 +78,10 @@ class ToolsPage(Page):
 
 class MainWindow(QMainWindow):
     GROUPS = (('Configuration', (('home', 'Home'), ('episodes', 'Episodes'))),
-              ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('schedule', 'Schedule'))),
-              ('Production', (('tools', 'Tools'),)))
+              ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
+                           ('sources', 'Sources'), ('topics', 'Topics'))),
+              ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('learning', 'Learning'), ('tools', 'Tools'),
+                              ('backups', 'Backups'))))
 
     def __init__(self):
         super().__init__()
@@ -91,8 +93,11 @@ class MainWindow(QMainWindow):
         self.nav.setSpacing(1)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
         from .episodes import EpisodesPage
+        from .legacy import SCREENS, LegacyPage
         factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
                      'schedule': SchedulePage, 'tools': ToolsPage}
+        for key, title, about, path in SCREENS:
+            factories.setdefault(key, lambda k=key, ti=title, ab=about, pa=path: LegacyPage(k, ti, ab, pa))
         for group, items in self.GROUPS:
             head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
             f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)
@@ -114,6 +119,22 @@ class MainWindow(QMainWindow):
         if geo:
             self.restoreGeometry(geo)
         self.go(self.settings.value('page') or 'home')
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(4000, self.daily_update_check)
+
+    def daily_update_check(self):
+        from .about import install_update, update_text
+        from .common import in_background
+        from .preferences import check_updates_on_start
+        if not check_updates_on_start():
+            return
+
+        def show(u):
+            from PySide6.QtWidgets import QMessageBox
+            if u.get('state') == 'new' and QMessageBox.question(
+                    self, t('Update'), update_text(u) + '\n\n' + t('Download and install it now?')) == QMessageBox.Yes:
+                install_update(self, u)
+        in_background(desktop.check_update, done=show)
 
     def _menus(self):
         bar = self.menuBar()
@@ -121,6 +142,10 @@ class MainWindow(QMainWindow):
         open_data = QAction(t('Open the channel folder'), self)
         open_data.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(util.data_dir()))))
         app_menu.addAction(open_data)
+        app_menu.addSeparator()
+        prefs = QAction(t('Preferences...'), self); prefs.setShortcut(QKeySequence.Preferences)
+        prefs.setMenuRole(QAction.PreferencesRole); prefs.triggered.connect(self.show_preferences)
+        app_menu.addAction(prefs)
         app_menu.addSeparator()
         quit_ = QAction(t('Quit'), self); quit_.setShortcut(QKeySequence.Quit); quit_.setMenuRole(QAction.QuitRole)
         quit_.triggered.connect(self.close); app_menu.addAction(quit_)
@@ -152,12 +177,24 @@ class MainWindow(QMainWindow):
         page.refresh()
         self.stack.setCurrentWidget(page)
 
-    def show_about(self):
-        AboutDialog(self).exec()
+    def show_preferences(self):
+        from .preferences import Preferences, app_lang
+        d = Preferences(self)
+        if d.exec() and d.lang_changed:
+            appcore._LANG.set(app_lang())
+            self.closeEvent_save()
+            w = MainWindow(); w.show()
+            self.hide(); self.deleteLater()
 
-    def closeEvent(self, e):
+    def closeEvent_save(self):
         self.settings.setValue('geometry', self.saveGeometry())
         cur = self.nav.currentItem()
         if cur and cur.data(Qt.UserRole):
             self.settings.setValue('page', cur.data(Qt.UserRole))
+
+    def show_about(self):
+        AboutDialog(self).exec()
+
+    def closeEvent(self, e):
+        self.closeEvent_save()
         super().closeEvent(e)

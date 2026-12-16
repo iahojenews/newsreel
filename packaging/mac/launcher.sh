@@ -1,7 +1,7 @@
 #!/bin/bash
 # newsreel for macOS: the app bundle runs this. The first run (and the first run after an update) copies the app
 # into ~/Library/Application Support/Newsreel, keeping the channel's data, and installs its Python environment with
-# uv; then it opens the app window (newsreel desktop). Everything stays in the user's folder: no administrator rights.
+# uv; then it opens the app (newsreel app). Everything stays in the user's folder: no administrator rights.
 set -u
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 APP="$HOME/Library/Application Support/Newsreel"
@@ -23,8 +23,8 @@ if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   fi
   cd "$APP" || exit 1
   [ -x .venv/bin/python ] || "$UV" venv --seed --python 3.12 .venv || fail "Não foi possível criar o ambiente Python."
-  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop]" \
+  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui]" \
     || fail "A instalação das dependências falhou."
 fi
 cd "$APP" || exit 1
-exec .venv/bin/python -m newsreel desktop
+exec .venv/bin/python -m newsreel app
