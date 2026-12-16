@@ -55,7 +55,37 @@ def strings() -> set[str]:
     out |= set(cat['tasks']) | set(cat['tasks'].values()) | {'gpu', 'partial', 'cpu'}
     out |= set(re.findall(r"saved\(request, [^\n]*?, '([^']+)'\)", (ROOT / 'newsreel/serve.py').read_text(encoding='utf-8')))
     out |= {'Saved', 'Nothing changed', 'nothing changed', 'blocked (dry run only)', 'allowed when the owner authorizes it'}
+    out |= native_strings()
+    out |= {'newsreel is already open.', 'newsreel on GitHub'}  # native app, lower-case on purpose
     return {s for s in out if re.search('[A-Za-z]', s) and not re.fullmatch(r'[a-z_]+(\.[a-z_]+)+.*', s)}  # config keys stay as they are
+
+
+# Text in the native app's code that is not shown to people (names of programs, fonts, formats).
+NOT_SHOWN = {'Consolas', 'HH:mm', 'Qt', 'Qt for Python (PySide6, LGPL)', 'VoxCPM2 (OpenBMB)', 'Whisper (OpenAI)', 'Ollama',
+             'HyperFrames, Node.js, Chromium', 'FFmpeg', 'Google Fonts (SIL Open Font License)'}
+
+
+def native_strings() -> set[str]:
+    """Sentences and labels in the native app (newsreel/gui) and its shared logic (newsreel/appcore.py): every
+    string literal that reads like English text, docstrings and code-like strings left out."""
+    out: set[str] = set()
+    core = ast.parse((ROOT / 'newsreel/appcore.py').read_text(encoding='utf-8'))
+    out |= {n.args[0].value for n in ast.walk(core) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 't'
+            and n.args and isinstance(n.args[0], ast.Constant)}
+    for f in (ROOT / 'newsreel/gui').glob('*.py'):
+        tree = ast.parse(f.read_text(encoding='utf-8'))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and n.body and isinstance(n.body[0], ast.Expr)
+                and isinstance(n.body[0].value, ast.Constant)}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+                v = n.value
+                if (re.match(r'[A-Z][a-z]', v) and not re.search(r'[<>{]/?[a-z]|\\|/|\.py\b|=', v) and v not in NOT_SHOWN
+                        and not re.fullmatch(r'[A-Z][A-Za-z]+[A-Z]\w*', v)):  # CamelCase names are code
+                    out.add(v)
+                elif re.search(r'\{[a-z]+\}', v) and re.match(r'[A-Z(]', v) and ' ' in v:
+                    out.add(v)
+    return out
 
 
 def missing(lang: str) -> list[str]:

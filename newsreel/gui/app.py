@@ -1,0 +1,50 @@
+"""Starts the native app: one instance per computer, the system's language, look and light/dark mode, the
+newsreel icon, and ffmpeg put on the path in the background."""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+
+from .. import appcore, desktop, winproc
+from ..util import ROOT
+
+
+def icon_path():
+    mac = ROOT / 'packaging' / 'mac' / 'newsreel.icns'
+    win = ROOT / 'packaging' / 'windows' / 'newsreel.ico'
+    svg = ROOT / 'packaging' / 'icon.svg'
+    for p in ((mac,) if sys.platform == 'darwin' else (win,)) + (svg,):
+        if p.exists():
+            return p
+    return None
+
+
+def run(argv=None) -> int:
+    desktop.console_or_log()
+    winproc.hide_consoles()
+    appcore._LANG.set(desktop.desktop_lang())
+    desktop.window_icon()  # the taskbar groups the window as newsreel, not as python
+    from PySide6.QtCore import QLockFile, QDir
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    app = QApplication(sys.argv if argv is None else ['newsreel', *argv])
+    app.setApplicationName('newsreel'); app.setApplicationDisplayName('newsreel')
+    app.setOrganizationName('newsreel'); app.setApplicationVersion(desktop.version())
+    app.setDesktopFileName('newsreel')
+    ico = icon_path()
+    if ico:
+        app.setWindowIcon(QIcon(str(ico)))
+
+    lock = QLockFile(os.path.join(QDir.tempPath(), 'newsreel-app.lock'))
+    if not lock.tryLock(100):
+        QMessageBox.information(None, 'newsreel', appcore.t('newsreel is already open.'))
+        return 0
+
+    threading.Thread(target=desktop.tools_on_path, daemon=True).start()  # ffmpeg download never blocks the window
+
+    from .window import MainWindow
+    w = MainWindow()
+    w.show()
+    return app.exec()

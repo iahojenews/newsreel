@@ -14,7 +14,7 @@ try:
     from newsreel import previews, serve
 except (ImportError, RuntimeError):  # the ui extra (or httpx, which TestClient needs) is not installed
     serve = None
-from newsreel import util, voice_samples
+from newsreel import appcore, util, voice_samples
 
 EXAMPLE = Path(__file__).resolve().parents[1] / 'config' / 'channel.example.json'
 BASE = 'http://127.0.0.1:8765'
@@ -33,6 +33,8 @@ class Serve(unittest.TestCase):
         self.conf.write_text(json.dumps({'channel': {'name': 'Test'}, 'voice': {'model': 'org/none'}}), encoding='utf-8')
         patches = [mock.patch.object(util, 'EXAMPLE', example), mock.patch.object(util, 'CONFIG', self.conf),
                    mock.patch.object(serve, 'ROOT', root), mock.patch.object(serve, 'episodes_dir', lambda: root / 'episodes'),
+                   mock.patch.object(appcore, 'ROOT', root), mock.patch.object(appcore, 'episodes_dir', lambda: root / 'episodes'),
+                   mock.patch.object(appcore, 'data_dir', lambda: root / 'data'),
                    mock.patch.object(serve, 'data_dir', lambda: root / 'data'), mock.patch.object(previews, 'data_dir', lambda: root / 'data'),
                    mock.patch.object(previews, 'MODELS', root / 'models'), mock.patch.object(previews, 'remote_size', lambda *a, **k: None),
                    mock.patch.object(voice_samples, 'ROOT', root), mock.patch.object(voice_samples, 'DIR', root / 'brand' / 'voice' / 'samples')]
@@ -418,7 +420,8 @@ class WelcomePatches(Serve):
 
 class StartProduction(Serve):
     def test_home_shows_the_checklist_and_start_waits_for_parts(self):
-        with mock.patch.object(serve, '_parts', lambda model=None: [{'label': 'Voice', 'ok': False}]):
+        parts = lambda model=None: [{'label': 'Voice', 'ok': False}]  # noqa: E731
+        with mock.patch.object(appcore, '_parts', parts), mock.patch.object(serve, '_parts', parts):
             self.login()
             r = self.c.get('/')
             self.assertEqual(r.status_code, 200)

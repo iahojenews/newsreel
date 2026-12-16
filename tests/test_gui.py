@@ -1,0 +1,105 @@
+"""The native app (newsreel.gui, ADR-003): its forms send the same fields as the web forms and save through the
+same patches, and every screen opens. Runs off screen; skipped when the gui extra (PySide6) is not installed."""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+try:
+    from PySide6.QtWidgets import QApplication
+except ImportError:  # pragma: no cover - the gui extra is optional
+    QApplication = None
+
+from newsreel import appcore, util
+
+EXAMPLE = Path(__file__).resolve().parents[1] / 'config' / 'channel.example.json'
+
+
+@unittest.skipIf(QApplication is None, 'gui extra (PySide6) not installed')
+class Gui(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication(['test'])
+
+    def setUp(self):
+        from newsreel import previews
+        root = self.root = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, root, True)
+        for d in ('config', 'episodes', 'data'):
+            (root / d).mkdir()
+        example = root / 'config' / 'channel.example.json'
+        example.write_text(EXAMPLE.read_text(encoding='utf-8'), encoding='utf-8')
+        self.cfgfile = root / 'config' / 'channel.json'
+        self.cfgfile.write_text(json.dumps({'channel': {'name': 'Test'}, 'voice': {'model': 'org/none'}}), encoding='utf-8')
+        for p in (mock.patch.object(util, 'EXAMPLE', example), mock.patch.object(util, 'CONFIG', self.cfgfile),
+                  mock.patch.object(appcore, 'ROOT', root), mock.patch.object(appcore, 'episodes_dir', lambda: root / 'episodes'),
+                  mock.patch.object(appcore, 'data_dir', lambda: root / 'data'), mock.patch.object(util, 'data_dir', lambda: root / 'data'),
+                  mock.patch.object(previews, 'data_dir', lambda: root / 'data'), mock.patch.object(previews, 'MODELS', root / 'models'),
+                  mock.patch.object(previews, 'remote_size', lambda *a, **k: None)):
+            p.start(); self.addCleanup(p.stop)
+        util.reload_config(); self.addCleanup(util.reload_config)
+
+    def saved(self):
+        return json.loads(self.cfgfile.read_text(encoding='utf-8'))
+
+    def test_channel_form_saves_the_episode_length_and_the_host(self):
+        from newsreel.gui.settings import ChannelForm
+        f = ChannelForm()
+        f.edits['name'].setText('Canal Teste')
+        f.minutes.setCurrentIndex(f.minutes.findData(8))
+        f.host['name'].setText('Ana')
+        f.submit()
+        self.assertTrue(f.result.text().startswith('✓'), f.result.text())
+        c = self.saved()
+        self.assertEqual(c['channel']['name'], 'Canal Teste')
+        self.assertEqual(c['host']['name'], 'Ana')
+        self.assertEqual(c['content']['pipeline']['minutes'], [8, 8])
+
+    def test_channel_form_asks_for_a_name(self):
+        from newsreel.gui.settings import ChannelForm
+        f = ChannelForm(); f.edits['name'].setText('  ')
+        f.submit()
+        self.assertFalse(f.result.text().startswith('✓'))
+
+    def test_schedule_form_sends_the_welcome_fields(self):
+        from newsreel.gui.settings import ScheduleForm
+        f = ScheduleForm()
+        for d, cb in f.days.items():
+            cb.setChecked(d in ('monday', 'wednesday'))
+        for h, cb in f.shorts.items():
+            cb.setChecked(h == '12:00')
+        f.mode_buttons['batch'].setChecked(True); f.batch.setValue(5)
+        f.approve.setChecked(False)
+        patch = appcore.schedule_form_patch(f.fields())['schedule']
+        self.assertEqual(patch['days'], ['monday', 'wednesday'])
+        self.assertEqual(patch['publish_shorts_at'], ['12:00'])
+        self.assertEqual((patch['produce_mode'], patch['batch_ahead']), ('batch', 5))
+        self.assertFalse(patch['approve_before_publishing'])
+
+    def test_brand_palette_fills_every_color(self):
+        from newsreel import onboard
+        from newsreel.gui.settings import BrandForm
+        f = BrandForm()
+        f.use_palette('ocean')
+        cols = appcore.brand_form_patch(f.fields())['colors']
+        self.assertEqual(cols, {k: v.upper() for k, v in onboard.PALETTES['ocean'][1].items()})
+
+    def test_every_screen_and_about_open(self):
+        from newsreel.gui.about import AboutDialog, update_text
+        from newsreel.gui.window import MainWindow
+        with mock.patch('newsreel.desktop.check_update', lambda force=False: {'state': 'current', 'have': '1.0'}):
+            w = MainWindow()
+            for key in w.pages:
+                w.go(key)
+                self.assertIs(w.stack.currentWidget(), w.pages[key])
+            AboutDialog(w).close()
+            w.close()
+        self.assertIn('1.0', update_text({'state': 'current', 'have': '1.0'}))
+        self.assertIn('2.0', update_text({'state': 'new', 'tag': '2.0', 'have': '1.0'}))
+
+
+if __name__ == '__main__':
+    unittest.main()

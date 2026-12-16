@@ -83,6 +83,26 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 
 **Consequences.** The form is a little more code than NiceGUI, but it runs on every supported Python, tests run in the current suite, and each state change is an ordinary POST that the Host/Origin/token checks can guard. A richer client (TanStack/React) stays deferred until the UI needs much more interactivity; if it comes, it talks to the same FastAPI routes.
 
+### ADR-003: A native app in Qt for Windows and macOS (2026-12-16)
+
+**Context.** The installed app (`newsreel desktop`) is the web UI of ADR-001 inside a pywebview window. The owner
+asked for a real program on each system, with that system's own look, instead of a page in a window. Three options
+were weighed: dressing up the web page (days, still a page), Qt for Python with one code base for both systems
+(weeks), and a separate native app per system, WinUI and SwiftUI (months, two code bases to keep in step).
+
+**Decision.** Qt for Python (PySide6-Essentials, LGPL, linked dynamically from the wheel), in the optional `gui`
+extra, run with `newsreel app`. Qt draws with the system's own style (`windows11` on Windows, `macos` on macOS),
+follows its light or dark mode and puts the menu bar where each system expects it. The screens' logic moves out of
+`serve.py` into `newsreel/appcore.py`, which imports no UI toolkit: forms' starting values, the patches they save
+through `config_model.save`, the parts to install, jobs and production. The web UI and the native app call the
+same functions, so a rule changes in one place and both are tested by the same suite (`tests/test_gui.py` drives
+the native forms off screen).
+
+**Consequences.** The native app replaces `newsreel desktop` in the installers once every screen is native; until
+then both exist and the installers keep opening the web window. `newsreel serve` stays for a server or a browser.
+Packaging adds about 70 MB (Qt). A frozen build (PyInstaller or Briefcase) can later give the process its own name
+instead of `pythonw`; the app itself does not depend on it.
+
 ### ADR-002: Hybrid vs fully local vs stay on Claude (proposed, pending measurement, #63)
 
 **Context.** Phase 3 can draft the script with a local model (hybrid: Claude reviews; fully local: no

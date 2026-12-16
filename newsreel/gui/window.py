@@ -1,0 +1,164 @@
+"""The main window: a native menu bar, the list of screens on the left and the chosen screen on the right."""
+from __future__ import annotations
+
+from PySide6.QtCore import QSettings, QSize, Qt, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
+                               QStackedWidget, QVBoxLayout, QWidget)
+
+from .. import appcore, desktop, util
+from ..util import cfg
+from .about import AboutDialog, check_for_updates
+from .common import Page, Result, t
+from .jobs import JobsView
+from .settings import BrandPage, ChannelPage, SchedulePage
+
+
+class HomePage(Page):
+    title = 'Home'
+
+    def __init__(self, go, parent=None):
+        self.go = go
+        super().__init__(parent)
+
+    def build(self):
+        self.name = QLabel(); f = self.name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); self.name.setFont(f)
+        self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setEnabled(False)
+        self.body.addWidget(self.name); self.body.addWidget(self.summary)
+        self.checklist = QVBoxLayout(); self.body.addLayout(self.checklist)
+        row = QHBoxLayout()
+        self.start = QPushButton(t('Start production')); self.start.setDefault(True)
+        self.start.clicked.connect(self.start_production)
+        row.addWidget(self.start); row.addStretch(1); self.body.addLayout(row)
+        self.result = Result(); self.body.addWidget(self.result)
+        self.refresh()
+
+    def refresh(self):
+        self.name.setText(cfg('channel.name') or 'newsreel')
+        self.summary.setText(appcore.schedule_summary())
+        while self.checklist.count():
+            w = self.checklist.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/welcome/finish': 'tools',
+                   '/voice': 'channel', '/publishing': 'tools'}
+        for item in appcore._home_checklist():
+            row = QWidget(); rl = QHBoxLayout(row); rl.setContentsMargins(0, 0, 0, 0)
+            mark = QLabel('✓' if item['ok'] else '○'); mark.setFixedWidth(18)
+            label = QLabel(t(item['label'])); label.setEnabled(not item['ok'])
+            rl.addWidget(mark); rl.addWidget(label); rl.addStretch(1)
+            if not item['ok']:
+                b = QPushButton(t('Open')); b.clicked.connect(lambda _c=False, k=targets.get(item['href'], 'tools'): self.go(k))
+                rl.addWidget(b)
+            self.checklist.addWidget(row)
+
+    def start_production(self):
+        job, err = appcore.start_production()
+        if err:
+            self.result.bad(err)
+        else:
+            self.result.ok(t('Production started. Follow it in Tools.'))
+            self.go('tools', job)
+
+
+class ToolsPage(Page):
+    title = 'Tools'
+    about = 'Checks and installs that run on this computer. Nothing here publishes.'
+
+    def build(self):
+        from .jobs import start
+        row = QHBoxLayout()
+        for action in ('doctor', 'config-check', 'install-engine', 'install-fonts', 'install-voice', 'install-captions'):
+            b = QPushButton(t(appcore.ACTIONS[action][2]))
+            b.clicked.connect(lambda _c=False, a=action: self.jobs.follow(start(a, self)))
+            row.addWidget(b)
+        row.addStretch(1)
+        self.body.addLayout(row)
+        self.jobs = JobsView(); self.jobs.setMinimumHeight(420)
+        self.body.addWidget(self.jobs, 1)
+
+
+class MainWindow(QMainWindow):
+    GROUPS = (('Configuration', (('home', 'Home'),)),
+              ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('schedule', 'Schedule'))),
+              ('Production', (('tools', 'Tools'),)))
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('newsreel')
+        self.setMinimumSize(QSize(980, 640))
+        self.pages: dict[str, Page] = {}
+        self.stack = QStackedWidget()
+        self.nav = QListWidget(); self.nav.setFrameShape(QListWidget.NoFrame)
+        self.nav.setSpacing(1)
+        self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
+        factories = {'home': lambda: HomePage(self.go), 'channel': ChannelPage, 'brand': BrandPage,
+                     'schedule': SchedulePage, 'tools': ToolsPage}
+        for group, items in self.GROUPS:
+            head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
+            f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)
+            self.nav.addItem(head)
+            for key, label in items:
+                page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
+                it = QListWidgetItem(t(label)); it.setData(Qt.UserRole, key); self.nav.addItem(it)
+        self.nav.currentItemChanged.connect(self._on_nav)
+        side = QWidget(); side.setFixedWidth(230); sl = QVBoxLayout(side); sl.setContentsMargins(8, 8, 0, 8)
+        sl.addWidget(self.nav, 1)
+        about = QPushButton(f"{t('About')} · {desktop.version()}"); about.setFlat(True)
+        about.clicked.connect(self.show_about); sl.addWidget(about)
+        central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
+        cl.addWidget(side); cl.addWidget(self.stack, 1)
+        self.setCentralWidget(central)
+        self._menus()
+        self.settings = QSettings('newsreel', 'newsreel')
+        geo = self.settings.value('geometry')
+        if geo:
+            self.restoreGeometry(geo)
+        self.go(self.settings.value('page') or 'home')
+
+    def _menus(self):
+        bar = self.menuBar()
+        app_menu = bar.addMenu(t('File'))
+        open_data = QAction(t('Open the channel folder'), self)
+        open_data.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(util.data_dir()))))
+        app_menu.addAction(open_data)
+        app_menu.addSeparator()
+        quit_ = QAction(t('Quit'), self); quit_.setShortcut(QKeySequence.Quit); quit_.setMenuRole(QAction.QuitRole)
+        quit_.triggered.connect(self.close); app_menu.addAction(quit_)
+        go = bar.addMenu(t('Go'))
+        for group, items in self.GROUPS:
+            for key, label in items:
+                a = QAction(t(label), self); a.triggered.connect(lambda _c=False, k=key: self.go(k)); go.addAction(a)
+        help_ = bar.addMenu(t('Help'))
+        about = QAction(t('About newsreel'), self); about.setMenuRole(QAction.AboutRole); about.triggered.connect(self.show_about)
+        upd = QAction(t('Check for updates'), self); upd.setMenuRole(QAction.ApplicationSpecificRole)
+        upd.triggered.connect(lambda: check_for_updates(self))
+        site = QAction(t('newsreel on GitHub'), self)
+        site.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(f'https://github.com/{desktop.REPO}')))
+        help_.addAction(upd); help_.addAction(site); help_.addSeparator(); help_.addAction(about)
+
+    def go(self, key: str, job=None):
+        key = key if key in self.pages else 'home'
+        for i in range(self.nav.count()):
+            if self.nav.item(i).data(Qt.UserRole) == key:
+                self.nav.setCurrentRow(i)
+        if job is not None and key == 'tools':
+            self.pages['tools'].jobs.follow(job)
+
+    def _on_nav(self, item, _prev=None):
+        key = item.data(Qt.UserRole) if item else None
+        if not key:
+            return
+        page = self.pages[key]
+        page.refresh()
+        self.stack.setCurrentWidget(page)
+
+    def show_about(self):
+        AboutDialog(self).exec()
+
+    def closeEvent(self, e):
+        self.settings.setValue('geometry', self.saveGeometry())
+        cur = self.nav.currentItem()
+        if cur and cur.data(Qt.UserRole):
+            self.settings.setValue('page', cur.data(Qt.UserRole))
+        super().closeEvent(e)

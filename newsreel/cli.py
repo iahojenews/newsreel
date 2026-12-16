@@ -262,6 +262,7 @@ def main(argv=None):
     sub.add_parser('config-backups', help='backups of config/channel.json made before each save')
     a = sub.add_parser('config-restore', help='put a backup of config/channel.json back (newest by default)'); a.add_argument('name', nargs='?')
     sub.add_parser('desktop', help='the installed app: the local UI in a window of its own (ui + desktop extras)')
+    sub.add_parser('app', help='the native app (Qt), in the gui extra; replaces desktop once every screen is native')
     a = sub.add_parser('serve', help='local web UI (needs the ui extra): 127.0.0.1 and a new token on every start')
     a.add_argument('--host', default='127.0.0.1', help='default 127.0.0.1; another address only on a private network/VPN you trust')
     a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
@@ -500,6 +501,13 @@ def main(argv=None):
         if x.part == 'ollama': return out(onboard.install_ollama())
         if not x.model: raise SystemExit(f'--model is required for {x.part}')
         return out(onboard.install_local_ai(x.model) if x.part == 'local' else onboard.pull_model(x.model))
+    if c == 'app':
+        try:
+            import PySide6  # noqa: F401
+        except ImportError:
+            raise SystemExit('The native app needs the gui extra: pip install -e ".[gui]"') from None
+        from . import gui
+        return gui.main([])
     if c == 'desktop':
         try:
             from . import desktop
