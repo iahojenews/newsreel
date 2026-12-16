@@ -45,6 +45,31 @@ class Gui(unittest.TestCase):
     def saved(self):
         return json.loads(self.cfgfile.read_text(encoding='utf-8'))
 
+    def test_welcome_wizard_saves_each_step_and_ends_the_first_run(self):
+        from newsreel import onboard
+        from newsreel.gui import welcome
+        with mock.patch.object(onboard, 'state_file', lambda: self.root / 'data' / 'onboard.json'), \
+                mock.patch.object(onboard, 'draft_file', lambda: self.root / 'data' / 'welcome-draft.json'):
+            self.assertTrue(welcome.needed())
+            w = welcome.Welcome()
+            kind = w.page(0)
+            next(b for b in kind.group.buttons() if b.property('kind') == 'tutorial').setChecked(True)
+            self.assertTrue(kind.validatePage())
+            self.assertEqual(self.saved()['content']['type'], 'tutorial')
+            channel = w.page(1)
+            channel.form.edits['name'].setText('')
+            self.assertFalse(channel.validatePage())
+            channel.form.edits['name'].setText('Receitas')
+            self.assertTrue(channel.validatePage())
+            self.assertEqual(self.saved()['channel']['name'], 'Receitas')
+            self.assertTrue(w.page(2).validatePage())
+            self.assertEqual((self.saved().get('llm') or {}).get('mode', 'claude'), 'claude')
+            from PySide6.QtWidgets import QDialog, QPushButton
+            self.assertFalse([b for b in channel.form.findChildren(QPushButton) if b.isVisibleTo(channel.form)
+                              and b.text() == appcore.t('Save')])
+            w.done(QDialog.Accepted)
+            self.assertFalse(welcome.needed())
+
     def test_channel_form_saves_the_episode_length_and_the_host(self):
         from newsreel.gui.settings import ChannelForm
         f = ChannelForm()

@@ -75,4 +75,8 @@ def run(argv=None) -> int:
     w = MainWindow()
     w.show()
     s.finish(w)
+    from . import welcome
+    if welcome.needed():
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, w.show_welcome)
     return app.exec()

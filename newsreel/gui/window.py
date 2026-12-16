@@ -188,7 +188,8 @@ class MainWindow(QMainWindow):
         upd.triggered.connect(lambda: check_for_updates(self))
         site = QAction(t('newsreel on GitHub'), self)
         site.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(f'https://github.com/{desktop.REPO}')))
-        help_.addAction(upd); help_.addAction(site); help_.addSeparator(); help_.addAction(about)
+        wiz = QAction(t('Welcome wizard...'), self); wiz.triggered.connect(self.show_welcome)
+        help_.addAction(wiz); help_.addAction(upd); help_.addAction(site); help_.addSeparator(); help_.addAction(about)
 
     def go(self, key: str, job=None):
         key = key if key in self.pages else 'home'
@@ -210,6 +211,11 @@ class MainWindow(QMainWindow):
         self.closeEvent_save()
         w = MainWindow(); w.show()
         self.hide(); self.deleteLater()
+
+    def show_welcome(self):
+        from .welcome import Welcome
+        Welcome(self).exec()
+        self.rebuild()
 
     def switch_channel(self, name):
         from .. import channels
