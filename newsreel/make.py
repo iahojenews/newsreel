@@ -1044,7 +1044,7 @@ def resume(unit: Path, preview: bool = False) -> dict:
         except (llm.LLMError, SystemExit) as e:
             progress('script', 'Fact check could not run', detail=str(e)[:200])
     st = state(unit)
-    if not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
+    if not preview and not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
             'Waiting for your review: some claims have no source'
         d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)

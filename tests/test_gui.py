@@ -45,6 +45,16 @@ class Gui(unittest.TestCase):
     def saved(self):
         return json.loads(self.cfgfile.read_text(encoding='utf-8'))
 
+    def test_production_end_reloads_the_episodes_once(self):
+        from newsreel.gui.production import Production
+        w = Production(); calls = []
+        job = {'state': 'running', 'output': '', 'action': 'first-episode'}
+        prod = {'job': job, 'stages': [], 'step': None, 'elapsed': 0}
+        w.finished.connect(lambda: (calls.append(1), w.refresh()))  # the Episodes screen refreshes the production again
+        with mock.patch.object(appcore, 'production_state', lambda: prod):
+            w.refresh(); job['state'] = 'done'; w.refresh()
+        self.assertEqual(calls, [1])  # one signal, not a loop until the stack overflows
+
     def test_theme_icons_contrast_and_primary_button(self):
         from PySide6.QtGui import QColor
         from PySide6.QtWidgets import QLabel, QPushButton, QWidget

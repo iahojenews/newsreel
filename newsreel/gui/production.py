@@ -263,7 +263,7 @@ class Production(QWidget):
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
-        if self.last_state == 'running' and state != 'running':
+        was, self.last_state = self.last_state, state  # before the signal: its handlers call refresh() again
+        if was == 'running' and state != 'running':
             self.finished.emit()
-        self.last_state = state
         self.timer.start(2000 if running else 10000)
