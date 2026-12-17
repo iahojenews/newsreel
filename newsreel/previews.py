@@ -90,6 +90,12 @@ def _stale(f: Path) -> bool:
         return False
     if pid <= 0:
         return False
+    if os.name == 'nt':  # os.kill(pid, 0) is CTRL_C_EVENT on Windows: it would interrupt the console group, not probe
+        try:
+            out = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], capture_output=True, text=True).stdout
+        except OSError:
+            return False
+        return str(pid) not in out
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

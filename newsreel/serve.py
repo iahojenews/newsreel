@@ -30,6 +30,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from markupsafe import escape
 from fastapi.templating import Jinja2Templates
 
 from . import config_model as cm
@@ -97,6 +98,11 @@ def _hosts(host: str, port: int):
         h = f'[{n}]' if ':' in n else n
         out |= {f'{h}:{port}', h}
     return out
+
+
+def known_message(e: Exception, known, fallback: str) -> str:
+    """The text of a validation error, only when it is one the UI expects: never an arbitrary exception's text."""
+    return {m: m for m in known}.get(str(e), fallback)
 
 
 def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI:
@@ -191,7 +197,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             ctx.update(b=cfg('brand') or {}, engine=(ENGINE_BIN.exists()), jobs=_jobs(), **_brand_ctx({}, True))
         elif step == 'accounts':
             from . import social, vault
-            found = {r['secret']: r for r in (section(_secrets).get('data') or {}).get('secrets', [])}
+            found = {r['name']: r for r in (section(_secrets).get('data') or {}).get('secrets', [])}
             ctx.update(secrets=section(_secrets), social=[{'name': n, 'label': social.LABELS[n], 'fields': vault.FIELDS[n],
                                                            'found': (found.get(n) or {}).get('found'), 'enabled': bool(cfg(f'platforms.{n}.enabled'))}
                                                           for n in social.PLATFORMS], secret_fields=SECRET_FIELDS)
@@ -415,7 +421,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     def welcome_font(family: str):
         """A catalog font for the live preview: the installed file, else a cached download (data/font-cache)."""
         from . import onboard
-        if family not in onboard.FONT_CATALOG:
+        family = {k: k for k in onboard.FONT_CATALOG}.get(family)  # the catalog's own name, never the request's text
+        if family is None:
             return PlainTextResponse('Unknown font', 404)
         have = sorted((ROOT / 'brand' / 'fonts').glob(f'{family}*.ttf'))
         f = have[0] if have else (onboard.bundled_font(family) or data_dir() / 'font-cache' / f'{family}.ttf')
@@ -449,7 +456,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         try:
             svg = logo_svg(data)
         except ValueError as e:
-            return PlainTextResponse(str(e), 400)
+            return PlainTextResponse(known_message(e, (t('The logo must be under 2 MB.'), t('Choose an SVG or PNG file.')),
+                                                   t('Choose an SVG or PNG file.')), 400)
         d = ROOT / 'brand'; d.mkdir(parents=True, exist_ok=True)
         (d / 'logo.svg').write_bytes(svg)
         return PlainTextResponse('ok')
@@ -527,9 +535,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/episodes/script', response_class=HTMLResponse)
     def episode_script(request: Request, unit: str = ''):
-        p = (ROOT / unit).resolve()
-        root = episodes_dir().resolve()
-        if not unit.endswith('.json') or root not in p.parents or not p.is_file():
+        from .appcore import inside
+        p = inside(ROOT, unit, [episodes_dir()])
+        if not unit.endswith('.json') or p is None or not p.is_file():
             return PlainTextResponse('Not found', 404)
         d = read(p)
         return page(request, 'script.html', d=d, unit=unit, srcs={x['id']: x for x in d.get('sources') or []})
@@ -560,7 +568,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
                 raise ValueError('Record or choose an audio file.')
             voice_samples.save(n, await up.read())
         except ValueError as e:
-            return PlainTextResponse(t(str(e)), 400)
+            msg = known_message(e, ('Record or choose an audio file.', 'No such sentence.', 'The recording must be under 25 MB.',
+                                    'This file could not be read as audio.'), 'This file could not be read as audio.')
+            return PlainTextResponse(t(msg), 400)
         return tpl.TemplateResponse(request, '_voice_takes.html', {'takes': voice_samples.state(), 'vjob': None})
 
     @app.post('/voice/take/remove', response_class=HTMLResponse)
@@ -751,7 +761,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             start_job(f.get('action', ''), f.get('unit') or None, model=f.get('model') or None)
         except ValueError as e:
             if 'already running' not in str(e):
-                return HTMLResponse(f'<p class="bad">{e}</p>', 400)
+                return HTMLResponse(f'<p class="bad">{escape(t("This action cannot run here."))}</p>', 400)
             # Pressed again (say, after a reload): show the run that is going instead of doing nothing.
         return jobs_view(request)
 

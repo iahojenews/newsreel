@@ -4,9 +4,9 @@ Thanks for your interest. newsreel is a local video pipeline driven by an agent;
 
 ## Setup
 ```bash
-python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+python -m venv .venv && .venv/bin/pip install -e ".[dev,ui]"
 cd engine && npm ci && npx hyperframes browser ensure && cd ..
-python -m unittest discover -s tests -t .
+python -m pytest tests
 ruff check newsreel tests
 python -m newsreel demo        # scenes and render end to end
 ```
@@ -29,7 +29,7 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 
 ## Credits
 
-newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)) to produce the IA Hoje channel, with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)), who helped make IA Hoje happen. Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
+newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)). Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
 
 ## Reporting problems
 

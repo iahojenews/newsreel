@@ -1,1 +1,0 @@
-- "Show details" during production shows the log again on Windows (its line ends were read as progress redraws, which blanked every line).

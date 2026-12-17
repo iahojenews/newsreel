@@ -1,1 +1,0 @@
-- A quick tour on the first open lights up the sidebar, the Home cards, Start production, the search and Feedback, one at a time; Help › Quick tour shows it again.

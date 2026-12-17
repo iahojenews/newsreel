@@ -1,1 +1,0 @@
-- After some real use, a gentle invitation to star newsreel on GitHub (given right in the app with the Feedback token), and later one to support it through GitHub Sponsors; both have Not now and Don't show again, and stay in Help.

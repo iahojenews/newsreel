@@ -9,6 +9,13 @@ from newsreel import avatar, dub, hosts, hybrid, util
 from newsreel.util import read, write
 
 
+def _has_ffmpeg():
+    try:
+        return bool(shutil.which(util.tool('ffmpeg')))
+    except FileNotFoundError:  # util.tool raises when ffmpeg is nowhere (the Windows CI runner)
+        return False
+
+
 def _cfg(values):
     return lambda k, d=None: values.get(k, d)
 
@@ -56,7 +63,7 @@ def _wav(path, x, sr=48000):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((x * 32767).astype('<i2').tobytes())
 
 
-@pytest.mark.skipif(not shutil.which(util.tool('ffmpeg')), reason='ffmpeg')
+@pytest.mark.skipif(not _has_ffmpeg(), reason='ffmpeg')
 def test_envelope_follows_the_voice(tmp_path):
     sr = 48000
     x = np.concatenate([np.zeros(sr), 0.5 * np.sin(np.linspace(0, 2 * np.pi * 220, sr)), np.zeros(sr)]).astype('float32')
@@ -65,7 +72,7 @@ def test_envelope_follows_the_voice(tmp_path):
     assert len(e) == 90 and e[:25].max() < .05 and e[40:55].min() > .8 and e[-5:].max() < .3
 
 
-@pytest.mark.skipif(not shutil.which(util.tool('ffmpeg')), reason='ffmpeg')
+@pytest.mark.skipif(not _has_ffmpeg(), reason='ffmpeg')
 def test_photo_avatar_over_a_video(tmp_path, monkeypatch):
     ep = tmp_path / 'ep'; (ep / 'audio').mkdir(parents=True); (ep / 'deliverables').mkdir()
     _wav(ep / 'audio' / 'final.wav', (0.3 * np.sin(np.linspace(0, 600, 48000))).astype('float32'))

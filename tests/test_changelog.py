@@ -38,6 +38,16 @@ class Collect(unittest.TestCase):
             self.assertIn('## [0.2.1]', text)
             self.assertEqual(sorted(p.name for p in (root / 'changelog.d').iterdir()), ['README.md'])
 
+    def test_wrapped_bullet_stays_one_line(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); (root / 'changelog.d').mkdir()
+            (root / 'CHANGELOG.md').write_text(LOG, encoding='utf-8')
+            (root / 'changelog.d' / 'app.changed.md').write_text(
+                '- First bullet that\n  wraps here.\n- Second bullet.\n', encoding='utf-8')
+            cc.collect('0.3.0', '2026-12-20', root)
+            text = (root / 'CHANGELOG.md').read_text(encoding='utf-8')
+            self.assertIn('### Changed\n- First bullet that wraps here.\n- Second bullet.', text)
+
     def test_repository_fragments_are_well_named(self):
         for f in (ROOT / 'changelog.d').glob('*.md'):
             if f.name != 'README.md':

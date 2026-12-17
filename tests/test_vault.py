@@ -14,7 +14,7 @@ NOW = datetime(2026, 12, 12, 12, tzinfo=timezone.utc)
 class Vault(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.TemporaryDirectory(); self.home = Path(self.t.name)
-        paths = {n: self.home / f'{n}.json' for n in vault.SECRETS}
+        paths = {n: self.home / f'{n}.json' for n in vault.STORES}
         self.p = mock.patch.object(vault, 'path_of', lambda n: paths[n]); self.p.start()
         self.env = mock.patch.dict(os.environ, {}, clear=False); self.env.start()
         for k in ('NEWSREEL_TIKTOK_TOKEN', 'NEWSREEL_TIKTOK_CLIENT_KEY', 'NEWSREEL_TIKTOK_CLIENT_SECRET'):

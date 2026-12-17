@@ -30,7 +30,7 @@ jobs:
       - name: Lint
         run: ruff check newsreel tests scripts
       - name: Tests
-        run: python -m unittest discover -s tests -t . -v
+        run: python -m pytest tests -v
       - name: Examples are valid
         run: |
           python -m newsreel validate examples/demo/episode.json
@@ -73,5 +73,5 @@ jobs:
             python -c "import subprocess, sys; from newsreel.cli import node_ok; v = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip(); print('node', v); sys.exit(0 if node_ok(v) else 1)"
             test -f engine/node_modules/hyperframes/bin/hyperframes.mjs
             ruff check newsreel tests scripts
-            python -m unittest discover -s tests -t .
+            python -m pytest tests
             python -m newsreel locales --check

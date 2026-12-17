@@ -106,14 +106,24 @@ def rel(p: Path):
         return None
 
 
+def inside(root, relpath: str, bases) -> Path | None:
+    """root/relpath resolved, only when it stays inside one of bases (realpath + prefix check, links followed)."""
+    full = os.path.realpath(os.path.join(str(root), relpath))
+    for base in bases:
+        b = os.path.realpath(str(base))
+        if full.startswith(b.rstrip(os.sep) + os.sep):  # strictly inside: a folder itself is never a file to serve
+            return Path(full)
+    return None
+
+
 def media_path(relpath: str):
     """A file the UI may show: under episodes/, data/ or examples/, of a known type. Never config/ or tokens."""
     if not relpath:
         return None
-    p = (ROOT / urllib.parse.unquote(relpath)).resolve()
-    allowed = [episodes_dir().resolve(), data_dir().resolve(), (ROOT / 'examples').resolve(),
-               (ROOT / 'brand' / 'voice').resolve(), (brand_dir() / 'voice').resolve()]  # the owner's own voice recordings, to play them back
-    if not any(p == a or a in p.parents for a in allowed) or not p.is_file() or p.suffix.lower() not in MEDIA_EXT:
+    allowed = [episodes_dir(), data_dir(), ROOT / 'examples',
+               ROOT / 'brand' / 'voice', brand_dir() / 'voice']  # the owner's own voice recordings, to play them back
+    p = inside(ROOT, urllib.parse.unquote(relpath), allowed)
+    if p is None or not p.is_file() or p.suffix.lower() not in MEDIA_EXT:
         return None
     return p
 
@@ -577,7 +587,7 @@ def _home_checklist():
     from . import vault
     parts = _parts(cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None)
     try:
-        found = {s['secret'] for s in vault.status().get('secrets', []) if s.get('found')}
+        found = {s['name'] for s in vault.status().get('secrets', []) if s.get('found')}
     except Exception:  # noqa: BLE001 - the checklist must not take the page down
         found = set()
     return [

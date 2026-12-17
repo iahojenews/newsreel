@@ -1,1 +1,0 @@
-- The ten catalog fonts ship with the app (with their OFL licences): the Fonts install copies them instead of downloading, and the Brand screen shows each pair, each choice and a preview written in the font itself.

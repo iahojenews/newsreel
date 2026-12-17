@@ -1,5 +1,7 @@
 # Setup wizard
 
+> The installers for macOS and Windows open the native app, whose own **welcome wizard** covers the same ground ([desktop-app.md](desktop-app.md)). This page is the browser wizard that `install/install.sh` and `install\install.ps1` open from a clone.
+
 The installer puts in only Python, the `.venv` environment and the local UI, then runs `newsreel serve --open`. Your browser opens on **Setup**, and everything else happens there. Each step can be repeated or skipped and finished later (`newsreel setup-status` shows where you are). The interface is in English and Brazilian Portuguese: use the selector at the top right. It starts in your browser's language.
 
 | Step | What it does |
@@ -10,7 +12,7 @@ The installer puts in only Python, the `.venv` environment and the local UI, the
 | Language model | Claude (Claude Code or the API, nothing to download) or a local model through Ollama. It reads the hardware and recommends the best model that fits **for each task** (script, verification, summary and translation), with alternatives. Every model in the catalog can be downloaded from this page, recommended or not, with its fit on this computer shown. When Ollama is installed but its server is stopped, pressing Download starts the server first; no terminal step is needed. Saving checks that the model is installed and pins its digest. |
 | Voice | Installs VoxCPM2 (~8 GB; with CUDA on an NVIDIA card) and Whisper for captions and the voice check. |
 | Brand and video engine | Installs HyperFrames and its Chrome, downloads the free fonts, and links to colors, fonts and the thumbnail preview. |
-| Publishing accounts | Connect Threads, Instagram, Facebook, Bluesky, X and LinkedIn: paste the token from your own developer app, press Connect; newsreel saves it in the vault, checks who it belongs to and turns the platform on for the channel ([distribution.md](distribution.md)). YouTube and TikTok keep their own guides. Account passwords are never typed in the UI. |
+| Publishing accounts | Connect Threads, Instagram, Facebook, Bluesky, X and LinkedIn: paste the token from your own developer app, press Connect (the desktop app signs in with OAuth instead, [desktop-app.md](desktop-app.md)); newsreel saves it in the vault, checks who it belongs to and turns the platform on for the channel ([distribution.md](distribution.md)). YouTube and TikTok keep their own guides. Account passwords are never typed in the UI. |
 | Schedule | Times of the daily routine and of publishing. The scheduled task in the Claude app runs the routine. |
 | Test video | Renders the demo Short. It publishes nothing. |
 

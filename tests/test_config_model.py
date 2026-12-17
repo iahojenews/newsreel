@@ -40,12 +40,12 @@ class ConfigModel(unittest.TestCase):
         self.assertEqual(self.conf.read_bytes(), before); self.assertEqual(cm.backups(), [])
 
     def test_saves_only_the_delta(self):
-        r = cm.save({'channel': {'name': 'IA Hoje', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'}, 'schedule': {'produce_at': '23:00'}})
+        r = cm.save({'channel': {'name': 'Tech Today', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'}, 'schedule': {'produce_at': '23:00'}})
         self.assertTrue(r['saved'])
         on_disk = json.loads(self.conf.read_text())
-        self.assertEqual(on_disk, {'channel': {'name': 'IA Hoje', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'}})  # 23:00 is the default
-        self.assertEqual(util.cfg('channel.name'), 'IA Hoje')  # re-read at once
-        self.assertEqual(cm.save({'channel': {'name': 'IA Hoje'}})['note'], 'nothing changed')
+        self.assertEqual(on_disk, {'channel': {'name': 'Tech Today', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'}})  # 23:00 is the default
+        self.assertEqual(util.cfg('channel.name'), 'Tech Today')  # re-read at once
+        self.assertEqual(cm.save({'channel': {'name': 'Tech Today'}})['note'], 'nothing changed')
 
     def test_backup_and_restore(self):
         cm.save({'channel': {'name': 'First'}})

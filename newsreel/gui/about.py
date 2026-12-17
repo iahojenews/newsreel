@@ -49,7 +49,7 @@ class AboutDialog(QDialog):
         self.u = {}
         lay.addWidget(self.download)
         repo = f'https://github.com/{desktop.REPO}'
-        by = QLabel(f"<b>{t('Created by')}</b><br>{t('Created by Felipe Venturini, for the IA Hoje channel, and kept by the newsreel contributors.')}"
+        by = QLabel(f"<b>{t('Created by')}</b><br>{t('Created by Felipe Venturini and kept by the newsreel contributors.')}"
                     f'<br><a href="{repo}">{repo}</a> · {t("MIT licence")}')
         by.setWordWrap(True); by.setOpenExternalLinks(True); lay.addWidget(by)
         items = ''.join(f'<li>{t(k)}: {v}</li>' for k, v in CREDITS)

@@ -1,6 +1,7 @@
 """Smoke and security tests of the local UI (#46, #53). Skipped when the ui extra is not installed."""
 import json
 import os
+import shutil
 import signal
 import tempfile
 import unittest
@@ -187,6 +188,15 @@ class Previews(unittest.TestCase):
         self.assertFalse(r['ok']); self.assertEqual(r['reason'], 'model not downloaded'); self.assertEqual(r['size'], '8.0 GB')
         run.assert_not_called()
 
+    def test_stale_lock_never_signals_on_windows(self):
+        # os.kill(pid, 0) is CTRL_C_EVENT on Windows: probing a pid that way interrupts the whole console group
+        f = Path(self.t.name) / 'lock'; f.write_text('4242')
+        done = mock.Mock(stdout='INFO: No tasks are running')
+        with mock.patch.object(self.pv.os, 'name', 'nt'), mock.patch.object(self.pv.os, 'kill') as kill, \
+                mock.patch.object(self.pv.subprocess, 'run', return_value=done):
+            self.assertTrue(self.pv._stale(f))
+        kill.assert_not_called()
+
     def test_voice_lock_is_exclusive(self):
         with self.pv.voice_lock():
             with self.assertRaises(SystemExit):
@@ -216,13 +226,13 @@ class SetupWizard(Serve):
         with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
             r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': '', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
             self.assertEqual(r.headers.get('hx-reswap'), 'none'); self.assertFalse(self.conf.exists())
-            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': 'IA Hoje', 'language': 'pt-BR',
+            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': 'Tech Today', 'language': 'pt-BR',
                                        'timezone': 'America/Sao_Paulo', 'promise': 'IA sem jargão. Todo dia.',
-                                       'handle_youtube': 'iahoje', 'handle_tiktok': '@ia.hoje'})
-            self.assertEqual(r.status_code, 200); self.assertIn('IA Hoje', r.text)
+                                       'handle_youtube': 'iahoje', 'handle_tiktok': '@tech.today'})
+            self.assertEqual(r.status_code, 200); self.assertIn('Tech Today', r.text)
             saved = json.loads(self.conf.read_text())
             self.assertEqual(saved['channel']['handle'], '@iahoje')
-            self.assertEqual(saved['channel']['handles'], {'youtube': '@iahoje', 'tiktok': '@ia.hoje'})
+            self.assertEqual(saved['channel']['handles'], {'youtube': '@iahoje', 'tiktok': '@tech.today'})
             self.assertEqual((saved['content']['type'], saved.get('llm', {}).get('mode', 'claude')), ('podcast', 'claude'))
             self.conf.unlink()
             self.assertEqual(self.post('/welcome/skip', {}).headers['location'], '/')
@@ -231,11 +241,11 @@ class SetupWizard(Serve):
     def test_welcome_draft_survives_a_reload_and_is_cleared_on_save(self):
         self.conf.unlink(); self.login()
         with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
-            self.assertEqual(self.post('/welcome/draft', {'step': '3', 'name': 'IA Hoje', 'writer': 'claude', 'handle_tiktok': '@ia.hoje',
+            self.assertEqual(self.post('/welcome/draft', {'step': '3', 'name': 'Tech Today', 'writer': 'claude', 'handle_tiktok': '@tech.today',
                                                           'secret': 'dropped'}).status_code, 204)
             page = self.c.get('/welcome').text
-            self.assertIn('data-start="3"', page); self.assertIn('value="IA Hoje"', page); self.assertIn('@ia.hoje', page)
-            self.post('/welcome', {'writer': 'claude', 'template': 'daily-news', 'name': 'IA Hoje', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
+            self.assertIn('data-start="3"', page); self.assertIn('value="Tech Today"', page); self.assertIn('@tech.today', page)
+            self.post('/welcome', {'writer': 'claude', 'template': 'daily-news', 'name': 'Tech Today', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
             self.assertFalse((self.root / 'data' / 'welcome-draft.json').exists())
 
     def test_jobs_run_on_their_own_and_survive_a_server_restart(self):
@@ -249,6 +259,10 @@ class SetupWizard(Serve):
             time.sleep(0.1)
         self.assertEqual((job['state'], job['code']), ('done', 0))
         self.assertIn('environment', job['output'])
+        for _ in range(100):  # the runner writes "done" just before it exits: on Windows its log stays locked until then
+            if not appcore._alive(job.get('runner_pid')):
+                break
+            time.sleep(0.1)
         serve.JOBS.clear(); serve.load_jobs()  # a new server finds the run and its log
         again = serve.all_jobs()[0]
         self.assertEqual((again['id'], again['state']), (job['id'], 'done')); self.assertIn('environment', again['output'])
@@ -449,7 +463,8 @@ class ServeToken(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'NEWSREEL_HOME': d}):
             a = serve.serve_token('127.0.0.1')
             self.assertEqual(serve.serve_token('127.0.0.1'), a)
-            self.assertEqual(oct(os.stat(Path(d) / 'serve-token').st_mode & 0o777), '0o600')
+            if os.name != 'nt':  # Windows has no POSIX mode bits: the file lives in the user's own profile folder
+                self.assertEqual(oct(os.stat(Path(d) / 'serve-token').st_mode & 0o777), '0o600')
             self.assertNotEqual(serve.serve_token('10.0.0.5'), a)
 
 
@@ -577,6 +592,7 @@ class VoiceTakes(Serve):
                                                                  + random.gauss(0, noise))))) for i in range(int(24000 * seconds)))
         w.writeframes(fr); w.close(); return b.getvalue()
 
+    @unittest.skipUnless(shutil.which(voice_samples._ffmpeg()), 'ffmpeg is needed to convert a take')
     def test_a_take_is_saved_checked_and_listed(self):
         self.login()
         r = self.c.get('/voice'); self.assertEqual(r.status_code, 200); self.assertIn('id="vt"', r.text)

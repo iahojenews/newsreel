@@ -89,7 +89,7 @@ class Devcontainer(unittest.TestCase):
         d = json.loads((ROOT / '.devcontainer/devcontainer.json').read_text(encoding='utf-8'))
         self.assertIn('python:1-3.12', d['image'])
         self.assertEqual(d['features']['ghcr.io/devcontainers/features/node:1']['version'], '22')
-        for part in ('ffmpeg', "pip install -e '.[dev]'", 'npm ci'):
+        for part in ('ffmpeg', "pip install -e '.[dev,ui]'", 'npm ci'):
             self.assertIn(part, d['postCreateCommand'])
         # the base image's Yarn apt source has no signing key: apt-get update fails unless it is removed first
         cmd = d['postCreateCommand']

@@ -30,7 +30,7 @@ from pathlib import Path
 from .util import ROOT, cfg
 
 SERVICE = 'newsreel'
-SECRETS = {
+STORES = {
     'youtube': {'env': 'NEWSREEL_YOUTUBE_TOKEN_FILE', 'config': 'platforms.youtube.api.token', 'default': '~/.newsreel/youtube-token.json', 'kind': 'google'},
     'youtube_analytics': {'env': 'NEWSREEL_YOUTUBE_ANALYTICS_TOKEN_FILE', 'config': 'platforms.youtube.api.analytics_token',
                           'default': '~/.newsreel/youtube-analytics-token.json', 'kind': 'google'},
@@ -45,7 +45,7 @@ SECRETS = {
 }
 # the social publishers (newsreel/social/): NEWSREEL_<NAME>_TOKEN holds the JSON (or just the access token)
 SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
-SECRETS.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',
+STORES.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',
                     'kind': 'social'} for n in SOCIAL})
 FIELDS = {'threads': ('access_token', 'user_id'), 'instagram': ('access_token', 'ig_user_id'), 'facebook': ('page_token', 'page_id'),
           'bluesky': ('handle', 'app_password', 'pds'), 'x': ('access_token', 'refresh_token'), 'linkedin': ('access_token', 'person_urn')}
@@ -66,7 +66,7 @@ def _expand(p):
 
 
 def path_of(name):
-    s = SECRETS[name]
+    s = STORES[name]
     if s['kind'] not in ('tiktok', 'social') and os.environ.get(s['env']):
         return Path(os.environ[s['env']]).expanduser()
     return _expand(cfg(s['config'], s['default']))
@@ -86,7 +86,7 @@ def _keyring():
 
 def load(name):
     """(value dict or None, where it came from)."""
-    s = SECRETS[name]
+    s = STORES[name]
     if s['kind'] == 'tiktok' and os.environ.get(s['env']):
         return {'access_token': os.environ[s['env']]}, f'env {s["env"]}'
     if s['kind'] == 'social' and os.environ.get(s['env']):
@@ -113,7 +113,7 @@ def save(name, value: dict):
     f = path_of(name)
     inside = str(f.resolve()).startswith(str(ROOT.resolve()) + os.sep)
     if inside:
-        raise SystemExit(f'Refusing to write a token inside the repository ({f}). Point {SECRETS[name]["config"]} outside it.')
+        raise SystemExit(f'Refusing to write a token inside the repository ({f}). Point {STORES[name]["config"]} outside it.')
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix('.tmp'); tmp.write_text(json.dumps(value, indent=2), encoding='utf-8')
     try:
@@ -153,7 +153,7 @@ def expiries(name, value: dict):
     """[(what, when)] for the parts of a secret that expire."""
     if not value:
         return []
-    kind = SECRETS[name]['kind']
+    kind = STORES[name]['kind']
     out = []
     if kind == 'social':
         if value.get('expires_at'): out.append(('access_token', _when(value['expires_at'])))
@@ -173,9 +173,9 @@ def renewable(name, value):
 
 def status(now=None):
     now = now or _now(); days = int(cfg('secrets.alert_days', 7)); rows = []
-    for name, s in SECRETS.items():
+    for name, s in STORES.items():
         value, where = load(name)
-        row = {'secret': name, 'found': bool(value), 'where': where, 'expires': [], 'alert': []}
+        row = {'name': name, 'found': bool(value), 'where': where, 'expires': [], 'alert': []}
         for what, when in expiries(name, value):
             left = (when - now).total_seconds() / 86400
             row['expires'].append({'what': what, 'at': when.isoformat(), 'days_left': round(left, 1)})
@@ -189,8 +189,8 @@ def status(now=None):
     wanted = {'youtube'} if cfg('platforms.youtube.publish_via') == 'api' else set()
     if cfg('platforms.tiktok.publish_via') == 'api': wanted.add('tiktok')
     wanted |= {n for n in SOCIAL if cfg(f'platforms.{n}.enabled') and cfg(f'platforms.{n}.publish_via', 'api') == 'api'}
-    missing = [r['secret'] for r in rows if r['secret'] in wanted and not r['found']]
-    alerts = [f'{r["secret"]}: {a}' for r in rows for a in r['alert']] + [f'{m}: missing (needed by publish_via = api)' for m in missing]
+    missing = [r['name'] for r in rows if r['name'] in wanted and not r['found']]
+    alerts = [f'{r["name"]}: {a}' for r in rows for a in r['alert']] + [f'{m}: missing (needed by publish_via = api)' for m in missing]
     return {'ok': not alerts, 'backend': backend(), 'alert_days': days, 'secrets': rows, 'alerts': alerts}
 
 
@@ -213,7 +213,7 @@ def tiktok_refresh(post=None, now=None):
            'refresh_expires_at': (now + timedelta(seconds=int(r['refresh_expires_in']))).isoformat() if r.get('refresh_expires_in') else tok.get('refresh_expires_at'),
            'scope': r.get('scope', tok.get('scope')), 'refreshed_at': now.isoformat()}
     where = save('tiktok', new)
-    return {'secret': 'tiktok', 'saved_to': where, 'expires_at': new['expires_at'], 'refresh_expires_at': new['refresh_expires_at']}
+    return {'name': 'tiktok', 'saved_to': where, 'expires_at': new['expires_at'], 'refresh_expires_at': new['refresh_expires_at']}
 
 
 def _post(url, body):
@@ -240,7 +240,7 @@ def google_refresh(name):
     creds = Credentials.from_authorized_user_info(value)
     creds.refresh(Request())
     new = {**json.loads(creds.to_json()), 'issued_at': value.get('issued_at')}
-    return {'secret': name, 'saved_to': save(name, new), 'expiry': new.get('expiry')}
+    return {'name': name, 'saved_to': save(name, new), 'expiry': new.get('expiry')}
 
 
 def refresh(name=None):
@@ -251,11 +251,11 @@ def refresh(name=None):
             if name: raise SystemExit(f'{n}: not found')
             continue
         if n in SOCIAL:
-            out.append({'secret': n, 'error': 'renewed by connecting the account again in the setup wizard'}); continue
+            out.append({'name': n, 'error': 'renewed by connecting the account again in the setup wizard'}); continue
         try:
             out.append(tiktok_refresh() if n == 'tiktok' else google_refresh(n))
         except SystemExit as e:
-            out.append({'secret': n, 'error': str(e)})
+            out.append({'name': n, 'error': str(e)})
     return {'ok': not any('error' in r for r in out), 'refreshed': out}
 
 

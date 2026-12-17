@@ -95,7 +95,7 @@ class Gui(unittest.TestCase):
         name = page.form.edits['name']
         name.setText(''); check = next(c for c in page.field_checks if c.field is name)
         self.assertFalse(check.run()); self.assertTrue(check.msg.text())
-        name.setText('IA Hoje'); self.assertTrue(check.run())
+        name.setText('Tech Today'); self.assertTrue(check.run())
         name.textEdited.emit('IA'); self.assertTrue(page.changes.dirty)
         page.form.edits['name'].setText(''); page.changes.save()  # refused: the screen keeps its edits
         self.assertTrue(page.changes.dirty)
@@ -193,7 +193,8 @@ class Gui(unittest.TestCase):
         import tempfile, time as _time
         from PySide6.QtCore import QSettings
         from newsreel.gui import support
-        st = QSettings(tempfile.mktemp(suffix='.ini'), QSettings.IniFormat); u = support.Usage(st)
+        fd, ini = tempfile.mkstemp(suffix='.ini'); os.close(fd); self.addCleanup(os.remove, ini)
+        st = QSettings(ini, QSettings.IniFormat); u = support.Usage(st)
         u.opened_today(); self.assertFalse(support.due('star', u))
         st.setValue('usage/days', 'a,b,c'); u.add(2 * 3600)
         self.assertTrue(support.due('star', u)); self.assertFalse(support.due('sponsor', u))

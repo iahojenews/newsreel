@@ -8,7 +8,7 @@ Nothing queued here right now — see the open [issues](https://github.com/iahoj
 
 ## Done
 
-- **Local-first content platform positioning** (#97): README and docs sell the platform (subject, theme, frequency; posts, videos, podcasts on your machine), with IA Hoje as the example channel.
+- **Local-first content platform positioning** (#97): README and docs sell the platform (subject, theme, frequency; posts, videos, podcasts on your machine).
 - **Long-form video pipeline** (#96): chaptered outline, retention structure and long-form thumbnails for `content.type: long-form` ([long-form.md](long-form.md)).
 - **Thumbnail bandit + off-policy evaluation** (#90, #91): Thompson Sampling over archetypes with an exploration floor and weekly updates; IPS/Doubly Robust gate before promoting a policy ([bandit.md](bandit.md)).
 - **Third-party scheduler adapter** (#72): Buffer/Metricool as opt-in MVP/fallback, cost recorded per channel ([scheduler-decision.md](scheduler-decision.md)).

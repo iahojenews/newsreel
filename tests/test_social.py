@@ -3,6 +3,7 @@ import json
 import shutil
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -223,7 +224,7 @@ class Flow(unittest.TestCase):
         post = json.loads(fake.calls[-1][3])
         self.assertEqual(post['author'], 'urn:li:person:me'); self.assertEqual(post['lifecycleState'], 'PUBLISHED')
         self.assertIn('utm_source=linkedin', post['commentary'])
-        self.assertTrue(all(c[2].get('LinkedIn-Version') for c in fake.calls if 'api.linkedin.com' in c[1]))
+        self.assertTrue(all(c[2].get('LinkedIn-Version') for c in fake.calls if urllib.parse.urlparse(c[1]).hostname == 'api.linkedin.com'))
 
     def test_connect_reports_the_account_and_posts_nothing(self):
         fake = Fake([(has('/v2/userinfo'), 200, {'sub': 'abc', 'name': 'Ana'})])

@@ -1,3 +1,0 @@
-- Home is a dashboard: next episode, what waits for you, the last episode and the topics in the queue, each with its action; the "Getting the channel ready" list has a progress bar and steps aside once everything is set.
-- Production shows its stages as one bar, about how long is left (from the last productions), Pause and Continue, and keeps the technical log behind "Show details"; a stop says what happened and what to do.
-- Script review: the script on the left, the fact check of the selected turn and its sources (with the saved excerpt) on the right.
