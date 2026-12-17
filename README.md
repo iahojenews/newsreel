@@ -1,7 +1,6 @@
 # newsreel
 
 [![CI](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml/badge.svg)](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/newsreel.svg)](https://pypi.org/project/newsreel/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue.svg)
 ![Built for Claude Code](https://img.shields.io/badge/agent-Claude%20Code-orange.svg)
@@ -54,13 +53,11 @@ cd engine && npm ci && npx hyperframes browser ensure && cd ..
 python -m newsreel demo                                      # writes episodes/demo-openui/.../openui-short.mp4
 ```
 
-The Python package is also on PyPI (`pip install newsreel`); the clone above is still the way to run the whole project, since it carries the engine, the examples and the agent skill.
-
 Or with Docker, nothing else installed:
 ```bash
 docker compose run --rm newsreel demo
 ```
-Or pull the published image instead of building it: `docker pull ghcr.io/iahojenews/newsreel:latest` (published on every v* tag).
+The Docker image is built locally from the repository; releases no longer push it to a registry.
 
 <img src="docs/img/demo-frame.png" alt="A frame of the demo Short: the number 1.306 counting up" width="270">
 
