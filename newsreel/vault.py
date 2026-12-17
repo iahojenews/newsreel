@@ -30,7 +30,7 @@ from pathlib import Path
 from .util import ROOT, cfg
 
 SERVICE = 'newsreel'
-SECRETS = {
+STORES = {
     'youtube': {'env': 'NEWSREEL_YOUTUBE_TOKEN_FILE', 'config': 'platforms.youtube.api.token', 'default': '~/.newsreel/youtube-token.json', 'kind': 'google'},
     'youtube_analytics': {'env': 'NEWSREEL_YOUTUBE_ANALYTICS_TOKEN_FILE', 'config': 'platforms.youtube.api.analytics_token',
                           'default': '~/.newsreel/youtube-analytics-token.json', 'kind': 'google'},
@@ -45,7 +45,7 @@ SECRETS = {
 }
 # the social publishers (newsreel/social/): NEWSREEL_<NAME>_TOKEN holds the JSON (or just the access token)
 SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
-SECRETS.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',
+STORES.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',
                     'kind': 'social'} for n in SOCIAL})
 FIELDS = {'threads': ('access_token', 'user_id'), 'instagram': ('access_token', 'ig_user_id'), 'facebook': ('page_token', 'page_id'),
           'bluesky': ('handle', 'app_password', 'pds'), 'x': ('access_token', 'refresh_token'), 'linkedin': ('access_token', 'person_urn')}
@@ -66,7 +66,7 @@ def _expand(p):
 
 
 def path_of(name):
-    s = SECRETS[name]
+    s = STORES[name]
     if s['kind'] not in ('tiktok', 'social') and os.environ.get(s['env']):
         return Path(os.environ[s['env']]).expanduser()
     return _expand(cfg(s['config'], s['default']))
@@ -86,7 +86,7 @@ def _keyring():
 
 def load(name):
     """(value dict or None, where it came from)."""
-    s = SECRETS[name]
+    s = STORES[name]
     if s['kind'] == 'tiktok' and os.environ.get(s['env']):
         return {'access_token': os.environ[s['env']]}, f'env {s["env"]}'
     if s['kind'] == 'social' and os.environ.get(s['env']):
@@ -113,7 +113,7 @@ def save(name, value: dict):
     f = path_of(name)
     inside = str(f.resolve()).startswith(str(ROOT.resolve()) + os.sep)
     if inside:
-        raise SystemExit(f'Refusing to write a token inside the repository ({f}). Point {SECRETS[name]["config"]} outside it.')
+        raise SystemExit(f'Refusing to write a token inside the repository ({f}). Point {STORES[name]["config"]} outside it.')
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix('.tmp'); tmp.write_text(json.dumps(value, indent=2), encoding='utf-8')
     try:
@@ -153,7 +153,7 @@ def expiries(name, value: dict):
     """[(what, when)] for the parts of a secret that expire."""
     if not value:
         return []
-    kind = SECRETS[name]['kind']
+    kind = STORES[name]['kind']
     out = []
     if kind == 'social':
         if value.get('expires_at'): out.append(('access_token', _when(value['expires_at'])))
@@ -173,7 +173,7 @@ def renewable(name, value):
 
 def status(now=None):
     now = now or _now(); days = int(cfg('secrets.alert_days', 7)); rows = []
-    for name, s in SECRETS.items():
+    for name, s in STORES.items():
         value, where = load(name)
         row = {'name': name, 'found': bool(value), 'where': where, 'expires': [], 'alert': []}
         for what, when in expiries(name, value):
