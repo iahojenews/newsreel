@@ -1,0 +1,1 @@
+- Check for updates finds only stable releases (the vX.Y.Z tags cut from main), a beta build included; the desktop-beta pre-release no longer comes as an update.

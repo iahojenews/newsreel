@@ -46,9 +46,10 @@ def test_check_update_states(tmp_path, monkeypatch):
     u = desktop.check_update(force=True, opener=_opener(_rel('v0.3.0', '0.3.0')), now=lambda: 100, platform_key='nt')
     assert u['state'] == 'new' and u['url'].endswith('0.3.0-windows-setup.exe')
     assert desktop.check_update(force=True, opener=_opener(_rel('v0.2.1', '0.2.1')), now=lambda: 200, platform_key='nt')['state'] == 'current'
-    # a beta build follows the pre-releases: a later build of the branch is an update
+    # updates come from main: a beta build does not follow the pre-releases either
     u = desktop.check_update(force=True, opener=_opener(_rel('desktop-beta', '0.2.1.post81+gdef', pre=True)), now=lambda: 210, platform_key='nt')
-    assert (u['state'], u['tag']) == ('new', '0.2.1.post81+gdef')
+    assert u['state'] == 'current'
+    u = desktop.check_update(force=True, opener=_opener(_rel('v0.3.0', '0.3.0')), now=lambda: 220, platform_key='nt')
     # within a day the saved answer is used; the button (force) asks again
     assert desktop.check_update(opener=_fail, now=lambda: 300, platform_key='nt')['state'] == 'new'
     assert desktop.check_update(force=True, opener=_fail, now=lambda: 300)['state'] == 'error'
