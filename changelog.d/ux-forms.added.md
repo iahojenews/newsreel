@@ -1,1 +1,0 @@
-- Forms: a "?" next to each field explains it; the handle, links and addresses are checked as you type; leaving a screen with edits not saved asks to Save, Discard or stay; saved notices fade by themselves in the corner; errors say what happened and what to do next, with the technical message one hover away.

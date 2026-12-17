@@ -1,4 +1,0 @@
-- Results screen: each episode with its latest numbers, cost and production time, and what to test next; numbers from YouTube Studio can be typed in.
-- Calendar screen: what went out, what is scheduled and what is planned, day by day.
-- Cost and time of every episode: model calls and the time of each stage, with the wait for review kept apart.
-- Notices on the phone through ntfy (off until turned on): a script waiting for review and an episode ready; the script can be approved from the phone.

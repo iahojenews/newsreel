@@ -1,1 +1,0 @@
-- Characters broken in the Publishing screen are fixed.

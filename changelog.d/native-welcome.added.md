@@ -1,1 +1,0 @@
-- A native welcome wizard opens the first time the app starts (and from Help > Welcome wizard): what the channel makes, the channel, who writes, the look, the schedule and the parts to install, each step saved as you go.

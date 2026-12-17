@@ -1,2 +1,0 @@
-- Clearer look: icons in the sidebar and on the usual buttons, the main action of each form highlighted, group titles in bold and secondary text that keeps AA contrast.
-- Preferences: accent color (neutral or the channel's own colors), text size (90 to 140%) and animations (as the system, always on or off); a soft fade when changing screens unless the system asks for reduced motion.

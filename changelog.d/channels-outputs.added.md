@@ -1,4 +1,0 @@
-- Several channels in one app: File > Channel to switch, create (empty or from this one) and keep each channel's logo, voice and music apart.
-- Channel templates: export a channel as a .zip (without its accounts; the voice only if you say so) and make a new channel from one, or replace this one.
-- Podcast feed (audio only): the audio of every finished episode, covers and feed.xml in one folder, ready to upload.
-- Newsletter and blog post from the same script: the article with its sources, to copy into the newsletter, and a Markdown post.

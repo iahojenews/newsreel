@@ -1,4 +1,0 @@
-- Videos in French, German and Italian, besides English, Spanish and Portuguese.
-- More hosts: episodes can be a conversation; each host has their own reference voice and speed, and the script says who speaks each turn.
-- Dubbing: an episode in another language with the same voice, new captions and new screens (Episodes > Dub into another language).
-- Optional avatar: the host's photo in a circle that reacts to the voice, or lip sync from a program installed on the computer.
