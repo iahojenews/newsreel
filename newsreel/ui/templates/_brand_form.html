@@ -1,0 +1,24 @@
+{# The brand form shared by the Brand page and the Setup wizard: the same palettes and font pairs as the
+   welcome screen, every color one by one, and the font families by name. Posts to /brand. #}
+{% set color_names = {'background': 'Background', 'surface': 'Surface', 'primary': 'Main color', 'accent': 'Accent',
+  'highlight': 'Highlight', 'good': 'Positive', 'bad': 'Negative', 'ink': 'Text', 'soft': 'Secondary text'} %}
+<form class="stack card" hx-post="/brand" hx-target="#brand-res">
+<input type="hidden" name="palette_was" value="{{ palette }}"><input type="hidden" name="fonts_was" value="{{ fonts }}">
+<h3>{{ t('Colors') }}</h3>
+<p class="mut">{{ t('Pick a ready palette, or adjust each color below.') }}</p>
+<div class="wl-palettes">{% for key, (label, cols) in palettes.items() %}
+<label class="wl-palette" title="{{ t(label) }}"><input type="radio" name="palette" value="{{ key }}"{% if key == palette %} checked{% endif %}>
+<span class="sw"><i style="background:{{ cols.background }}"></i><i style="background:{{ cols.primary }}"></i><i style="background:{{ cols.accent }}"></i></span><small>{{ t(label) }}</small></label>{% endfor %}</div>
+<details class="wl-more"><summary>{{ t('Adjust each color') }}</summary>
+<div class="colors">{% for k, v in (b.colors or {}).items() %}<label><span>{{ t(color_names.get(k, k)) }}</span>
+<input type="color" value="{{ v | lower }}" aria-label="{{ t(color_names.get(k, k)) }}" data-for="c-{{ k }}">
+<input type="text" id="c-{{ k }}" name="color_{{ k }}" value="{{ v }}" pattern="#[0-9A-Fa-f]{6}"></label>{% endfor %}</div></details>
+<h3>{{ t('Fonts') }}</h3>
+<div class="wl-fonts">{% for key, label, display, body in font_pairs %}
+<label class="wl-font"><input type="radio" name="fonts" value="{{ key }}"{% if key == fonts %} checked{% endif %}>
+<b class="ff">Aa</b><span><b>{{ t(label) }}</b><small class="mut">{{ display }} + {{ body }}</small></span></label>{% endfor %}</div>
+<details class="wl-more"><summary>{{ t('Other fonts') }}</summary>
+{% for f, label in (('display', 'Titles'), ('body', 'Text')) %}<label><span>{{ t(label) }} <span class="mut">({{ t('a family with .ttf files in brand/fonts/') }})</span></span>
+<input name="font_{{ f }}" value="{{ (b.fonts or {}).get(f) or '' }}"></label>{% endfor %}</details>
+<p class="mut">{{ t('Fonts that are not on this computer yet are downloaded by the Fonts install.') }}</p>
+<button class="primary">{{ t('Save') }}</button><div id="brand-res"></div></form>

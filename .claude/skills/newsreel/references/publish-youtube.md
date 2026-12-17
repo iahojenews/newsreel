@@ -80,7 +80,7 @@ The extension sends up to ~10 MB per call, so the file goes in parts and is reas
 ## After the episode upload
 
 1. **Captions:** Details → Subtitles → Upload file → With timing → the `.srt` from `outputs.captions`. First neutralize the native picker: override `HTMLInputElement.prototype.click` so it does not open for `type=file`, and use `file_upload` on the input. Do not use "Edit subtitles" (it opens the automatic transcript).
-2. **A/B test:** Details → A/B test → **Title and thumbnail** → for A, B, C, paste the title and upload the matching thumbnail. Check the pairs did not swap. Record `youtube.ab_test` (`mode`, `pairs`). Without the combined mode: "Thumbnail only" + a note in `distribution_pending`.
+2. **A/B test:** Details → A/B test → **Title and thumbnail** → for A, B, C, paste the title and upload the matching thumbnail. Check the pairs did not swap. Record `youtube.ab_test` (`mode`, `pairs`) and `nr thumb-published <episode> A B C` (which images are on air). When YouTube declares the winner, `nr thumb-published <episode> --winner B`. Without an A/B test, `nr thumb-published <episode> A` (the API path records it on upload). Without the combined mode: "Thumbnail only" + a note in `distribution_pending`.
 3. **End screen:** a Video element with **one chosen video** (`youtube.end_screen.video_id`, the same one the last turn mentions) + Subscribe, in the last 15–20 s.
 4. **Pinned comment:** when the video is public, post `youtube.pinned_comment` as the channel and pin it. Scheduled: record it as pending.
 

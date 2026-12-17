@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block title %}{{ t('Schedule') }}{% endblock %}
+{% block main %}<h2>{{ t('Schedule') }}</h2>
+<div class="banner">{{ t('These times are read by the scheduled task (Claude desktop) that runs the routine; this page does not create, start or stop it. To change when the task itself wakes up, edit it in the Claude app.') }}</div>
+{% include '_schedule_form.html' %}
+{% endblock %}

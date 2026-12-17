@@ -1,0 +1,185 @@
+{
+  "name": "Français",
+  "whisper": "fr",
+  "decimal": ",",
+  "thousands": " ",
+  "percent_words": "pour cent",
+  "speech": {
+    "written_markers": [
+      "en outre",
+      "de surcroît",
+      "néanmoins",
+      "toutefois",
+      "nonobstant",
+      "dorénavant",
+      "jusqu'à présent",
+      "susmentionné",
+      "par lequel",
+      "dans lequel",
+      "à cet égard",
+      "en termes de",
+      "il (?:est|convient) (?:important|intéressant) de (?:noter|souligner|mentionner)",
+      "il convient de noter",
+      "afin de",
+      "en ce qui concerne",
+      "eu égard à",
+      "par rapport à",
+      "respectivement",
+      "utiliser",
+      "par conséquent",
+      "en conclusion",
+      "pour résumer",
+      "en résumé",
+      "préalablement",
+      "ultérieurement",
+      "d'une part",
+      "d'autre part",
+      "en premier lieu",
+      "en second lieu",
+      "cela étant dit",
+      "dans ce sens",
+      "à savoir",
+      "ainsi"
+    ],
+    "openers": [
+      "selon ",
+      "d'après ",
+      "sur la base de ",
+      "malgré ",
+      "après ",
+      "suite à ",
+      "à la lumière de ",
+      "quant à ",
+      "pendant ",
+      "en plus de ",
+      "concernant ",
+      "dans le cas de ",
+      "par rapport à ",
+      "au-delà de "
+    ],
+    "number_words": [
+      "deux",
+      "trois",
+      "quatre",
+      "cinq",
+      "six",
+      "sept",
+      "huit",
+      "neuf",
+      "dix",
+      "onze",
+      "douze",
+      "treize",
+      "quatorze",
+      "quinze",
+      "seize",
+      "vingt",
+      "trente",
+      "quarante",
+      "cinquante",
+      "soixante",
+      "cent",
+      "cents",
+      "mille",
+      "million",
+      "millions",
+      "milliard",
+      "milliards"
+    ],
+    "number_glue": [
+      "et",
+      "pour cent",
+      "virgule"
+    ],
+    "passive": "\\b(?:est|sont|a été|ont été|sera|seront|était|étaient|fut|furent)\\s+\\w+(?:é|ée|és|ées|i|ie|is|ies|u|ue|us|ues)\\b",
+    "chain": {
+      "pattern": "\\b(?:de|du|des)\\b",
+      "max": 3,
+      "words": [
+        "de",
+        "du",
+        "des"
+      ]
+    },
+    "adverb_suffix": "ment",
+    "enclitic": "\\b\\w+-(moi|toi|lui|leur|nous|vous|le|la|les|en|y)\\b"
+  },
+  "voice": {
+    "fillers": [
+      "bon",
+      "alors",
+      "eh bien",
+      "voilà",
+      "et",
+      "mais",
+      "donc",
+      "enfin",
+      "bref",
+      "tu vois"
+    ],
+    "expand_raw": [
+      [
+        "\\bdu\\b",
+        "de le"
+      ],
+      [
+        "\\bau\\b",
+        "à le"
+      ],
+      [
+        "\\baux\\b",
+        "à les"
+      ]
+    ],
+    "contractions": {},
+    "number_words_extra": [
+      "zéro",
+      "un",
+      "une",
+      "premier",
+      "première",
+      "deuxième",
+      "troisième",
+      "moitié",
+      "double",
+      "pour cent"
+    ],
+    "ambiguous_number_words": [
+      "un",
+      "une",
+      "second"
+    ]
+  },
+  "boilerplate": [
+    "abonnez",
+    "cloche",
+    "dans les commentaires",
+    "dans la description",
+    "lien ci-dessous"
+  ],
+  "link_in_description": "description",
+  "labels": {
+    "source": "Source : {label}",
+    "chapters": "Chapitres",
+    "sources": "Sources",
+    "full_episode": "Épisode complet : {url}",
+    "all_sources": "Toutes les sources",
+    "sources_inline": "Sources :",
+    "on_youtube": "Sur YouTube :",
+    "episode": "ÉPISODE",
+    "season_tag": "S{year} · ÉP {day}",
+    "follow": "Suivez {channel}",
+    "opening": "Ouverture"
+  },
+  "defaults": {
+    "forbidden_closings": [
+      "pour récapituler",
+      "pour résumer",
+      "en résumé",
+      "c'est tout pour aujourd'hui",
+      "voilà pour aujourd'hui"
+    ],
+    "legal_notice": "Cette vidéo a été réalisée avec l'aide de l'intelligence artificielle, avec une voix et des visuels synthétiques. Les sources sont dans la description.",
+    "follow_line": "Abonnez-vous pour comprendre l'IA, un jour à la fois"
+  }
+}

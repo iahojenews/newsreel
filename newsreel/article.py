@@ -59,7 +59,8 @@ def build(manifest: Path):
         links = [link(src[i]) for i in sids if i in src]; used += [i for i in sids if i in src and i not in used]
         if links: parts.append(f'<p><strong>{esc(i18n.label("sources_inline"))}</strong> ' + ' · '.join(links) + '</p>')
     parts += [f'<p>{esc(p)}</p>' for p in art.get('closing', [])]
-    parts += [f'<h2>{esc(i18n.label("all_sources"))}</h2>', '<ul>' + ''.join(f'<li>{link(src[i])}</li>' for i in used) + '</ul>']
+    dated = lambda s: f' ({esc(str(s["published_at"])[:10])})' if s.get('published_at') else ''
+    parts += [f'<h2>{esc(i18n.label("all_sources"))}</h2>', '<ul>' + ''.join(f'<li>{link(src[i])}{dated(src[i])}</li>' for i in used) + '</ul>']
     if yt.get('url'): parts.append(f'<p>{esc(i18n.label("on_youtube"))} <a href="{html.escape(with_utm(yt["url"]))}">{esc(yt.get("title") or d.get("title", ""))}</a></p>')
     parts.append(f'<p><em>{esc(d["legal_notice"])}</em></p>')
     words = sum(len(t.split()) for t in texts)

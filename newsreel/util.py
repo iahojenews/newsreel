@@ -15,6 +15,8 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('NEWSREEL_ROOT', PKG.parent)).resolve()
 CONFIG = ROOT / 'config' / 'channel.json'
+CHANNEL = None                          # set by use_channel(): None is the default channel (config/channel.json)
+CHANNEL_NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,39}$')
 EXAMPLE = ROOT / 'config' / 'channel.example.json'
 ENGINE = ROOT / 'engine'               # node_modules for HyperFrames, GSAP and icons
 MODELS = ROOT / 'models'               # Whisper and VoxCPM weights
@@ -37,11 +39,68 @@ def _merge(base, over):
     return out
 
 
-@lru_cache(None)
-def config():
-    """Channel configuration: config/channel.json on top of the example defaults."""
+def _stamp(p: Path):
+    try:
+        st = p.stat()
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+@lru_cache(8)
+def _config(path, stamps):
     base = read(EXAMPLE)
-    return _merge(base, read(CONFIG)) if CONFIG.exists() else base
+    return _merge(base, read(path)) if path.exists() else base
+
+
+def config():
+    """Channel configuration: the channel's file (config/channel.json, or channels/<name>/channel.json)
+    on top of the example defaults. Re-read whenever either file changes on disk.
+
+    NEWSREEL_CONFIG_OVERRIDE (JSON) is merged on top for one process: the local UI uses it to preview a
+    voice with answers that are not saved yet, without touching the file."""
+    base = _config(CONFIG, (_stamp(EXAMPLE), _stamp(CONFIG)))
+    over = os.environ.get('NEWSREEL_CONFIG_OVERRIDE')
+    return _merge(base, json.loads(over)) if over else base
+
+
+def channels_dir():
+    return ROOT / 'channels'
+
+
+def channel_dir():
+    """Where this channel's own files live: the project folder for the default channel, channels/<name>/ otherwise."""
+    return channels_dir() / CHANNEL if CHANNEL else ROOT
+
+
+def use_channel(name):
+    """Selects the channel for this process (multi-channel, #95): its configuration, episodes, data and tokens.
+
+    `None` or '' is the default channel (config/channel.json, episodes/, data/), so a single-channel
+    installation works as before. Another channel keeps everything under channels/<name>/."""
+    global CONFIG, CHANNEL
+    name = (name or '').strip().lower() or None
+    if name and not CHANNEL_NAME.match(name):
+        raise SystemExit(f'Channel name {name!r}: use lowercase letters, digits and hyphens (up to 40).')
+    CHANNEL = name
+    CONFIG = channels_dir() / name / 'channel.json' if name else ROOT / 'config' / 'channel.json'
+    _config.cache_clear()
+    return CONFIG
+
+
+def list_channels():
+    out = [{'name': None, 'label': 'default', 'config': str(ROOT / 'config' / 'channel.json'), 'exists': (ROOT / 'config' / 'channel.json').exists()}]
+    if channels_dir().is_dir():
+        out += [{'name': d.name, 'label': d.name, 'config': str(d / 'channel.json'), 'exists': (d / 'channel.json').exists()}
+                for d in sorted(channels_dir().iterdir()) if d.is_dir() and CHANNEL_NAME.match(d.name)]
+    return out
+
+
+def reload_config():
+    _config.cache_clear()
+
+
+config.cache_clear = reload_config  # kept for callers of the old lru_cache API
 
 
 def cfg(path, default=None):
@@ -58,12 +117,28 @@ def project_path(rel):
     return p if p.is_absolute() else ROOT / p
 
 
+def brand_dir():
+    """This channel's brand folder (logo, voice, own music): brand/ for the default channel, channels/<name>/brand/."""
+    return channel_dir() / 'brand'
+
+
+def brand_rel(*parts) -> str:
+    """A file of the channel's brand folder as the config stores it: relative to the project folder."""
+    return brand_dir().joinpath(*parts).relative_to(ROOT).as_posix()
+
+
+def channel_path(rel):
+    """Like project_path, but relative to the channel's own folder (episodes, data)."""
+    p = Path(rel)
+    return p if p.is_absolute() else channel_dir() / p
+
+
 def episodes_dir():
-    return project_path(cfg('paths.episodes', 'episodes'))
+    return channel_path(cfg('paths.episodes', 'episodes'))
 
 
 def data_dir():
-    return project_path(cfg('paths.data', 'data'))
+    return channel_path(cfg('paths.data', 'data'))
 
 
 def venv_python(name):
@@ -73,6 +148,23 @@ def venv_python(name):
         if (base / rel).exists():
             return str(base / rel)
     return None
+
+
+def claude_exe(home=None, env=None):
+    """The Claude Code command: on PATH, from its own installer (~/.local/bin, npm), or the copy the Claude desktop
+    app keeps for itself (Windows: %LOCALAPPDATA%\\Claude-Data\\claude_*\\claude-code\\<version>\\...). None when absent."""
+    import shutil
+    env = os.environ if env is None else env
+    exe = shutil.which('claude', path=env.get('PATH'))
+    if exe:
+        return exe
+    home = Path(home or Path.home())
+    local = Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local')
+    cands = [home / '.local' / 'bin' / 'claude.exe', home / '.local' / 'bin' / 'claude', home / '.claude' / 'local' / 'claude',
+             Path(env.get('APPDATA') or home / 'AppData' / 'Roaming') / 'npm' / 'claude.cmd']
+    bundled = sorted(local.glob('Claude-Data/claude_*/claude-code/*/*/claude.exe'), key=lambda p: p.stat().st_mtime, reverse=True)
+    mac = sorted((home / 'Library' / 'Application Support' / 'Claude' / 'claude-code').glob('*/claude'), reverse=True)
+    return next((str(p) for p in [*cands, *bundled, *mac] if p.is_file()), None)
 
 
 @lru_cache(None)
@@ -122,3 +214,7 @@ def slug(s):
 def fail(msg, code=1):
     print(msg, file=sys.stderr)
     raise SystemExit(code)
+
+
+if os.environ.get('NEWSREEL_CHANNEL'):
+    use_channel(os.environ['NEWSREEL_CHANNEL'])

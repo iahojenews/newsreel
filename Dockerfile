@@ -35,7 +35,7 @@ COPY newsreel newsreel
 COPY install/requirements.txt install/requirements-api.txt install/
 RUN python3 -m venv .venv \
     && .venv/bin/pip install --no-cache-dir --upgrade pip \
-    && .venv/bin/pip install --no-cache-dir -e ".[api]" \
+    && .venv/bin/pip install --no-cache-dir -e ".[api,ui]" \
     && if [ "$WITH_WHISPER" = "1" ]; then .venv/bin/pip install --no-cache-dir -r install/requirements.txt; fi
 
 # Config example, examples and skill (the agent's instructions), then the free fonts

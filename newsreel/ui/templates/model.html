@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block title %}{{ t('Model') }}{% endblock %}
+{% block main %}<h2>{{ t('Language model') }}</h2>
+<p class="mut">{{ t('Which model writes the scripts. With claude-code, the routine uses the model of the Claude session that runs it; API keys are never entered here (they stay in environment variables or ~/.newsreel).') }}</p>
+<form class="stack card" hx-post="/model" hx-target="#res">
+<label><span>{{ t('llm.provider') }}</span><select name="provider">{% for p in ('claude-code', 'anthropic-api', 'openai-compatible') %}<option{% if llm.provider == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+<label><span>{{ t('llm.model (empty: the default)') }}</span><input name="model" value="{{ llm.model or '' }}"></label>
+<label><span>{{ t('llm.effort') }}</span><select name="effort"><option value="">{{ t('default') }}</option>{% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option{% if llm.effort == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+<h3>{{ t('Hybrid draft and judge (Phase 3, docs/local-llm.md)') }}</h3>
+<label><span>{{ t('llm.mode') }}</span><select name="mode">{% for m in ('claude', 'hybrid', 'local') %}<option{% if (llm.mode or 'claude') == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<label><span>{{ t('llm.local.base_url') }}</span><input name="local_base_url" value="{{ (llm.local or {}).base_url or '' }}"></label>
+<label><span>{{ t('Local model') }}</span><select name="local_model">
+<option value="">{{ t('none') }}</option>
+{% for m in rec.models %}<option value="{{ m.tag }}"{% if (llm.local or {}).model == m.tag or (not (llm.local or {}).model and installed_model == m.tag) %} selected{% endif %}>{{ m.tag }} ({{ m.size_gb }} GB, {{ t(m.fit) }}{% if m.installed %}, {{ t('installed') }}{% endif %})</option>{% endfor %}
+{% if (llm.local or {}).model and (llm.local or {}).model not in rec.models | map(attribute='tag') | list %}<option selected>{{ llm.local.model }}</option>{% endif %}
+</select></label>
+<label><span>{{ t('llm.local.digest (pins the weights; empty: not pinned)') }}</span><input name="local_digest" value="{{ (llm.local or {}).digest or '' }}"></label>
+<button class="primary">{{ t('Save') }}</button><div id="res"></div></form>
+<section class="card"><h3>{{ t('All models in the catalog') }}</h3>
+{% if not rec.hardware.ollama %}<p class="banner">{{ t('Ollama is not installed: local models need it.') }} <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a></p>
+{% elif rec.hardware.ollama_running %}<p class="banner ok-banner">{{ t('Ollama is installed and running. Downloads happen here, nothing to run in a terminal.') }}</p>
+{% else %}<p class="banner">{{ t('Ollama is installed but not running. Pressing Download starts it for you; nothing to run in a terminal.') }}</p>{% endif %}
+<table><tr><th>{{ t('Model') }}</th><th>{{ t('Size') }}</th><th>{{ t('Fit on this computer') }}</th><th></th></tr>
+{% for m in rec.models %}<tr><td><b>{{ m.tag }}</b><br><span class="mut">{{ m.family }} · {{ m.license }}</span></td>
+<td>{{ m.size_gb }} GB</td><td><span class="badge fit-{{ m.fit }}">{{ t(m.fit) }}</span></td>
+<td>{% if m.installed %}<span class="ok">✓ {{ t('installed') }}</span>{% elif rec.hardware.ollama %}{% with action='ollama-pull', model=m.tag, label=t('Download'), target='#jobs' %}{% include '_run.html' %}{% endwith %}{% endif %}</td></tr>{% endfor %}</table>
+<div id="jobs"></div></section>
+{% endblock %}

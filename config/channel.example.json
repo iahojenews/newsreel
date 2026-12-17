@@ -1,4 +1,5 @@
 {
+  "environment": "production",
   "channel": {
     "name": "My AI Channel",
     "handle": "@mychannel",
@@ -21,6 +22,41 @@
     "steps": 20,
     "pause_ms": 110,
     "pronunciations": {}
+  },
+  "content": {
+    "type": "news-episode",
+    "template": null,
+    "pipeline": {},
+    "longform": {
+      "min_minutes": 8,
+      "max_minutes": 30,
+      "hook_seconds": 60,
+      "rehook_seconds": 180,
+      "thumbnail_max_words": 4
+    }
+  },
+  "ml": {
+    "bandit": {
+      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast"],
+      "exploration_floor": 0.05,
+      "min_impressions": 1000
+    }
+  },
+  "llm": {
+    "provider": "claude-code",
+    "model": null,
+    "effort": null,
+    "mode": "claude",
+    "local": {
+      "provider": "openai-compatible",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": null,
+      "digest": null
+    },
+    "judge": {
+      "provider": null,
+      "model": null
+    }
   },
   "brand": {
     "logo": "",
@@ -73,6 +109,7 @@
     "forbidden_closings": [],
     "legal_notice": ""
   },
+  "sources": [],
   "shorts": {
     "enabled": true,
     "min_seconds": 61,
@@ -103,6 +140,7 @@
       "api": {
         "client_secrets": "~/.newsreel/client_secret.json",
         "token": "~/.newsreel/youtube-token.json",
+        "analytics_token": "~/.newsreel/youtube-analytics-token.json",
         "privacy": "schedule"
       },
       "studio_url": "https://studio.youtube.com/",
@@ -141,6 +179,71 @@
         "#ArtificialIntelligence"
       ]
     },
+    "threads": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/threads-token.json",
+        "version": "v1.0"
+      },
+      "slots": [],
+      "hashtags": []
+    },
+    "instagram": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/instagram-token.json",
+        "version": "v27.0"
+      },
+      "slots": [],
+      "hashtags": [
+        "#AI"
+      ],
+      "link_note": ""
+    },
+    "facebook": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/facebook-token.json",
+        "version": "v27.0"
+      },
+      "slots": [],
+      "hashtags": []
+    },
+    "bluesky": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/bluesky-token.json"
+      },
+      "pds": "https://bsky.social",
+      "slots": [],
+      "hashtags": []
+    },
+    "x": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/x-token.json"
+      },
+      "slots": [],
+      "hashtags": [],
+      "text_max": 280,
+      "max_seconds": 140,
+      "reply_prefix": ""
+    },
+    "linkedin": {
+      "enabled": false,
+      "publish_via": "api",
+      "api": {
+        "token": "~/.newsreel/linkedin-token.json",
+        "version": "202611"
+      },
+      "slots": [],
+      "hashtags": []
+    },
     "substack": {
       "enabled": false,
       "publication_url": "",
@@ -164,9 +267,32 @@
       }
     }
   },
+  "distribution": {
+    "ai_generated": true,
+    "utm_medium": "social",
+    "public_video_base": "",
+    "scheduler": {
+      "enabled": false,
+      "provider": null,
+      "dry_run": true,
+      "channels": {}
+    }
+  },
+  "secrets": {
+    "backend": "file",
+    "alert_days": 7
+  },
+  "costs": {
+    "transcripts": "~/.claude/projects",
+    "prices": {}
+  },
+  "experiments": {
+    "third_party_logo_opt_in": false
+  },
   "paths": {
     "episodes": "episodes",
-    "data": "data"
+    "data": "data",
+    "experiments": "experiments"
   },
   "video": {
     "min_scene_types_episode": 8,

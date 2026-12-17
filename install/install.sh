@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
 # newsreel installer for macOS and Linux.
-# Usage, from the repository root:   bash install/install.sh [--skip-tts]
+# Usage, from the repository root:   bash install/install.sh [--full] [--skip-tts] [--no-open]
+# By default it installs the minimum (.venv with the local UI) and opens the setup wizard in the browser,
+# which installs the rest (video engine, fonts, voice, captions, a local LLM) step by step.
+# --full: everything here, no wizard (agents, servers); --skip-tts implies --full without the voice.
 # Prerequisites: python3 (3.10–3.12), node 22.19+, ffmpeg, git. On macOS: brew install python@3.12 node ffmpeg
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
-SKIP_TTS=0; [ "${1:-}" = "--skip-tts" ] && SKIP_TTS=1
-for c in python3 node npm ffmpeg ffprobe; do command -v "$c" >/dev/null || { echo "Missing $c on PATH"; exit 1; }; done
+SKIP_TTS=0; FULL=0; OPEN=1
+for a in "$@"; do case "$a" in --skip-tts) SKIP_TTS=1; FULL=1;; --full) FULL=1;; --no-open) OPEN=0;; esac; done
+command -v python3 >/dev/null || { echo "Missing python3 (3.10-3.12) on PATH"; exit 1; }
 
-python3 -m venv .venv
+[ -d .venv ] || python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r install/requirements.txt
-.venv/bin/python -m pip install -e .
+.venv/bin/python -m pip install -e ".[ui]"
+if [ "$FULL" = 0 ]; then
+  if [ "$OPEN" = 0 ]; then echo "Done. Start the setup wizard with: .venv/bin/python -m newsreel serve --open"; exit 0; fi
+  echo "Opening the setup wizard in your browser (Ctrl+C here stops it)..."
+  exec .venv/bin/python -m newsreel serve --open
+fi
+for c in node npm ffmpeg ffprobe; do command -v "$c" >/dev/null || { echo "Missing $c on PATH"; exit 1; }; done
+.venv/bin/python -m pip install -r install/requirements.txt   # Whisper: captions and voice check
 
 if [ "$SKIP_TTS" = 0 ]; then
   python3 -m venv .venv-tts

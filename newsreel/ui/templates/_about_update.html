@@ -1,0 +1,4 @@
+{% if u.state == 'new' %}<p class="banner">{{ t('Version {tag} of newsreel is available (you have {have}).', tag=u.tag, have=u.have) }}
+<a href="{{ u.page or releases }}" target="_blank" rel="noopener">{{ t('Open the download page') }}</a></p>
+{% elif u.state == 'current' %}<p class="mut">{{ t('newsreel {have} is up to date.', have=u.have) }}</p>
+{% else %}<p class="mut">{{ t('Could not reach GitHub to check for updates. Try again later.') }}</p>{% endif %}

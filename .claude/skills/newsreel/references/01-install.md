@@ -20,8 +20,10 @@ Docker is an alternative for the render part (no voice model): see `docs/docker.
 
 1. Clone the repository and enter the folder.
 2. Run the installer:
-   - Windows: `powershell -ExecutionPolicy Bypass -File install\install.ps1` (add `-Cuda` with an NVIDIA GPU)
-   - macOS/Linux: `bash install/install.sh`
+   - Windows: `powershell -ExecutionPolicy Bypass -File install\install.ps1 -Full -NoOpen` (add `-Cuda` with an NVIDIA GPU)
+   - macOS/Linux: `bash install/install.sh --full`
+
+   As an agent, always pass `-Full`/`--full`: without it the installer installs the minimum and opens the browser setup wizard for a person ([docs/setup-wizard.md](../../../../docs/setup-wizard.md)). If the owner prefers the wizard, run the installer without it and tell them to finish in the browser.
 
    It installs what is missing (on Windows, through winget), creates `.venv` and `.venv-tts`, downloads the VoxCPM2 model to `models/voxcpm`, installs HyperFrames in `engine/` (with the Chrome it uses to render), downloads the free Sora and Manrope fonts and creates `config/channel.json` from the example.
 3. `nr doctor` must end with `"ready": true`. Each failed item comes with a hint.

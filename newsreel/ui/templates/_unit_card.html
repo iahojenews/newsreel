@@ -1,0 +1,21 @@
+{# One episode or Short in the library: preview, plain state, what it is made of and what can be done with it. #}
+{% set st = u.state or 'Draft' %}
+<article class="card unit" id="u-{{ u.unit | replace('/', '-') | replace('.', '-') }}">
+<div class="unit-prev">{% if u.thumb %}<img src="/file?path={{ u.thumb | urlencode }}" alt="{{ t('Thumbnail') }}" loading="lazy">{% elif u.video %}<video preload="metadata" muted src="/file?path={{ u.video | urlencode }}#t=1"></video>{% else %}<span class="unit-ph" aria-hidden="true">{{ '▮' if u.kind == 'short' else '▬' }}</span>{% endif %}
+<span class="badge st-{{ st | lower | replace(' ', '-') }}">{{ t(st) }}</span></div>
+<div class="unit-body">
+<p class="mut unit-meta">{{ t('Short') if u.kind == 'short' else t('Episode') }} · {{ u.date or '' }}{% if u.stories %} · {{ t('{n} stories', n=u.stories) }}{% endif %}</p>
+<h3>{{ u.title or t('Untitled') }}</h3>
+<div class="unit-acts">
+{% if u.video %}<details><summary class="wl-btn primary">{{ t('Watch') }}</summary><video controls preload="none" src="/file?path={{ u.video | urlencode }}"></video></details>{% endif %}
+{% if u.audio %}<details><summary class="wl-btn">{{ t('Listen') }}</summary><audio controls preload="none" src="/file?path={{ u.audio | urlencode }}"></audio></details>{% endif %}
+{% if st == 'In production' %}<form hx-post="/start-episode/cancel" hx-swap="none" hx-confirm="{{ t('Cancel this production? What it made so far stays, but it stops here.') }}" data-reload><button type="submit" class="wl-btn danger">{{ t('Cancel production') }}</button></form>{% endif %}
+{% if u.has_script %}<a class="wl-btn" href="/episodes/script?unit={{ u.unit | urlencode }}">{{ t('Script') }}</a>{% endif %}
+{% for k, p in u.outputs.items() %}{% if k not in ('video', 'thumbnail', 'cover') %}<a class="wl-btn" href="/file?path={{ p | urlencode }}" target="_blank" rel="noopener">{{ t({'description': 'Description', 'captions': 'Captions', 'qa': 'QA', 'sources': 'Sources'}.get(k, k)) }}</a>{% endif %}{% endfor %}
+</div>
+{% if u.youtube %}<p class="ok">YouTube · {{ u.youtube }}</p>{% endif %}{% if u.pending %}<p class="warn">{{ t('{n} pending', n=u.pending) }}</p>{% endif %}
+<div class="dev-only unit-dev"><code>{{ u.unit }}</code>
+{% if u.kind in ('episode', 'short') %}{% set unit = u.unit %}{% set target = '#jobs-' ~ (u.unit | replace('/', '-') | replace('.', '-')) %}
+<div class="btnrow">{% for a in ('validate', 'master-check', 'references') %}{% with action=a %}{% include '_run.html' %}{% endwith %}{% endfor %}</div>
+<div id="jobs-{{ u.unit | replace('/', '-') | replace('.', '-') }}"></div>{% endif %}</div>
+</div></article>

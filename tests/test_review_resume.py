@@ -1,0 +1,67 @@
+"""Review before the voice, fact check, own material and going on from where an edition stopped."""
+from pathlib import Path
+
+from newsreel import factcheck, make, materials
+from newsreel.util import read, write
+
+
+def _edition(tmp: Path, **extra) -> Path:
+    unit = tmp / 'ep' / 'episode.json'; (unit.parent / 'script').mkdir(parents=True)
+    write(unit, {'title': 'T', 'language': 'pt-BR', 'outputs': {'video': 'video/final.mp4'},
+                 'sources': [{'id': 's1', 'publisher': 'P', 'title': 'x', 'excerpt': 'O plano custa R$ 99,90.'}],
+                 'stories': [{'id': 'st1'}], 'script_turns': [{'id': 't1', 'text': 'Custa R$ 99,90.'}, {'id': 't2', 'text': 'Chega amanhã.'}], **extra})
+    return unit
+
+
+class Spec:
+    label = 'test'
+
+
+def test_fact_check_marks_claims_and_made_up_sources(tmp_path):
+    unit = _edition(tmp_path)
+    reply = {'data': {'claims': [{'turn': 1, 'claim': 'R$ 99,90', 'verdict': 'supported', 'source_id': 's1', 'note': ''},
+                                 {'turn': 2, 'claim': 'amanhã', 'verdict': 'supported', 'source_id': 's9', 'note': ''}]}}
+    out = factcheck.check(unit, Spec(), chat=lambda *a, **k: reply)
+    assert out['unsupported'] == 1 and not out['ok']  # s9 is not a source of the edition
+    assert out['claims'][0]['turn_id'] == 't1' and factcheck.load(unit)['unsupported'] == 1
+
+
+def test_state_and_approve(tmp_path):
+    unit = _edition(tmp_path)
+    st = make.state(unit)
+    assert st['research'] and st['script'] and not st['approved'] and not st['voice'] and not st['factcheck']
+    make.approve(unit)
+    assert make.state(unit)['approved'] and read(unit)['review']['approved']
+
+
+def test_review_stops_before_the_voice(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)
+    write(unit.parent / 'script' / 'factcheck.json', {'ok': True, 'claims': []})
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: True)
+    monkeypatch.setattr(make, 'finish', lambda *a, **k: (_ for _ in ()).throw(AssertionError('voice before review')))
+    r = make.resume(unit)
+    assert r['stop'] == 'review' and read(unit)['status'] == 'awaiting-review'
+    assert read(tmp_path / 'production.json')['waiting'] is True
+
+
+def test_unsupported_claim_stops_even_without_review(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)
+    write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: False)
+    assert make.resume(unit)['stop'] == 'review'
+    make.approve(unit)
+    monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
+    assert make.resume(unit)['went_on']
+
+
+def test_material_reads_text_subtitles_and_word(tmp_path):
+    import zipfile
+    (tmp_path / 'a.txt').write_text('Notas da aula', encoding='utf-8')
+    (tmp_path / 'b.srt').write_text('1\n00:00:01,000 --> 00:00:02,000\nOlá turma\n', encoding='utf-8')
+    with zipfile.ZipFile(tmp_path / 'c.docx', 'w') as z:
+        z.writestr('word/document.xml', '<w:document><w:p><w:t>Relatório</w:t></w:p></w:document>')
+    src, texts = materials.sources_for({'files': [str(tmp_path / x) for x in ('a.txt', 'b.srt', 'c.docx')]}, tmp_path / 'research')
+    assert [s['kind'] for s in src] == ['own'] * 3
+    assert texts['m2'] == 'Olá turma' and 'Relatório' in texts['m3'] and (tmp_path / 'research' / 'm1.txt').exists()

@@ -21,7 +21,9 @@
    "screen_label": "GitHub · heygen-com/hyperframes",
    "url": "https://github.com/heygen-com/hyperframes",
    "kind": "primary",
+   "type": "repo",
    "published_at": null,
+   "undated_reason": "repository or live page without a publication date",
    "accessed_at": "2026-01-02"
   },
   {
@@ -31,7 +33,9 @@
    "screen_label": "GitHub · OpenBMB/VoxCPM",
    "url": "https://github.com/OpenBMB/VoxCPM",
    "kind": "primary",
+   "type": "repo",
    "published_at": null,
+   "undated_reason": "repository or live page without a publication date",
    "accessed_at": "2026-01-02"
   }
  ],

@@ -1,0 +1,11 @@
+{# One sentence in the saved voice, made right under the recordings. Polls itself while it is being made. #}
+{% set running = job and job.state == 'running' %}
+<div id="vt-hear" hx-target="this"{% if running %} hx-get="/voice/hear" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if running %}<p class="mut"><span class="spin" aria-hidden="true"></span> {{ t('Making a sample with the new voice… on this computer it takes about 3 minutes.') }} <b>{{ elapsed }} s</b></p>
+{% elif res and res.audio %}<audio controls autoplay src="/file?path={{ res.audio | urlencode }}&amp;v={{ job.id }}"></audio><p class="mut">{{ res.text }}</p>
+<button type="button" class="wl-btn" hx-post="/voice/hear" hx-target="#vt-hear" hx-swap="outerHTML" hx-params="none">↻ {{ t('Another sample') }}</button>
+{% elif job %}<p class="bad" role="alert">{{ t('The sample failed.') }} {{ t((res or {}).get('reason') or '') }}</p>
+<button type="button" class="wl-btn" hx-post="/voice/hear" hx-target="#vt-hear" hx-swap="outerHTML" hx-params="none">▶ {{ t('Try again') }}</button>
+{% if job.output %}<details class="dev-only"><summary>{{ t('Details') }}</summary><pre class="joblog">{{ job.output[:3000] }}</pre></details>{% endif %}
+{% else %}<button type="button" class="wl-btn" hx-post="/voice/hear" hx-target="#vt-hear" hx-swap="outerHTML" hx-params="none">▶ {{ t('Hear the new voice') }}</button>{% endif %}
+</div>

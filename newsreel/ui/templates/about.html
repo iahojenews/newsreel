@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block title %}{{ t('About') }}{% endblock %}
+{% block main %}<h2>{{ t('About newsreel') }}</h2>
+<p class="mut">{{ t('Posts, videos and podcasts made on your own computer, with no paid AI licence required.') }}</p>
+<div class="card">
+<table>
+<tr><th>{{ t('Version') }}</th><td>{{ info.version }}</td></tr>
+<tr><th>{{ t('System') }}</th><td>{{ info.os }}</td></tr>
+<tr><th>{{ t('Installed in') }}</th><td><code>{{ info.app_dir }}</code></td></tr>
+<tr><th>{{ t('Channel data in') }}</th><td><code>{{ info.data_dir }}</code></td></tr>
+</table>
+<div id="update">{% include '_about_update.html' %}</div>
+<form hx-post="/about/check" hx-target="#update" hx-swap="innerHTML" hx-indicator="#update"><button type="submit">{{ t('Check for updates') }}</button></form>
+</div>
+<h3>{{ t('Created by') }}</h3>
+<div class="card"><p>{{ t('Created by Felipe Venturini and kept by the newsreel contributors.') }}</p>
+<p><a href="{{ repo }}" target="_blank" rel="noopener">{{ repo }}</a> · {{ t('MIT licence') }}</p></div>
+<h3>{{ t('Credits') }}</h3>
+<div class="card"><p class="mut">{{ t('newsreel stands on these open projects. Each one keeps its own licence.') }}</p>
+<ul>
+<li>{{ t('Voice') }}: VoxCPM2 (OpenBMB)</li>
+<li>{{ t('Captions and the voice check') }}: Whisper (OpenAI)</li>
+<li>{{ t('Local language models') }}: Ollama</li>
+<li>{{ t('Video engine') }}: HyperFrames, Node.js, Chromium</li>
+<li>{{ t('Audio and video') }}: FFmpeg</li>
+<li>{{ t('Fonts') }}: Google Fonts (SIL Open Font License)</li>
+<li>{{ t('Interface') }}: FastAPI, Uvicorn, Jinja2, htmx, pywebview</li>
+</ul></div>
+{% endblock %}

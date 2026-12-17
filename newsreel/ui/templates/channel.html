@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block title %}{{ t('Channel') }}{% endblock %}
+{% block main %}<h2>{{ t('Channel') }}</h2>
+{% include '_channel_form.html' %}
+<p class="mut">{{ t('Only what differs from config/channel.example.json is written to config/channel.json, after validation; the previous file goes to Backups.') }}</p>
+{% endblock %}

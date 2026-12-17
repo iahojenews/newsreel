@@ -1,0 +1,9 @@
+{# The list of what was made. While a production runs it refreshes itself, so the new edition shows up. #}
+{% set producing = prod and prod.job and prod.job.state == 'running' %}
+<div id="lib-list"{% if producing %} hx-get="/episodes/library" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %}>
+{% if not units.ok %}<p class="bad">{{ units.error }}</p>{% endif %}
+{% set mine = (units.data or []) | rejectattr('example') | list %}
+{% set examples = (units.data or []) | selectattr('example') | list %}
+{% if not mine %}<p class="mut">{% if producing %}{{ t('The episode in production shows up here once its edition is created.') }}{% else %}{{ t('No episodes yet. The first one appears here as soon as production starts.') }}{% endif %}</p>{% endif %}
+<div class="lib-grid">{% for u in mine %}{% include '_unit_card.html' %}{% endfor %}</div>
+</div>

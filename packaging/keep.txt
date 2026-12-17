@@ -1,0 +1,12 @@
+/config/channel.json
+/config/backups/
+/brand/
+/episodes/
+/data/
+/models/
+/.venv/
+/.venv-tts/
+/engine/node_modules/
+/tools/
+/channels/
+/launcher.log

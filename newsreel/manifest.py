@@ -184,6 +184,8 @@ def description(path: Path):
     out.write_text(body, encoding='utf-8')
     if d.get('format') != 'short':
         write(path.parent / d['outputs'].get('sources', 'sources.json'), d['sources'])
+        from .references import export
+        write(out.parent / (Path(d['outputs']['video']).stem + '-references.json'), export(d))
     return {'description': str(out), 'chars': len(body)}
 
 
@@ -258,8 +260,20 @@ def validate(path: Path, release=False):
         for x in i18n.setting('editorial.forbidden_closings', []):
             if x.casefold() in low: err('closing_phrase', f'Forbidden sign-off phrase ("{x}"): {t.get("id")}')
 
+    from .experiments import stamp_problems
+    for p in stamp_problems(d): err('experiment', p)
+
+    from . import longform
+    if d.get('format') != 'short' and longform.is_longform(d):
+        for p in longform.problems(d): err('longform', p)
+
     if not release:
         return {'ok': not errors, 'errors': errors}
+
+    from . import references as refs
+    for p in refs.field_problems(ep, turns): err('reference', p)
+    if d.get('format') != 'short':
+        for p in refs.release_problems(ep, folder): err('reference_check', p)
 
     # ---- delivery ----
     audio = folder / 'audio'
@@ -281,11 +295,15 @@ def validate(path: Path, release=False):
         want = (1080, 1920) if d.get('format') == 'short' else (1920, 1080)
         if (v.get('width'), v.get('height')) != want or v.get('codec_name') != 'h264' or a.get('codec_name') != 'aac':
             err('video_format', f'Video must be {want[0]}x{want[1]} H.264/AAC.')
+        from .master import CONTRACT, moov_first
+        if moov_first(video) is not True: err('faststart', 'The moov atom must come before mdat (newsreel render writes it with +faststart).')
+        cap = CONTRACT['short' if d.get('format') == 'short' else 'episode']['max_bytes']
+        if cap and video.stat().st_size > cap: err('master_size', f'Video has {video.stat().st_size // 2**20} MB; the master contract allows {cap // 2**20} MB.')
         if d.get('format') == 'short':
             lo, hi = cfg('shorts.min_seconds'), cfg('shorts.max_seconds') + 6
             if not lo <= dur <= hi: err('short_duration', f'Short is {dur:.1f}s; range {lo}–{hi}s.')
-        elif dur > cfg('editorial.max_duration_seconds') + .5:
-            err('video_duration', f'Video is {dur:.0f}s; limit {cfg("editorial.max_duration_seconds")}s.')
+        elif dur > (d.get('max_duration_seconds') or cfg('editorial.max_duration_seconds')) + .5:
+            err('video_duration', f'Video is {dur:.0f}s; limit {d.get("max_duration_seconds") or cfg("editorial.max_duration_seconds")}s.')
         m = folder / 'video' / 'master.json'
         if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Audio not mastered (newsreel render does it).')
     if d.get('format') == 'short':

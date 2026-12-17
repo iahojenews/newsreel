@@ -1,0 +1,10 @@
+{# Building the voice from the recordings: runs as a job, polls itself while it runs, then offers the new voice
+   right here (it starts one sample on its own when the build has just finished). #}
+<div class="vt-build" hx-target="this"{% if vjob and vjob.state == 'running' %} hx-get="/voice/build" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if vjob %}{% if vjob.state == 'running' %}<p><span class="spin" aria-hidden="true"></span> {{ t('Checking the recordings and building the voice…') }}</p>
+{% elif vjob.state == 'done' %}<p class="ok">✓ {{ t('Voice built. The next episodes use it.') }}</p>
+<div id="vt-hear" hx-target="this"{% if fresh %} hx-post="/voice/hear" hx-trigger="load" hx-swap="outerHTML" hx-params="none"{% endif %}>
+{% if not fresh %}<button type="button" class="wl-btn" hx-post="/voice/hear" hx-target="#vt-hear" hx-swap="outerHTML" hx-params="none">▶ {{ t('Hear the new voice') }}</button>{% endif %}</div>
+{% else %}<p class="bad">{{ t('The voice could not be built.') }}</p>{% endif %}
+<details class="dev-only"{% if vjob.state not in ('running', 'done') %} open{% endif %}><summary>{{ t('Details') }}</summary><pre class="joblog">{{ vjob.output or '…' }}</pre></details>{% endif %}
+</div>

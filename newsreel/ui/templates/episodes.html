@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}{{ t('Episodes') }}{% endblock %}
+{% block main %}<div class="lib">
+<h2>{{ t('Episodes') }}</h2>
+<p class="mut">{{ t('Everything made on this computer: episodes, Shorts, thumbnails, scripts and audio. Nothing here is published until you say so.') }}</p>
+
+<section class="card lib-now">
+{% if prod and prod.job.state in ('running', 'failed', 'cancelled') %}<h3>{% if prod.job.state == 'running' %}{{ t('In production now') }}{% elif prod.job.state == 'cancelled' %}{{ t('Last production was cancelled') }}{% else %}{{ t('Last production stopped') }}{% endif %}</h3>{% include '_production.html' %}
+{% if prod.job.state != 'running' %}{% include '_start_box.html' %}{% endif %}
+{% else %}{% include '_start_box.html' %}{% endif %}
+</section>
+
+{% include '_library.html' %}
+{% set examples = (units.data or []) | selectattr('example') | list %}
+
+{% if examples %}<details class="dev-only lib-examples"><summary>{{ t('Examples that come with newsreel') }} ({{ examples | length }})</summary>
+<div class="lib-grid">{% for u in examples %}{% include '_unit_card.html' %}{% endfor %}</div></details>{% endif %}
+</div>{% endblock %}

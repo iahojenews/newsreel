@@ -1,0 +1,2 @@
+{# Like _run.html, but a button rather than a form, so it can sit inside the welcome form. #}
+<button type="button" class="wl-btn" hx-post="/run" hx-params="action,model" hx-vals='{"action": "{{ action }}"{% if model %}, "model": "{{ model }}"{% endif %}}' hx-target="{{ target or '#jobs' }}" hx-swap="outerHTML">{{ label or t(actions[action][2]) }}</button>

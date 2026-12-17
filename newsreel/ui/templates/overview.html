@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% block title %}{{ t('Home') }}{% endblock %}
+{% block main %}{% set L = learn %}
+<div class="home">
+<header class="home-head"><h2>{{ channel_name or 'newsreel' }}</h2><p class="mut">{{ summary }}</p></header>
+
+<section class="card home-main">
+{% if producing %}<h3>{{ t('Producing an episode now') }}</h3>{% with prod=producing %}{% include '_production.html' %}{% endwith %}
+{% else %}{% include '_start_box.html' %}{% endif %}
+</section>
+
+{% set left = checklist | rejectattr('ok') | list %}
+<section class="card">
+<h3>{% if left %}{{ t('Getting the channel ready') }} <span class="mut">· {{ t('{done} of {total} done', done=(checklist|length) - (left|length), total=checklist|length) }}</span>{% else %}{{ t('Everything is set') }}{% endif %}</h3>
+<ul class="home-check">{% for c in checklist %}<li class="{{ 'ok' if c.ok else '' }}"><span class="wl-dot" aria-hidden="true">{{ '✓' if c.ok else '' }}</span>
+<a href="{{ c.href }}">{{ t(c.label) }}</a>{% if not c.ok %} <span class="mut">→</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+
+<section class="card">
+<h3>{{ t('Recent episodes') }}</h3>
+{% if units.ok and units.data %}<table><tr><th>{{ t('Title') }}</th><th>{{ t('Date') }}</th><th>{{ t('Status') }}</th></tr>
+{% for u in units.data[:6] %}<tr><td>{{ u.title or u.unit }}{% if u.kind == 'short' %} <span class="mut">· Short</span>{% endif %}</td><td>{{ u.date or '' }}</td><td>{{ u.status or '' }}</td></tr>{% endfor %}</table>
+<p><a href="/episodes">{{ t('All editions →') }}</a></p>{% else %}<p class="mut">{{ t('No episodes yet. The first one appears here as soon as it is made.') }}</p>{% endif %}
+</section>
+
+<details class="dev-only card"><summary>{{ t('Technical details') }}</summary>
+<div class="grid">
+<div class="card"><h3>{{ t('Environment') }}</h3><div class="big">{{ env.environment }}</div><div class="mut">{{ t('Publishing') }}: {{ t(env.publishing) }}</div></div>
+<div class="card"><h3>{{ t('Configuration') }}</h3>{% if conf.ok %}<div class="big ok">{{ t('valid') }}</div>{% else %}<div class="big bad">{{ t('{n} problem(s)', n=conf.errors | length) }}</div>
+<ul>{% for e in conf.errors[:5] %}<li class="bad">{{ e }}</li>{% endfor %}</ul>{% endif %}<div class="mut">{{ conf.file }}{% if not conf.exists %} ({{ t('not created yet: defaults') }}){% endif %}</div></div>
+<div class="card"><h3>{{ t('Publishing queue') }}</h3>{% if L.queue.ok %}<pre>{{ L.queue.data | tojson_pretty | truncate(600) }}</pre>{% else %}<span class="mut">{{ L.queue.error }}</span>{% endif %}</div>
+<div class="card"><h3>{{ t('Tokens') }}</h3>{% if L.secrets.ok %}<pre>{{ L.secrets.data | tojson_pretty | truncate(600) }}</pre>{% else %}<span class="mut">{{ L.secrets.error }}</span>{% endif %}
+<div class="mut">{{ t('Expiry and location only; values are never read here.') }}</div></div>
+</div></details>
+</div>
+{% endblock %}

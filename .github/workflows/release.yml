@@ -20,11 +20,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,ui]"
       - name: Lint
         run: ruff check newsreel tests
       - name: Tests
-        run: python -m unittest discover -s tests -t . -v
+        run: python -m pytest tests -v
       - name: Locales are complete
         run: python -m newsreel locales --check
       - name: Sync the packaged engine and template files
@@ -43,6 +43,8 @@ jobs:
             dist/*
             demo-media.zip
           generate_release_notes: false
+          # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: docs/branching.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
       # Turned on once the trusted publisher exists on PyPI (docs/pypi.md):
       # repository variable PYPI_PUBLISH = true. Until then the step is skipped, not failed.
       - name: Publish to PyPI

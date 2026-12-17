@@ -1,0 +1,286 @@
+"""Publishing > Accounts: one row per platform with Connect, and the dialog that signs in with OAuth (or takes the
+pasted token for Meta and the app password for Bluesky). Nothing here publishes."""
+from __future__ import annotations
+
+import threading
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPushButton, QVBoxLayout, QWidget)
+
+from .. import oauth, vault
+from .common import Result, in_background, t
+
+NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'threads': 'Threads', 'facebook': 'Facebook',
+         'bluesky': 'Bluesky', 'x': 'X', 'linkedin': 'LinkedIn'}
+PASTE_FIELDS = {'threads': (('access_token', 'Access token'), ('user_id', 'Threads user ID')),
+                'instagram': (('access_token', 'Access token'), ('ig_user_id', 'Instagram account ID')),
+                'facebook': (('page_token', 'Page access token'), ('page_id', 'Page ID')),
+                'bluesky': (('handle', 'Handle (you.bsky.social)'), ('app_password', 'App password'))}
+
+
+def _muted(text):
+    lab = QLabel(text); lab.setEnabled(False); lab.setWordWrap(True)
+    return lab
+
+
+class AccountsBox(QWidget):
+    """The rows: platform, state, Connect / Disconnect."""
+
+    AT = ('youtube', 'tiktok', 'instagram', 'threads', 'x', 'bluesky')  # networks with a public @name
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(_muted(t('The @ of the channel on each network: each one may be different. It goes in the descriptions and posts.')))
+        holder = QWidget(); self.grid = QGridLayout(holder); self.grid.setContentsMargins(0, 0, 0, 0); self.grid.setColumnStretch(2, 1)
+        outer.addWidget(holder)
+        save = QPushButton(t('Save the @s')); save.clicked.connect(self.save_handles); self.note = Result()
+        row = QHBoxLayout(); row.addWidget(save, 0); row.addWidget(self.note, 1); outer.addLayout(row)
+        from PySide6.QtWidgets import QSizePolicy
+        save.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self.refresh()
+
+    def save_handles(self):
+        from .. import config_model as cm
+        from ..util import cfg
+        handles = {}
+        for k, e in self.ats.items():
+            h = e.text().strip().replace(' ', '')
+            if h:
+                handles[k] = h if h.startswith('@') else '@' + h
+        main = handles.get('youtube') or next(iter(handles.values()), '')
+        channel = {**(cfg('channel') or {}), 'handles': handles, 'handle': main}
+        self.note.show_save(cm.save({'channel': channel}, replace=('channel',)))  # whole section, so a cleared @ goes away
+
+    def refresh(self):
+        while self.grid.count():
+            w = self.grid.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        from ..util import cfg
+        st = oauth.state(); handles = cfg('channel.handles') or {}; self.ats = {}
+        for r, (key, name) in enumerate(NAMES.items()):
+            s = st[key]
+            label = QLabel(f'<b>{name}</b>')
+            if key in self.AT:
+                at = QLineEdit(handles.get(key) or (cfg('channel.handle') if key == 'youtube' and not handles else '') or '')
+                at.setPlaceholderText('@'); at.setMaximumWidth(170); self.ats[key] = at; self.grid.addWidget(at, r, 1)
+            if s['connected']:
+                when = (s.get('expires') or '')[:10]
+                text = t('Connected') + (f'  ·  {t("until {d}", d=when)}' if when else '')
+            else:
+                text = t('Not connected')
+            state = QLabel(('✓ ' if s['connected'] else '○ ') + text)
+            go = QPushButton(t('Reconnect') if s['connected'] else t('Connect'))
+            go.clicked.connect(lambda _c=False, k=key: self.connect(k))
+            self.grid.addWidget(label, r, 0); self.grid.addWidget(state, r, 2); self.grid.addWidget(go, r, 3)
+            if s['connected']:
+                off = QPushButton(t('Disconnect')); off.setProperty('flat', True)
+                off.clicked.connect(lambda _c=False, k=key: (oauth.disconnect(k), self.refresh()))
+                self.grid.addWidget(off, r, 4)
+
+    def connect(self, key):
+        ConnectDialog(key, self.window()).exec()
+        self.refresh()
+
+
+class ConnectDialog(QDialog):
+    """One button: the platform's own sign-in page opens, the person approves, done. The developer-app setup and the
+    pasted token are advanced options, hidden until asked for."""
+
+    def __init__(self, key, parent=None):
+        super().__init__(parent)
+        self.key = key; self.cancel = threading.Event(); self.call = None
+        self.setWindowTitle(t('Connect {name}', name=NAMES[key])); self.setMinimumWidth(520)
+        lay = QVBoxLayout(self); self.result = Result()
+        lay.addWidget(QLabel(f'<h2>{t("Connect {name}", name=NAMES[key])}</h2>'))
+        self.adv = QWidget(); adv = QVBoxLayout(self.adv); adv.setContentsMargins(0, 8, 0, 0)
+        if oauth.provider(key) in oauth.PROVIDERS:
+            self._simple(lay)
+            self._oauth(adv)
+            if key in PASTE_FIELDS:
+                self._paste(adv)
+        else:  # Bluesky: its own simple way is the handle and an app password
+            self._paste(lay)
+        lay.addWidget(self.result)
+        if oauth.provider(key) in oauth.PROVIDERS:
+            more = QPushButton(t('Advanced options')); more.setProperty('flat', True); more.setCheckable(True)
+            more.toggled.connect(lambda on: (self.adv.setVisible(on), self.adjustSize()))
+            row = QHBoxLayout(); row.addWidget(more); row.addStretch(1); lay.addLayout(row)
+            lay.addWidget(self.adv); self.adv.setVisible(not oauth.ready(key))
+            more.setChecked(not oauth.ready(key))
+        close = QDialogButtonBox(QDialogButtonBox.Close); close.rejected.connect(self.reject); lay.addWidget(close)
+
+    def _simple(self, lay):
+        p = oauth.PROVIDERS[oauth.provider(self.key)]
+        if oauth.ready(self.key):
+            lay.addWidget(_muted(t('Press the button: the {name} page opens in your browser, you sign in to your account and approve. '
+                                   'That is all; then come back here.', name=p['label'])))
+        else:
+            lay.addWidget(_muted(t('One-click sign-in for {name} comes with the next installer. Until then, use the advanced options below.',
+                                   name=p['label'])))
+        self.go = QPushButton(t('Sign in with {name}', name=p['label'])); self.go.setProperty('primary', True)
+        self.go.setMinimumHeight(40); self.go.clicked.connect(self.sign_in); self.go.setEnabled(oauth.ready(self.key))
+        self.stop = QPushButton(t('Cancel')); self.stop.clicked.connect(self.cancel.set); self.stop.hide()
+        row = QHBoxLayout(); row.addWidget(self.go); row.addWidget(self.stop); row.addStretch(1); lay.addLayout(row)
+
+    # -- advanced: your own developer app
+    def _oauth(self, lay):
+        p = oauth.PROVIDERS[oauth.provider(self.key)]; app = oauth.own_app(self.key)
+        lay.addWidget(QLabel(f'<b>{t("Use your own developer app")}</b>'))
+        lay.addWidget(_muted(t('Only if you prefer your own app (your own limits) or the one-click sign-in is not available yet.')))
+        steps = QLabel('<ol>' + ''.join(f'<li>{t(s)}</li>' for s in p['steps']) + '</ol>'); steps.setWordWrap(True)
+        lay.addWidget(steps)
+        address = oauth.redirect_of(oauth.provider(self.key))
+        red = QLineEdit(address); red.setReadOnly(True)
+        copy = QPushButton(t('Copy')); copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(address))
+        console = QPushButton(t('Open the developer page')); console.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(p['console'])))
+        row = QHBoxLayout(); row.addWidget(QLabel(t('Redirect address'))); row.addWidget(red, 1); row.addWidget(copy); lay.addLayout(row)
+        form = QFormLayout(); self.inputs = {}
+        for f in p['fields']:
+            e = QLineEdit(); e.setPlaceholderText(t('saved') if app.get(f) else '')
+            if 'secret' in f:
+                e.setEchoMode(QLineEdit.Password)
+            self.inputs[f] = e; form.addRow(t({'client_id': 'Client ID', 'client_secret': 'Client secret', 'client_key': 'Client key', 'config_id': 'Configuration ID'}[f]), e)
+        lay.addLayout(form)
+        save = QPushButton(t('Save the app')); save.clicked.connect(self.save_app)
+        row = QHBoxLayout(); row.addWidget(save); row.addWidget(console); row.addStretch(1); lay.addLayout(row)
+        lay.addWidget(_muted(t(p['review'])))
+
+    def save_app(self):
+        try:
+            oauth.save_app(self.key, {k: e.text() for k, e in self.inputs.items()})
+        except SystemExit as e:
+            self.result.bad(str(e)); return
+        for e in self.inputs.values():
+            e.clear(); e.setPlaceholderText(t('saved'))
+        self.go.setEnabled(True); self.result.ok(t('App saved on this computer.'))
+
+    def sign_in(self):
+        self.cancel.clear(); self.go.setEnabled(False); self.stop.show()
+        self.result.ok(t('Waiting for you to approve in the browser...'))
+
+        def opened(url):
+            QDesktopServices.openUrl(QUrl(url))
+
+        def done(r):
+            self.stop.hide(); self.go.setEnabled(True)
+            acc = r.get('account') if isinstance(r.get('account'), dict) else {}
+            extra = ', '.join(f'{NAMES.get(k, k)}: {v}' for k, v in acc.items() if k in NAMES and v)
+            self.result.ok(t('{name} connected.', name=oauth.PROVIDERS[oauth.provider(self.key)]['label']) + (f' {extra}' if extra else ''))
+
+        def failed(msg):
+            self.stop.hide(); self.go.setEnabled(True); self.result.bad(t(msg))
+        self.call = in_background(oauth.connect, self.key, open_url=opened, cancel=self.cancel, done=done, failed=failed)
+
+    def reject(self):
+        self.cancel.set()
+        super().reject()
+
+    # -- paste a token (Meta) or an app password (Bluesky)
+    def _paste(self, lay):
+        if self.key != 'bluesky':
+            lay.addWidget(QLabel(f'<b>{t("Or paste a token")}</b>'))
+        lay.addWidget(_muted(t(oauth.PASTE[self.key])))
+        form = QFormLayout(); self.inputs = {}
+        for f, label in PASTE_FIELDS[self.key]:
+            e = QLineEdit()
+            if 'token' in f or 'password' in f:
+                e.setEchoMode(QLineEdit.Password)
+            self.inputs[f] = e; form.addRow(t(label), e)
+        lay.addLayout(form)
+        save = QPushButton(t('Connect')); save.setProperty('primary', True); save.clicked.connect(self.save_paste)
+        row = QHBoxLayout(); row.addWidget(save); row.addStretch(1); lay.addLayout(row)
+
+    def save_paste(self):
+        try:
+            vault.connect(self.key, {k: e.text() for k, e in self.inputs.items()})
+        except SystemExit as e:
+            self.result.bad(str(e)); return
+        for e in self.inputs.values():
+            e.clear()
+        self.result.ok(t('Saved. Checking the account...'))
+
+        def done(r):
+            (self.result.ok if r.get('ok') else self.result.bad)(
+                t('{name} connected.', name=NAMES[self.key]) if r.get('ok') else str(r.get('error')))
+        from .. import social
+        in_background(social.connect, self.key, done=done, failed=self.result.bad)
+
+
+
+def due_jobs():
+    """Jobs whose time has come (so the app's timer only starts the worker when there is something to do)."""
+    from datetime import datetime, timezone
+
+    from .. import pubqueue
+    now = datetime.now(timezone.utc)
+    return [j for j in pubqueue.load()['jobs'] if j['state'] in ('PENDING', 'RETRY') and pubqueue._ts(j['not_before']) <= now
+            and (not j.get('next_attempt_at') or pubqueue._ts(j['next_attempt_at']) <= now)]
+
+
+def targets(kind):
+    """Where this unit can go from the app: connected accounts on platforms that publish from the app."""
+    from ..util import cfg
+    st = oauth.state(); out = []
+    for k, name in NAMES.items():
+        if not st[k]['connected'] or not cfg(f'platforms.{k}.enabled'):
+            continue
+        if k in ('youtube', 'tiktok') and cfg(f'platforms.{k}.publish_via') != 'api':
+            continue
+        if kind == 'episode' and k != 'youtube':
+            continue  # the long episode goes to YouTube; the Shorts go everywhere
+        out.append((k, name))
+    return out
+
+
+class ScheduleDialog(QDialog):
+    """Pick the platforms and the time; queueing is the owner's authorization for that unit and those platforms."""
+
+    def __init__(self, unit: str, kind: str, parent=None):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+
+        from PySide6.QtCore import QDateTime
+        from PySide6.QtWidgets import QCheckBox, QDateTimeEdit
+
+        from ..util import cfg
+        super().__init__(parent)
+        self.unit = unit; self.setWindowTitle(t('Schedule publishing')); self.setMinimumWidth(460)
+        lay = QVBoxLayout(self); self.result = Result()
+        self.boxes = {}
+        found = targets(kind)
+        if not found:
+            lay.addWidget(_muted(t('No account can publish this yet. Connect one in Publishing > Accounts and turn on its platform there.')))
+        for k, name in found:
+            c = QCheckBox(name); c.setChecked(True); self.boxes[k] = c; lay.addWidget(c)
+        tz = ZoneInfo(cfg('channel.timezone') or 'UTC')
+        hhmm = cfg('schedule.publish_episode_at') if kind == 'episode' else ((cfg('schedule.publish_shorts_at') or ['12:00'])[0])
+        h, m = map(int, str(hhmm or '06:00').split(':'))
+        now = datetime.now(tz); at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if at <= now + timedelta(minutes=5):
+            at += timedelta(days=1)
+        self.when = QDateTimeEdit(QDateTime.fromSecsSinceEpoch(int(at.timestamp()))); self.when.setCalendarPopup(True)
+        self.when.setDisplayFormat('dd/MM/yyyy HH:mm')
+        form = QFormLayout(); form.addRow(t('When'), self.when); lay.addLayout(form)
+        lay.addWidget(_muted(t('It goes out at this time if newsreel is open (or the computer runs the scheduled task). Until then '
+                               'you can cancel it in Publishing > Publishing queue.')))
+        lay.addWidget(self.result)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel); self.ok = buttons.addButton(t('Schedule'), QDialogButtonBox.AcceptRole)
+        self.ok.setProperty('primary', True); self.ok.setEnabled(bool(found))
+        buttons.accepted.connect(self.schedule); buttons.rejected.connect(self.reject); lay.addWidget(buttons)
+
+    def schedule(self):
+        from datetime import datetime, timezone
+
+        from .. import pubqueue
+        from ..util import ROOT
+        picked = [k for k, c in self.boxes.items() if c.isChecked()]
+        if not picked:
+            self.result.bad(t('Pick at least one platform.')); return
+        at = datetime.fromtimestamp(self.when.dateTime().toSecsSinceEpoch(), timezone.utc)
+        for k in picked:
+            pubqueue.add(ROOT / self.unit, k, at=at)
+        self.accept()

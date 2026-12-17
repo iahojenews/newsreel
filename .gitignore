@@ -13,9 +13,11 @@ brand/
 config/channel.json
 episodes/
 data/
+/experiments/
 *.mp4
 *.wav
-# outputs generated from the examples
+# outputs generated from the examples (examples/ready is made by scripts/pack_examples.py and shipped in the installers)
+examples/ready/
 examples/**/deliverables/
 examples/**/video/
 # audio of the real example (CC BY-NC 4.0, see examples/LICENSE-MEDIA.md)
@@ -24,3 +26,11 @@ examples/**/video/
 build/
 dist/
 *.egg-info/
+# staging launchers written by scripts/staging/
+nr-staging
+nr-staging.cmd
+channels/
+
+# backups of the channel configuration written by the UI
+config/backups/
+

@@ -14,7 +14,7 @@ highlighted. A word that is not spoken fails the build, and so does more than MA
 
 Types (number of words in `on`):
   counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  card with a counter
-  merge    (n+1) items: [{icon,label,ui: text|board|table}], into              windows that merge
+  merge    (n+1) items: [{icon,label,ui: text|board|table|icon}], into         windows that merge
   replace  (n+1) items: [{icon,label}], icon, name                             items that make way for the hero
   device   (n)   items: [{icon,label}], name                                   files that go into a laptop
   switches (n)   items: [{icon,label}]                                         switches that turn off
@@ -231,6 +231,11 @@ def mini(kind):
     return '<svg viewBox="0 0 200 120" width="100%">' + ''.join(f'<rect x="6" y="{10 + r * 24}" width="{w}" height="12" rx="6" fill="{"#F7F8FC" if r == 0 else "#7D8CC4"}"/>' for r, w in enumerate([110, 188, 170, 184, 96])) + '</svg>'
 
 
+def body(i, s=150):
+    """A window's content: its icon large (ui "icon": a fact, not an app screen) or a sketch of an app screen."""
+    return f'<div class="cc">{ico(i["icon"], s, CYAN)}</div>' if i.get('ui') == 'icon' else mini(i.get('ui', 'text'))
+
+
 def window(id_, x, y, w, h, icon, label, body, style=''):
     return box(id_, x, y, w, h, f'<div class="bar">{ico(icon, 40, CYAN)}{txt(label, w - 130, 34)}</div><div class="bd">{body}</div>', 'card win', style)
 
@@ -239,12 +244,12 @@ def merge(p, s, t, e, js):
     it = s['items']; n = len(it); pos = [(0, 40, 14), (470, 170, -14), (90, 430, 10)][:n]; h = ''; j = mk(s['marks'], n, t, e)
     for k, (i, (x, y, ry)) in enumerate(zip(it, pos)):
         a = mk(s['marks'], k, t, e) if k else min(mk(s['marks'], 0, t, e), t + .1); q = f'{p}w{k}'
-        h += window(q, x, y, 400, 336, i['icon'], i['label'], mini(i.get('ui', 'text')))
+        h += window(q, x, y, 400, 336, i['icon'], i['label'], body(i))
         js.f(f'#{q}', dict(opacity=0, z=-700, y=120, rotationY=ry * 3), dict(opacity=1, z=0, y=0, rotationY=ry), a - .12, .65, 'B')
         js.to(f'#{q}', dict(y=-18 if k % 2 else 18), a + .55, max(j - a - .55, .2), '"sine.inOut"')
         js.to(f'#{q}', dict(x=240 - x, y=230 - y, rotationY=0, rotationZ=(k - 1) * 4, scale=.72, opacity=0), j + .05, .5, '"power3.in"')
     tabs = ''.join(f'<div class="tab">{ico(i["icon"], 40, CYAN)}{txt(i["label"], 170, 30)}</div>' for i in it)
-    cols = ''.join(f'<div class="col">{mini(i.get("ui", "text"))}</div>' for i in it)
+    cols = ''.join(f'<div class="col">{body(i, 90)}</div>' for i in it)
     h += box(f'{p}one', 30, 110, 820, 560, f'<div class="bar">{ico(s.get("icon", "lucide:layers"), 52, GOLD)}{txt(s["into"], 620, 48)}</div><div class="tabs">{tabs}</div><div class="cols">{cols}</div>', 'card win hot')
     js.f(f'#{p}one', dict(opacity=0, scale=.45, rotationY=-30, z=-200), dict(opacity=1, scale=1, rotationY=6, z=0), j + .38, .7, 'B')
     js.to(f'#{p}one', dict(rotationY=-5), j + 1.08, max(e - j - 1.1, .3), '"sine.inOut"')
@@ -287,7 +292,7 @@ def switches(p, s, t, e, js):
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}r{k}'
         h += box(q, 40, y0 + k * (rh + 40), 800, rh, f'<div class="rowc">{ico(i["icon"], 110, INK)}{txt(i["label"], 320, 70)}<div class="sw" id="{q}sw"><b id="{q}k"></b></div></div>')
-        js.f(f'#{q}', dict(opacity=0, rotationX=-70, z=-260), dict(opacity=1, rotationX=0, rotationY=-6 if k % 2 else 6, z=0), t + .06 * k, .6, 'B')
+        js.f(f'#{q}', dict(opacity=0, rotationX=-70, z=-260), dict(opacity=1, rotationX=0, rotationY=6, z=-40 * k), t + .06 * k, .6, 'B')  # one tilt for all rows: opposite tilts cross in 3D and cut a seam in the card below
         js.to(f'#{q}k', dict(x=-92), a, .28, '"power4.inOut"'); js.to(f'#{q}sw', dict(backgroundColor='#33447F'), a, .28)
         js.pulse(f'#{q} .ic', a); js.to(f'#{q}', dict(borderColor=MINT), a + .1, .3)
     return h
@@ -591,9 +596,11 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     sr = 48000; bus = np.zeros(int(duration * sr) + sr); log = []
     def put(at, kind, g):
         x = sfx(kind) * g; a = int(max(at, 0) * sr); bus[a:a + len(x)] += x[:len(bus) - a]; log.append(dict(at=round(at, 2), sound=kind))
+    g = cfg('brand.sfx_gain'); g = .17 if g is None else float(g)
     for k, s in enumerate(scenes):
-        if k: put(s['t'] - .12, 'pass', .13)
-        for m in s['marks']: put(m, SOUND[s['type']], .17)
+        if g <= 0: break
+        if k: put(s['t'] - .12, 'pass', g * .76)
+        for m in s['marks']: put(m, SOUND[s['type']], g)
     out = project / 'assets' / 'sfx.wav'
     with wave.open(str(out), 'wb') as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
@@ -601,8 +608,10 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     ins = ['-i', str(voice), '-i', str(out)]; fc = f'[0:a]aformat=channel_layouts=stereo,apad=whole_dur={duration}[v];[1:a]aformat=channel_layouts=stereo[s];'
     if music:
         ins += ['-stream_loop', '-1', '-i', str(music)]
+        # a filter label is read once: the voice is split, one copy ducks the music and the other goes to the mix
+        fc = fc.replace('[v];', ',asplit=2[v][vk];', 1)
         fc += (f'[2:a]atrim=0:{duration},volume={music_gain},afade=t=out:st={max(duration - 1.5, 0):.3f}:d=1.5,aformat=channel_layouts=stereo[m];'
-               '[m][v]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
+               '[m][vk]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
     else:
         fc += '[v][s]amix=inputs=2:normalize=0:duration=first'
     fc += ',loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[o]'
@@ -672,7 +681,9 @@ def build(unit: Path):
     (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
     music = cfg('brand.music'); music = project_path(music) if music else None
-    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, .5 if fmt == 'short' else .18)
+    mg = cfg('brand.music_gain')
+    mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
+    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))
 
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
     for k in range(34):
@@ -735,11 +746,15 @@ def snapshot(project, at, out):
     shutil.copy2(src if src.is_absolute() else project / src, out); return out
 
 
-def render(unit: Path, draft=False):
+def render(unit: Path, draft=False, preview=False):
+    """The MP4 with its master; preview=True is a quick draft in video/preview.mp4 that leaves the real one alone."""
     from .audio import master
     unit = unit.resolve(); d = read(unit); project = unit.parent / 'video' / 'project'
     if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
-    out = unit.parent / d['outputs']['video']; out.parent.mkdir(parents=True, exist_ok=True)
+    out = unit.parent / ('video/preview.mp4' if preview else d['outputs']['video']); out.parent.mkdir(parents=True, exist_ok=True)
+    if preview:
+        hf(project, ['render', '--quality', 'draft', '--workers', '4', '-o', str(out)], 'render-preview.log')
+        return {'video': str(out)}
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
     hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')

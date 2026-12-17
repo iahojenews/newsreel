@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block title %}{{ t('Finish setup') }}{% endblock %}
+{% block main %}<div class="wl-finish">
+<h2>{{ t('Finish setup') }}</h2>
+<p class="mut">{{ t('To make videos, this computer still needs a few parts. Install them now or whenever you like.') }}</p>
+{% include '_welcome_parts.html' %}
+<div id="jobs"></div>
+{% include '_start_box.html' %}
+</div>{% endblock %}

@@ -1,0 +1,12 @@
+{# The channel form shared by the Channel page and the Setup wizard (post_to: /channel or /setup/channel). #}
+{% set field_names = {'name': 'Channel name', 'handle': 'Handle (starts with @)', 'promise': 'What the audience gets',
+  'audience': 'Who it is for'} %}
+<form class="stack card" hx-post="{{ post_to or '/channel' }}" hx-target="#res">
+{% for f in ('name', 'handle', 'promise', 'audience') %}<label><span>{{ t(field_names[f]) }}</span><input name="{{ f }}" value="{{ c.get(f) or '' }}"{% if f == 'name' %} required{% endif %}{% if f == 'handle' %} placeholder="@"{% endif %}></label>{% endfor %}
+<label><span>{{ t('Language of the videos') }}</span><select name="language">{% for code, label in languages %}<option value="{{ code }}"{% if c.language == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span>{{ t('Time zone') }}</span><select name="timezone">{% for z, label in timezones %}<option value="{{ z }}"{% if c.timezone == z %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span>{{ t('Episode length') }}</span><select name="minutes">{% for m in (2, 3, 5, 8, 10, 15) %}<option value="{{ m }}"{% if m == minutes %} selected{% endif %}>{{ t('{n} minutes', n=m) }}</option>{% endfor %}</select></label>
+<p class="mut">{{ t('The script is written for this length, and the number of stories follows it (about a minute and a half each).') }}</p>
+<h3>{{ t('Host (narrator)') }}</h3>
+{% for f, label in (('name', 'Host name'), ('role', 'Role'), ('tone', 'Tone')) %}<label><span>{{ t(label) }}</span><input name="host_{{ f }}" value="{{ host.get(f) or '' }}"></label>{% endfor %}
+<button class="primary">{{ t(submit or 'Save') }}</button><div id="res"></div></form>

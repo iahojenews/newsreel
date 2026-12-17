@@ -1,0 +1,16 @@
+{# The production run: stages, the current step and its log (newest line first). Polls itself while it runs.
+   It runs on its own: closing the page does not stop it. #}
+{% set j = prod.job if prod else none %}
+<div class="prod" id="prod-{{ j.id if j else 'none' }}"{% if j and j.state == 'running' %} hx-get="/start-episode" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if not j %}<p class="mut">{{ t('No production has run yet.') }}</p>
+{% else %}
+<ol class="prod-stages">{% for s in prod.stages %}<li class="{{ s.state }}{% if j.state == 'failed' and s.state == 'now' %} bad{% endif %}"><span class="wl-dot" aria-hidden="true">{{ '✓' if s.state == 'done' else '' }}</span>{{ t(s.label) }}</li>{% endfor %}</ol>
+{% if j.state == 'running' %}<p class="prod-step"><span class="spin" aria-hidden="true"></span> {{ t(prod.step) if prod.step else '…' }}{% if prod.detail %} <span class="mut">· {{ prod.detail }}</span>{% endif %} <span class="mut">· {{ prod.elapsed // 60 }} min</span></p>
+<p class="mut">{{ t('You can close this page: production keeps going and shows up here and on the Home page. Nothing is published.') }}</p>
+<form hx-post="/start-episode/cancel" hx-target="closest .prod" hx-swap="outerHTML" hx-confirm="{{ t('Cancel this production? What it made so far stays, but it stops here.') }}"><button type="submit" class="wl-btn danger">{{ t('Cancel production') }}</button></form>
+{% elif j.state == 'done' %}<p class="prod-step ok">✓ {{ t('Production finished.') }} <a href="/episodes">{{ t('See the episode') }} →</a></p>
+{% elif j.state == 'cancelled' %}<p class="prod-step warn">{{ t('Production cancelled.') }}</p>
+{% else %}<p class="prod-step bad">{{ t('Production stopped.') }}{% if prod.detail %} {{ prod.detail }}{% endif %}</p>{% endif %}
+<details data-job="{{ j.id }}"{% if j.state == 'failed' %} open{% endif %}><summary>{{ t('Log') }}{% if prod.unit %} <span class="mut">· {{ prod.unit }}</span>{% endif %}</summary><pre class="joblog" data-job="{{ j.id }}">{{ j.output or '…' }}</pre></details>
+{% endif %}
+</div>

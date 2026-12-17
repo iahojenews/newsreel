@@ -15,3 +15,9 @@ services:
       - ./brand:/app/brand           # logo, fonts, music; the voice reference is only used on the host
       - ~/.newsreel:/root/.newsreel  # API tokens, outside the repository
     command: ["demo"]
+  ui:
+    # docker compose up ui   ->  open the URL it prints (local web UI)
+    extends: { service: newsreel }
+    command: ["serve", "--host", "0.0.0.0", "--port", "8765"]
+    ports:
+      - "127.0.0.1:8765:8765"   # loopback of the host only, never "8765:8765" (docs/ui-security.md)

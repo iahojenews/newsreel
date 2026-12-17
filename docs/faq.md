@@ -4,10 +4,10 @@
 No. The voice runs on CPU at about 2 turns per minute, so a 10-minute episode takes ~40 minutes to synthesize. An NVIDIA GPU makes it ~5x faster. Rendering and Whisper run fine on CPU.
 
 **Does it cost anything to run?**
-The tools and models are free and open. You pay for your machine, electricity and the Claude Code plan that runs the agent. The YouTube and TikTok APIs are free within their quotas.
+The tools and models are free and open. You pay for your machine and electricity; the writing can run on a local model with no paid AI licence (`llm.mode: local`), while research and unattended scheduling still assume the agent today — `newsreel local-first-check` audits your exact configuration step by step ([local-first.md](local-first.md)). The platform APIs are free within their quotas (X bills per use).
 
 **Which languages can the channel be in?**
-English and Brazilian Portuguese ship with the project. Set `channel.language`. Another language needs a locale file (word lists and labels, about an hour with a native speaker) and the voice model must speak it (VoxCPM2 is multilingual). See the [languages guide](../.claude/skills/newsreel/references/languages.md).
+English, Brazilian Portuguese and Spanish ship with the project. Set `channel.language`. Another language needs a locale file (word lists and labels, about an hour with a native speaker) and the voice model must speak it (VoxCPM2 is multilingual). See the [languages guide](../.claude/skills/newsreel/references/languages.md).
 
 **Can I clone a celebrity's or a narrator's voice?**
 No. Use your own voice or one whose owner agreed in writing. Platforms also require you to label synthetic voices and visuals; newsreel marks the content as AI-generated where the platform allows.
