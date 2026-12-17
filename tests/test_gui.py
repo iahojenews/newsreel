@@ -66,7 +66,7 @@ class Gui(unittest.TestCase):
         w = MainWindow(); p = CommandPalette(w)
         p.q.setText(appcore.t('Brand')[:4]); self.assertGreater(p.list.count(), 0)
         p.open_current(); self.assertIs(w.stack.currentWidget(), w.pages['brand'])
-        w.set_compact(True); self.assertEqual(w.side.width(), 58); w.set_compact(False)
+        w.set_compact(True); self.assertEqual(w.side.width(), 64); w.set_compact(False)
         w.close()
 
     def test_feedback_issue_is_composed_and_sent(self):
@@ -131,6 +131,22 @@ class Gui(unittest.TestCase):
         page = EpisodesPage()
         page.search.setText('zzz-nothing-has-this-title')
         self.assertFalse(page.empty.isHidden()); self.assertTrue(page.list.isHidden())
+
+    def test_new_look_follows_light_and_dark(self):
+        from PySide6.QtWidgets import QApplication, QCheckBox, QWidget, QVBoxLayout
+        from newsreel.gui import theme
+        from newsreel.gui.common import tidy
+        from newsreel.gui.preferences import settings
+        from newsreel.gui.window import MainWindow
+        old = settings().value('look') or ''
+        w = MainWindow()
+        w.set_look('dark'); dark = QApplication.palette().window().color().name()
+        w.set_look('light'); light = QApplication.palette().window().color().name()
+        self.assertEqual((dark, light), (theme.TOKENS['dark']['window'].lower(), theme.TOKENS['light']['window'].lower()))
+        w.set_look(old)
+        host = QWidget(); lay = QVBoxLayout(host); cb = QCheckBox('word ' * 20); lay.addWidget(cb); tidy(host)
+        self.assertEqual(cb.text(), ''); self.assertLess(host.minimumSizeHint().width(), 200)
+        cb.property('wrapped').mousePressEvent(type('E', (), {'accept': lambda self: None})()); self.assertTrue(cb.isChecked())
 
     def test_quick_tour_walks_and_ends(self):
         from newsreel.gui.tour import STOPS

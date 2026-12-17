@@ -53,7 +53,56 @@ ICONS = {
     'up': '<path d="M12 19V5M6 11l6-6 6 6"/>',
     'down': '<path d="M12 5v14M6 13l6 6 6-6"/>',
     'phone': '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+    'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    'moon': '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+    'monitor': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    'sidebar': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    'settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    'keyboard': '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    'chat': '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    'chevron': '<path d="M6 9l6 6 6-6"/>',
+    'chevronup': '<path d="M6 15l6-6 6 6"/>',
+    'chevronright': '<path d="M9 6l6 6-6 6"/>',
 }
+
+# The look of newsreel, in two modes. Calm neutrals, one accent used sparingly, cards with soft borders.
+TOKENS = {
+    'dark': {'side': '#111214', 'window': '#17181B', 'surface': '#1E1F23', 'raised': '#25262B', 'input': '#141518',
+             'border': 'rgba(255,255,255,0.08)', 'hover': 'rgba(255,255,255,0.06)', 'active': 'rgba(255,255,255,0.09)',
+             'text': '#ECEDF0', 'muted': '#9C9DA6', 'accent': '#5470F0'},
+    'light': {'side': '#F4F4F6', 'window': '#FFFFFF', 'surface': '#F8F8FA', 'raised': '#EFEFF2', 'input': '#FFFFFF',
+              'border': 'rgba(0,0,0,0.09)', 'hover': 'rgba(0,0,0,0.045)', 'active': 'rgba(0,0,0,0.07)',
+              'text': '#1A1B1F', 'muted': '#676873', 'accent': '#3F5BD8'},
+}
+
+
+def nav_icon(name: str) -> QIcon:
+    """Sidebar icon: the text color, the accent when its screen is open."""
+    return icon(name, selected=QGuiApplication.palette().color(QPalette.Link))
+
+
+def mode() -> str:
+    from .preferences import settings
+    look = settings().value('look') or ''
+    if look in ('dark', 'light'):
+        return look
+    return 'dark' if QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark else 'light'
+
+
+def tokens() -> dict:
+    return TOKENS[mode()]
+
+
+def _icon_file(name: str, color: str) -> str:
+    """A small SVG on disk, for the style sheet (arrows of lists and number boxes)."""
+    import tempfile
+    from pathlib import Path
+    d = Path(tempfile.gettempdir()) / 'newsreel-ui'; d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{name}-{color.strip('#')}.svg"
+    if not f.exists():
+        f.write_bytes(_svg(name, color))
+    return f.as_posix()
 
 
 def _svg(name: str, color: str) -> bytes:
@@ -72,15 +121,15 @@ def pixmap(name: str, size: int = 18, color: QColor | str | None = None) -> QPix
     return pm
 
 
-def icon(name: str, color=None) -> QIcon:
+def icon(name: str, color=None, selected=None) -> QIcon:
     if name not in ICONS:
         return QIcon()
     ic = QIcon()
     for s in (16, 18, 24, 32):
         ic.addPixmap(pixmap(name, s, color))
     app = QGuiApplication.instance()
-    if app and color is None:  # white on the selected row / primary button
-        hi = app.palette().color(QPalette.HighlightedText)
+    if app and (color is None or selected is not None):  # the selected row / primary button
+        hi = selected if selected is not None else app.palette().color(QPalette.HighlightedText)
         for s in (16, 18, 24, 32):
             ic.addPixmap(pixmap(name, s, hi), QIcon.Selected)
     return ic
@@ -170,29 +219,109 @@ def accent(app) -> QColor | None:
 def apply(app: QApplication):
     from .preferences import settings
     s = settings()
+    if app.style().name().lower() != 'fusion':
+        app.setStyle('Fusion')  # the same drawing on Windows and Mac, so the design is the same
     base = app.property('nr_base_point')
     if base is None:
-        base = app.font().pointSizeF(); app.setProperty('nr_base_point', base)
+        base = 10.0; app.setProperty('nr_base_point', base)
     scale = int(s.value('text_size') or 100) / 100
-    f = app.font(); f.setPointSizeF(base * scale); app.setFont(f)
-    pal = QGuiApplication.palette()
-    c = accent(app)
-    if c is not None:
-        pal.setColor(QPalette.Highlight, c)
-        pal.setColor(QPalette.HighlightedText, QColor('#000000') if luminance(c) > .4 else QColor('#ffffff'))
-        pal.setColor(QPalette.Link, readable(c, pal.color(QPalette.Window)))
+    from . import fonts
+    fam = fonts.register().get('Inter')
+    f = app.font()
+    if fam:
+        f.setFamily(fam)
+    f.setPointSizeF(base * scale); app.setFont(f)
+    k = tokens()
+    acc = accent(app) or QColor(k['accent'])
+    pal = QPalette()
+    win, txt = QColor(k['window']), QColor(k['text'])
+    for role, col in ((QPalette.Window, win), (QPalette.WindowText, txt), (QPalette.Base, QColor(k['input'])),
+                      (QPalette.AlternateBase, QColor(k['surface'])), (QPalette.Text, txt), (QPalette.Button, QColor(k['raised'])),
+                      (QPalette.ButtonText, txt), (QPalette.ToolTipBase, QColor(k['raised'])), (QPalette.ToolTipText, txt),
+                      (QPalette.PlaceholderText, QColor(k['muted'])), (QPalette.Mid, QColor(k['muted']).darker(140)),
+                      (QPalette.Highlight, acc), (QPalette.BrightText, QColor('#ffffff'))):
+        pal.setColor(role, col)
+    pal.setColor(QPalette.HighlightedText, QColor('#000000') if luminance(acc) > .45 else QColor('#ffffff'))
+    pal.setColor(QPalette.Link, readable(acc.lighter(125) if mode() == 'dark' else acc, win))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(k['muted']))
     app.setPalette(pal)
     m = muted(app).name()
-    hi = pal.color(QPalette.Highlight).name(); hit = pal.color(QPalette.HighlightedText).name()
+    hi = acc.name(); hit = pal.color(QPalette.HighlightedText).name()
+    down, up = _icon_file('chevron', k['muted']), _icon_file('chevronup', k['muted'])
+    check = _icon_file('check', '#ffffff')
     app.setStyleSheet(f'''
-QGroupBox {{ border: 1px solid rgba(127,127,127,70); border-radius: 10px; margin-top: 28px; padding-top: 6px; }}
-QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; padding: 0 2px 6px 2px; }}
+* {{ outline: 0; }}
+QToolTip {{ background: {k['raised']}; color: {k['text']}; border: 1px solid {k['border']}; border-radius: 6px; padding: 5px 8px; }}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background: {k['window']}; border: none; }}
+#side {{ background: {k['side']}; border-right: 1px solid {k['border']}; }}
+QGroupBox {{ background: {k['surface']}; border: 1px solid {k['border']}; border-radius: 12px; margin-top: 30px; padding: 8px 4px 4px 4px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 4px; padding: 0 2px 6px 2px; color: {k['text']}; }}
+QFrame#card {{ background: {k['surface']}; border: 1px solid {k['border']}; border-radius: 12px; }}
+QFrame#card QLabel, QGroupBox QLabel, QGroupBox QCheckBox, QGroupBox QRadioButton {{ background: transparent; }}
 QLabel[muted="true"] {{ color: {m}; }}
-QFrame#card {{ border: 1px solid rgba(127,127,127,70); border-radius: 10px; background: rgba(127,127,127,18); }}
-QFrame#card QLabel {{ background: transparent; border: none; }}
-QPushButton[primary="true"] {{ background: {hi}; color: {hit}; border: 1px solid {hi}; border-radius: 6px; padding: 6px 16px; font-weight: 600; }}
-QPushButton[primary="true"]:hover {{ background: {QColor(hi).lighter(112).name()}; }}
-QPushButton[primary="true"]:disabled {{ background: rgba(127,127,127,60); border-color: transparent; color: {m}; }}
+QPushButton {{ background: {k['raised']}; color: {k['text']}; border: 1px solid {k['border']}; border-radius: 8px; padding: 6px 14px; min-height: 18px; }}
+QPushButton:hover {{ background: {QColor(k['raised']).lighter(115 if mode() == 'dark' else 97).name()}; }}
+QPushButton:pressed {{ background: {k['active']}; }}
+QPushButton:disabled {{ color: {m}; background: transparent; }}
+QPushButton:checked {{ border: 1px solid {hi}; }}
+QPushButton:flat {{ background: transparent; border: none; }}
+QPushButton:flat:hover {{ background: {k['hover']}; }}
+QPushButton[primary="true"] {{ background: {hi}; color: {hit}; border: 1px solid {hi}; font-weight: 600; }}
+QPushButton[primary="true"]:hover {{ background: {acc.lighter(112).name()}; }}
+QPushButton[primary="true"]:disabled {{ background: {k['raised']}; border-color: transparent; color: {m}; }}
+QToolButton {{ border: none; border-radius: 6px; padding: 3px; }}
+QToolButton:hover {{ background: {k['hover']}; }}
+QToolButton:checked {{ background: {k['active']}; }}
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit, QDateEdit, QDateTimeEdit {{
+    background: {k['input']}; color: {k['text']}; border: 1px solid {k['border']}; border-radius: 8px; padding: 5px 9px;
+    selection-background-color: {hi}; selection-color: {hit}; }}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus,
+QDateEdit:focus {{ border: 1px solid {hi}; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox::down-arrow {{ image: url({down}); width: 14px; height: 14px; }}
+QComboBox QAbstractItemView {{ background: {k['raised']}; border: 1px solid {k['border']}; border-radius: 8px; padding: 4px;
+    selection-background-color: {k['active']}; selection-color: {k['text']}; }}
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button, QDateEdit::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button, QDateEdit::down-button {{ border: none; width: 18px; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow, QDateEdit::up-arrow {{ image: url({up}); width: 11px; height: 11px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow, QDateEdit::down-arrow {{ image: url({down}); width: 11px; height: 11px; }}
+QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px; border: 1px solid {QColor(k['muted']).name()}; background: {k['input']}; }}
+QCheckBox::indicator {{ border-radius: 5px; }}
+QRadioButton::indicator {{ border-radius: 8px; }}
+QCheckBox::indicator:checked {{ background: {hi}; border-color: {hi}; image: url({check}); }}
+QRadioButton::indicator:checked {{ border: 1px solid {hi}; background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5,
+    stop:0 {hit}, stop:0.38 {hit}, stop:0.46 {hi}, stop:1 {hi}); }}
+QListWidget, QTableWidget, QTableView, QTreeWidget, QListView, QTextBrowser, QCalendarWidget QAbstractItemView {{
+    background: {k['surface']}; border: 1px solid {k['border']}; border-radius: 10px; padding: 4px; }}
+QListWidget::item, QTreeWidget::item {{ border-radius: 6px; padding: 4px 6px; }}
+QListWidget::item:hover, QTreeWidget::item:hover {{ background: {k['hover']}; }}
+QListWidget::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {k['active']}; color: {k['text']}; }}
+QHeaderView::section {{ background: {k['surface']}; color: {m}; border: none; border-bottom: 1px solid {k['border']}; padding: 6px 8px; }}
+QTableCornerButton::section {{ background: {k['surface']}; border: none; }}
+QTabWidget::pane {{ border: none; top: 6px; }}
+QTabBar::tab {{ background: {k['raised']}; color: {k['text']}; padding: 6px 16px; margin-right: 2px; border-radius: 8px; }}
+QTabBar::tab:selected {{ background: {hi}; color: {hit}; }}
+QTabBar::tab:hover:!selected {{ background: {k['hover']}; }}
+QProgressBar {{ background: {k['raised']}; border: none; border-radius: 4px; }}
+QProgressBar::chunk {{ background: {hi}; border-radius: 4px; }}
+QSlider::groove:horizontal {{ height: 4px; background: {k['raised']}; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {hi}; border-radius: 2px; }}
+QSlider::handle:horizontal {{ background: {k['text']}; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {k['active']}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {QColor(k['muted']).name()}; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {k['active']}; border-radius: 4px; min-width: 30px; }}
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ background: none; border: none; width: 0; height: 0; }}
+QMenu {{ background: {k['raised']}; border: 1px solid {k['border']}; border-radius: 8px; padding: 4px; }}
+QMenu::item {{ padding: 6px 22px 6px 12px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {k['active']}; }}
+QMenu::separator {{ height: 1px; background: {k['border']}; margin: 4px 8px; }}
+QMenuBar {{ background: {k['side']}; }}
+QMenuBar::item:selected {{ background: {k['hover']}; border-radius: 6px; }}
+QSplitter::handle {{ background: transparent; }}
+QDialog {{ background: {k['window']}; }}
 ''')
 
 

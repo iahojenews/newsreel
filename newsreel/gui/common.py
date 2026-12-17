@@ -5,9 +5,9 @@ from __future__ import annotations
 import contextvars
 import traceback
 
-from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QObject, QPoint, QRect, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import appcore
 
@@ -58,6 +58,99 @@ def apply_style(app):
     theme.apply(app)
 
 
+class FlowLayout(QLayout):
+    """Buttons side by side while they fit, then on the next line: a row of actions never widens the screen."""
+
+    def __init__(self, parent=None, spacing=8):
+        super().__init__(parent); self._items = []; self._sp = spacing; self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def expandingDirections(self):
+        return Qt.Orientations(0)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        return self._do(QRect(0, 0, w, 0), True)
+
+    def setGeometry(self, r):
+        super().setGeometry(r); self._do(r, False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        size = QSize()
+        for it in self._items:
+            size = size.expandedTo(it.minimumSize())
+        return size
+
+    def _do(self, r, test):
+        x, y, line = r.x(), r.y(), 0
+        for it in self._items:
+            if it.widget() is not None and it.widget().isHidden():
+                continue
+            hint = it.sizeHint()
+            if x > r.x() and x + hint.width() > r.right() + 1:
+                x, y, line = r.x(), y + line + self._sp, 0
+            if not test:
+                it.setGeometry(QRect(QPoint(x, y), hint))
+            x += hint.width() + self._sp; line = max(line, hint.height())
+        return y + line - r.y()
+
+
+def reflow(lay, limit=520):
+    """A row of buttons wider than `limit` becomes a FlowLayout in place."""
+    from PySide6.QtWidgets import QAbstractButton
+    widgets = [lay.itemAt(i).widget() for i in range(lay.count())]
+    if not widgets or lay.minimumSize().width() <= limit:
+        return
+    buttons = [w for w in widgets if w is not None]
+    if not buttons or not all(isinstance(w, (QAbstractButton, QLabel)) for w in buttons):
+        return
+    host = QWidget(); flow = FlowLayout(host)
+    while lay.count():
+        it = lay.takeAt(0)
+        if it.widget() is not None:
+            flow.addWidget(it.widget())
+    host.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+    lay.addWidget(host, 1)
+
+
+class _Toggle(QLabel):
+    def __init__(self, text, box):
+        super().__init__(text); self.box = box; self.setWordWrap(True); self.setCursor(Qt.PointingHandCursor)
+        self.setBuddy(box)
+
+    def mousePressEvent(self, e):
+        if self.box.isEnabled():
+            self.box.toggle(); self.box.setFocus()
+        e.accept()
+
+
+def wrap_check(cb):
+    lay = cb.parentWidget().layout()
+    row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
+    text = cb.text(); lab = _Toggle(text, cb)
+    if lay.replaceWidget(cb, row) is None:
+        row.deleteLater(); return
+    cb.setText(''); cb.setAccessibleName(text); cb.setToolTip(cb.toolTip() or '')
+    h.addWidget(cb, 0, Qt.AlignTop); h.addWidget(lab, 1)
+    cb.setProperty('wrapped', lab)
+
+
 def tidy(root: QWidget):
     """The same air everywhere: labels apart from their fields, rows apart from each other."""
     from PySide6.QtWidgets import QFormLayout, QGroupBox
@@ -68,6 +161,13 @@ def tidy(root: QWidget):
     for lab in root.findChildren(QLabel):  # a long sentence wraps instead of widening the screen
         if len(lab.text()) > 60 and not lab.wordWrap():
             lab.setWordWrap(True)
+    from PySide6.QtWidgets import QCheckBox
+    for cb in root.findChildren(QCheckBox):  # a long option wraps too: the box and a label that also toggles it
+        if len(cb.text()) > 70 and cb.parentWidget() is not None and cb.parentWidget().layout() is not None:
+            wrap_check(cb)
+    from PySide6.QtWidgets import QHBoxLayout as _H
+    for row in root.findChildren(_H):
+        reflow(row)
     for box in root.findChildren(QGroupBox):  # group titles in bold, their content in the normal weight
         if not box.property('nr_bold'):
             box.setProperty('nr_bold', True)
@@ -158,6 +258,12 @@ class Page(QScrollArea):
     about = ''
     max_width = 900  # forms read best in a column; the rest of a wide window stays empty
 
+    def resizeEvent(self, e):  # less air at the sides on a small window, more on a big one
+        side = 34 if self.width() > 800 else 22
+        if self.body.contentsMargins().left() != side:
+            self.body.setContentsMargins(side, 28, side, 32)
+        super().resizeEvent(e)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWidgetResizable(True)
@@ -165,17 +271,16 @@ class Page(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)  # the content fits the width instead of running off it
         outer = QWidget(); row = QHBoxLayout(outer); row.setContentsMargins(0, 0, 0, 0)
         inner = QWidget(); inner.setMaximumWidth(self.max_width)
-        row.addWidget(inner, 1); row.addStretch(0)
+        row.addStretch(0); row.addWidget(inner, 100); row.addStretch(0)  # centered on a wide window
         self.body = QVBoxLayout(inner)
-        self.body.setContentsMargins(32, 24, 32, 28)
+        self.body.setContentsMargins(34, 28, 34, 32)
         self.body.setSpacing(16)
         head = QLabel(t(self.title))
-        f = head.font(); f.setPointSizeF(f.pointSizeF() * 1.6); f.setBold(True); head.setFont(f)
+        f = head.font(); f.setPointSizeF(f.pointSizeF() * 2.0); f.setWeight(QFont.Bold); head.setFont(f)
         self.body.addWidget(head)
         if self.about:
-            sub = QLabel(t(self.about)); sub.setWordWrap(True); sub.setForegroundRole(sub.foregroundRole())
-            sub.setEnabled(False)  # the system's secondary text color
-            self.body.addWidget(sub)
+            sub = QLabel(t(self.about)); sub.setWordWrap(True); sub.setProperty('muted', True)
+            self.body.addWidget(sub); self.body.addSpacing(4)
         self.setWidget(outer)
         self.build()
         self.body.addStretch(1)

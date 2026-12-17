@@ -1,0 +1,3 @@
+- New look: calm neutral colors of its own in dark and light, rounded fields, buttons, lists, tabs and menus drawn the same on Windows and Mac, and bigger page titles.
+- The sidebar shows the channel and a greeting, a search row (Ctrl K), larger items, and at the bottom Feedback, Preferences, About and a light / system / dark switch.
+- Long options and rows of buttons wrap instead of widening the screen; pages sit in the middle of a wide window.

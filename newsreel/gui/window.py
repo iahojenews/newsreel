@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QKeySequence
 from PySide6.QtWidgets import (QFrame, QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
                                QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -137,14 +137,13 @@ class ToolsPage(Page):
 
     def build(self):
         from .jobs import start
-        from PySide6.QtWidgets import QGridLayout, QSizePolicy
-        grid = QGridLayout(); grid.setHorizontalSpacing(8); grid.setVerticalSpacing(8)
-        for i, action in enumerate(('doctor', 'config-check', 'install-engine', 'install-fonts', 'install-voice', 'install-captions')):
-            b = QPushButton(t(appcore.ACTIONS[action][2])); b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setToolTip(b.text())
+        from .common import FlowLayout
+        host = QWidget(); grid = FlowLayout(host)
+        for action in ('doctor', 'config-check', 'install-engine', 'install-fonts', 'install-voice', 'install-captions'):
+            b = QPushButton(t(appcore.ACTIONS[action][2])); b.setToolTip(b.text())
             b.clicked.connect(lambda _c=False, a=action: self.jobs.follow(start(a, self)))
-            grid.addWidget(b, i // 2, i % 2)
-        self.body.addLayout(grid)
+            grid.addWidget(b)
+        self.body.addWidget(host)
         self.jobs = JobsView(); self.jobs.setMinimumHeight(420)
         self.body.addWidget(self.jobs, 1)
 
@@ -152,6 +151,23 @@ class ToolsPage(Page):
 def theme_icon(key):
     from . import theme
     return theme.icon(key)
+
+
+def _first_name() -> str:
+    """The first name of the person signed in to the computer, for the greeting."""
+    import sys
+    try:
+        if sys.platform == 'win32':
+            import ctypes
+            size = ctypes.c_ulong(256); buf = ctypes.create_unicode_buffer(256)
+            if ctypes.windll.secur32.GetUserNameExW(3, buf, ctypes.byref(size)):  # NameDisplay
+                return buf.value.split(' ')[0]
+        else:
+            import pwd, os
+            return pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0].split(' ')[0]
+    except Exception:  # noqa: BLE001 - only a greeting
+        pass
+    return ''
 
 
 class MainWindow(QMainWindow):
@@ -176,9 +192,11 @@ class MainWindow(QMainWindow):
         from . import theme
         from .badges import BadgeDelegate
         self.nav.setItemDelegate(BadgeDelegate(self.nav))
-        self.nav.setStyleSheet('QListWidget{background:transparent; outline:0;} QListWidget::item{padding:0 10px; border-radius:6px;}'
-                               'QListWidget::item:selected{background:palette(highlight); color:palette(highlighted-text);}'
-                               'QListWidget::item:hover:!selected{background:rgba(127,127,127,40);}')
+        self.nav.setStyleSheet('QListWidget{background:transparent; border:none; padding:0; outline:0;}'
+                               'QListWidget::item{padding:0 10px; border-radius:8px; margin:1px 0;}'
+                               'QListWidget::item:selected{background:palette(button); color:palette(text);}'
+                               'QListWidget::item:hover:!selected{background:rgba(127,127,127,28);}')
+        self.nav.setIconSize(QSize(18, 18)); self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         from .episodes import EpisodesPage
         from .more import BackupsPage, LearningPage, ModelPage, PublishingPage, SeriesPage, ShortsPage, SourcesPage, TopicsPage, VoicePage
         factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
@@ -189,31 +207,30 @@ class MainWindow(QMainWindow):
         factories.update(calendar=CalendarPage, results=ResultsPage)
         for group, items in self.GROUPS:
             if group:
-                head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
-                f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.78); f.setBold(True); f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
-                head.setFont(f); head.setSizeHint(QSize(0, 30)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
-                head.setForeground(self.palette().color(self.palette().ColorRole.Link))
+                head = QListWidgetItem(t(group)); head.setFlags(Qt.NoItemFlags)
+                f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.86); f.setWeight(QFont.DemiBold); head.setFont(f)
+                head.setSizeHint(QSize(0, 34)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
+                head.setForeground(self.palette().color(self.palette().ColorRole.PlaceholderText))
                 self.nav.addItem(head)
             for key, label in items:
                 page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
-                it = QListWidgetItem(theme.icon(key), t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 25))
+                it = QListWidgetItem(theme.nav_icon(key), t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 34))
                 it.setToolTip(t(label))
-                if group == '':  # day-to-day screens a little heavier
-                    f = it.font(); f.setWeight(QFont.DemiBold); it.setFont(f)
+                f = QFont(self.font()); f.setWeight(QFont.Medium); it.setFont(f)
                 self.nav.addItem(it)
         self.nav.currentItemChanged.connect(self._on_nav)
-        side = self.side = QWidget(); side.setFixedWidth(210); side.setObjectName('side')
-        side.setStyleSheet('#side{background:palette(alternate-base); border-right:1px solid rgba(127,127,127,50);}')
-        sl = QVBoxLayout(side); sl.setContentsMargins(10, 10, 10, 8); sl.setSpacing(4)
+        side = self.side = QWidget(); side.setFixedWidth(self.SIDE); side.setObjectName('side')
+        side.setAttribute(Qt.WA_StyledBackground, True)
+        sl = QVBoxLayout(side); sl.setContentsMargins(12, 14, 12, 12); sl.setSpacing(6)
+        sl.addWidget(self._side_head())
+        sl.addSpacing(4); sl.addWidget(self._side_search()); sl.addSpacing(4)
         sl.addWidget(self.nav, 1)
-        about = QPushButton(f"newsreel {desktop.version().split('+')[0]}"); about.setFlat(True); about.setCursor(Qt.PointingHandCursor)
-        about.setToolTip(t('About newsreel')); about.setStyleSheet('QPushButton{color:palette(placeholder-text); text-align:left; padding:4px 10px;}')
-        f = about.font(); f.setPointSizeF(f.pointSizeF() * 0.85); about.setFont(f)
-        about.clicked.connect(self.show_about)
-        fbk = self.feedback_button = QPushButton(theme.icon('help'), t('Feedback')); fbk.setFlat(True); fbk.setCursor(Qt.PointingHandCursor)
-        fbk.setToolTip(t('Report a problem or suggest an improvement')); fbk.setStyleSheet('QPushButton{text-align:left; padding:5px 10px;}')
-        fbk.clicked.connect(self.show_feedback)
-        sl.addWidget(fbk); sl.addWidget(about); self.version_button = about
+        fbk = self.feedback_button = self._side_row('chat', t('Feedback'), self.show_feedback, t('Report a problem or suggest an improvement'))
+        prefs = self.prefs_button = self._side_row('settings', t('Preferences'), self.show_preferences)
+        about = self.version_button = self._side_row('info', t('About'), self.show_about, t('About newsreel'))
+        for b in (fbk, prefs, about):
+            sl.addWidget(b)
+        sl.addSpacing(6); sl.addWidget(self._side_look())
         central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
         cl.addWidget(side); cl.addWidget(self.stack, 1)
         self.setCentralWidget(central)
@@ -251,10 +268,116 @@ class MainWindow(QMainWindow):
             self.nav.viewport().update()
         in_background(compute, done=show)
 
+    SIDE = 236
+
+    def _side_head(self):
+        from PySide6.QtWidgets import QToolButton
+        from . import theme
+        box = QWidget(); row = QHBoxLayout(box); row.setContentsMargins(6, 0, 0, 0); row.setSpacing(10)
+        self.side_logo = QLabel(); self.side_logo.setFixedSize(30, 30); self.side_logo.setAlignment(Qt.AlignCenter)
+        col = QVBoxLayout(); col.setSpacing(0)
+        self.side_name = QLabel(); f = self.side_name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); f.setBold(True); self.side_name.setFont(f)
+        self.side_hello = QLabel(); self.side_hello.setProperty('muted', True)
+        f = self.side_hello.font(); f.setPointSizeF(f.pointSizeF() * .9); self.side_hello.setFont(f)
+        col.addWidget(self.side_name); col.addWidget(self.side_hello)
+        self.side_toggle = QToolButton(); self.side_toggle.setIcon(theme.icon('sidebar')); self.side_toggle.setIconSize(QSize(18, 18))
+        self.side_toggle.setFixedSize(34, 34); self.side_toggle.setToolTip(t('Sidebar with icons only') + ' (Ctrl+B)')
+        self.side_toggle.setStyleSheet('QToolButton{border-radius:17px; background:palette(button);} QToolButton:hover{background:palette(mid);}')
+        self.side_toggle.clicked.connect(lambda: self.set_compact(not self.compact))
+        row.addWidget(self.side_logo); row.addLayout(col, 1); row.addWidget(self.side_toggle, 0, Qt.AlignTop)
+        self.side_text = [self.side_name, self.side_hello]
+        self.fill_side_head()
+        return box
+
+    def fill_side_head(self):
+        import getpass
+        from PySide6.QtGui import QPixmap
+        from . import theme
+        name = cfg('channel.name') or 'newsreel'
+        self.side_name.setText(name)
+        who = (cfg('owner.name') or '').split(' ')[0] or _first_name() or getpass.getuser().split('.')[0].capitalize()
+        self.side_hello.setText(t('Hi, {name}', name=who))
+        logo = None
+        for ext in ('png', 'svg', 'jpg'):
+            f = util.ROOT / 'brand' / f'logo.{ext}'
+            if f.exists():
+                logo = QPixmap(str(f)); break
+        if logo is not None and not logo.isNull() and logo.width() <= logo.height() * 1.4:  # a wide logo would be unreadable here
+            self.side_logo.setPixmap(logo.scaled(30, 30, Qt.KeepAspectRatio, Qt.SmoothTransformation)); self.side_logo.setStyleSheet('')
+        else:
+            col = (cfg('brand.colors') or {}).get('primary') or self.palette().color(self.palette().ColorRole.Highlight).name()
+            self.side_logo.setText(name[:1].upper())
+            self.side_logo.setStyleSheet(f'background:{col}; color:{theme.readable(QColor("#ffffff"), QColor(col)).name()}; '
+                                         'border-radius:8px; font-weight:700;')
+
+    def _side_search(self):
+        from . import theme
+        b = self.search_button = QPushButton(theme.icon('search'), '  ' + t('Search...'))
+        b.setCursor(Qt.PointingHandCursor); b.setToolTip(t('Find a screen, setting, episode or topic') + ' (Ctrl+K)')
+        b.setStyleSheet('QPushButton{text-align:left; padding:7px 10px; border-radius:8px; background:transparent; border:none;'
+                        ' color:palette(placeholder-text);} QPushButton:hover{background:rgba(127,127,127,28);}')
+        key = QLabel('Ctrl K', b); key.setProperty('muted', True); key.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.search_key = key
+        b.installEventFilter(self)
+        b.clicked.connect(self.open_palette)
+        return b
+
+    def _side_row(self, icon_name, text, on, tip=''):
+        from . import theme
+        b = QPushButton(theme.icon(icon_name), '  ' + text); b.setFlat(True); b.setCursor(Qt.PointingHandCursor)
+        b.setToolTip(tip or text); b.setIconSize(QSize(18, 18)); b.setProperty('label', text)
+        b.setStyleSheet('QPushButton{text-align:left; padding:7px 10px; border-radius:8px; font-weight:500;}')
+        b.clicked.connect(on)
+        return b
+
+    def _side_look(self):
+        """Light, system or dark, one click away like in the best desktop apps."""
+        from PySide6.QtWidgets import QButtonGroup, QFrame, QToolButton
+        from . import theme
+        from .preferences import settings
+        box = self.look_box = QFrame(); box.setObjectName('lookbox')
+        box.setStyleSheet('#lookbox{background:palette(base); border-radius:9px;}')
+        row = QHBoxLayout(box); row.setContentsMargins(3, 3, 3, 3); row.setSpacing(2)
+        grp = QButtonGroup(box); cur = settings().value('look') or ''; self.look_buttons = []
+        for key, ic, tip in (('light', 'sun', 'Light'), ('', 'monitor', 'Same as the system'), ('dark', 'moon', 'Dark')):
+            b = QToolButton(); b.setIcon(theme.icon(ic)); b.setIconSize(QSize(15, 15)); b.setCheckable(True); b.setFixedSize(30, 24)
+            b.setToolTip(t(tip)); b.setChecked(key == cur); grp.addButton(b); self.look_buttons.append((b, ic))
+            b.setStyleSheet('QToolButton{border-radius:6px;} QToolButton:checked{background:palette(button); border:1px solid palette(highlight);}')
+            b.clicked.connect(lambda _=False, k=key: self.set_look(k))
+            row.addWidget(b)
+        row.addStretch(1)
+        return box
+
+    def set_look(self, key):
+        from PySide6.QtWidgets import QApplication
+        from .preferences import apply_look, settings
+        settings().setValue('look', key); apply_look()
+        from . import theme
+        theme.apply(QApplication.instance())
+        for name, b in (('chat', self.feedback_button), ('settings', self.prefs_button), ('info', self.version_button)):
+            b.setIcon(theme.icon(name))
+        self.search_button.setIcon(theme.icon('search')); self.side_toggle.setIcon(theme.icon('sidebar'))
+        for i in range(self.nav.count()):
+            it = self.nav.item(i)
+            if it.data(Qt.UserRole):
+                it.setIcon(theme.nav_icon(it.data(Qt.UserRole)))
+        for b, ic in self.look_buttons:
+            b.setIcon(theme.icon(ic))
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if obj is getattr(self, 'search_button', None) and e.type() == QEvent.Resize:
+            k = self.search_key; k.adjustSize(); k.move(obj.width() - k.width() - 10, (obj.height() - k.height()) // 2)
+        return super().eventFilter(obj, e)
+
     def set_compact(self, on: bool):
         """Icons only in the sidebar: more room for the screen on a small laptop."""
         self.compact = on; self.settings.setValue('compact', on)
-        self.side.setFixedWidth(58 if on else 210)
+        self.side.setFixedWidth(64 if on else self.SIDE)
+        for w in self.side_text + [self.side_logo]:
+            w.setVisible(not on)
+        self.search_button.setText('' if on else '  ' + t('Search...')); self.search_key.setVisible(not on)
+        self.look_box.setVisible(not on)
         for i in range(self.nav.count()):
             it = self.nav.item(i)
             label = it.data(Qt.UserRole + 2) or it.text(); it.setData(Qt.UserRole + 2, label)
@@ -262,7 +385,8 @@ class MainWindow(QMainWindow):
                 it.setText('' if on else label)
             else:
                 it.setHidden(on and bool(label))
-        self.version_button.setVisible(not on); self.feedback_button.setText('' if on else t('Feedback'))
+        for b in (self.feedback_button, self.prefs_button, self.version_button):
+            b.setText('' if on else '  ' + b.property('label'))
         if hasattr(self, 'compact_action'):
             self.compact_action.setChecked(on)
 

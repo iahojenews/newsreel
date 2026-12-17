@@ -138,12 +138,15 @@ class TopicsPage(Page):
         self.next = QLabel(); self.next.setWordWrap(True); ql.addWidget(self.next)
         split = QSplitter(Qt.Horizontal)
         left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0)
-        self.list = QListWidget(); self.list.setMinimumHeight(320); ll.addWidget(self.list, 1)
+        self.list = QListWidget(); self.list.setMinimumHeight(320); ll.addWidget(self.list, 1); left.setMinimumWidth(200)
         from .common import EmptyState
         self.empty = EmptyState('topics', 'No topics in the queue', 'Write a subject on the right and add it: the next editions follow the queue.',
                                 'Write the first topic', lambda: self.subject.setFocus())
         ll.addWidget(self.empty, 1); self.empty.hide()
-        up, down = QPushButton(t('Move up')), QPushButton(t('Move down'))
+        from . import theme
+        up, down = QPushButton(theme.icon('up'), ''), QPushButton(theme.icon('down'), '')
+        for b, tip in ((up, 'Move up'), (down, 'Move down')):
+            b.setToolTip(t(tip)); b.setAccessibleName(t(tip)); b.setFixedWidth(40)
         up.clicked.connect(lambda: self.move(-1)); down.clicked.connect(lambda: self.move(1))
         ll.addLayout(_row(up, down))
         split.addWidget(left)
@@ -174,7 +177,7 @@ class TopicsPage(Page):
 
         # --- calendar
         cw = QWidget(); cl = QHBoxLayout(cw)
-        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(360); self.cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
+        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(320); self.cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
         self.day_list = QListWidget(); self.day_title = QLabel()
         right = QVBoxLayout(); right.addWidget(self.day_title); right.addWidget(self.day_list, 1)
         right.addWidget(_muted(t('Pick a topic in Queue and set its day to place it here.')))
