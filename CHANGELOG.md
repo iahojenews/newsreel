@@ -166,6 +166,7 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - Local UI redesigned around a small design system: grouped sidebar navigation (Configuration / Channel / Production) with the channel and environment in the top bar, numbered wizard steps with done/current states, two-column settings forms on wide screens, and consistent cards, tables, banners and buttons across every page. Same FastAPI + Jinja2 + HTMX stack, no build step and no external assets.
 
 ### Fixed
+- Windows: the voice preview's lock check probed a process with `os.kill(pid, 0)`, which on Windows sends Ctrl+C to the whole console group; it asks `tasklist` instead (this also stopped the Windows CI run).
 - CI and the release workflow run the tests with pytest (`python -m pytest tests`; `pytest` joins the `dev` extra): four pytest-style test files failed to import under `unittest discover`, which kept CI red and would have stopped the release.
 - Windows app: the shortcut (pythonw.exe, no console) closed before any window opened, because uvicorn's log setup called isatty() on a missing stdout. Output now goes to data/desktop.log when there is no console.
 - Going on with an edition from the app (after the review, a stop or for a preview) failed: the make command did not accept --resume, --approve and --preview.

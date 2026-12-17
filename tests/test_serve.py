@@ -183,6 +183,15 @@ class Previews(unittest.TestCase):
         self.assertFalse(r['ok']); self.assertEqual(r['reason'], 'model not downloaded'); self.assertEqual(r['size'], '8.0 GB')
         run.assert_not_called()
 
+    def test_stale_lock_never_signals_on_windows(self):
+        # os.kill(pid, 0) is CTRL_C_EVENT on Windows: probing a pid that way interrupts the whole console group
+        f = Path(self.t.name) / 'lock'; f.write_text('4242')
+        done = mock.Mock(stdout='INFO: No tasks are running')
+        with mock.patch.object(self.pv.os, 'name', 'nt'), mock.patch.object(self.pv.os, 'kill') as kill, \
+                mock.patch.object(self.pv.subprocess, 'run', return_value=done):
+            self.assertTrue(self.pv._stale(f))
+        kill.assert_not_called()
+
     def test_voice_lock_is_exclusive(self):
         with self.pv.voice_lock():
             with self.assertRaises(SystemExit):
