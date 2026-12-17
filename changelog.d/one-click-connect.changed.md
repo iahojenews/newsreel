@@ -1,0 +1,1 @@
+- Connect is one button: the app carries the project's official apps (public IDs in newsreel/official_apps.json; the secrets come only from the repository's Actions secrets into the installer build, .github/workflows/installers.yml). Your own developer app and the pasted token are advanced options.

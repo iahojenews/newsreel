@@ -1,0 +1,30 @@
+{
+  "_about": "The project's own developer apps, so a person connects with one button. Only public identifiers live here, never a secret. An app marked via_broker trades the sign-in code for the token through the broker (a small service that keeps the secret), because that platform requires the secret for the trade.",
+  "broker": "",
+  "apps": {
+    "x": {
+      "client_id": "SkZFeHd3cV9kdnVGMjNrblJtdnE6MTpjaQ"
+    },
+    "meta": {
+      "client_id": "4818628655019917",
+      "config_id": "1662305559267066",
+      "via_broker": true
+    },
+    "threads": {
+      "client_id": "1193719709850931",
+      "via_broker": true
+    },
+    "youtube": {
+      "client_id": "",
+      "via_broker": true
+    },
+    "tiktok": {
+      "client_key": "",
+      "via_broker": true
+    },
+    "linkedin": {
+      "client_id": "",
+      "via_broker": true
+    }
+  }
+}

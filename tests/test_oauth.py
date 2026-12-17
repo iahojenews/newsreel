@@ -123,3 +123,17 @@ def test_one_meta_sign_in_fills_facebook_and_instagram(store):
 def test_relay_page_hands_the_answer_to_the_loopback_address():
     html = (Path(__file__).resolve().parents[1] / 'docs' / 'oauth' / 'callback.html').read_text(encoding='utf-8')
     assert oauth.REDIRECT in html and oauth.RELAY.endswith('/oauth/callback.html')
+
+
+def test_official_apps_need_no_setup_and_never_carry_a_secret(store, tmp_path, monkeypatch):
+    import json
+    data = json.loads(oauth.OFFICIAL_FILE.read_text(encoding='utf-8'))
+    assert not any('secret' in k for a in data['apps'].values() for k in a)  # secrets come only from the installer build
+    monkeypatch.setattr(oauth, 'OFFICIAL_SECRETS', tmp_path / 'none.json')
+    assert oauth.ready('x') and oauth.app_of('x')['official']  # public PKCE client: no secret at all
+    assert not oauth.ready('threads')  # needs its secret
+    (tmp_path / 's.json').write_text(json.dumps({'threads': {'client_secret': 'k'}, 'meta': {'client_secret': 'm'}}))
+    monkeypatch.setattr(oauth, 'OFFICIAL_SECRETS', tmp_path / 's.json')
+    assert oauth.ready('threads') and oauth.ready('instagram') and oauth.app_of('facebook')['config_id']
+    oauth.save_app('x', {'client_id': 'mine'})
+    assert oauth.app_of('x')['client_id'] == 'mine'  # the person's own app, when saved, wins

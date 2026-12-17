@@ -161,7 +161,8 @@ class Gui(unittest.TestCase):
         from newsreel.gui import accounts
         from newsreel.gui.more import PublishingPage
         empty = {k: {'connected': False, 'where': None, 'how': 'oauth', 'app_saved': False, 'expires': None} for k in accounts.NAMES}
-        with mock.patch.object(oauth, 'state', lambda: empty), mock.patch.object(oauth, 'app_of', lambda p: {}):
+        with mock.patch.object(oauth, 'state', lambda: empty), mock.patch.object(oauth, 'app_of', lambda p: {}), \
+                mock.patch.object(oauth, 'ready', lambda p: p == 'x'), mock.patch.object(oauth, 'own_app', lambda p: {}):
             page = PublishingPage(); page.resize(980, 640)
             box = page.findChild(accounts.AccountsBox); self.assertIsNotNone(box)
             self.assertEqual(set(box.ats), set(accounts.AccountsBox.AT))
@@ -170,8 +171,10 @@ class Gui(unittest.TestCase):
                 if key == 'bluesky':
                     self.assertFalse(hasattr(d, 'go'))
                 else:
-                    self.assertFalse(d.go.isEnabled())  # no developer app saved yet
+                    self.assertFalse(d.go.isEnabled())  # no app for one-click yet: the advanced options open
+                    self.assertFalse(d.adv.isHidden())
                 d.close()
+            d = accounts.ConnectDialog('x'); self.assertTrue(d.go.isEnabled()); self.assertTrue(d.adv.isHidden()); d.close()
             s = accounts.ScheduleDialog('episodes/x/episode.json', 'episode')
             self.assertFalse(s.ok.isEnabled())  # nothing connected: nothing to schedule
         from newsreel.gui.settings import ChannelForm

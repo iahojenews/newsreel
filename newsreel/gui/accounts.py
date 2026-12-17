@@ -87,23 +87,50 @@ class AccountsBox(QWidget):
 
 
 class ConnectDialog(QDialog):
+    """One button: the platform's own sign-in page opens, the person approves, done. The developer-app setup and the
+    pasted token are advanced options, hidden until asked for."""
+
     def __init__(self, key, parent=None):
         super().__init__(parent)
         self.key = key; self.cancel = threading.Event(); self.call = None
-        self.setWindowTitle(t('Connect {name}', name=NAMES[key])); self.setMinimumWidth(560)
+        self.setWindowTitle(t('Connect {name}', name=NAMES[key])); self.setMinimumWidth(520)
         lay = QVBoxLayout(self); self.result = Result()
+        lay.addWidget(QLabel(f'<h2>{t("Connect {name}", name=NAMES[key])}</h2>'))
+        self.adv = QWidget(); adv = QVBoxLayout(self.adv); adv.setContentsMargins(0, 8, 0, 0)
         if oauth.provider(key) in oauth.PROVIDERS:
-            self._oauth(lay)
-        if key in PASTE_FIELDS:
+            self._simple(lay)
+            self._oauth(adv)
+            if key in PASTE_FIELDS:
+                self._paste(adv)
+        else:  # Bluesky: its own simple way is the handle and an app password
             self._paste(lay)
         lay.addWidget(self.result)
+        if oauth.provider(key) in oauth.PROVIDERS:
+            more = QPushButton(t('Advanced options')); more.setProperty('flat', True); more.setCheckable(True)
+            more.toggled.connect(lambda on: (self.adv.setVisible(on), self.adjustSize()))
+            row = QHBoxLayout(); row.addWidget(more); row.addStretch(1); lay.addLayout(row)
+            lay.addWidget(self.adv); self.adv.setVisible(not oauth.ready(key))
+            more.setChecked(not oauth.ready(key))
         close = QDialogButtonBox(QDialogButtonBox.Close); close.rejected.connect(self.reject); lay.addWidget(close)
 
-    # -- sign in with OAuth
+    def _simple(self, lay):
+        p = oauth.PROVIDERS[oauth.provider(self.key)]
+        if oauth.ready(self.key):
+            lay.addWidget(_muted(t('Press the button: the {name} page opens in your browser, you sign in to your account and approve. '
+                                   'That is all; then come back here.', name=p['label'])))
+        else:
+            lay.addWidget(_muted(t('One-click sign-in for {name} comes with the next installer. Until then, use the advanced options below.',
+                                   name=p['label'])))
+        self.go = QPushButton(t('Sign in with {name}', name=p['label'])); self.go.setProperty('primary', True)
+        self.go.setMinimumHeight(40); self.go.clicked.connect(self.sign_in); self.go.setEnabled(oauth.ready(self.key))
+        self.stop = QPushButton(t('Cancel')); self.stop.clicked.connect(self.cancel.set); self.stop.hide()
+        row = QHBoxLayout(); row.addWidget(self.go); row.addWidget(self.stop); row.addStretch(1); lay.addLayout(row)
+
+    # -- advanced: your own developer app
     def _oauth(self, lay):
-        p = oauth.PROVIDERS[oauth.provider(self.key)]; app = oauth.app_of(self.key)
-        lay.addWidget(QLabel(f'<h3>{t("1. Your developer app")}</h3>'))
-        lay.addWidget(_muted(t('Done once. The app signs in with your own developer app, so the account and its limits stay yours.')))
+        p = oauth.PROVIDERS[oauth.provider(self.key)]; app = oauth.own_app(self.key)
+        lay.addWidget(QLabel(f'<b>{t("Use your own developer app")}</b>'))
+        lay.addWidget(_muted(t('Only if you prefer your own app (your own limits) or the one-click sign-in is not available yet.')))
         steps = QLabel('<ol>' + ''.join(f'<li>{t(s)}</li>' for s in p['steps']) + '</ol>'); steps.setWordWrap(True)
         lay.addWidget(steps)
         address = oauth.redirect_of(oauth.provider(self.key))
@@ -120,14 +147,7 @@ class ConnectDialog(QDialog):
         lay.addLayout(form)
         save = QPushButton(t('Save the app')); save.clicked.connect(self.save_app)
         row = QHBoxLayout(); row.addWidget(save); row.addWidget(console); row.addStretch(1); lay.addLayout(row)
-        lay.addWidget(QLabel(f'<h3>{t("2. Sign in")}</h3>'))
-        lay.addWidget(_muted(t('Your browser opens the {name} sign-in page: the platform only lets you sign in on its own page. '
-                               'Approve, and the account appears here.', name=p['label'])))
-        self.go = QPushButton(t('Sign in with {name}', name=p['label'])); self.go.setProperty('primary', True)
-        self.go.clicked.connect(self.sign_in); self.go.setEnabled(bool(app.get(p['fields'][0])))
-        self.stop = QPushButton(t('Cancel')); self.stop.clicked.connect(self.cancel.set); self.stop.hide()
-        row = QHBoxLayout(); row.addWidget(self.go); row.addWidget(self.stop); row.addStretch(1); lay.addLayout(row)
-        note = _muted(t(p['review'])); lay.addWidget(note)
+        lay.addWidget(_muted(t(p['review'])))
 
     def save_app(self):
         try:
@@ -162,7 +182,7 @@ class ConnectDialog(QDialog):
     # -- paste a token (Meta) or an app password (Bluesky)
     def _paste(self, lay):
         if self.key != 'bluesky':
-            lay.addWidget(QLabel(f'<h3>{t("Or paste a token")}</h3>'))
+            lay.addWidget(QLabel(f'<b>{t("Or paste a token")}</b>'))
         lay.addWidget(_muted(t(oauth.PASTE[self.key])))
         form = QFormLayout(); self.inputs = {}
         for f, label in PASTE_FIELDS[self.key]:

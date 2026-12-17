@@ -33,3 +33,6 @@ channels/
 
 # backups of the channel configuration written by the UI
 config/backups/
+
+# the secrets of the project's official apps: written only by the installer build
+newsreel/official_secrets.json

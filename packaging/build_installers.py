@@ -60,12 +60,32 @@ def ready_examples() -> list[str]:
     return sorted(p.relative_to(ROOT).as_posix() for p in ready.rglob('*') if p.is_file())
 
 
+# The project's app secrets, from the environment (GitHub Actions: the repository's secrets, .github/workflows/installers.yml).
+# Never in Git: written only into the installer's copy as newsreel/official_secrets.json (newsreel/oauth.py reads it).
+SECRET_ENV = {'meta': {'client_secret': 'NEWSREEL_META_APP_SECRET'},
+              'threads': {'client_secret': 'NEWSREEL_THREADS_APP_SECRET'},
+              'youtube': {'client_id': 'NEWSREEL_GOOGLE_CLIENT_ID', 'client_secret': 'NEWSREEL_GOOGLE_CLIENT_SECRET'},
+              'tiktok': {'client_key': 'NEWSREEL_TIKTOK_CLIENT_KEY', 'client_secret': 'NEWSREEL_TIKTOK_CLIENT_SECRET'},
+              'linkedin': {'client_id': 'NEWSREEL_LINKEDIN_CLIENT_ID', 'client_secret': 'NEWSREEL_LINKEDIN_CLIENT_SECRET'}}
+
+
+def official_secrets(dest: Path) -> list[str]:
+    import json
+    found = {app: {k: os.environ[v] for k, v in keys.items() if os.environ.get(v)} for app, keys in SECRET_ENV.items()}
+    found = {k: v for k, v in found.items() if v}
+    if found:
+        (dest / 'newsreel' / 'official_secrets.json').write_text(json.dumps(found), encoding='utf-8')
+    print('official app secrets in this build: ' + (', '.join(sorted(found)) or 'none (those sign-ins need the advanced setup)'))
+    return sorted(found)
+
+
 def snapshot(dest: Path, ver: str) -> int:
     names = sorted(set(files()) | set(ready_examples()))
     for n in names:
         (dest / n).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / n, dest / n)
     (dest / 'VERSION').write_text(ver + '\n', encoding='utf-8')
+    official_secrets(dest)
     return len(names)
 
 
