@@ -29,7 +29,7 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 
 ## Credits
 
-newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)) to produce the IA Hoje channel, with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)), who helped make IA Hoje happen. Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
+newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)). Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
 
 ## Reporting problems
 

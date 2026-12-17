@@ -1,6 +1,6 @@
 # newsreel documentation
 
-For people who want to run their own channel on the local-first content platform: posts, videos and podcasts produced on their own machine, with IA Hoje as the example channel. The agent's step-by-step instructions are in the Claude Code skill (`.claude/skills/newsreel/`); these pages explain the same project in plain terms.
+For people who want to run their own channel on the local-first content platform: posts, videos and podcasts produced on their own machine. The agent's step-by-step instructions are in the Claude Code skill (`.claude/skills/newsreel/`); these pages explain the same project in plain terms.
 
 | Page | What it covers |
 |---|---|

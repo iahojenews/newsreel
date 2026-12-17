@@ -5,7 +5,7 @@ description: Installs, configures, produces and publishes a local-first content 
 
 # newsreel
 
-A local-first content platform: the channel's subject, theme and frequency are configuration (`content.type`: news-episode, long-form, podcast), and posts, videos and podcasts are produced on the owner's machine, with no paid AI licence required for production. IA Hoje is the example channel. An agent (Claude Code) does the editorial work; the `newsreel` package does the mechanical part and blocks the errors that cost the most (a fact outside the date, a turn garbled by the synthetic voice, an idle scene, a link without a source). Everything runs on the machine: VoxCPM2 for the voice, Whisper to check it, HyperFrames + GSAP for the scenes, FFmpeg for the audio. No paid API is required.
+A local-first content platform: the channel's subject, theme and frequency are configuration (`content.type`: news-episode, long-form, podcast), and posts, videos and podcasts are produced on the owner's machine, with no paid AI licence required for production. An agent (Claude Code) does the editorial work; the `newsreel` package does the mechanical part and blocks the errors that cost the most (a fact outside the date, a turn garbled by the synthetic voice, an idle scene, a link without a source). Everything runs on the machine: VoxCPM2 for the voice, Whisper to check it, HyperFrames + GSAP for the scenes, FFmpeg for the audio. No paid API is required.
 
 The commands below run from the repository root with the `.venv` Python:
 `.venv/Scripts/python.exe -m newsreel <command>` on Windows, `.venv/bin/python -m newsreel <command>` on macOS/Linux. In these docs: `nr <command>`.

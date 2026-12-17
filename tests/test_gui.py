@@ -95,7 +95,7 @@ class Gui(unittest.TestCase):
         name = page.form.edits['name']
         name.setText(''); check = next(c for c in page.field_checks if c.field is name)
         self.assertFalse(check.run()); self.assertTrue(check.msg.text())
-        name.setText('IA Hoje'); self.assertTrue(check.run())
+        name.setText('Tech Today'); self.assertTrue(check.run())
         name.textEdited.emit('IA'); self.assertTrue(page.changes.dirty)
         page.form.edits['name'].setText(''); page.changes.save()  # refused: the screen keeps its edits
         self.assertTrue(page.changes.dirty)

@@ -1,9 +1,9 @@
 """Series (quadros) of a channel: formats with their own type, days, length and playlist.
 
     "series": [
-      {"id": "diario", "name": "IA Hoje", "type": "news-episode", "days": ["monday", ...], "minutes": [8, 15]},
-      {"id": "explica", "name": "IA Hoje Explica", "type": "explainer", "days": ["wednesday"], "minutes": [8, 12],
-       "about": "one topic in depth", "playlist": "IA Hoje Explica"}
+      {"id": "diario", "name": "Tech Today", "type": "news-episode", "days": ["monday", ...], "minutes": [8, 15]},
+      {"id": "explica", "name": "Tech Today Explains", "type": "explainer", "days": ["wednesday"], "minutes": [8, 12],
+       "about": "one topic in depth", "playlist": "Tech Today Explains"}
     ]
 
 The edition of a day belongs to the series whose `days` include that weekday (the first one listed wins), or
