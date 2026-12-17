@@ -48,7 +48,7 @@ Episodes › Schedule publishing queues a finished video on the connected accoun
 
 ## Updates
 
-Once a day the app looks for a newer release on GitHub and only asks. Help › Check for updates downloads and runs the new installer; a beta build also follows the pre-releases. Your channel's configuration, episodes and data are kept.
+Each `vX.Y.Z` tag on `main` builds the Windows setup `.exe` and the Mac `.dmg` in CI and attaches them to its GitHub release; that is where the app looks. Once a day the app looks for a newer release on GitHub and only asks. Help › Check for updates downloads and runs the new installer; a beta build also follows the pre-releases. Your channel's configuration, episodes and data are kept.
 
 ## The web interface
 
