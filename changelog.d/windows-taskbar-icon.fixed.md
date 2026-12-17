@@ -1,1 +1,0 @@
-- Windows: the newsreel icon shows on the taskbar and title bar (the .ico now carries every size from 16 to 256 px; scripts/make_ico.py).

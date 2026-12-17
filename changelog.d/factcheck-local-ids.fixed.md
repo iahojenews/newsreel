@@ -1,1 +1,0 @@
-- Fact check with a local model: a source id written as "[s1]" counts as s1 (every claim was marked unsupported), and "Check again" without a writer chosen uses the main writer instead of failing.

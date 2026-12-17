@@ -6,11 +6,21 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-17
+
+### Changed
+- Check for updates finds only stable releases (the vX.Y.Z tags cut from main), a beta build included; the desktop-beta pre-release no longer comes as an update.
+
+### Fixed
+- Fact check with a local model: a source id written as "[s1]" counts as s1 (every claim was marked unsupported), and "Check again" without a writer chosen uses the main writer instead of failing.
+- Windows: the newsreel icon shows on the taskbar and title bar (the .ico now carries every size from 16 to 256 px; scripts/make_ico.py).
+
 ## [0.3.0] — 2026-12-17
 
 newsreel becomes an app. Installers for macOS and Windows open a native app (Qt) with a welcome wizard, ready examples, production, script review with a fact check per claim, and publishing accounts connected with each platform's own sign-in (OAuth). Behind it: a local web UI, local and hybrid language models, social publishers through official APIs, a publishing queue, metrics, experiments and a thumbnail bandit, several channels per machine, long-form video, and a project website on GitHub Pages.
 
 ### Added
+- The README opens with what newsreel is, badges, screenshots of the app, features, a comparison and a FAQ, with a section in Portuguese. The website gains search and social metadata, JSON-LD (SoftwareApplication and FAQ), a visible FAQ, `sitemap.xml`, `robots.txt` and `llms.txt` (also at the repository root). CODE_OF_CONDUCT.md, CITATION.cff and issue-template links were added.
 - Credits in the README and CONTRIBUTING: Felipe Venturini and Sioux (@sioux1to1).
 - Installable app for macOS and Windows (`newsreel desktop`, built by `packaging/build_installers.py`): the local UI in a window of its own, installed in the user's folder without administrator rights, with its own Node.js and ffmpeg when the machine has none, and a daily check for a new release that only asks. Also: episode length chosen by the owner, accents and on-screen text checked before the voice and the render, the voice built and heard on the recordings screen.
 - Cost per episode (#20): `newsreel cost-mark` marks each step of the routine, `cost-import` reads the agent transcripts and writes `<edition>/cost/usage.json` (calls, tokens, wall time and $ per step), `cost-report` writes the baseline to `data/cost-baseline.csv`. Prices in `costs.prices`; guide in metrics.md.
@@ -139,6 +149,8 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - Project website on GitHub Pages (`docs/` on `main`, served at iahojenews.github.io/newsreel): home page with features and download buttons for the newest desktop pre-release, in English and Brazilian Portuguese; full privacy policy (every permission the app requests, Google Limited Use statement, retention, deletion, rights, contact), terms of use and data deletion page. `tests/test_site.py` fails when the app asks for a permission the privacy policy does not list.
 
 ### Changed
+- A `v*` tag now publishes only the app's installers: the release workflow builds the Windows setup `.exe` (NSIS on Ubuntu) and the Mac `.dmg` (macOS runner) and attaches them to the GitHub release, where the updater finds them. PyPI and the GHCR image are no longer published on tags (the Docker workflow runs by hand only); what is already there stays.
+- The README and the website lead with the installers of the latest release; cloning, the demo and Docker moved to a "For developers" section. The site's download buttons point at the newest stable release.
 - README shows the PyPI badge and `pip install newsreel`; `docs/pypi.md` records the first upload (0.2.1) (#8).
 - `docs/going-public.md`: the social preview is uploaded, so the checklist is complete (#11).
 - Desktop app: its own icon on the window and taskbar, a menu with About, Check for updates and Quit, and an About page (version, folders, creator, credits) with a "Check for updates" button and the version in the sidebar.
