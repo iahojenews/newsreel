@@ -1,5 +1,5 @@
 # .venv-tts environment: VoxCPM2 voice synthesis (separate because it pins its own torch/transformers versions).
-# With an NVIDIA GPU, install torch with CUDA first (https://pytorch.org/get-started/locally/).
+# With an NVIDIA card, `newsreel setup-install voice` then puts in the CUDA build of the same torch (PyPI's is CPU only on Windows).
 voxcpm==2.0.3
 soundfile
 numpy

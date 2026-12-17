@@ -261,19 +261,47 @@ def install_captions():
     return {'ok': True, 'step': 'captions'}
 
 
-def install_voice(cuda=False):
+CUDA_INDEX = 'https://download.pytorch.org/whl/cu128'  # CUDA 12.8: NVIDIA drivers from 570 on (RTX 20xx to 50xx)
+
+
+def has_nvidia(gpus=None) -> bool:
+    if gpus is None:
+        from . import hardware
+        gpus = hardware.gpus()
+    return any(g.get('vendor') == 'nvidia' for g in gpus)
+
+
+def _torch_of(py) -> tuple[str, str, bool] | None:
+    """(torch version, torchaudio version, CUDA works) in the voice environment, or None when torch is not there."""
+    code = 'import torch, torchaudio; print(torch.__version__, torchaudio.__version__, torch.cuda.is_available())'
+    p = subprocess.run([str(py), '-c', code], capture_output=True, text=True)
+    if p.returncode:
+        return None
+    t, a, ok = p.stdout.split()[-3:]
+    return t, a, ok == 'True'
+
+
+def install_voice(cuda=None, run=None, torch_of=None):
+    """.venv-tts with VoxCPM2 and its model. cuda=None: on a computer with an NVIDIA card, PyTorch with CUDA, so the
+    voice runs on the card (~20 s a turn) instead of the processor (~5 min a turn): PyPI's torch for Windows is CPU only."""
+    run = run or _run; torch_of = torch_of or _torch_of
     venv = ROOT / '.venv-tts'
     py = venv / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not py.exists():
-        _run([sys.executable, '-m', 'venv', str(venv)])
-    _run([str(py), '-m', 'pip', 'install', '--upgrade', 'pip'])
-    if cuda:
-        _run([str(py), '-m', 'pip', 'install', 'torch', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cu128'])
-    _run([str(py), '-m', 'pip', 'install', '-r', str(ROOT / 'install' / 'requirements-tts.txt')])
+        run([sys.executable, '-m', 'venv', str(venv)])
+    run([str(py), '-m', 'pip', 'install', '--upgrade', 'pip'])
+    if cuda is None:
+        cuda = has_nvidia()
+    run([str(py), '-m', 'pip', 'install', '-r', str(ROOT / 'install' / 'requirements-tts.txt')])
+    got = torch_of(py)
+    if cuda and got and not got[2]:  # the same versions voxcpm accepted, in their CUDA build
+        base = [v.split('+')[0] for v in got[:2]]
+        run([str(py), '-m', 'pip', 'install', '--force-reinstall', '--no-deps', f'torch=={base[0]}', f'torchaudio=={base[1]}',
+             '--index-url', CUDA_INDEX])
     code = ("from huggingface_hub import snapshot_download; "
             f"snapshot_download('openbmb/VoxCPM2', local_dir={str(ROOT / 'models' / 'voxcpm')!r})")
-    _run([str(py), '-c', code], env={'HF_HOME': str(ROOT / 'models' / 'hf')})
-    return {'ok': True, 'step': 'voice'}
+    run([str(py), '-c', code], env={'HF_HOME': str(ROOT / 'models' / 'hf')})
+    return {'ok': True, 'step': 'voice', 'cuda': bool(cuda)}
 
 
 def ollama_base(env=None):

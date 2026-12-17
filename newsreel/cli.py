@@ -543,7 +543,7 @@ def main(argv=None):
         from . import onboard
         if x.part == 'engine': return out(onboard.install_engine())
         if x.part == 'fonts': return out(onboard.install_fonts())
-        if x.part == 'voice': return out(onboard.install_voice(x.cuda))
+        if x.part == 'voice': return out(onboard.install_voice(True if x.cuda else None))
         if x.part == 'captions': return out(onboard.install_captions())
         if x.part == 'ollama': return out(onboard.install_ollama())
         if not x.model: raise SystemExit(f'--model is required for {x.part}')

@@ -25,6 +25,8 @@ newsreel setup-install ollama-model --model qwen3.5:9b
 newsreel setup-status
 ```
 
+The voice step finds an NVIDIA card by itself (`nvidia-smi`) and puts in the CUDA build of PyTorch: PyPI's build for Windows runs on the processor only, about 13 times slower (around 5 minutes a turn instead of 20 seconds). `--cuda` forces it.
+
 ## How the recommendation works
 
 `newsreel/catalog/llm.json` lists Ollama models with their download size and a rough score per task. A model **fits** when:
