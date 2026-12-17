@@ -1,0 +1,1 @@
+- Connect is one button: the app carries the project's official apps (public IDs only, in newsreel/official_apps.json). Your own developer app and the pasted token are advanced options.

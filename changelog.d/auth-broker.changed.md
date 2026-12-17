@@ -1,0 +1,1 @@
+- Meta and Threads sign-in trade the code through a small Cloudflare Worker (broker/) that keeps the app secret; no secret ships in the app or the installer. X keeps PKCE with no secret.

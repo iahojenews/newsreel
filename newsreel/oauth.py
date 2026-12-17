@@ -22,6 +22,7 @@ import secrets
 import threading
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from . import vault
 
@@ -130,16 +131,48 @@ def redirect_of(prov):
     return PROVIDERS[prov].get('redirect', REDIRECT)
 
 
-def app_of(platform):
+OFFICIAL_FILE = Path(__file__).with_name('official_apps.json')
+
+
+def _json(f):
+    try:
+        return json.loads(f.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def official(platform):
+    """The project's own app for this platform, when this version carries one that works: its public ID and, when the
+    platform needs the app secret for the token trade, the broker (broker/, a Cloudflare Worker that keeps the secret;
+    no secret ever ships in the app). Else {}."""
+    data = _json(OFFICIAL_FILE); prov = provider(platform)
+    app = dict((data.get('apps') or {}).get(prov) or {})
+    if not app.get(PROVIDERS[prov]['fields'][0]) or (app.get('via_broker') and not data.get('broker')):
+        return {}
+    return {**app, 'official': True, 'broker': data.get('broker') if app.get('via_broker') else None}
+
+
+def own_app(platform):
     value, _ = vault.load(PROVIDERS[provider(platform)]['app'])
     if value and 'installed' in value:  # a client_secret.json downloaded from Google Cloud
         value = value['installed']
     return value or {}
 
 
+def app_of(platform):
+    """The developer app a sign-in uses: the person's own (advanced) when saved, else the project's."""
+    own = own_app(platform)
+    return own if own.get(PROVIDERS[provider(platform)]['fields'][0]) else official(platform)
+
+
+def ready(platform):
+    """True when Connect can sign in with one button."""
+    return bool(app_of(platform).get(PROVIDERS[provider(platform)]['fields'][0]))
+
+
 def save_app(platform, form: dict):
     """Keeps the developer app's ID and secret in the vault (a Google client as client_secret.json, as youtube_api reads it)."""
-    platform = provider(platform); p = PROVIDERS[platform]; old = app_of(platform)
+    platform = provider(platform); p = PROVIDERS[platform]; old = own_app(platform)
     value = {**old, **{k: (form.get(k) or '').strip() for k in p['fields'] if (form.get(k) or '').strip()}}
     if not value.get(p['fields'][0]):
         raise SystemExit(f'{p["label"]}: missing {p["fields"][0]}')
@@ -180,12 +213,19 @@ def exchange(platform, app: dict, code: str, verifier: str | None, post=_post, n
     body = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_of(platform), p.get('id_name', 'client_id'): app[p['fields'][0]]}
     if verifier:
         body['code_verifier'] = verifier
+    if app.get('broker'):  # the broker adds the secret, makes the trade (and, for Meta and Threads, the long-lived token)
+        r = post(app['broker'].rstrip('/') + f'/token/{platform}', body, {})
+        return _keep(platform, p, app, r, now)
     headers = {}
     if p.get('basic') and app.get('client_secret'):
         headers['Authorization'] = 'Basic ' + base64.b64encode(f"{app['client_id']}:{app['client_secret']}".encode()).decode()
     elif app.get('client_secret'):
         body['client_secret'] = app['client_secret']
     r = post(p['token'], body, headers)
+    return _keep(platform, p, app, r, now)
+
+
+def _keep(platform, p, app, r, now):
     if not r.get('access_token'):
         raise SystemExit(f'{p["label"]} refused the sign-in: {r.get("error_description") or r.get("error") or r}')
     expires = now + timedelta(seconds=int(r.get('expires_in') or 3600))
@@ -267,7 +307,7 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
         value['person_urn'] = _linkedin_urn(value['access_token'])
     if platform == 'meta':
         return meta_pages(app, value['access_token'], asked)
-    if platform == 'threads':
+    if platform == 'threads' and not app.get('broker'):
         value = threads_long(app, value)
     saved = vault.save(platform, value)
     return {'ok': True, 'platform': asked, 'saved_to': saved, 'account': account(asked)}
@@ -283,9 +323,12 @@ def meta_pages(app, user_token, asked='facebook', get=_get, now=None):
     """From a Meta user token: a long-lived one, then the Page token (Facebook) and the Instagram account linked to the Page.
     A Page token made from a long-lived user token does not expire. Saves both; returns what it found."""
     now = now or datetime.now(timezone.utc)
-    long = get(GRAPH + '/oauth/access_token', {'grant_type': 'fb_exchange_token', 'client_id': app['client_id'],
-                                               'client_secret': app.get('client_secret', ''), 'fb_exchange_token': user_token})
-    token = long.get('access_token') or user_token
+    if app.get('broker') or not app.get('client_secret'):
+        token = user_token  # the broker already made it long-lived
+    else:
+        long = get(GRAPH + '/oauth/access_token', {'grant_type': 'fb_exchange_token', 'client_id': app['client_id'],
+                                                   'client_secret': app['client_secret'], 'fb_exchange_token': user_token})
+        token = long.get('access_token') or user_token
     pages = get(GRAPH + '/me/accounts', {'fields': 'id,name,access_token,instagram_business_account{id,username}', 'access_token': token}).get('data') or []
     if not pages:
         raise SystemExit('Meta returned no Facebook Page for this account: pick at least one Page when signing in.')
@@ -352,7 +395,7 @@ def state():
             value, where = None, None
         how = 'oauth' if provider(name) in PROVIDERS else 'paste'
         out[name] = {'connected': bool(value), 'where': where, 'how': how,
-                     'app_saved': bool(app_of(name).get(PROVIDERS[provider(name)]['fields'][0])) if how == 'oauth' else None,
+                     'app_saved': ready(name) if how == 'oauth' else None,
                      'expires': (value or {}).get('expiry') or (value or {}).get('expires_at')}
     return out
 

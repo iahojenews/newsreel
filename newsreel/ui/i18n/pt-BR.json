@@ -1299,5 +1299,10 @@
   "Client secret": "Chave secreta do cliente",
   "Client key": "Client key",
   "Configuration ID": "ID da configuração",
-  "Facebook Login for Business > Configurations: create one with a user access token and these permissions; copy its ID here.": "Login do Facebook para Empresas > Configurações: crie uma com token de acesso do usuário e estas permissões, e copie o ID dela aqui."
+  "Facebook Login for Business > Configurations: create one with a user access token and these permissions; copy its ID here.": "Login do Facebook para Empresas > Configurações: crie uma com token de acesso do usuário e estas permissões, e copie o ID dela aqui.",
+  "Advanced options": "Opções avançadas",
+  "One-click sign-in for {name} comes with the next installer. Until then, use the advanced options below.": "O login com um clique do {name} chega no próximo instalador. Até lá, use as opções avançadas abaixo.",
+  "Only if you prefer your own app (your own limits) or the one-click sign-in is not available yet.": "Só se você preferir o seu próprio app (com os seus limites) ou se o login com um clique ainda não estiver disponível.",
+  "Press the button: the {name} page opens in your browser, you sign in to your account and approve. That is all; then come back here.": "Clique no botão: a página do {name} abre no navegador, você entra na sua conta e aprova. Só isso; depois volte aqui.",
+  "Use your own developer app": "Usar o seu próprio app de desenvolvedor"
 }
