@@ -37,7 +37,9 @@ class AccountsBox(QWidget):
         holder = QWidget(); self.grid = QGridLayout(holder); self.grid.setContentsMargins(0, 0, 0, 0); self.grid.setColumnStretch(2, 1)
         outer.addWidget(holder)
         save = QPushButton(t('Save the @s')); save.clicked.connect(self.save_handles); self.note = Result()
-        row = QHBoxLayout(); row.addWidget(save); row.addWidget(self.note, 1); outer.addLayout(row)
+        row = QHBoxLayout(); row.addWidget(save, 0); row.addWidget(self.note, 1); outer.addLayout(row)
+        from PySide6.QtWidgets import QSizePolicy
+        save.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.refresh()
 
     def save_handles(self):
@@ -114,7 +116,7 @@ class ConnectDialog(QDialog):
             e = QLineEdit(); e.setPlaceholderText(t('saved') if app.get(f) else '')
             if 'secret' in f:
                 e.setEchoMode(QLineEdit.Password)
-            self.inputs[f] = e; form.addRow(f.replace('_', ' ').capitalize(), e)
+            self.inputs[f] = e; form.addRow(t({'client_id': 'Client ID', 'client_secret': 'Client secret', 'client_key': 'Client key'}[f]), e)
         lay.addLayout(form)
         save = QPushButton(t('Save the app')); save.clicked.connect(self.save_app)
         row = QHBoxLayout(); row.addWidget(save); row.addWidget(console); row.addStretch(1); lay.addLayout(row)

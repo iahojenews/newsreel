@@ -1291,8 +1291,11 @@
   "Copy the Threads app ID and the Threads app secret here.": "Copie aqui o ID do app do Threads e a chave secreta do app do Threads.",
   "Add your Threads account as a Threads tester and accept the invitation in Threads.": "Adicione a sua conta do Threads como testadora e aceite o convite no Threads.",
   "Until Meta reviews the app, only its testers can connect. The sign-in lasts 60 days.": "Até a Meta revisar o app, só os testadores conseguem conectar. O login dura 60 dias.",
-  "Or paste a token: Meta for Developers > your app > Threads API > generate a token for your account.": "Ou cole um token: Meta for Developers > seu app > API do Threads > gere um token para a sua conta.",
-  "Or paste a token: Graph API Explorer > your Page > Get Page Access Token, and the Instagram account ID.": "Ou cole um token: Graph API Explorer > sua Página > Get Page Access Token, e o ID da conta do Instagram.",
-  "Or paste a token: Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).": "Ou cole um token: Graph API Explorer > sua Página > Get Page Access Token (com pages_manage_posts).",
-  "Bluesky > Settings > Privacy and security > App passwords > Add. Use your handle and that password.": "Bluesky > Configurações > Privacidade e segurança > Senhas de app > Adicionar. Use o seu identificador e essa senha."
+  "Bluesky > Settings > Privacy and security > App passwords > Add. Use your handle and that password.": "Bluesky > Configurações > Privacidade e segurança > Senhas de app > Adicionar. Use o seu identificador e essa senha.",
+  "Meta for Developers > your app > Threads API > generate a token for your account.": "Meta for Developers > seu app > API do Threads > gere um token para a sua conta.",
+  "Graph API Explorer > your Page > Get Page Access Token, and the Instagram account ID.": "Graph API Explorer > sua Página > Get Page Access Token, e o ID da conta do Instagram.",
+  "Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).": "Graph API Explorer > sua Página > Get Page Access Token (com pages_manage_posts).",
+  "Client ID": "ID do cliente",
+  "Client secret": "Chave secreta do cliente",
+  "Client key": "Client key"
 }

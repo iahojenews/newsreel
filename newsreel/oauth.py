@@ -103,9 +103,9 @@ PROVIDERS = {
 }
 OF = {'facebook': 'meta', 'instagram': 'meta'}  # one Meta sign-in fills both
 PASTE = {  # what to type instead of signing in, and where to get it
-    'threads': 'Or paste a token: Meta for Developers > your app > Threads API > generate a token for your account.',
-    'instagram': 'Or paste a token: Graph API Explorer > your Page > Get Page Access Token, and the Instagram account ID.',
-    'facebook': 'Or paste a token: Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).',
+    'threads': 'Meta for Developers > your app > Threads API > generate a token for your account.',
+    'instagram': 'Graph API Explorer > your Page > Get Page Access Token, and the Instagram account ID.',
+    'facebook': 'Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).',
     'bluesky': 'Bluesky > Settings > Privacy and security > App passwords > Add. Use your handle and that password.',
 }
 
