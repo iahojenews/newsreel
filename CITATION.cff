@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use newsreel, please cite it as below."
+title: "newsreel: open-source, local-first AI video and podcast generator"
+type: software
+authors:
+  - family-names: Venturini
+    given-names: Felipe
+license: MIT
+repository-code: "https://github.com/iahojenews/newsreel"
+url: "https://iahojenews.github.io/newsreel/"
+keywords:
+  - AI video generator
+  - YouTube automation
+  - text to speech
+  - voice cloning
+  - local LLM
+  - podcast

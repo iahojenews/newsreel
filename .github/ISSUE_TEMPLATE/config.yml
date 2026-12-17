@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Download the app
+    url: https://github.com/iahojenews/newsreel/releases/latest
+    about: Installers for macOS and Windows.
+  - name: Documentation and FAQ
+    url: https://github.com/iahojenews/newsreel/blob/main/docs/faq.md
+    about: Answers to common questions before opening an issue.
+  - name: Report a security problem
+    url: https://github.com/iahojenews/newsreel/security/advisories/new
+    about: Privately, as described in SECURITY.md. Never in a public issue.
