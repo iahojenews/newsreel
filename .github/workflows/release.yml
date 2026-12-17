@@ -83,7 +83,6 @@ jobs:
           name: windows
           path: |
             dist/*-windows-setup.exe
-            dist/*-windows.zip
             dist/demo-media.zip
 
   mac:
@@ -124,7 +123,6 @@ jobs:
         with:
           files: |
             installers/*-windows-setup.exe
-            installers/*-windows.zip
             installers/*-mac.dmg
             installers/demo-media.zip
           generate_release_notes: false
