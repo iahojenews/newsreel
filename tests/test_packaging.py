@@ -31,17 +31,27 @@ class Packaging(unittest.TestCase):
     def test_spanish_is_listed(self):
         self.assertIn('Natural Language :: Spanish', self.text)
 
-    def test_release_workflow_publishes_with_oidc(self):
+    def test_release_publishes_only_the_installers(self):
         text = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
-        self.assertIn('id-token: write', text)
-        self.assertIn('pypa/gh-action-pypi-publish', text)
-        self.assertIn('demo-media.zip', text)
+        self.assertNotIn('pypi', text.lower().replace('nothing goes to pypi', ''))
+        self.assertIn('build_installers.py windows', text)
+        self.assertIn('build_installers.py mac', text)
+        self.assertIn('macos-latest', text)
+        self.assertIn('scripts/pack_examples.py', text)  # the installers carry the ready examples
+        self.assertIn('-windows-setup.exe', text)
+        self.assertIn('-mac.dmg', text)
 
-    def test_docker_workflow_publishes_to_ghcr(self):
+    def test_installer_names_match_what_the_updater_looks_for(self):
+        from newsreel import desktop
+        build = (ROOT / 'packaging/build_installers.py').read_text(encoding='utf-8')
+        for end in desktop.ASSET_ENDS.values():
+            self.assertIn(end, build)
+
+    def test_docker_image_is_built_by_hand_only(self):
         text = (ROOT / '.github/workflows/docker.yml').read_text(encoding='utf-8')
         self.assertIn('ghcr.io', text)
-        self.assertIn("tags: 'v*'", text)
-
+        self.assertNotIn("tags: 'v*'", text)
+        self.assertIn('workflow_dispatch', text)
 
 if __name__ == '__main__':
     unittest.main()

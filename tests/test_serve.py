@@ -259,6 +259,10 @@ class SetupWizard(Serve):
             time.sleep(0.1)
         self.assertEqual((job['state'], job['code']), ('done', 0))
         self.assertIn('environment', job['output'])
+        for _ in range(100):  # the runner writes "done" just before it exits: on Windows its log stays locked until then
+            if not appcore._alive(job.get('runner_pid')):
+                break
+            time.sleep(0.1)
         serve.JOBS.clear(); serve.load_jobs()  # a new server finds the run and its log
         again = serve.all_jobs()[0]
         self.assertEqual((again['id'], again['state']), (job['id'], 'done')); self.assertIn('environment', again['output'])
