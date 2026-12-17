@@ -166,6 +166,15 @@ def _bing_rss(query: str) -> str:
                                                                          'qft': 'sortbydate="1"'})
 
 
+def _google_rss(query: str) -> str:
+    """Google News' public RSS search, the fallback when Bing's news search returns nothing."""
+    lang = cfg('channel.language') or 'en-US'
+    hl, _, region = lang.partition('-')
+    region = (region or ('BR' if hl == 'pt' else 'US')).upper()
+    return 'https://news.google.com/rss/search?' + urllib.parse.urlencode({'q': f'{query} when:2d', 'hl': lang, 'gl': region,
+                                                                            'ceid': f'{region}:{hl}'})
+
+
 def _real_url(link: str) -> str:
     """News-search links can be redirects that carry the article's address in `url=`."""
     q = urllib.parse.parse_qs(urllib.parse.urlsplit(link).query)
@@ -253,7 +262,16 @@ def collect(window_start: datetime, window_end: datetime, queries: list[str], ex
     import feedparser
     items, seen = [], set()
     sources = feed_urls() + [(f, 1.0) for f in extra_feeds] + [(_bing_rss(q), 0.8) for q in queries]
-    for url, weight in sources:
+    search = {u for u, _w in sources[len(sources) - len(queries):]}
+    found_by_search, fell_back = 0, False
+    todo = list(sources)
+    while todo:
+        url, weight = todo.pop(0)
+        if not todo and not fell_back and queries and not found_by_search:  # Bing gave nothing: Google News once
+            fell_back = True
+            extra = [(_google_rss(q), 0.8) for q in queries]
+            search |= {u for u, _w in extra}; sources += extra; todo += extra
+            print('  news search: no items from Bing, trying Google News', flush=True)
         try:
             parsed = feedparser.parse(_get(url))
         except Exception as e:  # noqa: BLE001
@@ -276,6 +294,7 @@ def collect(window_start: datetime, window_end: datetime, queries: list[str], ex
             summary = re.sub(r'<[^>]+>', ' ', e.get('summary') or '')
             items.append({'title': (e.get('title') or '').strip(), 'url': link, 'publisher': str(publisher).strip(),
                           'published_at': when.isoformat(), 'snippet': re.sub(r'\s+', ' ', summary).strip()[:300], 'weight': weight})
+            found_by_search += url in search
     print(f'  {len(items)} items inside the window from {len(sources)} feeds', flush=True)
     return items
 
@@ -385,6 +404,10 @@ def research(unit: Path, topic: str | None = None, n_stories: int | None = None)
     progress('research', 'Merging duplicates', detail=f'{len(items)}')
     cands = dedupe(items)
     progress('research', 'Choosing the stories', detail=f'{len(cands)}')
+    warnings = []
+    if len(cands) < n_stories * 2:
+        warnings.append(f'Few news found: {len(cands)} candidates for {n_stories} stories. Add sources in Sources.')
+        progress('research', 'Few news found', detail=warnings[-1])
     chosen = pick(s, cands, topic, n_stories)
     stories, sources, excerpts = [], [], {}
     headline = ''
@@ -420,7 +443,9 @@ def research(unit: Path, topic: str | None = None, n_stories: int | None = None)
                         'date_status': 'verified', 'date_evidence': {'source_id': ids[0], 'explanation': 'feed publication date inside the window'}})
     if not stories:
         raise SystemExit('None of the chosen pages could be read. Try again later or add sources.')
-    progress('research', 'Writing the dossier')
+    if len(stories) < n_stories:
+        warnings.append(f'Only {len(stories)} of {n_stories} stories could be read: the episode is shorter.')
+    progress('research', 'Writing the dossier', detail='; '.join(warnings))
     dossier = {}
     for st in stories:
         ans = dossier_entry(s, st, '\n\n'.join(f'[{x}] {excerpts[x]}' for x in st['source_ids']))
@@ -428,7 +453,7 @@ def research(unit: Path, topic: str | None = None, n_stories: int | None = None)
                                  if 'NOT FOUND' in v.upper() else {'text': v, 'source_ids': st['source_ids']}) for k, v in ans.items()}
     d = read(unit)
     d.update(title=headline or stories[0]['title'], sources=sources, stories=stories, status='researched',
-             research={'by': s.label, 'queries': qs, 'candidates': len(cands), 'topic': topic})
+             research={'by': s.label, 'queries': qs, 'candidates': len(cands), 'topic': topic, 'warnings': warnings})
     write(unit, d)
     write(unit.parent / 'script' / 'dossier.json', {'stories': dossier})
     return {'stories': len(stories), 'sources': len(sources)}
@@ -1127,7 +1152,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         general = [*general, 'Words without their accent: ' + ', '.join(bare[:12])]
     if per or general:
         progress('script', 'Stopped: the script did not pass the speech checks', detail=', '.join(list(per)[:6]), ok=False,
-                 fail={**per, '_general': general})
+                 fail={**per, '_general': general}, stop='speech', unit=str(unit))
         return {'ok': False, 'unit': str(unit), 'stop': 'speech checks', 'fail': per, 'general': general}
     if not st['voice']:
         progress('voice', 'Synthesizing the voice (the first time loads the voice model)')
@@ -1135,7 +1160,9 @@ def finish(unit: Path, preview: bool = False) -> dict:
         progress('voice', 'Checking what was said')
         v = audio.voice_check(unit, fix=True)
         if not v['pass_']:
-            progress('voice', 'Stopped: some turns did not sound right', ok=False)
+            bad = list(v.get('failed') or [])[:8]
+            progress('voice', 'Stopped: some turns did not sound right', ok=False, stop='voice', unit=str(unit),
+                     detail=', '.join(str(b) for b in bad if b))
             return {'ok': False, 'unit': str(unit), 'stop': 'voice check', 'voice': v}
     if not st['captions'] or not st['voice']:
         progress('voice', 'Aligning the captions')
@@ -1150,21 +1177,22 @@ def finish(unit: Path, preview: bool = False) -> dict:
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
+    pending = list((read(unit).get('research') or {}).get('warnings') or [])
     from . import avatar
     if avatar.settings()['enabled']:
         progress('render', 'Laying the avatar over the video')
         av = avatar.apply(unit)
         if not av.get('ok'):
-            print(f"  avatar: {av.get('error')}", flush=True)
+            print(f"  avatar: {av.get('error')}", flush=True); pending.append(f"Avatar: {av.get('error')}")
     if cfg('packaging.auto', True) and read(unit).get('format') != 'short':
         progress('render', 'Titles, thumbnails and description')
         try:
             from . import packaging
             pk = packaging.make(unit, _spec('packaging'))
             if pk['problems']:
-                print('  ' + '; '.join(pk['problems']), flush=True)
+                print('  ' + '; '.join(pk['problems']), flush=True); pending += [f'Titles and thumbnails: {x}' for x in pk['problems']]
         except (SystemExit, llm.LLMError, OSError, ValueError) as e:
-            print(f'  packaging: {e}', flush=True)
+            print(f'  packaging: {e}', flush=True); pending.append(f'Titles, thumbnails and description were not made: {e}')
     d = read(unit); d['status'] = 'rendered'; write(unit, d)
     if d.get('format') != 'short' and not d.get('dub_of'):
         from . import shorts_local
@@ -1173,7 +1201,9 @@ def finish(unit: Path, preview: bool = False) -> dict:
             for r in shorts_local.make_all(unit, _spec('shorts'), progress=lambda m: progress('render', m)):
                 if not r.get('ok'):
                     print(f"  Short: {r.get('error') or r.get('stop')}", flush=True)
-    progress('render', 'Done', ok=True, done=True)
+                    pending.append(f"A Short was not made: {r.get('error') or r.get('stop')}")
+    d = read(unit); d['production_pending'] = pending; write(unit, d)
+    progress('render', 'Done with pending items' if pending else 'Done', ok=True, done=True, pending=pending, unit=str(unit))
     try:
         from . import notify
         notify.send('Episode ready', d.get('title') or unit.parent.name)
@@ -1186,7 +1216,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
             tq.done(topic['id'], edition=unit.parent.name)
         except SystemExit:
             pass
-    return {'ok': True, 'unit': str(unit), 'video': d.get('outputs', {}).get('video')}
+    return {'ok': True, 'unit': str(unit), 'video': d.get('outputs', {}).get('video'), 'pending': pending}
 
 
 def main(argv=None) -> int:

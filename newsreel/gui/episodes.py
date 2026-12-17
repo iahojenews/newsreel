@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import appcore
@@ -60,6 +60,7 @@ class Detail(QWidget):
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(12, 0, 0, 0)
         self.preview = QLabel(); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumHeight(200)
         self.video = None
+        self.on_deleted = None
         self.meta = QLabel(); self.meta.setEnabled(False)
         self.title = QLabel(); self.title.setWordWrap(True)
         f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.2); self.title.setFont(f)
@@ -132,12 +133,28 @@ class Detail(QWidget):
             if k not in ('video', 'thumbnail', 'cover'):
                 add(t(OUTPUT_NAMES.get(k, k)), lambda _c=False, p=p: open_file(p))
         add(t('Open the folder'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str((ROOT / u['unit']).parent))))
+        if not u.get('published') and not u.get('example') and u.get('state') != 'In production':
+            add(t('Delete this episode...') if u['kind'] == 'episode' else t('Delete this Short...'), lambda _c=False, u=u: self.delete(u))
         notes = []
         if u.get('youtube'):
             notes.append(f"YouTube · {u['youtube']}")
         if u.get('pending'):
             notes.append(t('{n} pending', n=u['pending']))
         self.extra.setText('\n'.join(notes))
+
+    def delete(self, u):
+        what = u.get('title') or t('Untitled')
+        extra = t('Its Shorts, audio and files go with it.') if u['kind'] == 'episode' else ''
+        if QMessageBox.question(self, t('Delete'), t('Delete "{title}"? It was never published. {extra}', title=what, extra=extra).strip()
+                                + '\n\n' + t('It moves to data/deleted, where you can still recover it by hand.'),
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        try:
+            appcore.delete_unit(u['unit'])
+        except ValueError as e:
+            QMessageBox.warning(self, t('Delete'), str(e)); return
+        if self.on_deleted:
+            self.on_deleted()
 
     def dub(self, u):
         """Picks a language and starts the dub; the progress shows in Tools."""
@@ -188,7 +205,7 @@ class EpisodesPage(Page):
         bar = QHBoxLayout(); bar.addWidget(self.search, 1); bar.addWidget(self.filter)
         left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0); ll.addLayout(bar)
         ll.addWidget(self.empty, 1); ll.addWidget(self.list, 1)
-        self.detail = Detail()
+        self.detail = Detail(); self.detail.on_deleted = self.refresh
         split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
         self.body.addWidget(split, 1)
         self.list.currentItemChanged.connect(lambda cur, _p: self.detail.show_unit(cur.data(Qt.UserRole) if cur else None))

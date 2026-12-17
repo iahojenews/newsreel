@@ -284,4 +284,6 @@ class ScheduleDialog(QDialog):
         at = datetime.fromtimestamp(self.when.dateTime().toSecsSinceEpoch(), timezone.utc)
         for k in picked:
             pubqueue.add(ROOT / self.unit, k, at=at)
+        from .. import autorun
+        autorun.ensure_queue()  # it goes out at its time even with newsreel closed
         self.accept()

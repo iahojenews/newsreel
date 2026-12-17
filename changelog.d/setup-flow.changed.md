@@ -1,0 +1,4 @@
+- Claude Code (and Codex) research and write the script only; fact check, review, voice, render, packaging and Shorts run through `make --resume` for every writer, so the review, the stages and the pending items show the same way and long steps never hit the agent's command time limit. Commands the agent's permissions refused are printed.
+- Home: a production that stops says why with *Open the script to fix it* and *Try again from where it stopped*; one that ends with something missing says *finished, with pending items* and lists them.
+- Research warns when it finds few news or reads fewer stories than planned, and falls back to Google News when Bing's news search returns nothing.
+- A post scheduled in Episodes goes out at its time even with the app closed.

@@ -192,12 +192,12 @@ def _system() -> str:
     return platform.system()
 
 
-def install(run=_run) -> dict:
+def install(run=_run, kinds=('produce', 'queue')) -> dict:
     hh, mm = _hhmm(); done = []
     sysname = _system()
     if sysname == 'Windows':
         import tempfile
-        for kind in ('produce', 'queue'):
+        for kind in kinds:
             with tempfile.NamedTemporaryFile('w', suffix='.xml', delete=False, encoding='utf-16') as f:
                 f.write(windows_xml(kind, argv(kind), hh, mm)); path = f.name
             try:
@@ -209,7 +209,7 @@ def install(run=_run) -> dict:
             done.append(task_name(kind))
     elif sysname == 'Darwin':
         agents = Path.home() / 'Library' / 'LaunchAgents'; agents.mkdir(parents=True, exist_ok=True)
-        for kind in ('produce', 'queue'):
+        for kind in kinds:
             f = agents / f'{launchd_label(kind)}.plist'
             run(['launchctl', 'unload', str(f)])
             f.write_text(launchd_plist(kind, argv(kind), hh, mm), encoding='utf-8')
@@ -219,30 +219,33 @@ def install(run=_run) -> dict:
             done.append(launchd_label(kind))
     else:
         old = run(['crontab', '-l']).stdout or ''
-        keep = [ln for ln in old.splitlines() if not ln.endswith(f'{MARK} {_slug()}')]
-        r = run(['crontab', '-'], input='\n'.join([*keep, *cron_lines(hh, mm)]) + '\n')
+        mine = [ln for ln in old.splitlines() if ln.endswith(f'{MARK} {_slug()}')]
+        keep = [ln for ln in old.splitlines() if ln not in mine]
+        want = [ln for ln, kind in zip(cron_lines(hh, mm), ('produce', 'queue')) if kind in kinds or ln in mine]
+        r = run(['crontab', '-'], input='\n'.join([*keep, *want]) + '\n')
         if r.returncode:
             return {'ok': False, 'error': (r.stderr or '').strip() or 'crontab failed', 'installed': done}
         done += ['crontab']
     return {'ok': True, 'installed': done, 'at': f'{hh:02d}:{mm:02d}'}
 
 
-def remove(run=_run) -> dict:
+def remove(run=_run, kinds=('produce', 'queue')) -> dict:
     sysname = _system()
     if sysname == 'Windows':
-        for kind in ('produce', 'queue'):
+        for kind in kinds:
             run(['schtasks', '/Delete', '/F', '/TN', task_name(kind)])
     elif sysname == 'Darwin':
-        for kind in ('produce', 'queue'):
+        for kind in kinds:
             f = Path.home() / 'Library' / 'LaunchAgents' / f'{launchd_label(kind)}.plist'
             if f.exists():
                 run(['launchctl', 'unload', str(f)]); f.unlink()
     else:
         old = run(['crontab', '-l']).stdout or ''
-        keep = [ln for ln in old.splitlines() if not ln.endswith(f'{MARK} {_slug()}')]
+        word = {'produce': 'autoproduce', 'queue': 'queue-run'}
+        keep = [ln for ln in old.splitlines() if not (ln.endswith(f'{MARK} {_slug()}') and any(word[k] in ln for k in kinds))]
         if keep != old.splitlines():
             run(['crontab', '-'], input='\n'.join(keep) + '\n')
-    return {'ok': True, 'removed': True}
+    return {'ok': True, 'removed': list(kinds)}
 
 
 def installed(run=_run) -> bool:
@@ -254,10 +257,28 @@ def installed(run=_run) -> bool:
     return any(ln.endswith(f'{MARK} {_slug()}') for ln in (run(['crontab', '-l']).stdout or '').splitlines())
 
 
-def sync(run=_run) -> dict:
-    """Makes the operating system match the schedule: the tasks with automatic production on, none with it off."""
+def queue_installed(run=_run) -> bool:
+    sysname = _system()
+    if sysname == 'Windows':
+        return run(['schtasks', '/Query', '/TN', task_name('queue')]).returncode == 0
+    if sysname == 'Darwin':
+        return (Path.home() / 'Library' / 'LaunchAgents' / f'{launchd_label("queue")}.plist').exists()
+    return any(ln.endswith(f'{MARK} {_slug()}') and 'queue-run' in ln for ln in (run(['crontab', '-l']).stdout or '').splitlines())
+
+
+def ensure_queue(run=_run) -> dict:
+    """The publishing-queue task alone, for a post the owner scheduled: it goes out at its time with the app closed."""
     try:
-        return install(run) if enabled() else remove(run)
+        return {'ok': True, 'installed': []} if queue_installed(run) else install(run, kinds=('queue',))
+    except OSError as e:
+        return {'ok': False, 'error': str(e)}
+
+
+def sync(run=_run) -> dict:
+    """Makes the operating system match the schedule: both tasks with automatic production on; with it off, the produce
+    task goes and the queue task stays (it sends only what the owner scheduled, and nothing when nothing is due)."""
+    try:
+        return install(run) if enabled() else remove(run, kinds=('produce',))
     except OSError as e:
         return {'ok': False, 'error': str(e)}
 

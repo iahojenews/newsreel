@@ -55,7 +55,7 @@ def hardware_line(recommend=None) -> str:
 
 
 # ------------------------------------------------------------------ sources
-def check_source(url: str, now: datetime | None = None, get=None) -> dict:
+def check_source(url: str, now: datetime | None = None, get=None, discover: bool = True) -> dict:
     """Does this address give news? {'url', 'feed', 'items', 'recent', 'title', 'error'}: the feed found (a site's
     own feed is discovered), how many items it lists and how many are from the last 48 hours."""
     import feedparser
@@ -63,13 +63,19 @@ def check_source(url: str, now: datetime | None = None, get=None) -> dict:
     now = now or datetime.now(timezone.utc)
     out = {'url': url, 'feed': None, 'items': 0, 'recent': 0, 'title': '', 'error': None}
     get = get or (lambda u: make._get(u, 15))
-    tries = [url]
-    try:
-        from trafilatura import feeds
-        tries += [f for f in (feeds.find_feed_urls(url) or [])[:1] if f.startswith('http') and f != url]
-    except Exception:  # noqa: BLE001 - discovery is a bonus
-        pass
-    for u in tries:
+
+    def discovered():  # a site's own feed, looked for only when the address is not a feed itself
+        try:
+            from trafilatura import feeds
+            return [f for f in (feeds.find_feed_urls(url) or [])[:1] if f.startswith('http') and f != url]
+        except Exception:  # noqa: BLE001 - discovery is a bonus
+            return []
+    tries = [url, discovered]
+    while tries:
+        u = tries.pop(0)
+        if callable(u):
+            tries = u() if discover else []
+            continue
         try:
             parsed = feedparser.parse(get(u))
         except Exception as e:  # noqa: BLE001 - an address that does not answer is reported, not raised

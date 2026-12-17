@@ -932,7 +932,7 @@ class PublishingPage(Page):
         self.via_app = QCheckBox(t('Publish YouTube and TikTok from the app, through the accounts connected below'))
         self.grid.addWidget(self.via_app)
         self.grid.addWidget(_muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
-                                     'schedule in Episodes goes out at its time while the app is open (sent as private until each '
+                                     'schedule in Episodes goes out at its time, even with the app closed (sent as private until each '
                                      'platform reviews your developer app). The other networks always publish from the app.')))
         self.body.addWidget(box)
         save = QPushButton(t('Save')); save.clicked.connect(self.submit)

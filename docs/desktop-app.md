@@ -17,7 +17,7 @@ The installers are built with `python packaging/build_installers.py [mac|windows
 
 ## First start
 
-A **welcome wizard** opens the first time (and from Help › Welcome wizard): what the channel makes, the channel and its language, who writes (a local model, Claude, or both), the look and the schedule. Each step is saved as you go. The parts that are missing (the voice, the render engine with a portable Node.js, fonts, ffmpeg, a local model that fits your hardware) install from a button, with progress, and nothing opens a terminal window.
+A **welcome wizard** opens the first time, for each new channel (File › Channel › New) and from Help › Welcome wizard: what the channel makes, the channel and its language, who writes (Claude Code, Codex, a local model, both, or a cloud model with your own key; the wizard checks that the choice works on this computer and shows which local model fits it), the host's voice (the voice model's own, or yours from a file or recorded right there, with your consent), where the news comes from (each source checked for news of the last two days, or suggested) or the first topics for other kinds of channel, the look, the schedule (with automatic production) and the parts to install, ending with a test of the voice and the look. Each step is saved as you go. The parts that are missing (the voice, the render engine with a portable Node.js, fonts, ffmpeg, a local model that fits your hardware) install from a button, with progress, and nothing opens a terminal window.
 
 A short tour then points out the sidebar, the Home cards, Start production, search (Ctrl+K) and Feedback.
 
@@ -34,6 +34,14 @@ A short tour then points out the sidebar, the Home cards, Start production, sear
 
 Several channels live in one app: File › Channel switches, creates and exports them.
 
+## Production
+
+Start production on Home, or let the computer do it: Schedule › *Make it on its own at this time* creates a task of the computer that makes the episode when one is due, even with the app closed, and never publishes ([configuration.md](configuration.md) §Schedule).
+
+Every writer goes through the same steps. Claude Code or Codex research and write the script, following the skill; a local or cloud model does it through `newsreel make`. From there it is the same for everyone: the fact check, the review (when it is on), voice, captions, scenes, render, titles and thumbnails, Shorts. Model › *Who does each stage* picks the AI of each step: Claude Code, Codex, the model on this computer, the Claude API or a cloud model (OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral) with your own key, which stays on this computer.
+
+When something stops, Home says why in plain words, with *Open the script to fix it* (a sentence the voice would read badly, or a turn that did not sound right) and *Try again from where it stopped*. A production that finishes with something missing (a thumbnail, a Short, few news found) says *finished, with pending items* and lists them. In Episodes, an episode or Short that was never published can be deleted; it moves to `data/deleted/`.
+
 ## Publishing accounts
 
 Publishing › Accounts lists each platform with **Connect**. Connect opens the platform's own sign-in page (OAuth); newsreel never sees a password.
@@ -44,7 +52,7 @@ Publishing › Accounts lists each platform with **Connect**. Connect opens the 
 
 Connect is one button: the app carries the project's official apps (public IDs only, in `newsreel/official_apps.json`), and Meta and Threads trade the sign-in code through a small Cloudflare Worker (`broker/`) that keeps the app secret, so no secret ships in the app or the installer. Your own developer app, or a pasted token, are advanced options in the same dialog. Tokens go to the vault on this computer ([secrets.md](secrets.md)). What each permission is for is in the [privacy policy](https://iahojenews.github.io/newsreel/privacy.html). Details per platform: [distribution.md](distribution.md), [youtube.md](youtube.md), [tiktok.md](tiktok.md).
 
-Episodes › Schedule publishing queues a finished video on the connected accounts; the app sends it at its time while it is open. Nothing is posted without your approval, and in staging nothing is posted at all ([staging.md](staging.md)).
+Episodes › Schedule publishing queues a finished video on the connected accounts; a task of the computer sends it at its time, even with the app closed (it checks the queue every 15 minutes). Nothing is posted without your approval, and in staging nothing is posted at all ([staging.md](staging.md)).
 
 ## Updates
 

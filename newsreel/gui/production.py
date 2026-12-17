@@ -169,7 +169,10 @@ class Production(QWidget):
         self.pause = QPushButton(t('Pause')); self.pause.setToolTip(t('Stops the production where it is, without losing anything. Continue whenever you want.'))
         self.pause.clicked.connect(self.toggle_pause)
         self.review = QPushButton(t('Review the script now')); self.review.clicked.connect(self.open_review)
-        row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review); row.addStretch(1)
+        self.fix = QPushButton(t('Open the script to fix it')); self.fix.clicked.connect(self.open_review)
+        self.again = QPushButton(t('Try again from where it stopped')); self.again.clicked.connect(self.try_again)
+        row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review)
+        row.addWidget(self.fix); row.addWidget(self.again); row.addStretch(1)
         lay.addLayout(row)
         self.stagebar = StageBar(); lay.addWidget(self.stagebar)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
@@ -197,6 +200,15 @@ class Production(QWidget):
         if prod and prod.get('unit'):
             from .review import ReviewDialog
             ReviewDialog(prod['unit'], self.window()).exec()
+            self.refresh()
+
+    def try_again(self):
+        prod = appcore.production_state()
+        if prod and prod.get('unit'):
+            try:
+                appcore.resume_production(prod['unit'])
+            except ValueError as e:
+                self.result.bad(str(e))
             self.refresh()
 
     def stop(self):
@@ -253,10 +265,19 @@ class Production(QWidget):
                 self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
+            elif j['state'] == 'done' and prod.get('pending'):
+                self.step.setText('✓ ' + t('Production finished, with pending items:') + '\n• ' + '\n• '.join(t(x) for x in prod['pending']))
             elif j['state'] == 'done':
                 self.step.setText('✓ ' + t('Production finished.'))
             elif j['state'] == 'cancelled':
                 self.step.setText(t('Production cancelled.'))
+            elif prod.get('stop') == 'speech':
+                self.step.setText(t('Production stopped: some sentences of the script would not sound right in the voice ({turns}). '
+                                    'Open the script, fix them and approve it to go on.', turns=prod.get('detail') or ''))
+            elif prod.get('stop') == 'voice':
+                self.step.setText(t('Production stopped: some turns did not sound right after three tries ({turns}). Try again '
+                                    '(the voice is made again with other settings), or open the script and rewrite them.',
+                                    turns=prod.get('detail') or ''))
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
@@ -267,6 +288,9 @@ class Production(QWidget):
         else:
             self.step.setText('')
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
+        stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
+        self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
+        self.again.setVisible(stopped)
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
         was, self.last_state = self.last_state, state  # before the signal: its handlers call refresh() again

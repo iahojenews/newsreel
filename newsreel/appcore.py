@@ -152,6 +152,37 @@ def _unit(f: Path, kind: str):
             'example': ep_folder.name.startswith('demo-') or READY in ep_folder.parents, 'summary': d.get('summary') or ''}
 
 
+def delete_unit(unit: str) -> dict:
+    """Removes an episode (its whole folder) or a Short that was never published, after the owner confirmed it.
+    The folder moves to data/deleted/ rather than vanishing, so a slip can be undone by hand. Refused for a published
+    unit, a ready example or the edition a production is working on now."""
+    import shutil
+    from datetime import datetime
+    f = media_path(unit or '')
+    if f is None or f.name not in ('episode.json', 'short.json') or episodes_dir().resolve() not in f.resolve().parents:
+        raise ValueError(t('This is not an episode of this channel.'))
+    kind = 'episode' if f.name == 'episode.json' else 'short'
+    u = _unit(f, kind)
+    if u.get('example'):
+        raise ValueError(t('The ready-made examples cannot be deleted.'))
+    if u.get('published'):
+        raise ValueError(t('This one was published: it is kept, so its numbers and links keep working.'))
+    if kind == 'episode' and any(s.get('published') for s in (_unit(x, 'short') for x in f.parent.glob('shorts/*/short.json'))):
+        raise ValueError(t('A Short of this episode was published: the episode is kept.'))
+    prod = production_state()
+    if prod and prod['job']['state'] == 'running' and prod.get('unit') and (ROOT / prod['unit']).resolve().parent in (f.parent, *f.parent.parents):
+        raise ValueError(t('This episode is in production now. Cancel the production first.'))
+    folder = f.parent
+    from . import pubqueue
+    if any(str(j.get('unit', '')).replace('\\', '/').startswith(rel(folder)) and j.get('state') in ('PENDING', 'RETRY', 'RUNNING')
+           for j in pubqueue.load().get('jobs', [])):
+        raise ValueError(t('This one is in the publishing queue. Cancel it there first.'))
+    dest = data_dir() / 'deleted' / f"{folder.name}-{datetime.now():%Y%m%d-%H%M%S}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(dest))
+    return {'ok': True, 'moved_to': str(dest), 'kind': kind}
+
+
 def unit_state(u: dict, prod: dict | None) -> str:
     """The plain-language state of a unit: in production, stopped, published, waiting for approval, ready or draft."""
     if prod and prod.get('unit') == u['unit']:
@@ -616,6 +647,7 @@ def production_state():
     at = keys.index(stage) if stage in keys else 0
     done = job['state'] == 'done' and not p.get('waiting')
     return {'job': job, 'waiting': bool(p.get('waiting')), 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
+            'stop': p.get('stop') if job['state'] == 'failed' else None, 'pending': list(p.get('pending') or []) if p.get('done') else [],
             'stages': [{'key': k, 'label': lbl, 'state': 'done' if done or i < at else ('now' if i == at else 'todo')}
                        for i, (k, lbl) in enumerate(PRODUCTION_STAGES)],
             'elapsed': int((job.get('ended') or time.time()) - job['started']), 'paused': bool(job.get('paused')),
