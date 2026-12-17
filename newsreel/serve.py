@@ -43,10 +43,10 @@ from .appcore import (  # noqa: F401 - the web UI and its tests use these names
     _unit, unit_state, units, section, learning, _ANSI, clean_output, pick_installed_model, _jobs, _secrets,
     _writer_patch, HANDLE_NETWORKS, LANGUAGE_NAMES, CITY_NAMES, language_options, timezone_options, logo_svg,
     WEEKDAY_LABELS, _hv_ctx, _brand_ctx, _host_voice_schedule_patch, _minutes_patch, _minutes_now, _brand_patch,
-    _channel_ctx, channel_form_patch, _schedule_ctx, schedule_form_patch, brand_form_patch, schedule_summary,
+    _channel_ctx, channel_form_patch, _schedule_ctx, schedule_form_patch, sync_autorun, brand_form_patch, schedule_summary,
     is_news_channel, first_episode_cmd, PRODUCTION_STAGES, _STAGE_HINTS, _voice_build_job, production_state,
     _home_checklist, _parts, _delivery_languages, COMMON_TIMEZONES, timezones, util_config_exists, command, jobs_dir,
-    _alive, _spawn, _refresh, cancel_job, load_jobs, all_jobs, start_job,
+    _alive, _spawn, _refresh, cancel_job, load_jobs, all_jobs, start_job, local_model_needed,
 )
 
 def serve_token(host: str) -> str:
@@ -179,7 +179,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         ctx = {'step': step, 'steps': onboard.STEPS, 'done': st['done'], 'complete': onboard.complete(st)}
         if step == 'machine':
             from .cli import doctor
-            model = cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None
+            model = local_model_needed()
             ctx.update(doctor=doctor(), hw=hardware.detect(), parts=_parts(model), jobs=_jobs())
         elif step == 'template':
             ctx.update(templates=onboard.TEMPLATES, current=cfg('content.template'))
@@ -275,6 +275,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
             r = cm.save(patch)
         elif step == 'schedule':
             r = cm.save(schedule_form_patch(f))
+            if r.get('ok'):
+                sync_autorun()
         if not r.get('ok'):
             return saved(request, r)
         onboard.mark(step)
@@ -357,7 +359,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/welcome/parts', response_class=HTMLResponse)
     def welcome_parts(request: Request):
-        model = cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None
+        model = local_model_needed()
         return tpl.TemplateResponse(request, '_welcome_parts.html', {'parts': _parts(model), 'actions': ACTIONS})
 
     @app.post('/welcome/voice-ref', response_class=HTMLResponse)
@@ -705,7 +707,10 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.post('/schedule', response_class=HTMLResponse)
     async def save_schedule(request: Request):
-        return saved(request, cm.save(schedule_form_patch(await form(request))), 'Saved. The scheduled task reads these times on its next run.')
+        r = cm.save(schedule_form_patch(await form(request)))
+        if r.get('ok'):
+            sync_autorun()
+        return saved(request, r, 'Saved. The scheduled task reads these times on its next run.')
 
     @app.get('/topics', response_class=HTMLResponse)
     def topics_page(request: Request):

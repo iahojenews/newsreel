@@ -143,6 +143,7 @@ class Welcome(QWizard):
                 for step in ('template', 'channel', 'llm', 'brand', 'schedule'):
                     onboard.mark(step)
                 onboard.note('welcome'); onboard.clear_draft()
+                appcore.sync_autorun()
             elif onboard.first_run():
                 onboard.note('skipped')
         except (OSError, ValueError):

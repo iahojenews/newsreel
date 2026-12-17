@@ -194,7 +194,7 @@ class ReviewDialog(QDialog):
 
         def failed(msg):
             self.check_b.setEnabled(True); self.check_b.setText(t('Check the facts again')); self.result.bad(msg)
-        in_background(lambda: factcheck.check(self.unit, make._local_spec()), done=done, failed=failed)
+        in_background(lambda: factcheck.check(self.unit, make._spec('factcheck')), done=done, failed=failed)
 
     def go_on(self, preview=False):
         if not self.save():

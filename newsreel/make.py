@@ -85,6 +85,24 @@ def _local_spec():
     return s
 
 
+def _spec(stage: str):
+    """Who does a stage: the owner's choice in Model (llm.stages), else the writer's default (_local_spec)."""
+    c = llm.stage_choice(stage)
+    if not c:
+        return _local_spec()
+    if c.get('provider') == 'openai-compatible' and not c.get('base_url') and not c.get('cloud'):  # the local model
+        s = llm.spec('local', **({'model': c['model']} if c.get('model') else {}), **FAST)
+        chk = llm.check(s)
+        if not chk['ok']:
+            raise SystemExit(chk.get('error') or 'The local model is not available. Install it in Setup.')
+        return s
+    s = llm.stage_spec(stage)
+    chk = llm.check(s)
+    if not chk['ok']:
+        raise SystemExit(f"{dict(llm.STAGES)[stage]}: {chk.get('error')}")
+    return s
+
+
 def _ask(s, prompt: str, schema: dict, max_tokens: int = 6000) -> dict:
     """One structured request. A small local model sometimes runs on (a repeated phrase, long indented JSON):
     the same request goes once more with twice the room before the step stops."""
@@ -353,7 +371,7 @@ def dossier_entry(s, story: dict, excerpts: str) -> dict:
 def research(unit: Path, topic: str | None = None, n_stories: int | None = None) -> dict:
     from .content import target_minutes
     n_stories = n_stories or max(2, min(6, round(target_minutes() / 1.5)))  # about a minute and a half per story
-    s = _local_spec(); d = read(unit)
+    s = _spec('research'); d = read(unit)
     start, end = datetime.fromisoformat(d['window_start']), datetime.fromisoformat(d['window_end'])
     if topic:
         start = end - timedelta(days=7)
@@ -949,9 +967,10 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
 
 
 def script(unit: Path) -> dict:
-    progress('script', 'The local model is writing the script')
-    r = hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
-    s = _local_spec()
+    chosen = llm.stage_choice('script')
+    s = _spec('script')
+    progress('script', 'Writing the script' + (f' ({s.label})' if chosen else ''))
+    r = hybrid.draft(unit, role=_role(), use=s) if chosen else hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
     lengthen(unit, s)
     d = read(unit)
     # One text for caption and voice: the voice check compares them, and a local draft rewrites them apart.
@@ -1001,7 +1020,7 @@ def make(topic: str | None = None, today: str | None = None) -> dict:
 def material_research(unit: Path, topic: dict) -> dict:
     """An edition from the owner's own material (#5): the files and links of the topic are its sources."""
     from . import materials
-    s = _local_spec()
+    s = _spec('research')
     progress('research', 'Reading your material')
     sources, texts = materials.sources_for(topic, unit.parent / 'research', read_page)
     if not sources:
@@ -1071,7 +1090,7 @@ def resume(unit: Path, preview: bool = False) -> dict:
         from . import factcheck
         progress('script', 'Checking each fact against the sources')
         try:
-            fc = factcheck.check(unit, _local_spec())
+            fc = factcheck.check(unit, _spec('factcheck'))
             progress('script', 'Fact check done', detail=f"{len(fc['claims'])} claims, {fc['unsupported']} without a source")
         except (llm.LLMError, SystemExit) as e:
             progress('script', 'Fact check could not run', detail=str(e)[:200])
@@ -1141,7 +1160,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         progress('render', 'Titles, thumbnails and description')
         try:
             from . import packaging
-            pk = packaging.make(unit, _local_spec())
+            pk = packaging.make(unit, _spec('packaging'))
             if pk['problems']:
                 print('  ' + '; '.join(pk['problems']), flush=True)
         except (SystemExit, llm.LLMError, OSError, ValueError) as e:
@@ -1151,7 +1170,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         from . import shorts_local
         if shorts_local.settings()['per_episode']:
             progress('render', 'Making the Shorts')
-            for r in shorts_local.make_all(unit, _local_spec(), progress=lambda m: progress('render', m)):
+            for r in shorts_local.make_all(unit, _spec('shorts'), progress=lambda m: progress('render', m)):
                 if not r.get('ok'):
                     print(f"  Short: {r.get('error') or r.get('stop')}", flush=True)
     progress('render', 'Done', ok=True, done=True)

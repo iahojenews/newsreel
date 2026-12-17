@@ -36,7 +36,23 @@ from dataclasses import dataclass, field
 from . import util
 from .util import cfg
 
-PROVIDERS = ('claude-code', 'anthropic-api', 'openai-compatible')
+PROVIDERS = ('claude-code', 'codex-cli', 'anthropic-api', 'openai-compatible')
+# Who can do each stage of a production (`llm.stages.<stage>`, chosen in Model): research and script can be an
+# agent that follows the skill (Claude Code or Codex, installed on this computer), or any model behind llm.chat;
+# the other stages are single requests.
+STAGES = (('research', 'Research'), ('script', 'Script'), ('factcheck', 'Fact check'), ('packaging', 'Titles, thumbnails and description'),
+          ('shorts', 'Shorts'))
+AGENTS = ('claude-code', 'codex-cli')
+# Cloud models with an OpenAI-compatible endpoint: (label, base URL, a model to start with). The key is the
+# owner's own, kept in the vault (`llm_keys`) or NEWSREEL_<NAME>_API_KEY, never in channel.json.
+CLOUDS = {
+    'openai': ('OpenAI', 'https://api.openai.com/v1', 'gpt-5.1'),
+    'gemini': ('Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-pro'),
+    'openrouter': ('OpenRouter (many models)', 'https://openrouter.ai/api/v1', 'anthropic/claude-sonnet-4.5'),
+    'groq': ('Groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'),
+    'deepseek': ('DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat'),
+    'mistral': ('Mistral', 'https://api.mistral.ai/v1', 'mistral-large-latest'),
+}
 DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5'
 DEFAULT_LOCAL_URL = 'http://127.0.0.1:11434/v1'
 
@@ -80,6 +96,67 @@ def spec(role: str = 'main', **override) -> Spec:
     return Spec(**known, options=base)
 
 
+def stage_choice(stage: str) -> dict:
+    """What the owner chose for a stage in llm.stages ({} when nothing: the writer's default)."""
+    if stage not in dict(STAGES):
+        raise ValueError(f'unknown stage {stage!r}')
+    return {k: v for k, v in ((cfg('llm.stages') or {}).get(stage) or {}).items() if v not in (None, '')}
+
+
+def stage_spec(stage: str, default: Spec | None = None) -> Spec:
+    """The provider of one production stage: the owner's choice in llm.stages, else `default` (the writer's).
+    A cloud choice ({'cloud': 'openai', 'model': ...}) becomes an openai-compatible spec with its key."""
+    c = stage_choice(stage)
+    if not c.get('provider') and not c.get('cloud'):
+        return default or spec('main')
+    if c.get('cloud'):
+        label, url, model = CLOUDS.get(c['cloud'], (c['cloud'], c.get('base_url'), None))
+        return Spec('openai-compatible', model=c.get('model') or model, base_url=c.get('base_url') or url,
+                    options={'key_name': c['cloud']})
+    if c['provider'] not in PROVIDERS:
+        raise LLMError(f"llm.stages.{stage}.provider {c['provider']!r} is not one of {', '.join(PROVIDERS)}")
+    if c['provider'] == 'openai-compatible' and not c.get('base_url'):  # the local model
+        loc = cfg('llm.local') or {}
+        return Spec('openai-compatible', model=c.get('model') or loc.get('model'), base_url=loc.get('base_url') or DEFAULT_LOCAL_URL,
+                    digest=loc.get('digest'))
+    return Spec(c['provider'], model=c.get('model'), base_url=c.get('base_url'), effort=c.get('effort'))
+
+
+def agent_for(stage: str = 'script') -> str | None:
+    """'claude-code' or 'codex-cli' when an agent installed here writes that stage, else None."""
+    c = stage_choice(stage)
+    if c.get('provider') in AGENTS:
+        return c['provider']
+    if not c and (cfg('llm.mode') or 'claude') == 'claude' and (cfg('llm.provider') or 'claude-code') == 'claude-code':
+        return 'claude-code'
+    return None
+
+
+def api_key(name: str) -> str | None:
+    """The owner's key for a cloud model: NEWSREEL_<NAME>_API_KEY, else the vault's llm_keys."""
+    env = os.environ.get(f'NEWSREEL_{name.upper()}_API_KEY')
+    if env:
+        return env
+    try:
+        from . import vault
+        keys, _where = vault.load('llm_keys')
+    except (SystemExit, OSError, ValueError, KeyError):
+        keys = None
+    return (keys or {}).get(name)
+
+
+def save_api_key(name: str, key: str) -> str:
+    from . import vault
+    keys, _where = vault.load('llm_keys')
+    keys = dict(keys or {}); keys[name] = key.strip()
+    return vault.save('llm_keys', keys)
+
+
+def codex_exe():
+    import shutil
+    return shutil.which('codex') or shutil.which('codex.cmd')
+
+
 def _usd(model, usage):
     try:
         from . import cost
@@ -105,14 +182,14 @@ def chat(s: Spec, messages: list[dict], system: str = '', schema: dict | None = 
          transport=None) -> dict:
     """One request. `messages` are [{'role': 'user'|'assistant', 'content': str}]. With `schema`, the
     reply must be JSON that matches it; `data` holds the parsed value."""
-    fn = {'claude-code': _claude_code, 'anthropic-api': _anthropic, 'openai-compatible': _openai}[s.provider]
+    fn = {'claude-code': _claude_code, 'codex-cli': _codex, 'anthropic-api': _anthropic, 'openai-compatible': _openai}[s.provider]
     t0 = time.monotonic()
     r = fn(s, messages, system, schema, max_tokens, transport)
     r.update(provider=s.provider, seconds=round(time.monotonic() - t0, 2))
     r.setdefault('model', s.model)
     r.setdefault('usage', {})
     if 'usd' not in r:
-        r['usd'] = _usd(r['model'], r['usage']) if s.provider != 'openai-compatible' else 0.0
+        r['usd'] = _usd(r['model'], r['usage']) if s.provider not in ('openai-compatible', 'codex-cli') else (None if s.options.get('key_name') else 0.0)
     try:
         from . import ledger
         ledger.charge(r['usd'], r.get('model'), r.get('seconds', 0))
@@ -152,6 +229,33 @@ def _claude_code(s, messages, system, schema, max_tokens, transport):
             'usd': out.get('total_cost_usd')}
 
 
+# ------------------------------------------------------------------ codex-cli
+def _codex(s, messages, system, schema, max_tokens, transport):
+    """The `codex` CLI in its non-interactive mode, read-only, with the same login the owner uses in it."""
+    import tempfile
+    exe = codex_exe()
+    if not exe and transport is None:
+        raise LLMError('codex CLI not found: install Codex or pick another provider for this stage')
+    prompt = '\n\n'.join(f'[{m["role"]}]\n{m["content"]}' for m in messages) if len(messages) > 1 else messages[0]['content']
+    if system:
+        prompt = system + '\n\n' + prompt
+    if schema is not None:
+        prompt += '\n\nReply with JSON only, matching this JSON Schema:\n' + json.dumps(schema, ensure_ascii=False)
+    with tempfile.TemporaryDirectory() as tmp:
+        last = os.path.join(tmp, 'last.txt')
+        cmd = [exe or 'codex', 'exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '-o', last]
+        if s.model:
+            cmd += ['--model', s.model]
+        cmd.append('-')
+        run = transport or (lambda c, i: subprocess.run(c, input=i, capture_output=True, text=True, encoding='utf-8', timeout=3600,
+                                                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)))
+        p = run(cmd, prompt)
+        if p.returncode:
+            raise LLMError(f'codex exec failed: {(p.stderr or p.stdout)[-800:]}')
+        text = open(last, encoding='utf-8').read() if os.path.exists(last) else (p.stdout or '')
+    return {'text': text, 'model': s.model, 'stop': 'end', 'usage': {}, 'usd': None}
+
+
 # ------------------------------------------------------------------ anthropic-api
 def _anthropic(s, messages, system, schema, max_tokens, transport):
     if transport is None:
@@ -159,7 +263,8 @@ def _anthropic(s, messages, system, schema, max_tokens, transport):
             import anthropic
         except ImportError:
             raise LLMError('anthropic-api needs the llm extra: pip install -e ".[llm]"') from None
-        client = anthropic.Anthropic()  # ANTHROPIC_API_KEY, or the profile from `ant auth login`
+        key = api_key('anthropic') if not os.environ.get('ANTHROPIC_API_KEY') else None
+        client = anthropic.Anthropic(**({'api_key': key} if key else {}))  # ANTHROPIC_API_KEY, the vault, or `ant auth login`
     else:
         client = transport
     model = s.model or DEFAULT_ANTHROPIC_MODEL
@@ -185,9 +290,9 @@ def _anthropic(s, messages, system, schema, max_tokens, transport):
 
 
 # ------------------------------------------------------------------ openai-compatible (Ollama, llama.cpp...)
-def _post(url, body, timeout=3600):
+def _post(url, body, timeout=3600, key=None):
     req = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
-    key = os.environ.get('NEWSREEL_LOCAL_LLM_KEY')  # most local servers need none
+    key = key or os.environ.get('NEWSREEL_LOCAL_LLM_KEY')  # most local servers need none
     if key:
         req.add_header('Authorization', f'Bearer {key}')
     try:
@@ -212,7 +317,13 @@ def _openai(s, messages, system, schema, max_tokens, transport):
     body = {'model': s.model, 'messages': msgs, 'max_tokens': max_tokens, 'stream': False, **s.options.get('request', {})}
     if schema is not None:
         body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'reply', 'schema': schema, 'strict': True}}
-    out = (transport or _post)(f'{base}/chat/completions', body)
+    if transport is None and s.options.get('key_name'):
+        key = api_key(s.options['key_name'])
+        if not key:
+            raise LLMError(f"no key for {s.options['key_name']}: add it in Model (it stays on this computer)")
+        out = _post(f'{base}/chat/completions', body, key=key)
+    else:
+        out = (transport or _post)(f'{base}/chat/completions', body)
     choice = (out.get('choices') or [{}])[0]
     u = out.get('usage') or {}
     if choice.get('finish_reason') == 'length':
@@ -289,6 +400,12 @@ def memory(s: Spec, get=None):
 
 def check(s: Spec, get=None):
     """Is the model there and, when llm.local.digest is set, is it exactly those weights (#61)?"""
+    if s.provider == 'codex-cli':
+        return {'ok': bool(codex_exe()), 'provider': s.provider, **({} if codex_exe() else {'error': 'Codex is not installed on this computer.'})}
+    if s.options.get('key_name'):
+        k = api_key(s.options['key_name'])
+        return {'ok': bool(k), 'provider': s.options['key_name'], 'model': s.model,
+                **({} if k else {'error': f"no key for {s.options['key_name']} yet"})}
     if s.provider != 'openai-compatible':
         return {'ok': True, 'provider': s.provider, 'note': 'hosted model: nothing to pin locally'}
     models = ollama_models(s, get)

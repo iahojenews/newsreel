@@ -2,6 +2,8 @@
 as the web UI, so a job started anywhere shows up here, and refresh themselves while something runs."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget)
@@ -12,7 +14,7 @@ from .common import Result, t
 
 
 def local_model():
-    return cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None
+    return appcore.local_model_needed()
 
 
 def last_line(text: str) -> str:
@@ -158,7 +160,8 @@ class Production(QWidget):
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
         self.title = QLabel(); f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.1); self.title.setFont(f)
         self.about = QLabel(); self.about.setWordWrap(True); self.about.setEnabled(False)
-        lay.addWidget(self.title); lay.addWidget(self.about)
+        self.auto = QLabel(); self.auto.setWordWrap(True); self.auto.setEnabled(False)
+        lay.addWidget(self.title); lay.addWidget(self.about); lay.addWidget(self.auto)
         self.topic = QLineEdit(); self.topic.setMaxLength(200); self.topic.setPlaceholderText(t('e.g. how to use AI agents at work'))
         lay.addWidget(self.topic)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
@@ -230,6 +233,9 @@ class Production(QWidget):
             self.about.setText(t('Claude Code researches, writes and produces the episode here, step by step. Nothing is published without your OK.')
                                if writer == 'claude' else
                                t("Everything runs on this computer: it reads the day's news from your sources and news search, the local model picks the stories and writes the script, then voice, scenes and render. It takes a while (the voice is the slow part). Nothing is published."))
+        self.auto.setVisible(not running)
+        if not running and getattr(self, '_auto_at', 0) + 60 < time.time():  # the OS task is asked once a minute
+            self._auto_at = time.time(); self.auto.setText(appcore.autorun_line())
         self.topic.setVisible(not news and not running)
         self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
         self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))

@@ -117,12 +117,13 @@ def draft_turns(d: dict, s: llm.Spec, transport=None):
     return turns, r
 
 
-def draft(unit: Path, role: str | None = None, transport=None, **override):
-    """Writes `script_draft` into the unit. role: local (default with llm.mode hybrid/local) or main."""
+def draft(unit: Path, role: str | None = None, transport=None, use=None, **override):
+    """Writes `script_draft` into the unit. role: local (default with llm.mode hybrid/local) or main; `use` is a
+    ready Spec (the provider the owner chose for the script stage)."""
     d = read(unit)
     role = role or ('local' if (cfg('llm.mode') or 'claude') in ('hybrid', 'local') else 'main')
-    s = llm.spec(role, **override)
-    if role == 'local':
+    s = use or llm.spec(role, **override)
+    if role == 'local' and use is None:
         c = llm.check(s)
         if not c['ok']:
             raise SystemExit(c['error'])
