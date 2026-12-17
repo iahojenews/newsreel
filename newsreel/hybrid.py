@@ -19,6 +19,7 @@ from importlib import resources
 from pathlib import Path
 
 from . import llm
+from .checks import EMOTIONS as _EMOTIONS
 from .util import cfg, read, write
 
 TURN = {
@@ -26,7 +27,7 @@ TURN = {
     'required': ['id', 'story_ids', 'source_ids', 'text', 'voice_text', 'emotion'],
     'properties': {'id': {'type': 'string'}, 'story_ids': {'type': 'array', 'items': {'type': 'string'}},
                    'source_ids': {'type': 'array', 'items': {'type': 'string'}}, 'text': {'type': 'string'},
-                   'voice_text': {'type': 'string'}, 'emotion': {'type': 'string'}},
+                   'voice_text': {'type': 'string'}, 'emotion': {'type': 'string', 'enum': list(_EMOTIONS)}},  # only what the voice knows
 }
 DRAFT_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['script_turns'],
                 'properties': {'script_turns': {'type': 'array', 'items': TURN}}}

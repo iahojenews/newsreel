@@ -713,13 +713,45 @@ def brand_title(title: str, most: int = 64) -> str:
     return headline(title, most)
 
 
+EMOTION_LIKE = {  # what a local model writes instead of the voice's own list (checks.EMOTIONS)
+    'serious': 'calm', 'sober': 'calm', 'grave': 'calm', 'explanatory': 'calm', 'informative': 'confident',
+    'assertive': 'confident', 'authoritative': 'confident', 'excited': 'surprised', 'enthusiastic': 'surprised',
+    'shocked': 'surprised', 'surprise': 'surprised', 'intrigued': 'curious', 'curiosity': 'curious',
+    'inquisitive': 'curious', 'concerned': 'suspense', 'worried': 'suspense', 'tense': 'suspense', 'dramatic': 'suspense',
+    'happy': 'light', 'friendly': 'light', 'playful': 'light', 'cheerful': 'light', 'warm': 'light',
+}
+
+
+def tidy_turn(t: dict) -> dict:
+    """An emotion the voice knows (a near word, else neutral) and a pause in range: a local model sometimes writes
+    "serious" or a pause of 1200 ms, and the speech checks would stop the whole edition for it."""
+    from .checks import EMOTIONS, PAUSE_MAX
+    e = str(t.get('emotion') or 'neutral').strip().lower()
+    t['emotion'] = e if e in EMOTIONS else EMOTION_LIKE.get(e, 'neutral')
+    p = t.get('pause_after_ms')
+    try:
+        t['pause_after_ms'] = min(PAUSE_MAX, max(0, int(p or 0)))
+    except (TypeError, ValueError):
+        t['pause_after_ms'] = 0
+    return t
+
+
+def tidy_turns(unit: Path) -> None:
+    d = read(unit); turns = d.get('script_turns') or []
+    before = json.dumps(turns, sort_keys=True)
+    for t in turns:
+        tidy_turn(t)
+    if json.dumps(turns, sort_keys=True) != before:
+        write(unit, d)
+
+
 def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> list[dict]:
     """A scene for each turn. Its headline and cards come from `texts` (scene_text: written from the story), else
     from the turn's first clause; the actions sit on spoken words (pace() re-times them from the voice). The first
     turn opens with the channel's brand scene."""
     out, texts, prev = [], texts or {}, 'brand'
     for k, t in enumerate(turns):
-        t = {**t}
+        t = tidy_turn({**t})
         ws = _words(t.get('text') or '')
         got = texts.get(t['id']) or {}
         head = got.get('title') or headline(t.get('text') or title)
@@ -1068,6 +1100,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         os.environ['NEWSREEL_CONFIG_OVERRIDE'] = json.dumps(over)
     from . import audio, scenes, util
     util.reload_config()
+    tidy_turns(unit)  # an edition written before this fix goes on too
     per, general = _problems(unit)
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     bare = unaccented(' '.join(t['voice_text'] for t in d['script_turns']), lang)
