@@ -63,6 +63,17 @@ class Gui(unittest.TestCase):
         self.app.processEvents()
         self.assertGreaterEqual(c.height(), c.layout().sizeHint().height())
 
+    def test_a_background_call_that_exits_reports_instead_of_hanging(self):
+        from PySide6.QtCore import QThreadPool
+        from newsreel.gui.common import in_background
+        got = []
+
+        def refuse():
+            raise SystemExit('Facebook and Instagram refused the sign-in')
+        in_background(refuse, done=lambda r: got.append(('done', r)), failed=lambda m: got.append(('failed', m)))
+        QThreadPool.globalInstance().waitForDone(5000); self.app.processEvents()
+        self.assertEqual(got, [('failed', 'Facebook and Instagram refused the sign-in')])  # the dialog shows it, not "waiting..."
+
     def test_theme_icons_contrast_and_primary_button(self):
         from PySide6.QtGui import QColor
         from PySide6.QtWidgets import QLabel, QPushButton, QWidget

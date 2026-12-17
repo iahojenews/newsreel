@@ -141,3 +141,16 @@ def test_official_apps_need_no_setup_and_never_carry_a_secret(store, tmp_path, m
     assert seen['url'] == 'https://auth.example/token/threads' and 'client_secret' not in seen['body']
     oauth.save_app('x', {'client_id': 'mine'})
     assert oauth.app_of('x')['client_id'] == 'mine'  # the person's own app, when saved, wins
+
+
+def test_requests_carry_our_own_user_agent(monkeypatch):
+    """Cloudflare in front of the sign-in broker refuses "Python-urllib" (error 1010): the code was lost after approval."""
+    import io
+    import urllib.request
+    seen = []
+
+    def urlopen(req, timeout=None):
+        seen.append(req.get_header('User-agent')); return io.BytesIO(b'{"ok": true}')
+    monkeypatch.setattr(urllib.request, 'urlopen', urlopen)
+    oauth._post('https://broker.example/token/meta', {'code': 'c'}); oauth._get('https://graph.example/me', {'a': 1})
+    assert len(seen) == 2 and all(ua.startswith('newsreel/') for ua in seen)

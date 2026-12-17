@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QVBoxLayout, QWidget)
@@ -170,6 +170,7 @@ class ConnectDialog(QDialog):
             acc = r.get('account') if isinstance(r.get('account'), dict) else {}
             extra = ', '.join(f'{NAMES.get(k, k)}: {v}' for k, v in acc.items() if k in NAMES and v)
             self.result.ok(t('{name} connected.', name=oauth.PROVIDERS[oauth.provider(self.key)]['label']) + (f' {extra}' if extra else ''))
+            QTimer.singleShot(1500, self.accept)  # back to the accounts, which now show this one connected
 
         def failed(msg):
             self.stop.hide(); self.go.setEnabled(True); self.result.bad(t(msg))

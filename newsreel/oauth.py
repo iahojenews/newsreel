@@ -192,11 +192,19 @@ def authorize_url(platform, app: dict, state: str, challenge: str | None):
     return p['authorize'] + '?' + urllib.parse.urlencode(q)
 
 
+def _ua() -> str:
+    """A name of our own: Cloudflare in front of the sign-in broker refuses Python's default "Python-urllib/3.x"
+    (error 1010, browser_signature_banned), and the code would be lost after the person approved."""
+    from . import __version__
+    return f'newsreel/{__version__} (+https://github.com/iahojenews/newsreel)'
+
+
 def _post(url, data: dict, headers=None):
     import urllib.error
     import urllib.request
     req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), method='POST',
-                                 headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', **(headers or {})})
+                                 headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json',
+                                          'User-Agent': _ua(), **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed https endpoints
             return json.loads(r.read() or b'{}')
@@ -246,7 +254,7 @@ def _keep(platform, p, app, r, now):
 
 def _linkedin_urn(token):
     import urllib.request
-    req = urllib.request.Request('https://api.linkedin.com/v2/userinfo', headers={'Authorization': f'Bearer {token}'})
+    req = urllib.request.Request('https://api.linkedin.com/v2/userinfo', headers={'Authorization': f'Bearer {token}', 'User-Agent': _ua()})
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - fixed https endpoint
         return 'urn:li:person:' + json.loads(r.read())['sub']
 
@@ -315,7 +323,8 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
 
 def _get(url, params: dict):
     import urllib.request
-    with urllib.request.urlopen(url + '?' + urllib.parse.urlencode(params), timeout=60) as r:  # noqa: S310 - fixed https endpoints
+    req = urllib.request.Request(url + '?' + urllib.parse.urlencode(params), headers={'User-Agent': _ua()})
+    with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed https endpoints
         return json.loads(r.read() or b'{}')
 
 
