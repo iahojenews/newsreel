@@ -1,0 +1,3 @@
+- Ctrl+K searches every screen, setting, episode and topic, without minding accents, and goes straight to the field.
+- The sidebar puts day-to-day screens first, shows counters for what waits for you and folds into icons only (Ctrl+B); Ctrl+1 to Ctrl+5, Ctrl+S and Ctrl+N; Help › Keyboard shortcuts. The window remembers its size and the last screen of each channel.
+- Feedback: the open issues of newsreel are read inside the app, and a new one can be sent from it (with a GitHub token kept in the system keychain).

@@ -77,12 +77,18 @@ class ToolsPage(Page):
         self.body.addWidget(self.jobs, 1)
 
 
+def theme_icon(key):
+    from . import theme
+    return theme.icon(key)
+
+
 class MainWindow(QMainWindow):
-    GROUPS = (('', (('home', 'Home'), ('episodes', 'Episodes'))),
-              ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
-                           ('sources', 'Sources'), ('topics', 'Topics'), ('series', 'Series'), ('shorts', 'Shorts'))),
-              ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('calendar', 'Calendar'), ('results', 'Results'),
-                              ('learning', 'Learning'), ('tools', 'Tools'), ('backups', 'Backups'))))
+    # Day to day first, then what is set once (the channel), then how it is made.
+    GROUPS = (('', (('home', 'Home'), ('episodes', 'Episodes'), ('topics', 'Topics'), ('calendar', 'Calendar'), ('results', 'Results'))),
+              ('Channel settings', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
+                                    ('sources', 'Sources'), ('series', 'Series'), ('shorts', 'Shorts'))),
+              ('How it is made', (('model', 'Model'), ('publishing', 'Publishing'), ('learning', 'Learning'), ('tools', 'Tools'),
+                                  ('backups', 'Backups'))))
 
     def __init__(self):
         super().__init__()
@@ -96,6 +102,8 @@ class MainWindow(QMainWindow):
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.nav.setIconSize(QSize(17, 17))
         from . import theme
+        from .badges import BadgeDelegate
+        self.nav.setItemDelegate(BadgeDelegate(self.nav))
         self.nav.setStyleSheet('QListWidget{background:transparent; outline:0;} QListWidget::item{padding:0 10px; border-radius:6px;}'
                                'QListWidget::item:selected{background:palette(highlight); color:palette(highlighted-text);}'
                                'QListWidget::item:hover:!selected{background:rgba(127,127,127,40);}')
@@ -111,22 +119,29 @@ class MainWindow(QMainWindow):
             if group:
                 head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
                 f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.78); f.setBold(True); f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
-                head.setFont(f); head.setSizeHint(QSize(0, 34)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
+                head.setFont(f); head.setSizeHint(QSize(0, 30)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
                 head.setForeground(self.palette().color(self.palette().ColorRole.Link))
                 self.nav.addItem(head)
             for key, label in items:
                 page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
-                it = QListWidgetItem(theme.icon(key), t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 27))
+                it = QListWidgetItem(theme.icon(key), t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 25))
+                it.setToolTip(t(label))
+                if group == '':  # day-to-day screens a little heavier
+                    f = it.font(); f.setWeight(QFont.DemiBold); it.setFont(f)
                 self.nav.addItem(it)
         self.nav.currentItemChanged.connect(self._on_nav)
-        side = QWidget(); side.setFixedWidth(210); side.setObjectName('side')
+        side = self.side = QWidget(); side.setFixedWidth(210); side.setObjectName('side')
         side.setStyleSheet('#side{background:palette(alternate-base); border-right:1px solid rgba(127,127,127,50);}')
         sl = QVBoxLayout(side); sl.setContentsMargins(10, 10, 10, 8); sl.setSpacing(4)
         sl.addWidget(self.nav, 1)
         about = QPushButton(f"newsreel {desktop.version().split('+')[0]}"); about.setFlat(True); about.setCursor(Qt.PointingHandCursor)
         about.setToolTip(t('About newsreel')); about.setStyleSheet('QPushButton{color:palette(placeholder-text); text-align:left; padding:4px 10px;}')
         f = about.font(); f.setPointSizeF(f.pointSizeF() * 0.85); about.setFont(f)
-        about.clicked.connect(self.show_about); sl.addWidget(about)
+        about.clicked.connect(self.show_about)
+        fbk = self.feedback_button = QPushButton(theme.icon('help'), t('Feedback')); fbk.setFlat(True); fbk.setCursor(Qt.PointingHandCursor)
+        fbk.setToolTip(t('Report a problem or suggest an improvement')); fbk.setStyleSheet('QPushButton{text-align:left; padding:5px 10px;}')
+        fbk.clicked.connect(self.show_feedback)
+        sl.addWidget(fbk); sl.addWidget(about); self.version_button = about
         central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
         cl.addWidget(side); cl.addWidget(self.stack, 1)
         self.setCentralWidget(central)
@@ -135,10 +150,74 @@ class MainWindow(QMainWindow):
         geo = self.settings.value('geometry')
         if geo:
             self.restoreGeometry(geo)
-        self.go(self.settings.value('page') or 'home')
+        self.go(self.settings.value(f'page/{util.CHANNEL or "default"}') or self.settings.value('page') or 'home')
         from PySide6.QtCore import QTimer
         QTimer.singleShot(4000, self.daily_update_check)
         self.approvals = QTimer(self); self.approvals.timeout.connect(self.check_phone); self.approvals.start(60_000)
+        self.badge_timer = QTimer(self); self.badge_timer.timeout.connect(self.update_badges); self.badge_timer.start(30_000)
+        QTimer.singleShot(600, self.update_badges)
+        self.set_compact(self.settings.value('compact', False, type=bool))
+
+    def update_badges(self):
+        from .badges import compute
+        from .common import in_background
+
+        def show(counts):
+            for i in range(self.nav.count()):
+                it = self.nav.item(i); key = it.data(Qt.UserRole)
+                if key:
+                    n, why = counts.get(key, (0, ''))
+                    it.setData(Qt.UserRole + 1, n)
+                    label = it.data(Qt.UserRole + 2) or it.text()
+                    it.setData(Qt.UserRole + 2, label)
+                    it.setToolTip(f'{label} · {why}' if n and why else label)
+            self.nav.viewport().update()
+        in_background(compute, done=show)
+
+    def set_compact(self, on: bool):
+        """Icons only in the sidebar: more room for the screen on a small laptop."""
+        self.compact = on; self.settings.setValue('compact', on)
+        self.side.setFixedWidth(58 if on else 210)
+        for i in range(self.nav.count()):
+            it = self.nav.item(i)
+            label = it.data(Qt.UserRole + 2) or it.text(); it.setData(Qt.UserRole + 2, label)
+            if it.data(Qt.UserRole):
+                it.setText('' if on else label)
+            else:
+                it.setHidden(on and bool(label))
+        self.version_button.setVisible(not on); self.feedback_button.setText('' if on else t('Feedback'))
+        if hasattr(self, 'compact_action'):
+            self.compact_action.setChecked(on)
+
+    def focus_start(self):
+        """Ctrl+N: Home with the Start button ready (Enter starts; nothing starts by itself)."""
+        self.go('home'); prod = self.pages['home'].production
+        target = prod.topic if prod.topic.isVisible() else prod.start
+        self.pages['home'].ensureWidgetVisible(prod.start); target.setFocus(Qt.ShortcutFocusReason)
+
+    def open_palette(self):
+        from .palette import CommandPalette
+        CommandPalette(self).exec()
+
+    def save_current(self):
+        """Ctrl+S: the highlighted button of the screen in front (its Save, as a rule)."""
+        from PySide6.QtWidgets import QPushButton
+        page = self.stack.currentWidget()
+        for b in page.findChildren(QPushButton):
+            if b.property('primary') and b.isVisible() and b.isEnabled():
+                b.click(); return
+        self.statusBar().showMessage(t('Nothing to save on this screen.'), 3000)
+
+    def show_feedback(self):
+        from .feedback import FeedbackDialog
+        FeedbackDialog(self).exec()
+
+    def show_shortcuts(self):
+        rows = [('Ctrl+K', 'Search newsreel'), ('Ctrl+S', 'Save the screen'), ('Ctrl+N', 'Start production'),
+                ('Ctrl+1 … Ctrl+5', 'Home, Episodes, Topics, Calendar, Results'), ('Ctrl+B', 'Compact sidebar'),
+                ('Ctrl+,', 'Preferences...'), ('Tab / Shift+Tab', 'Move between fields')]
+        html = '<table cellspacing="8">' + ''.join(f'<tr><td><b>{k}</b></td><td>{t(v)}</td></tr>' for k, v in rows) + '</table>'
+        QMessageBox.information(self, t('Keyboard shortcuts'), html)
 
     def check_phone(self):
         """Approvals sent from the phone (#24): each one goes on with its edition."""
@@ -192,17 +271,32 @@ class MainWindow(QMainWindow):
         quit_ = QAction(t('Quit'), self); quit_.setShortcut(QKeySequence.Quit); quit_.setMenuRole(QAction.QuitRole)
         quit_.triggered.connect(self.close); app_menu.addAction(quit_)
         go = bar.addMenu(t('Go'))
+        find = QAction(t('Search newsreel'), self); find.setShortcuts([QKeySequence('Ctrl+K'), QKeySequence.Find])
+        find.triggered.connect(self.open_palette); go.addAction(find)
+        save = QAction(t('Save the screen'), self); save.setShortcut(QKeySequence.Save); save.triggered.connect(self.save_current)
+        go.addAction(save)
+        new = QAction(t('Start production'), self); new.setShortcut(QKeySequence.New)
+        new.triggered.connect(self.focus_start)
+        go.addAction(new)
+        self.compact_action = QAction(t('Compact sidebar'), self); self.compact_action.setCheckable(True)
+        self.compact_action.setShortcut(QKeySequence('Ctrl+B')); self.compact_action.toggled.connect(self.set_compact)
+        go.addAction(self.compact_action); go.addSeparator()
+        n = 0
         for group, items in self.GROUPS:
             for key, label in items:
-                a = QAction(t(label), self); a.triggered.connect(lambda _c=False, k=key: self.go(k)); go.addAction(a)
+                a = QAction(theme_icon(key), t(label), self); a.triggered.connect(lambda _c=False, k=key: self.go(k))
+                if not group:
+                    n += 1; a.setShortcut(QKeySequence(f'Ctrl+{n}'))
+                go.addAction(a)
+            go.addSeparator()
         help_ = bar.addMenu(t('Help'))
         about = QAction(t('About newsreel'), self); about.setMenuRole(QAction.AboutRole); about.triggered.connect(self.show_about)
         upd = QAction(t('Check for updates'), self); upd.setMenuRole(QAction.ApplicationSpecificRole)
         upd.triggered.connect(lambda: check_for_updates(self))
-        site = QAction(t('newsreel on GitHub'), self)
-        site.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(f'https://github.com/{desktop.REPO}')))
         wiz = QAction(t('Welcome wizard...'), self); wiz.triggered.connect(self.show_welcome)
-        help_.addAction(wiz); help_.addAction(upd); help_.addAction(site); help_.addSeparator(); help_.addAction(about)
+        keys = QAction(t('Keyboard shortcuts'), self); keys.triggered.connect(self.show_shortcuts)
+        fb_ = QAction(t('Send feedback...'), self); fb_.triggered.connect(self.show_feedback)
+        help_.addAction(fb_); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator(); help_.addAction(about)
 
     def go(self, key: str, job=None):
         key = key if key in self.pages else 'home'
@@ -308,7 +402,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue('geometry', self.saveGeometry())
         cur = self.nav.currentItem()
         if cur and cur.data(Qt.UserRole):
-            self.settings.setValue('page', cur.data(Qt.UserRole))
+            self.settings.setValue(f'page/{util.CHANNEL or "default"}', cur.data(Qt.UserRole))
 
     def show_about(self):
         AboutDialog(self).exec()

@@ -59,6 +59,32 @@ class Gui(unittest.TestCase):
         self.assertTrue(save.property('primary')); self.assertFalse(save.icon().isNull())
         self.assertTrue(quiet.isEnabled()); self.assertTrue(quiet.property('muted'))
 
+    def test_command_palette_finds_screens_and_settings_without_accents(self):
+        from newsreel.gui.palette import CommandPalette, matches
+        from newsreel.gui.window import MainWindow
+        self.assertTrue(matches('producao', 'Iniciar a produção')); self.assertFalse(matches('xyz', 'Marca'))
+        w = MainWindow(); p = CommandPalette(w)
+        p.q.setText(appcore.t('Brand')[:4]); self.assertGreater(p.list.count(), 0)
+        p.open_current(); self.assertIs(w.stack.currentWidget(), w.pages['brand'])
+        w.set_compact(True); self.assertEqual(w.side.width(), 58); w.set_compact(False)
+        w.close()
+
+    def test_feedback_issue_is_composed_and_sent(self):
+        import io
+        import json as _json
+        from newsreel import feedback
+        sent = {}
+
+        def opener(req, timeout=0):
+            sent['url'], sent['data'] = req.full_url, _json.loads(req.data)
+            sent['auth'] = req.headers.get('Authorization')
+            return io.BytesIO(b'{"number": 7, "html_url": "x"}')
+        r = feedback.send('bug', 'It broke', 'Steps', 'tok', opener=opener)
+        self.assertEqual(r, {'ok': True, 'number': 7, 'url': 'x'})
+        self.assertTrue(sent['url'].endswith('/issues')); self.assertEqual(sent['data']['labels'], ['bug'])
+        self.assertIn('newsreel', sent['data']['body']); self.assertEqual(sent['auth'], 'Bearer tok')
+        self.assertFalse(feedback.send('bug', '', 'x', 'tok', opener=opener)['ok'])
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player
