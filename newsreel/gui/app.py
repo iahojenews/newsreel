@@ -55,8 +55,6 @@ def run(argv=None) -> int:
     if ico:
         app.setWindowIcon(QIcon(str(ico)))
     from .preferences import app_lang, apply_look
-    from .common import apply_style
-    apply_style(app)
     appcore._LANG.set(app_lang())
     apply_look(app)
 
@@ -73,6 +71,8 @@ def run(argv=None) -> int:
     last = QSettings('newsreel', 'newsreel').value('channel', '') or None
     if last and any(c['name'] == last for c in channels.all_channels()):
         channels.use(last)
+    from .common import apply_style
+    apply_style(app)  # after the channel, whose colors may tint the app
     from .window import MainWindow
     w = MainWindow()
     w.show()

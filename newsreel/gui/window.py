@@ -94,7 +94,8 @@ class MainWindow(QMainWindow):
         self.nav = QListWidget(); self.nav.setFrameShape(QListWidget.NoFrame)
         self.nav.setSpacing(0)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
-        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); self.nav.setIconSize(QSize(17, 17))
+        from . import theme
         self.nav.setStyleSheet('QListWidget{background:transparent; outline:0;} QListWidget::item{padding:0 10px; border-radius:6px;}'
                                'QListWidget::item:selected{background:palette(highlight); color:palette(highlighted-text);}'
                                'QListWidget::item:hover:!selected{background:rgba(127,127,127,40);}')
@@ -115,7 +116,8 @@ class MainWindow(QMainWindow):
                 self.nav.addItem(head)
             for key, label in items:
                 page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
-                it = QListWidgetItem(t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 27)); self.nav.addItem(it)
+                it = QListWidgetItem(theme.icon(key), t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 27))
+                self.nav.addItem(it)
         self.nav.currentItemChanged.connect(self._on_nav)
         side = QWidget(); side.setFixedWidth(210); side.setObjectName('side')
         side.setStyleSheet('#side{background:palette(alternate-base); border-right:1px solid rgba(127,127,127,50);}')
@@ -217,6 +219,8 @@ class MainWindow(QMainWindow):
         page = self.pages[key]
         page.refresh()
         self.stack.setCurrentWidget(page)
+        from . import theme
+        theme.fade_in(page.viewport())
 
     def rebuild(self):
         self.closeEvent_save()

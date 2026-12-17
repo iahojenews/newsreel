@@ -6,6 +6,7 @@ import contextvars
 import traceback
 
 from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import appcore
@@ -42,15 +43,10 @@ class Result(QLabel):
         self.setText(''); self.hide()
 
 
-STYLE = '''
-QGroupBox { border: 1px solid rgba(127,127,127,70); border-radius: 10px; margin-top: 26px; padding-top: 6px; }
-QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; top: 2px; padding: 0 2px 6px 2px; }
-'''
-
-
 def apply_style(app):
-    """Cards for the groups of each screen, with the title above the card instead of across its border."""
-    app.setStyleSheet(STYLE)
+    """The look of the whole app: cards for groups, the accent color, text size and muted text (see theme)."""
+    from . import theme
+    theme.apply(app)
 
 
 def tidy(root: QWidget):
@@ -63,7 +59,13 @@ def tidy(root: QWidget):
     for lab in root.findChildren(QLabel):  # a long sentence wraps instead of widening the screen
         if len(lab.text()) > 60 and not lab.wordWrap():
             lab.setWordWrap(True)
-    for box in root.findChildren(QGroupBox):
+    for box in root.findChildren(QGroupBox):  # group titles in bold, their content in the normal weight
+        if not box.property('nr_bold'):
+            box.setProperty('nr_bold', True)
+            normal = QFont(box.font()); bold = QFont(box.font()); bold.setBold(True)
+            box.setFont(bold)
+            for child in box.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
+                child.setFont(normal)
         lay = box.layout()
         if lay is not None:
             lay.setContentsMargins(16, 14, 16, 14)
@@ -145,6 +147,8 @@ class Page(QScrollArea):
         self.build()
         self.body.addStretch(1)
         tidy(inner)
+        from . import theme
+        theme.decorate(inner)
 
     def build(self):  # pragma: no cover - every page overrides it
         pass

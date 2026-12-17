@@ -1012,5 +1012,14 @@
   "The captions and the text of the screens are written in this font, like this sentence.": "As legendas e os textos das telas são escritos nesta fonte, como esta frase.",
   "The text of the video reads like this.": "O texto do vídeo fica assim.",
   "These fonts come with the app, free to use (OFL). Another font: put its .ttf file in brand/fonts.": "Estas fontes vêm com o app e são de uso livre (OFL). Para outra fonte, coloque o arquivo .ttf em brand/fonts.",
-  "{f} is not on this computer: the preview uses another font. Put its .ttf file in brand/fonts.": "{f} não está neste computador: a prévia usa outra fonte. Coloque o arquivo .ttf dela em brand/fonts."
+  "{f} is not on this computer: the preview uses another font. Put its .ttf file in brand/fonts.": "{f} não está neste computador: a prévia usa outra fonte. Coloque o arquivo .ttf dela em brand/fonts.",
+  "Accent color": "Cor de destaque",
+  "Animations": "Animações",
+  "Cancel the production": "Cancelar a produção",
+  "Edit": "Editar",
+  "Neutral (the system color)": "Neutra (a cor do sistema)",
+  "Text size": "Tamanho do texto",
+  "The colors of the channel": "As cores do canal",
+  "Always on": "Sempre ligadas",
+  "Always off": "Sempre desligadas"
 }

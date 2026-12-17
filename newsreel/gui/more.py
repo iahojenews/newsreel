@@ -139,14 +139,18 @@ class TopicsPage(Page):
         produce, done, skip, rem = QPushButton(t('Produce now')), QPushButton(t('Mark as done')), QPushButton(t('Skip')), QPushButton(t('Remove'))
         produce.clicked.connect(self.produce)
         done.clicked.connect(lambda: self.op('done')); skip.clicked.connect(lambda: self.op('skip')); rem.clicked.connect(lambda: self.op('remove'))
-        f.addRow('', _row(produce, done, skip, rem))
+        from .common import Flow
+        acts = Flow(cell=120, columns=4, spacing=4)
+        for b in (produce, done, skip, rem):
+            acts.add(b)
+        f.addRow('', acts)
         split.addWidget(form); split.setSizes([480, 520])
         ql.addWidget(split, 1)
         tabs.addTab(qw, t('Queue'))
 
         # --- calendar
         cw = QWidget(); cl = QHBoxLayout(cw)
-        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(420)
+        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(360); self.cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
         self.day_list = QListWidget(); self.day_title = QLabel()
         right = QVBoxLayout(); right.addWidget(self.day_title); right.addWidget(self.day_list, 1)
         right.addWidget(_muted(t('Pick a topic in Queue and set its day to place it here.')))

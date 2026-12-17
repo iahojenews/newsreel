@@ -45,6 +45,20 @@ class Gui(unittest.TestCase):
     def saved(self):
         return json.loads(self.cfgfile.read_text(encoding='utf-8'))
 
+    def test_theme_icons_contrast_and_primary_button(self):
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QLabel, QPushButton, QWidget
+        from newsreel.gui import theme
+        for name in theme.ICONS:
+            self.assertFalse(theme.icon(name).isNull(), name)
+        for bg, fg in (('#1f1f1f', '#3a3a3a'), ('#ffffff', '#eeeeee'), ('#0b1320', '#55ceed')):
+            self.assertGreaterEqual(theme.contrast(theme.readable(QColor(fg), QColor(bg)), QColor(bg)), 4.5)
+        root = QWidget(); save = QPushButton(appcore.t('Save'), root); save.setDefault(True)
+        quiet = QLabel('note', root); quiet.setEnabled(False)
+        theme.decorate(root)
+        self.assertTrue(save.property('primary')); self.assertFalse(save.icon().isNull())
+        self.assertTrue(quiet.isEnabled()); self.assertTrue(quiet.property('muted'))
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

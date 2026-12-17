@@ -57,6 +57,20 @@ class Preferences(QDialog):
             self.look.addItem(t(label), code)
         self.look.setCurrentIndex(max(0, self.look.findData(s.value('look') or '')))
         form.addRow(t('Appearance'), self.look)
+        self.accent = QComboBox()
+        self.accent.addItem(t('Neutral (the system color)'), 'system'); self.accent.addItem(t('The colors of the channel'), 'channel')
+        self.accent.setCurrentIndex(max(0, self.accent.findData(s.value('accent') or 'system')))
+        form.addRow(t('Accent color'), self.accent)
+        self.size = QComboBox()
+        for pct in (90, 100, 110, 125, 140):
+            self.size.addItem(f'{pct}%', pct)
+        self.size.setCurrentIndex(max(0, self.size.findData(int(s.value('text_size') or 100))))
+        form.addRow(t('Text size'), self.size)
+        self.motion = QComboBox()
+        for code, label in (('', 'Same as the system'), ('on', 'Always on'), ('off', 'Always off')):
+            self.motion.addItem(t(label), code)
+        self.motion.setCurrentIndex(max(0, self.motion.findData(s.value('motion') or '')))
+        form.addRow(t('Animations'), self.motion)
         self.updates = QCheckBox(t('Look for a new version once a day'))
         self.updates.setChecked(check_updates_on_start())
         form.addRow('', self.updates)
@@ -71,8 +85,15 @@ class Preferences(QDialog):
     def save(self):
         s = settings()
         before = app_lang()
+        look_before = (s.value('look') or '', s.value('accent') or 'system', int(s.value('text_size') or 100))
         s.setValue('lang', self.lang.currentData()); s.setValue('look', self.look.currentData())
+        s.setValue('accent', self.accent.currentData()); s.setValue('text_size', self.size.currentData())
+        s.setValue('motion', self.motion.currentData())
         s.setValue('check_updates', self.updates.isChecked())
         apply_look()
-        self.lang_changed = app_lang() != before
+        from . import theme
+        from PySide6.QtWidgets import QApplication
+        theme.apply(QApplication.instance())
+        look_now = (s.value('look') or '', s.value('accent') or 'system', int(s.value('text_size') or 100))
+        self.lang_changed = app_lang() != before or look_now != look_before  # the window is drawn again
         self.accept()
