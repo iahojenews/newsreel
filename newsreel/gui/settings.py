@@ -3,7 +3,7 @@ fields the web form posts and saves them through the same patch and `config_mode
 are one and the same in both interfaces."""
 from __future__ import annotations
 
-from PySide6.QtCore import QTime, Qt
+from PySide6.QtCore import QTime, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFormLayout, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QRadioButton, QSpinBox,
@@ -28,7 +28,7 @@ def _select(combo: QComboBox, value):
 
 
 def _save_button(text='Save'):
-    b = QPushButton(t(text)); b.setDefault(True); b.setAutoDefault(True)
+    b = QPushButton(t(text)); b.setDefault(True); b.setAutoDefault(True); b.setProperty('saves', True)
     b.setSizePolicy(b.sizePolicy().horizontalPolicy(), b.sizePolicy().verticalPolicy())
     return b
 
@@ -215,6 +215,7 @@ class ScheduleForm(QWidget):
 
 class Swatch(QPushButton):
     """A color you click to change, showing its value."""
+    picked = Signal(str)
 
     def __init__(self, value: str, parent=None):
         super().__init__(parent)
@@ -231,7 +232,7 @@ class Swatch(QPushButton):
     def pick(self):
         c = QColorDialog.getColor(QColor(self.value), self.window(), t('Choose a color'))
         if c.isValid():
-            self.set(c.name())
+            self.set(c.name()); self.picked.emit(self.value)
 
 
 class BrandForm(QWidget):

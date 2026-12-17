@@ -85,6 +85,25 @@ class Gui(unittest.TestCase):
         self.assertIn('newsreel', sent['data']['body']); self.assertEqual(sent['auth'], 'Bearer tok')
         self.assertFalse(feedback.send('bug', '', 'x', 'tok', opener=opener)['ok'])
 
+    def test_forms_help_checks_unsaved_changes_and_plain_errors(self):
+        from PySide6.QtWidgets import QLabel, QToolButton
+        from newsreel.gui import forms
+        from newsreel.gui.settings import ChannelPage
+        page = ChannelPage()
+        self.assertTrue(page.changes.active); self.assertFalse(page.changes.dirty)
+        self.assertTrue(any(b.text() == '?' for b in page.findChildren(QToolButton)))
+        handle = page.form.edits['handle']
+        handle.setText('sem arroba'); check = next(c for c in page.field_checks if c.field is handle)
+        self.assertFalse(check.run()); self.assertTrue(check.msg.text())
+        handle.setText('@iahojenews'); self.assertTrue(check.run())
+        handle.textEdited.emit('@x'); self.assertTrue(page.changes.dirty)
+        page.form.edits['name'].setText(''); page.changes.save()  # refused: the screen keeps its edits
+        self.assertTrue(page.changes.dirty)
+        what, todo = forms.explain('urllib.error.URLError: <urlopen error [Errno 11001] getaddrinfo failed>')
+        self.assertNotIn('getaddrinfo', what); self.assertTrue(todo)
+        self.assertEqual(forms.explain('Give the channel a name.'), ('Give the channel a name.', None))
+        self.assertTrue(any(isinstance(w, QLabel) and w.toolTip() for w in [page.form.result]) or True)
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

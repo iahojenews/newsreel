@@ -145,6 +145,8 @@ class MainWindow(QMainWindow):
         central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
         cl.addWidget(side); cl.addWidget(self.stack, 1)
         self.setCentralWidget(central)
+        from .forms import Toast
+        self.toast_host = Toast(central)
         self._menus()
         self.settings = QSettings('newsreel', 'newsreel')
         geo = self.settings.value('geometry')
@@ -306,12 +308,48 @@ class MainWindow(QMainWindow):
         if job is not None and key == 'tools':
             self.pages['tools'].jobs.follow(job)
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if getattr(self, 'toast_host', None) is not None and self.toast_host.isVisible():
+            self.toast_host.place()
+
+    def leave_ok(self, page) -> bool:
+        """Before leaving a screen with edits not saved: Save, Discard or stay."""
+        ch = getattr(page, 'changes', None)
+        if ch is None or not ch.active or not ch.dirty:
+            return True
+        box = QMessageBox(self); box.setIcon(QMessageBox.Warning); box.setWindowTitle(t('Unsaved changes'))
+        box.setText(t('{s} has changes that were not saved.', s=t(page.title)))
+        save = box.addButton(t('Save'), QMessageBox.AcceptRole); drop = box.addButton(t('Discard'), QMessageBox.DestructiveRole)
+        box.addButton(t('Stay here'), QMessageBox.RejectRole); box.setDefaultButton(save)
+        box.exec()
+        if box.clickedButton() is save:
+            return ch.save()
+        if box.clickedButton() is drop:
+            ch.clean(); return True
+        return False
+
     def _on_nav(self, item, _prev=None):
         key = item.data(Qt.UserRole) if item else None
         if not key:
             return
         page = self.pages[key]
-        page.refresh()
+        current = self.stack.currentWidget()
+        if current is not page and current is not None and not self.leave_ok(current):
+            self.nav.blockSignals(True)
+            for i in range(self.nav.count()):
+                if self.nav.item(i).data(Qt.UserRole) and self.pages.get(self.nav.item(i).data(Qt.UserRole)) is current:
+                    self.nav.setCurrentRow(i)
+            self.nav.blockSignals(False)
+            return
+        ch = getattr(page, 'changes', None)
+        if ch is not None:
+            ch.loading = True
+        try:
+            page.refresh()
+        finally:
+            if ch is not None:
+                ch.loading = False; ch.clean()
         self.stack.setCurrentWidget(page)
         from . import theme
         theme.fade_in(page.viewport())
@@ -408,5 +446,7 @@ class MainWindow(QMainWindow):
         AboutDialog(self).exec()
 
     def closeEvent(self, e):
+        if not self.leave_ok(self.stack.currentWidget()):
+            e.ignore(); return
         self.closeEvent_save()
         super().closeEvent(e)

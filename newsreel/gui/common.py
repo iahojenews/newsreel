@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextvars
 import traceback
 
-from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
@@ -32,12 +32,21 @@ class Result(QLabel):
             self.bad('\n'.join(str(e) for e in (r.get('errors') or [t('Could not save.')])))
 
     def ok(self, text: str):
+        from . import forms
         self.setStyleSheet('color: palette(link);')
         self.setText('✓ ' + text); self.show()
+        forms.toast(self, text)
+        shown = self.text()
+        QTimer.singleShot(6000, lambda: self.clear_msg() if self.text() == shown else None)  # notices go away by themselves
 
     def bad(self, text: str):
-        self.setStyleSheet('color: #c62828;')
-        self.setText(text); self.show()
+        from . import forms
+        what, todo = forms.explain(str(text))
+        self.setStyleSheet('color: #E5534B;')
+        self.setText(what + ('\n' + t('What to do: {x}', x=todo) if todo else ''))
+        self.setToolTip(str(text) if todo else '')  # the technical message stays one hover away
+        self.show()
+        forms.mark_refused(self)
 
     def clear_msg(self):
         self.setText(''); self.hide()
@@ -147,8 +156,10 @@ class Page(QScrollArea):
         self.build()
         self.body.addStretch(1)
         tidy(inner)
-        from . import theme
+        from . import forms, theme
         theme.decorate(inner)
+        forms.add_help(inner); self.field_checks = forms.add_checks(inner)
+        self.changes = forms.Changes(self)
 
     def build(self):  # pragma: no cover - every page overrides it
         pass

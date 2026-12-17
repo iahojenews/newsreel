@@ -51,8 +51,9 @@ class SourcesPage(Page):
         self.table.setColumnWidth(1, 220); self.table.verticalHeader().hide()
         h.setMinimumSectionSize(90)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows); self.table.setMinimumHeight(380)
+        self.table.itemChanged.connect(self.check_cell)
         self.body.addWidget(self.table, 1)
-        add = QPushButton(t('Add a source')); add.clicked.connect(lambda: self.add_row({}))
+        add = QPushButton(t('Add a source')); add.clicked.connect(lambda: (self.add_row({}), self.changes.touch()))
         rem = QPushButton(t('Remove the selected')); rem.clicked.connect(self.remove_rows)
         self.save = QPushButton(t('Save')); self.save.setDefault(True); self.save.clicked.connect(self.submit)
         self.body.addLayout(_row(add, rem, stretch=True)); self.body.addLayout(_row(self.save))
@@ -77,7 +78,21 @@ class SourcesPage(Page):
         if not s:
             self.table.editItem(self.table.item(r, 1))
 
+    def check_cell(self, item):
+        """The address of a source must be a web address: the cell turns red and says why while it is wrong."""
+        if item.column() != 2:
+            return
+        from PySide6.QtGui import QBrush, QColor
+        from .forms import rule_url
+        problem = rule_url(item.text()) if item.text().strip() else ''
+        self.table.blockSignals(True)
+        item.setBackground(QBrush(QColor(229, 83, 75, 70)) if problem else QBrush())
+        item.setToolTip(problem)
+        self.table.blockSignals(False)
+
     def remove_rows(self):
+        if self.table.selectedIndexes() and getattr(self, 'changes', None) is not None:
+            self.changes.touch()
         for r in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
             self.table.removeRow(r)
 
@@ -94,6 +109,11 @@ class SourcesPage(Page):
         return out
 
     def submit(self):
+        from .forms import rule_url
+        wrong = next((r for r in self.rows() if r['url'] and rule_url(r['url'])), None)
+        if wrong:
+            self.result.bad(t('The address of {n} is not a web address. Start it with http:// or https://.', n=wrong['name'] or wrong['url']))
+            return
         self.result.show_save(cm.save({'sources': self.rows()}, replace=('sources',)))
 
     def refresh(self):
