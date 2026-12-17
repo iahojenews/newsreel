@@ -255,6 +255,11 @@ class BrandForm(QWidget):
         sl.addWidget(sflow)
         lay.addWidget(sty)
 
+        prev = QGroupBox(t('Thumbnail preview')); pvl = QVBoxLayout(prev)
+        from .thumbpreview import ThumbPreview
+        self.preview = ThumbPreview(); pvl.addWidget(self.preview)
+        lay.addWidget(prev)
+
         logo = QGroupBox(t('Logo')); ll = QHBoxLayout(logo)
         self.logo_view = QLabel(); self.logo_view.setMinimumSize(260, 70); self.logo_view.setAlignment(Qt.AlignCenter)
         self.logo_view.setStyleSheet('border-radius:6px; padding:8px;')
@@ -280,6 +285,7 @@ class BrandForm(QWidget):
         grid = Flow(cell=250, columns=3, spacing=8); self.colors = {}
         for k, label in COLOR_NAMES.items():
             sw = Swatch('#000000'); sw.setMinimumWidth(100); self.colors[k] = sw
+            sw.picked.connect(lambda _v: self.refresh_preview())
             grid.pair(t(label), sw)
         pl.addWidget(grid)
         lay.addWidget(pal)
@@ -300,6 +306,7 @@ class BrandForm(QWidget):
         ff.addRow(t('Titles'), self.font_display); ff.addRow(t('Text'), self.font_body)
         fl.addLayout(ff)
         self.font_display.changed.connect(self._match_pair); self.font_body.changed.connect(self._match_pair)
+        self.font_display.changed.connect(lambda _f: self.refresh_preview()); self.font_body.changed.connect(lambda _f: self.refresh_preview())
         note = QLabel(t('These fonts come with the app, free to use (OFL). Another font: put its .ttf file in brand/fonts.'))
         note.setEnabled(False); note.setWordWrap(True); fl.addWidget(note)
         lay.addWidget(fonts)
@@ -347,10 +354,12 @@ class BrandForm(QWidget):
                 pix = QPixmap.fromImage(img)
             except Exception:  # noqa: BLE001 - no SVG module: the name stands in
                 pix = QPixmap()
+        self.logo_pix = pix
         if pix.isNull():
             self.logo_view.setText(cfg('channel.name') or t('No logo yet'))
         else:
             self.logo_view.setPixmap(pix)
+        self.refresh_preview()
 
     def pick_logo(self):
         from PySide6.QtWidgets import QFileDialog
@@ -437,10 +446,17 @@ class BrandForm(QWidget):
             sound.write_bed(p.stem, p.parent)
         return p if p.exists() else None
 
+    def refresh_preview(self):
+        if not hasattr(self, 'preview') or not hasattr(self, 'font_body'):
+            return
+        self.preview.update_from({k: sw.value for k, sw in self.colors.items()}, self.font_display.text(), self.font_body.text(),
+                                 getattr(self, 'logo_pix', None))
+
     def use_palette(self, key):
         for k, v in appcore_palettes()[key][1].items():
             if k in self.colors:
                 self.colors[k].set(v)
+        self.refresh_preview()
 
     def use_fonts(self, display, body):
         self.font_display.setText(display); self.font_body.setText(body)
@@ -468,6 +484,7 @@ class BrandForm(QWidget):
         self.palette.setExclusive(True)
         fonts = b.get('fonts') or {}
         self.font_display.setText(fonts.get('display') or ''); self.font_body.setText(fonts.get('body') or '')
+        self.refresh_preview()
         self.fill_music(b.get('music') or '')
         mg, sg = b.get('music_gain'), b.get('sfx_gain')
         self.music_level.setValue(round(100 * (.18 if mg is None else float(mg))))

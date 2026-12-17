@@ -1,0 +1,5 @@
+- Videos play inside the app, with sound, a bar to jump and the thumbnail as poster, with no extra download (ffmpeg draws the frames).
+- Episodes: search by title or date and filters (waiting for you, published, drafts, episodes or Shorts).
+- Empty lists say what is missing and offer the one thing to do (episodes, topics, learning, backups).
+- Brand: a live thumbnail preview, full size and at the 168x94 of the YouTube list, follows colors, fonts and logo as they change.
+- Script links no longer open the browser.

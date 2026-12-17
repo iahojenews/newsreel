@@ -139,6 +139,10 @@ class TopicsPage(Page):
         split = QSplitter(Qt.Horizontal)
         left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0)
         self.list = QListWidget(); self.list.setMinimumHeight(320); ll.addWidget(self.list, 1)
+        from .common import EmptyState
+        self.empty = EmptyState('topics', 'No topics in the queue', 'Write a subject on the right and add it: the next editions follow the queue.',
+                                'Write the first topic', lambda: self.subject.setFocus())
+        ll.addWidget(self.empty, 1); self.empty.hide()
         up, down = QPushButton(t('Move up')), QPushButton(t('Move down'))
         up.clicked.connect(lambda: self.move(-1)); down.clicked.connect(lambda: self.move(1))
         ll.addLayout(_row(up, down))
@@ -292,6 +296,7 @@ class TopicsPage(Page):
         self.next.setText(t('Next edition: {subject}', subject=f"{nt['subject']} ({what})") if nt
                           else t('No topic due: the next edition follows the news.') + f' ({what})')
         names = {s['id']: s['name'] for s in sr.all_series()}
+        self.empty.setVisible(not rows); self.list.setVisible(bool(rows))
         for tp in rows:
             mark = {'queued': f"{tp.get('position')}.", 'done': '✓', 'skipped': '–'}.get(tp['status'], '')
             extra = ''.join(f'  ·  {x}' for x in (tp.get('on'), names.get(tp.get('series'))) if x)
@@ -947,16 +952,22 @@ class LearningPage(Page):
     def build(self):
         self.text = QLabel(); self.text.setWordWrap(True); self.text.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.body.addWidget(self.text)
+        from .common import EmptyState
+        self.empty = EmptyState('learning', 'Nothing to learn from yet',
+                                'Once an episode is published, its numbers are read here and each edition tries one improvement.',
+                                'See the episodes', lambda: self.window().go('episodes') if hasattr(self.window(), 'go') else None)
+        self.body.addWidget(self.empty)
         self.refresh()
 
     def refresh(self):
         learn = {k: _data(v) for k, v in appcore.learning().items()}
-        parts = []
+        parts = []; filled = 0
         for key, label in (('metrics_due', 'Metric readings due'), ('experiments', 'Experiments'), ('golden', 'Reference set'),
                            ('thumbnails_pending', 'Thumbnails waiting for a result')):
             v = learn.get(key)
             if isinstance(v, dict):
                 v = next((x for x in v.values() if isinstance(x, list)), v)
+            filled += bool(v)
             if not v:
                 body = f'<p style="opacity:.6">{t("Nothing yet.")}</p>'
             elif isinstance(v, list):
@@ -965,6 +976,7 @@ class LearningPage(Page):
                 body = f'<p>{_esc(_line(v))}</p>'
             parts.append(f'<h3>{t(label)}</h3>{body}')
         self.text.setText(''.join(parts))
+        self.text.setVisible(bool(filled)); self.empty.setVisible(not filled)
 
 
 def _data(v):
@@ -991,6 +1003,9 @@ class BackupsPage(Page):
 
     def build(self):
         self.list = QListWidget(); self.list.setMinimumHeight(320); self.body.addWidget(self.list, 1)
+        from .common import EmptyState
+        self.empty = EmptyState('backups', 'No backup yet', 'Each time a setting is saved, the one before it is kept here, ready to restore.')
+        self.body.addWidget(self.empty)
         b = QPushButton(t('Restore the selected')); b.clicked.connect(self.restore)
         o = QPushButton(t('Open the folder')); o.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(cm.backups_dir()))))
         self.body.addLayout(_row(b, o)); self.result = Result(); self.body.addWidget(self.result)
@@ -1001,8 +1016,7 @@ class BackupsPage(Page):
         for name in cm.backups():
             stamp = name.removeprefix('channel-').removesuffix('.json')
             it = QListWidgetItem(_pretty_stamp(stamp)); it.setData(Qt.UserRole, name); self.list.addItem(it)
-        if not self.list.count():
-            self.list.addItem(t('No backup yet.'))
+        self.empty.setVisible(not self.list.count()); self.list.setVisible(bool(self.list.count()))
 
     def restore(self):
         it = self.list.currentItem()

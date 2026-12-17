@@ -35,7 +35,7 @@ class ScriptDialog(QDialog):
         self.setWindowTitle(d.get('title') or t('Untitled'))
         self.resize(760, 640)
         lay = QVBoxLayout(self)
-        view = QTextBrowser(); view.setOpenExternalLinks(True)
+        view = QTextBrowser(); view.setOpenLinks(False)  # nothing opens in the browser: the address shows on hover
         srcs = {x['id']: x for x in d.get('sources') or []}
         esc = lambda s: (s or '').replace('&', '&amp;').replace('<', '&lt;')  # noqa: E731
         parts = [f"<h2>{esc(d.get('title') or t('Untitled'))}</h2><p>{esc(d.get('coverage_date') or '')}</p><ol>"]
@@ -59,12 +59,15 @@ class Detail(QWidget):
         super().__init__(parent)
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(12, 0, 0, 0)
         self.preview = QLabel(); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumHeight(200)
+        self.video = None
         self.meta = QLabel(); self.meta.setEnabled(False)
         self.title = QLabel(); self.title.setWordWrap(True)
         f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.2); self.title.setFont(f)
         self.summary = QLabel(); self.summary.setWordWrap(True)
         self.buttons = QVBoxLayout()
         self.extra = QLabel(); self.extra.setWordWrap(True)
+        self.video_slot = QVBoxLayout()
+        self.lay.addLayout(self.video_slot)
         for w in (self.preview, self.meta, self.title, self.summary):
             self.lay.addWidget(w)
         self.lay.addLayout(self.buttons); self.lay.addWidget(self.extra); self.lay.addStretch(1)
@@ -75,6 +78,8 @@ class Detail(QWidget):
             w = self.buttons.takeAt(0).widget()
             if w:
                 w.deleteLater()
+        if self.video is not None:
+            self.video.pause(); self.video.setParent(None); self.video.deleteLater(); self.video = None
         if not u:
             self.preview.clear(); self.meta.clear(); self.summary.clear(); self.extra.clear()
             self.title.setText(t('Choose an episode on the left.'))
@@ -91,8 +96,13 @@ class Detail(QWidget):
 
         def add(label, fn, primary=False):
             b = QPushButton(label); b.clicked.connect(fn); b.setDefault(primary); self.buttons.addWidget(b)
-        if u.get('video'):
-            add(t('Watch'), lambda: open_file(u['video']), True)
+        clip = path(u.get('video')) if u.get('video') else None
+        quick = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
+        clip = clip if clip and clip.exists() else (quick if quick.exists() else None)
+        if clip is not None:  # watched right here, with the thumbnail as its poster
+            from .video import VideoPlayer
+            self.video = VideoPlayer(clip, thumb if thumb and thumb.exists() else None)
+            self.video_slot.addWidget(self.video); self.preview.hide()
         if u.get('audio'):
             from .player import Player
             self.buttons.addWidget(Player(path(u['audio'])))
@@ -108,9 +118,6 @@ class Detail(QWidget):
             from .packaging import ArticleDialog
             add(t('Newsletter and blog post'), lambda: ArticleDialog(u['unit'], self.window()).exec())
             add(t('Dub into another language...'), lambda: self.dub(u))
-        preview = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
-        if preview.exists() and not u.get('video'):
-            add(t('Watch the quick preview'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(preview))))
         if u.get('state') in ('Stopped', 'Cancelled', 'Draft') and u['kind'] == 'episode' and not u.get('video'):
             def go_on(_c=False, unit=u['unit']):
                 try:
@@ -163,8 +170,21 @@ class EpisodesPage(Page):
         self.list = QListWidget(); self.list.setViewMode(QListWidget.IconMode); self.list.setIconSize(QSize(192, 108))
         self.list.setResizeMode(QListWidget.Adjust); self.list.setMovement(QListWidget.Static); self.list.setSpacing(8)
         self.list.setWordWrap(True); self.list.setGridSize(QSize(216, 170)); self.list.setMinimumHeight(420)
-        self.empty = QLabel(); self.empty.setWordWrap(True); self.empty.setEnabled(False)
-        left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0); ll.addWidget(self.empty); ll.addWidget(self.list, 1)
+        from PySide6.QtWidgets import QComboBox, QLineEdit
+        from . import theme
+        from .common import EmptyState
+        self.empty = EmptyState('episodes', 'No episodes yet', 'The first one appears here as soon as production starts.',
+                                'Start production', self.start_production)
+        self.search = QLineEdit(); self.search.setPlaceholderText(t('Search by title or date...')); self.search.setClearButtonEnabled(True)
+        self.search.addAction(theme.icon('search'), QLineEdit.LeadingPosition); self.search.textChanged.connect(lambda _t: self.refresh())
+        self.filter = QComboBox()
+        for code, label in (('all', 'Everything'), ('waiting', 'Waiting for you'), ('published', 'Published'),
+                            ('draft', 'Drafts and stopped'), ('episode', 'Episodes only'), ('short', 'Shorts only')):
+            self.filter.addItem(t(label), code)
+        self.filter.currentIndexChanged.connect(lambda _i: self.refresh())
+        bar = QHBoxLayout(); bar.addWidget(self.search, 1); bar.addWidget(self.filter)
+        left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0); ll.addLayout(bar)
+        ll.addWidget(self.empty, 1); ll.addWidget(self.list, 1)
         self.detail = Detail()
         split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
         self.body.addWidget(split, 1)
@@ -180,7 +200,16 @@ class EpisodesPage(Page):
         rows = [u for u in s.get('data') or [] if u.get('kind') in ('episode', 'short')]
         for u in rows:
             u['state'] = appcore.unit_state(u, prod)
+        from .palette import matches
         show = [u for u in rows if self.examples.isChecked() or not u.get('example')]
+        anything = bool(show)
+        f = self.filter.currentData() or 'all'
+        keep = {'all': lambda u: True, 'episode': lambda u: u['kind'] == 'episode', 'short': lambda u: u['kind'] == 'short',
+                'published': lambda u: u['state'] == 'Published',
+                'waiting': lambda u: u['state'] in ('Waiting for your review', 'Waiting for approval', 'Ready'),
+                'draft': lambda u: u['state'] in ('Draft', 'Stopped', 'Cancelled')}[f]
+        q = self.search.text()
+        show = [u for u in show if keep(u) and (not q.strip() or matches(q, f"{u.get('title') or ''} {u.get('date') or ''} {t(u['state'])}"))]
         current = self.list.currentItem().data(Qt.UserRole)['unit'] if self.list.currentItem() else None
         self.list.clear()
         for u in show:
@@ -191,16 +220,28 @@ class EpisodesPage(Page):
             self.list.addItem(it)
             if u['unit'] == current:
                 self.list.setCurrentItem(it)
+        running = bool(prod and prod['job']['state'] == 'running')
         if not s.get('ok'):
-            self.empty.setText(s.get('error') or '')
+            self.empty.say(t('Could not read the episodes'), s.get('error') or ''); self.empty.button.hide()
+        elif not anything:
+            self.empty.say(t('No episodes yet'), t('The episode in production shows up here once its edition is created.') if running
+                           else t('The first one appears here as soon as production starts.'))
+            self.empty.button.setVisible(not running)
         elif not show:
-            running = prod and prod['job']['state'] == 'running'
-            self.empty.setText(t('The episode in production shows up here once its edition is created.') if running
-                               else t('No episodes yet. The first one appears here as soon as production starts.'))
-        else:
-            self.empty.clear()
-        self.empty.setVisible(bool(self.empty.text()))
+            self.empty.say(t('Nothing matches'), t('Try another word or show everything.')); self.empty.button.hide()
+        self.empty.setVisible(not show); self.list.setVisible(bool(show)); self.detail.setVisible(bool(show))
         if self.list.currentRow() < 0 and self.list.count():
             self.list.setCurrentRow(0)
         self.detail.show_unit(self.list.currentItem().data(Qt.UserRole) if self.list.currentItem() else None)
         self.production.refresh()
+
+    def start_production(self):
+        self.ensureWidgetVisible(self.production.start); self.production.start.setFocus()
+        if self.production.topic.isVisible() and not self.production.topic.text().strip():
+            self.production.topic.setFocus(); return
+        self.production.go()
+
+    def select_unit(self, unit: str):
+        for i in range(self.list.count()):
+            if self.list.item(i).data(Qt.UserRole)['unit'] == unit:
+                self.list.setCurrentRow(i)

@@ -117,6 +117,21 @@ class Gui(unittest.TestCase):
         bar = StageBar(); bar.set([{'label': 'Research', 'state': 'done'}, {'label': 'Voice', 'state': 'now'}], 'running')
         self.assertIn(':', bar.accessibleName())
 
+    def test_thumbnail_preview_and_empty_states(self):
+        from PySide6.QtCore import QSize
+        from newsreel.gui.episodes import EpisodesPage
+        from newsreel.gui.settings import BrandForm
+        from newsreel.gui.thumbpreview import render
+        img = render(QSize(168, 94), {'background': '#000000', 'primary': '#3355ff', 'accent': '#ff00aa', 'ink': '#ffffff'},
+                     '', '', None, 'AI agents arrive', 'TODAY')
+        self.assertEqual((img.width(), img.height()), (168, 94))
+        f = BrandForm(); before = f.preview.small.pixmap().toImage()
+        f.colors['background'].set('#FFFFFF'); f.refresh_preview()
+        self.assertNotEqual(before, f.preview.small.pixmap().toImage())
+        page = EpisodesPage()
+        page.search.setText('zzz-nothing-has-this-title')
+        self.assertFalse(page.empty.isHidden()); self.assertTrue(page.list.isHidden())
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

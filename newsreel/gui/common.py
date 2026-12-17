@@ -7,7 +7,7 @@ import traceback
 
 from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import appcore
 
@@ -126,6 +126,30 @@ class Flow(QWidget):
     def minimumSizeHint(self):  # one column is always possible, so never ask the page for more than one cell
         h = super().minimumSizeHint()
         return QSize(min(h.width(), self.cell), h.height())
+
+
+class EmptyState(QWidget):
+    """What an empty list shows instead: an icon, what is missing, why it matters and the one thing to do now."""
+
+    def __init__(self, icon: str, title: str, text: str = '', action: str = '', on=None, parent=None):
+        super().__init__(parent)
+        from . import theme
+        lay = QVBoxLayout(self); lay.setContentsMargins(24, 32, 24, 32); lay.setSpacing(8); lay.setAlignment(Qt.AlignCenter)
+        ic = QLabel(); ic.setAlignment(Qt.AlignCenter)
+        ic.setPixmap(theme.pixmap(icon, 40, self.palette().color(self.palette().ColorRole.PlaceholderText)))
+        self.title = QLabel(t(title)); self.title.setAlignment(Qt.AlignCenter); self.title.setWordWrap(True)
+        f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.15); self.title.setFont(f)
+        self.text = QLabel(t(text) if text else ''); self.text.setAlignment(Qt.AlignCenter); self.text.setWordWrap(True)
+        self.text.setProperty('muted', True); self.text.setVisible(bool(text)); self.text.setMaximumWidth(460)
+        lay.addWidget(ic); lay.addWidget(self.title); lay.addWidget(self.text, 0, Qt.AlignCenter)
+        self.button = QPushButton(t(action) if action else ''); self.button.setVisible(bool(action))
+        self.button.setProperty('primary', True)
+        if on is not None:
+            self.button.clicked.connect(on)
+        lay.addWidget(self.button, 0, Qt.AlignCenter)
+
+    def say(self, title: str, text: str = ''):
+        self.title.setText(title); self.text.setText(text); self.text.setVisible(bool(text))
 
 
 class Page(QScrollArea):
