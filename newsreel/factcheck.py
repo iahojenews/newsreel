@@ -51,13 +51,15 @@ def check(unit: Path, spec=None, chat=None) -> dict:
     turns = d.get('script_turns') or []
     if not turns:
         raise SystemExit('No script to check yet.')
-    spec = spec or llm.spec('script')
+    spec = spec or llm.spec('main')
     prompt = PROMPT.replace('{language}', d.get('language') or 'en-US').replace('{sources}', _sources(d, unit)) \
         .replace('{turns}', '\n'.join(f"{i + 1}. {t.get('text', '')}" for i, t in enumerate(turns)))
     ans = (chat or llm.chat)(spec, [{'role': 'user', 'content': prompt}], schema=SCHEMA, max_tokens=8000)
     claims = (ans.get('data') or {}).get('claims') or []
     ids = {s['id'] for s in d.get('sources') or []}
     for c in claims:  # a source id the model made up does not count as support
+        if isinstance(c.get('source_id'), str):  # "[s1]" as the sources are listed in the prompt is still s1
+            c['source_id'] = c['source_id'].strip().strip('[]()').strip()
         if c['verdict'] != 'unsupported' and c.get('source_id') not in ids:
             c['verdict'] = 'unsupported'; c['note'] = (c.get('note') or '') + ' (source id not in the edition)'
     for c in claims:

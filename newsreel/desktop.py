@@ -59,11 +59,13 @@ def _asset_version(name: str) -> str | None:
 
 
 def _newest(releases: list, have: str, platform_key: str) -> dict:
-    """The newest installer for this system among the releases (pre-releases only for a beta build)."""
+    """The newest installer for this system among the stable releases (vX.Y.Z tags cut from main). Pre-releases,
+    such as the desktop-beta builds, never come as an update, a beta build included: the user decided on 17/12/2026
+    that updates come from main."""
     end = ASSET_ENDS.get(platform_key, '-windows-setup.exe')
     best = {}
     for r in releases:
-        if r.get('draft') or (r.get('prerelease') and not is_beta(have)):
+        if r.get('draft') or r.get('prerelease'):
             continue
         for a in r.get('assets') or []:
             ver = _asset_version(a.get('name', '')) if a.get('name', '').endswith(end) else None
@@ -76,7 +78,7 @@ def _newest(releases: list, have: str, platform_key: str) -> dict:
 
 def check_update(force=False, opener=urllib.request.urlopen, now=time.time, platform_key=None) -> dict:
     """What About and the daily check show: {'state': 'new'|'current'|'error', 'tag', 'have', 'at', 'url', 'page'}.
-    The newest installer for this system on GitHub, pre-releases included when this is a beta build. Asks GitHub at
+    The newest stable installer for this system on GitHub (never a pre-release). Asks GitHub at
     most once a day unless force (the "Check for updates" button)."""
     f = data_dir() / 'update-check.json'
     try:

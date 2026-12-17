@@ -26,6 +26,13 @@ def test_fact_check_marks_claims_and_made_up_sources(tmp_path):
     assert out['claims'][0]['turn_id'] == 't1' and factcheck.load(unit)['unsupported'] == 1
 
 
+def test_fact_check_reads_a_bracketed_source_id(tmp_path):
+    unit = _edition(tmp_path)  # local models copy the id as the prompt lists it: "[s1]"
+    reply = {'data': {'claims': [{'turn': 1, 'claim': 'R$ 99,90', 'verdict': 'supported', 'source_id': '[s1]', 'note': ''}]}}
+    out = factcheck.check(unit, Spec(), chat=lambda *a, **k: reply)
+    assert out['unsupported'] == 0 and out['claims'][0]['source_id'] == 's1'
+
+
 def test_state_and_approve(tmp_path):
     unit = _edition(tmp_path)
     st = make.state(unit)
