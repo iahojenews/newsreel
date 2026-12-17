@@ -418,7 +418,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         if family not in onboard.FONT_CATALOG:
             return PlainTextResponse('Unknown font', 404)
         have = sorted((ROOT / 'brand' / 'fonts').glob(f'{family}*.ttf'))
-        f = have[0] if have else data_dir() / 'font-cache' / f'{family}.ttf'
+        f = have[0] if have else (onboard.bundled_font(family) or data_dir() / 'font-cache' / f'{family}.ttf')
         if not f.exists():
             import urllib.request
             f.parent.mkdir(parents=True, exist_ok=True)

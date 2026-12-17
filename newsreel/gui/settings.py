@@ -284,17 +284,23 @@ class BrandForm(QWidget):
         lay.addWidget(pal)
 
         fonts = QGroupBox(t('Fonts')); fl = QVBoxLayout(fonts)
-        pairs = Flow(cell=300, columns=2, spacing=6); self.font_group = QButtonGroup(self); self.font_buttons = {}
+        from .fonts import FontPicker, PairCard
+        from PySide6.QtGui import QFont
+        fl.addWidget(QLabel(t('Ready pairs: each one written in its own fonts.')))
+        pairs = Flow(cell=230, columns=3, spacing=8); self.font_group = QButtonGroup(self); self.font_buttons = {}; self.font_pairs = {}
         for key, label, display, body in appcore_font_pairs():
-            b = QRadioButton(f'{t(label)}  ·  {display} + {body}'); self.font_group.addButton(b); self.font_buttons[key] = b
+            b = PairCard(label, display, body); self.font_group.addButton(b); self.font_buttons[key] = b; self.font_pairs[key] = (display, body)
             pairs.add(b)
-            b.toggled.connect(lambda on, d=display, bd=body: on and self.use_fonts(d, bd))
-        fl.addWidget(pairs)
-        ff = QFormLayout(); self.font_display, self.font_body = QLineEdit(), QLineEdit()
+            b.clicked.connect(lambda _c=False, d=display, bd=body: self.use_fonts(d, bd))
+        fl.addWidget(pairs); fl.addSpacing(8)
+        ff = QFormLayout()
+        self.font_display = FontPicker(t('Episode title in large letters'), 20, QFont.Bold)
+        self.font_body = FontPicker(t('The captions and the text of the screens are written in this font, like this sentence.'), 11)
         ff.addRow(t('Titles'), self.font_display); ff.addRow(t('Text'), self.font_body)
         fl.addLayout(ff)
-        note = QLabel(t('Fonts that are not on this computer yet are downloaded by the Fonts install.')); note.setEnabled(False)
-        note.setWordWrap(True); fl.addWidget(note)
+        self.font_display.changed.connect(self._match_pair); self.font_body.changed.connect(self._match_pair)
+        note = QLabel(t('These fonts come with the app, free to use (OFL). Another font: put its .ttf file in brand/fonts.'))
+        note.setEnabled(False); note.setWordWrap(True); fl.addWidget(note)
         lay.addWidget(fonts)
 
         snd = QGroupBox(t('Music and effects')); sf = QFormLayout(snd)
@@ -438,6 +444,15 @@ class BrandForm(QWidget):
     def use_fonts(self, display, body):
         self.font_display.setText(display); self.font_body.setText(body)
 
+    def _match_pair(self, _f=None):
+        if not hasattr(self, 'font_body'):
+            return
+        now = (self.font_display.text(), self.font_body.text())
+        self.font_group.setExclusive(False)
+        for k, b in self.font_buttons.items():
+            b.setChecked(self.font_pairs[k] == now)
+        self.font_group.setExclusive(True)
+
     def load(self):
         ctx = appcore._brand_ctx({}, appcore.util_config_exists())
         b = cfg('brand') or {}
@@ -458,9 +473,7 @@ class BrandForm(QWidget):
         self.sfx_level.setValue(round(100 * (.17 if sg is None else float(sg))))
         if self.style_box.count() == 0:
             self.fill_styles()
-        if ctx['fonts'] in self.font_buttons:
-            btn = self.font_buttons[ctx['fonts']]
-            btn.blockSignals(True); btn.setChecked(True); btn.blockSignals(False)
+        self._match_pair()
         self.result.clear_msg()
 
     def fields(self) -> dict:

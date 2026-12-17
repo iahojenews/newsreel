@@ -56,6 +56,14 @@ def font_url(family: str) -> str:
     return f'https://github.com/google/fonts/raw/main/{FONT_CATALOG[family]}'
 
 
+BUNDLED_FONTS = Path(__file__).resolve().parent / 'fonts'  # every catalog family ships with the app (OFL)
+
+
+def bundled_font(family: str):
+    p = BUNDLED_FONTS / f'{family}.ttf'
+    return p if p.exists() else None
+
+
 def font_installed(family: str) -> bool:
     return any((ROOT / 'brand' / 'fonts').glob(f'{family}*.ttf'))
 
@@ -224,6 +232,13 @@ def install_fonts():
     for family in dict.fromkeys((cfg('brand.fonts.display') or 'Sora', cfg('brand.fonts.body') or 'Manrope')):
         if font_installed(family):
             print('already here:', family, flush=True)
+            continue
+        if bundled_font(family):  # shipped with the app: no download
+            shutil.copy2(bundled_font(family), d / f'{family}.ttf')
+            lic = BUNDLED_FONTS / f'{family}-OFL.txt'
+            if lic.exists():
+                shutil.copy2(lic, d / f'{family}-OFL.txt')
+            print('copied from the app:', family, flush=True); got.append(family)
             continue
         if family not in FONT_CATALOG:
             raise SystemExit(f'{family} is not in the font catalog: put {family}*.ttf in brand/fonts/ yourself.')
