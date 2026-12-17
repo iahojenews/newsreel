@@ -263,10 +263,17 @@ def _secrets():
 
 
 def _writer_patch(writer: str):
-    """The llm section for a writer choice of the welcome screen: (patch, error)."""
+    """The llm section for a writer choice of the welcome screen: (patch, error). claude, local and hybrid as
+    before; codex or cloud:<name> make every stage run on Codex or on that cloud model (llm.stages)."""
+    from . import llm
+    every = lambda value: stages_patch({k: (value, '') for k, _l in llm.STAGES})  # noqa: E731
+    if writer == 'codex':
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every('codex-cli')}}, None
+    if writer.startswith('cloud:') and writer[6:] in llm.CLOUDS:
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every(writer)}}, None
     if writer not in ('claude', 'local', 'hybrid') or writer == 'claude':
-        return {'llm': {'provider': 'claude-code', 'mode': 'claude'}}, None
-    from . import hardware, llm
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every('')}}, None
+    from . import hardware
     rec = hardware.recommend()
     local = pick_installed_model(rec) or (cfg('llm.local.model') or '')
     if not local:  # nothing downloaded yet: write the recommendation, the done screen offers the download
@@ -274,12 +281,12 @@ def _writer_patch(writer: str):
         if not best:
             return None, t('This computer is too small for the local models in the catalog.')
         return {'llm': {'provider': 'openai-compatible' if writer == 'local' else 'claude-code', 'mode': writer,
-                        'local': {'model': best['tag']}}}, None
+                        'local': {'model': best['tag']}, 'stages': every('')}}, None
     c = llm.check(llm.Spec('openai-compatible', model=local, base_url=cfg('llm.local.base_url')))
     if not c['ok']:
         return None, str(c.get('error') or c.get('note'))
     return {'llm': {'provider': 'openai-compatible' if writer == 'local' else 'claude-code', 'mode': writer,
-                    'local': {'model': local, 'digest': (c.get('digest') or '')[:64] or None}}}, None
+                    'local': {'model': local, 'digest': (c.get('digest') or '')[:64] or None}, 'stages': every('')}}, None
 
 
 # Networks whose public handle is an @name; the welcome screen asks for each one (they often differ).
@@ -615,6 +622,42 @@ def production_state():
             'typical': typical_production_minutes()}
 
 
+def stage_options():
+    """(value, label) of who can do a production stage, for the Model page."""
+    from . import llm
+    return [('', 'Same as the writer'), ('claude-code', 'Claude Code on this computer'), ('codex-cli', 'Codex on this computer'),
+            ('local', 'The model on this computer'), ('anthropic-api', 'Claude API (your key)'),
+            *[(f'cloud:{k}', f'{v[0]} (your key)') for k, v in llm.CLOUDS.items()]]
+
+
+def stage_value(choice: dict) -> str:
+    """The Model page value of a stage's saved choice."""
+    if not choice:
+        return ''
+    if choice.get('cloud'):
+        return f"cloud:{choice['cloud']}"
+    if choice.get('provider') == 'openai-compatible':
+        return 'local'
+    return choice.get('provider') or ''
+
+
+def stages_patch(rows: dict) -> dict:
+    """llm.stages from the Model page: {stage: (value, model)}. Every key is written (None clears it), because a save
+    merges into the saved configuration: "Same as the writer" must undo an earlier choice."""
+    out = {}
+    for stage, (value, model) in rows.items():
+        model = (model or '').strip() or None
+        c = {'provider': None, 'cloud': None, 'model': None, 'base_url': None}
+        if value.startswith('cloud:'):
+            c.update(cloud=value[6:], model=model)
+        elif value == 'local':
+            c.update(provider='openai-compatible', model=model)
+        elif value:
+            c.update(provider=value, model=model)
+        out[stage] = c
+    return out
+
+
 def local_model_needed():
     """The local model this channel's production uses (the writer, or a stage set to the local model), or None."""
     if cfg('llm.mode') in ('local', 'hybrid'):
@@ -624,6 +667,11 @@ def local_model_needed():
         if c.get('provider') == 'openai-compatible' and not c.get('cloud') and not c.get('base_url'):
             return c.get('model') or cfg('llm.local.model')
     return None
+
+
+def _voice_ok() -> bool:
+    from . import setup_checks
+    return setup_checks.voice_ok()
 
 
 def _home_checklist():
@@ -638,7 +686,7 @@ def _home_checklist():
         {'ok': True, 'label': 'Channel created', 'href': '/channel'},
         {'ok': all(p['ok'] for p in parts), 'label': 'Parts installed on this computer', 'href': '/welcome/finish'},
         {'ok': bool(cfg('brand.logo')), 'label': 'Visual identity with a logo', 'href': '/brand'},
-        {'ok': bool((cfg('host.name') or '') not in ('', 'Narrator')), 'label': 'Host and voice', 'href': '/voice'},
+        {'ok': bool((cfg('host.name') or '') not in ('', 'Narrator')) and _voice_ok(), 'label': 'Host and voice', 'href': '/voice'},
         {'ok': bool(cfg('schedule.days')), 'label': 'Schedule', 'href': '/schedule'},
         {'ok': bool(found & {'youtube', 'tiktok'}), 'label': 'Connect YouTube or TikTok to publish', 'href': '/publishing'},
     ]

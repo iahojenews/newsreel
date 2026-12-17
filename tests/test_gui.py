@@ -269,12 +269,29 @@ class Gui(unittest.TestCase):
             channel.form.edits['name'].setText('Receitas')
             self.assertTrue(channel.validatePage())
             self.assertEqual(self.saved()['channel']['name'], 'Receitas')
-            self.assertTrue(w.page(2).validatePage())
+            ready = {'ok': True, 'installed': True, 'signed_in': True, 'error': None}
+            with mock.patch.object(util, 'claude_ready', lambda *a, **k: ready):
+                self.assertTrue(w.page(2).validatePage())
             self.assertEqual((self.saved().get('llm') or {}).get('mode', 'claude'), 'claude')
+            with mock.patch.object(util, 'claude_ready', lambda *a, **k: {**ready, 'ok': False, 'error': 'not signed in'}):
+                self.assertFalse(w.page(2).validatePage())  # the writer is checked before going on
+            voice = w.page(3)
+            voice.mine.setChecked(True)
+            self.assertFalse(voice.validatePage())  # no recording, no consent
+            voice.model.setChecked(True)
+            self.assertTrue(voice.validatePage())
+            from newsreel import topics
+            with mock.patch.object(topics, 'data_dir', lambda: self.root / 'data'):
+                content = w.page(4); content.initializePage()
+                self.assertFalse(content.news)  # a tutorial channel asks for its first topics
+                content.text.setPlainText('Como fazer pão\nComo fazer bolo\n')
+                self.assertTrue(content.validatePage())
+                self.assertEqual([x['subject'] for x in topics.listing()['topics']], ['Como fazer pão', 'Como fazer bolo'])
             from PySide6.QtWidgets import QDialog, QPushButton
             self.assertFalse([b for b in channel.form.findChildren(QPushButton) if b.isVisibleTo(channel.form)
                               and b.text() == appcore.t('Save')])
-            w.done(QDialog.Accepted)
+            with mock.patch.object(appcore, 'sync_autorun', lambda: {'ok': True}):
+                w.done(QDialog.Accepted)
             self.assertFalse(welcome.needed())
 
     def test_channel_form_saves_the_episode_length_and_the_host(self):

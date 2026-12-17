@@ -608,12 +608,15 @@ class MainWindow(QMainWindow):
         Welcome(self).exec()
         self.rebuild()
 
-    def switch_channel(self, name):
+    def switch_channel(self, name, welcome=False):
         from .. import channels
         running = [j for j in appcore._jobs() if j['state'] == 'running']
         if running and QMessageBox.question(self, t('Channel'), t('A job is running on this channel. It keeps running; switch anyway?')) != QMessageBox.Yes:
             return
         channels.use(name); self.settings.setValue('channel', name or '')
+        from .welcome import Welcome, needed
+        if welcome and needed():  # a new channel starts with its own welcome wizard
+            Welcome(self).exec()
         self.rebuild()
 
     def new_channel(self):
@@ -629,7 +632,7 @@ class MainWindow(QMainWindow):
             n = channels.create(name, base)
         except SystemExit as e:
             QMessageBox.warning(self, t('New channel...'), str(e)); return
-        self.switch_channel(n)
+        self.switch_channel(n, welcome=True)
 
     def import_template(self):
         from PySide6.QtWidgets import QFileDialog, QInputDialog
