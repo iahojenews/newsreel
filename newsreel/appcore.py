@@ -443,7 +443,7 @@ def _channel_ctx() -> dict:
 
 
 def channel_form_patch(f: dict) -> dict:
-    return {'channel': {k: f.get(k, '').strip() for k in CHANNEL_FIELDS},
+    return {'channel': {k: f.get(k, '').strip() for k in CHANNEL_FIELDS if k in f},  # a field the form leaves out stays as it is
             'host': {k: f.get(f'host_{k}', '').strip() for k in ('name', 'role', 'tone')}, **_minutes_patch(f)}
 
 

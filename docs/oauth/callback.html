@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>newsreel: back to the app</title>
+<style>body{font-family:system-ui,sans-serif;max-width:34em;margin:4em auto;padding:0 1em;line-height:1.5;color:#1a1b1f}code{background:#eee;padding:.1em .3em}</style>
+<h2>newsreel</h2>
+<p id="msg">Handing the sign-in back to the newsreel app on this computer...</p>
+<script>
+// Meta (Facebook, Instagram, Threads) only answers to https addresses. This page does nothing with the answer:
+// it hands it, as it came, to the newsreel app listening on this same computer (127.0.0.1), which checks the
+// "state" it sent and trades the code for the token. Nothing is stored or sent anywhere else.
+(function () {
+  var q = window.location.search || '';
+  if (!q && window.location.hash) q = '?' + window.location.hash.slice(1);
+  if (!/[?&](code|error)=/.test(q)) {
+    document.getElementById('msg').textContent = 'This page only finishes a sign-in started in the newsreel app.';
+    return;
+  }
+  window.location.replace('http://127.0.0.1:8765/callback' + q);
+  setTimeout(function () {
+    document.getElementById('msg').innerHTML = 'If nothing happened, go back to the newsreel app and press <b>Sign in</b> again: the app must be open while you sign in.';
+  }, 4000);
+})();
+</script>
+</html>

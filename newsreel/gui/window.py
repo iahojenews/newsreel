@@ -248,6 +248,7 @@ class MainWindow(QMainWindow):
         self.badge_timer = QTimer(self); self.badge_timer.timeout.connect(self.update_badges); self.badge_timer.start(30_000)
         QTimer.singleShot(600, self.update_badges)
         QTimer.singleShot(1500, self.first_tour)
+        self.publisher = QTimer(self); self.publisher.timeout.connect(self.publish_due); self.publisher.start(120_000)
         from .support import watch
         self.usage_timer = watch(self)
         self.set_compact(self.settings.value('compact', False, type=bool))
@@ -395,6 +396,25 @@ class MainWindow(QMainWindow):
         self.go('home'); prod = self.pages['home'].production
         target = prod.topic if prod.topic.isVisible() else prod.start
         self.pages['home'].ensureWidgetVisible(prod.start); target.setFocus(Qt.ShortcutFocusReason)
+
+    def publish_due(self):
+        """Sends what the owner scheduled once its time comes (Publishing queue), off the UI thread, one worker at a time."""
+        if getattr(self, '_publishing', False):
+            return
+        from .accounts import due_jobs
+        try:
+            if not due_jobs():
+                return
+        except (OSError, ValueError, KeyError):
+            return
+        from .. import pubqueue
+        from .common import in_background
+        self._publishing = True
+
+        def end(*_):
+            self._publishing = False
+            self.update_badges()
+        in_background(pubqueue.run, done=end, failed=end)
 
     def first_tour(self):
         from PySide6.QtWidgets import QApplication

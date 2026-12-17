@@ -220,8 +220,9 @@ def secret(platform):
     from .. import vault
     value, _ = vault.load(platform)
     if not value:
-        raise SystemExit(f'No {LABELS[platform]} token. Connect the account in the setup wizard (/setup?step=accounts) or see docs/distribution.md.')
-    return value
+        raise SystemExit(f'No {LABELS[platform]} token. Connect the account in Publishing > Accounts.')
+    from ..oauth import fresh
+    return fresh(platform, value)
 
 
 def build(platform, path: Path):

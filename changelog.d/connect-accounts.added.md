@@ -1,0 +1,4 @@
+- Publishing > Accounts: Connect signs in to YouTube, TikTok, X and LinkedIn with OAuth (the platform's own page, answer on 127.0.0.1), and to Facebook, Instagram and Threads through an https page of the project (docs/oauth/callback.html) that hands the answer back to the app; one Meta sign-in fills the Page and the linked Instagram. Bluesky keeps its app password. Tokens stay on the computer; X tokens renew themselves.
+- Episodes: Schedule publishing queues a finished video on the connected accounts; the app sends it at its time while open, and the queue in Publishing lists and cancels what is waiting.
+- The @ of the channel moved from Channel to Publishing > Accounts, one per network.
+- docs/privacy.html, docs/terms.html and docs/oauth/ for GitHub Pages (needed by Meta's app settings).

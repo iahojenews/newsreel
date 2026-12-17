@@ -37,6 +37,11 @@ SECRETS = {
     'google_client': {'env': 'NEWSREEL_GOOGLE_CLIENT_SECRETS', 'config': 'platforms.youtube.api.client_secrets', 'default': '~/.newsreel/client_secret.json', 'kind': 'client'},
     'tiktok': {'env': 'NEWSREEL_TIKTOK_TOKEN', 'config': 'platforms.tiktok.api.token', 'default': '~/.newsreel/tiktok-token.json', 'kind': 'tiktok'},
     'tiktok_app': {'env': 'NEWSREEL_TIKTOK_CLIENT_SECRET', 'config': 'platforms.tiktok.api.app', 'default': '~/.newsreel/tiktok-app.json', 'kind': 'client'},
+    # the developer apps the app signs in with (newsreel/oauth.py)
+    'x_app': {'env': 'NEWSREEL_X_APP', 'config': 'platforms.x.api.app', 'default': '~/.newsreel/x-app.json', 'kind': 'client'},
+    'meta_app': {'env': 'NEWSREEL_META_APP', 'config': 'platforms.facebook.api.app', 'default': '~/.newsreel/meta-app.json', 'kind': 'client'},
+    'threads_app': {'env': 'NEWSREEL_THREADS_APP', 'config': 'platforms.threads.api.app', 'default': '~/.newsreel/threads-app.json', 'kind': 'client'},
+    'linkedin_app': {'env': 'NEWSREEL_LINKEDIN_APP', 'config': 'platforms.linkedin.api.app', 'default': '~/.newsreel/linkedin-app.json', 'kind': 'client'},
 }
 # the social publishers (newsreel/social/): NEWSREEL_<NAME>_TOKEN holds the JSON (or just the access token)
 SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')

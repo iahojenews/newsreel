@@ -39,7 +39,7 @@ class Section(BaseModel):
 
 class Channel(Section):
     name: str = Field(min_length=1, max_length=100)
-    handle: str = Field(pattern=r'^@[\w.\-]{1,60}$')
+    handle: str = Field('', pattern=r'^(@[\w.\-]{1,60})?$')  # kept in step with `handles` (YouTube's, else the first)
     promise: str = ''
     language: str = Field(pattern=r'^[a-z]{2}(-[A-Z]{2})?$')
     timezone: str

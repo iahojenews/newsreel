@@ -880,10 +880,17 @@ class PublishingPage(Page):
         box = QGroupBox(t('Platforms')); self.grid = QVBoxLayout(box); self.checks = {}
         for k, name in PLATFORM_NAMES.items():
             c = QCheckBox(name); self.checks[k] = c; self.grid.addWidget(c)
+        self.via_app = QCheckBox(t('Publish YouTube and TikTok from the app, through the accounts connected below'))
+        self.grid.addWidget(self.via_app)
+        self.grid.addWidget(_muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
+                                     'schedule in Episodes goes out at its time while the app is open (sent as private until each '
+                                     'platform reviews your developer app). The other networks always publish from the app.')))
         self.body.addWidget(box)
         save = QPushButton(t('Save')); save.clicked.connect(self.submit)
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
+        from .accounts import AccountsBox
         self.accounts = QGroupBox(t('Accounts')); self.acc = QVBoxLayout(self.accounts); self.body.addWidget(self.accounts)
+        self.acc.addWidget(AccountsBox())
         self.queue = QGroupBox(t('Publishing queue')); self.q = QVBoxLayout(self.queue); self.body.addWidget(self.queue)
         pod = QGroupBox(t('Podcast (audio only)')); pf = QFormLayout(pod)
         self.p_title, self.p_author, self.p_base, self.p_cat = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit()
@@ -923,27 +930,37 @@ class PublishingPage(Page):
         self.p_title.setText(pc.get('title') or ''); self.p_author.setText(pc.get('author') or ''); self.p_base.setText(pc.get('base_url') or '')
         self.p_cat.setText(pc.get('category') or ''); self.p_explicit.setChecked(bool(pc.get('explicit')))
         learn = {k: _data(v) for k, v in appcore.learning().items()}
-        for lay in (self.acc, self.q):
+        self.via_app.setChecked(any((plats.get(k) or {}).get('enabled') and (plats.get(k) or {}).get('publish_via') == 'api'
+                                    for k in ('youtube', 'tiktok')))
+        for lay in (self.q,):
             while lay.count():
                 w = lay.takeAt(0).widget()
                 if w:
                     w.deleteLater()
-        sec = learn.get('secrets')
-        rows = sec if isinstance(sec, list) else (sec or {}).get('secrets') or (sec or {}).get('rows') if isinstance(sec, dict) else []
-        for r in rows or []:
-            alert = '; '.join(r.get('alert') or [])
-            self.acc.addWidget(QLabel(f"{'✓' if r.get('found') else '○'} {r.get('secret')}" + (f'  ·  {alert}' if alert else '')))
-        if not rows:
-            self.acc.addWidget(_muted(t('No account connected yet.')))
         q = learn.get('queue') or {}
         counts = q.get('counts') if isinstance(q, dict) else None
         self.q.addWidget(QLabel(', '.join(f'{k}: {v}' for k, v in (counts or {}).items()) or t('The queue is empty.')))
         for j in (q.get('attention') or []) if isinstance(q, dict) else []:
             self.q.addWidget(QLabel(f"! {j.get('platform')} · {j.get('unit')} · {j.get('state')} · {j.get('last_error') or ''}"))
+        from .. import pubqueue
+        try:
+            waiting = [j for j in pubqueue.load()['jobs'] if j['state'] in ('PENDING', 'RETRY')]
+        except (OSError, ValueError, KeyError):
+            waiting = []
+        for j in sorted(waiting, key=lambda j: j['not_before']):
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            when = datetime.fromisoformat(j['not_before']).astimezone(ZoneInfo(cfg('channel.timezone') or 'UTC')).strftime('%d/%m %H:%M')
+            stop = QPushButton(t('Cancel')); stop.setProperty('flat', True)
+            stop.clicked.connect(lambda _c=False, jid=j['id']: (pubqueue.cancel(jid), self.refresh()))
+            line = QWidget(); line.setLayout(_row(QLabel(f"{when} · {PLATFORM_NAMES.get(j['platform'], j['platform'])} · {j['unit']}"), stop))
+            self.q.addWidget(line)
         self.result.clear_msg()
 
     def submit(self):
-        self.result.show_save(cm.save({'platforms': {k: {'enabled': c.isChecked()} for k, c in self.checks.items()},
+        via = 'api' if self.via_app.isChecked() else 'browser'
+        self.result.show_save(cm.save({'platforms': {k: {'enabled': c.isChecked(), **({'publish_via': via} if k in ('youtube', 'tiktok') else {})}
+                                                     for k, c in self.checks.items()},
                                        'podcast': {'title': self.p_title.text().strip(), 'author': self.p_author.text().strip(),
                                                    'base_url': self.p_base.text().strip(), 'category': self.p_cat.text().strip(),
                                                    'explicit': self.p_explicit.isChecked()}}))

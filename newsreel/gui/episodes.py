@@ -112,6 +112,9 @@ class Detail(QWidget):
             from .review import ReviewDialog
             add(t('Review and approve') if not u.get('video') else t('Review the script'),
                 lambda: ReviewDialog(u['unit'], self.window()).exec(), not u.get('video'))
+        if u.get('video') and not u.get('published') and not u.get('example'):
+            from .accounts import ScheduleDialog
+            add(t('Schedule publishing...'), lambda _c=False, u=u: ScheduleDialog(u['unit'], u['kind'], self.window()).exec())
         if u['kind'] == 'episode' and u.get('video'):
             from .packaging import PackagingDialog
             add(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())

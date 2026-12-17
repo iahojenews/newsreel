@@ -49,8 +49,9 @@ class LongText(QPlainTextEdit):
 
 
 class ChannelForm(QWidget):
-    """Name, handle, promise, audience, language, time zone, episode length and the host."""
-    FIELDS = (('name', 'Channel name'), ('handle', 'Handle (starts with @)'), ('promise', 'What the audience gets'),
+    """Name, promise, audience, language, time zone, episode length and the host. The @ of each network is in
+    Publishing > Accounts, since each network may have a different one."""
+    FIELDS = (('name', 'Channel name'), ('promise', 'What the audience gets'),
               ('audience', 'Who it is for'))
 
     def __init__(self, on_saved=None, submit='Save', parent=None):
@@ -61,8 +62,6 @@ class ChannelForm(QWidget):
         self.edits = {}
         for key, label in self.FIELDS:
             e = LongText() if key in ('promise', 'audience') else QLineEdit(); self.edits[key] = e
-            if key == 'handle':
-                e.setPlaceholderText('@')
             form.addRow(t(label), e)
         self.language = QComboBox(); form.addRow(t('Language of the videos'), self.language)
         self.timezone = QComboBox(); self.timezone.setEditable(False); self.timezone.setMaxVisibleItems(20)

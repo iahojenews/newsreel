@@ -1,0 +1,381 @@
+"""Connecting an account with OAuth from the app: the person signs in on the platform's own page and the app
+gets the token back on this computer (a loopback address, RFC 8252). No password ever passes through newsreel.
+
+Each platform needs a developer app of the channel's owner (a client ID, and a secret for some), saved once
+with `save_app()`. Then `connect(platform)` opens the platform's sign-in page, waits for the answer on
+http://127.0.0.1:8765/callback, trades the code for the token and keeps it in the vault (newsreel/vault.py),
+where the publishers already look for it.
+
+Platforms that sign in this way: YouTube (Google), TikTok, X and LinkedIn straight to the loopback address;
+Facebook, Instagram and Threads (Meta) only answer to https addresses, so their answer goes to a static page of the
+project (RELAY, GitHub Pages: docs/oauth/callback.html) that hands it on to the same loopback address. One Meta
+sign-in fills Facebook (the Page) and Instagram (the professional account linked to it). Bluesky uses an app
+password, typed in the app.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import http.server
+import json
+import secrets
+import threading
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+
+from . import vault
+
+PORT = 8765
+REDIRECT = f'http://127.0.0.1:{PORT}/callback'
+RELAY = 'https://iahojenews.github.io/newsreel/oauth/callback.html'  # https page that hands Meta's answer to REDIRECT
+GRAPH = 'https://graph.facebook.com/v23.0'
+
+PROVIDERS = {
+    'youtube': {
+        'label': 'YouTube', 'app': 'google_client',
+        'authorize': 'https://accounts.google.com/o/oauth2/v2/auth', 'token': 'https://oauth2.googleapis.com/token',
+        'scopes': ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'],
+        'extra': {'access_type': 'offline', 'prompt': 'consent'}, 'pkce': 'S256',
+        'console': 'https://console.cloud.google.com/apis/credentials',
+        'fields': ('client_id', 'client_secret'),
+        'steps': ['Create a project in Google Cloud and turn on "YouTube Data API v3".',
+                  'OAuth consent screen: External, add your own Google account as a test user.',
+                  'Credentials > Create credentials > OAuth client ID > type "Desktop app".',
+                  'Copy the client ID and the client secret here.'],
+        'review': 'Until Google audits the project, videos sent through it stay private; the sign-in lasts 7 days while '
+                  'the consent screen is in "Testing". Publish the consent screen and ask for the YouTube API audit to lift both.'},
+    'tiktok': {
+        'label': 'TikTok', 'app': 'tiktok_app',
+        'authorize': 'https://www.tiktok.com/v2/auth/authorize/', 'token': 'https://open.tiktokapis.com/v2/oauth/token/',
+        'scopes': ['user.info.basic', 'video.publish', 'video.upload'], 'sep': ',', 'id_name': 'client_key', 'pkce': 'hex',
+        'console': 'https://developers.tiktok.com/apps',
+        'fields': ('client_key', 'client_secret'),
+        'steps': ['Create an app in TikTok for Developers, platform "Desktop".',
+                  'Add the products Login Kit and Content Posting API (Direct Post).',
+                  'In Login Kit, add the redirect address below.',
+                  'Copy the client key and the client secret here.'],
+        'review': 'Until TikTok audits the app, posts go out as private (only you see them). Ask for the audit in the app page.'},
+    'x': {
+        'label': 'X', 'app': 'x_app',
+        'authorize': 'https://x.com/i/oauth2/authorize', 'token': 'https://api.x.com/2/oauth2/token',
+        'scopes': ['tweet.read', 'tweet.write', 'users.read', 'media.write', 'offline.access'], 'pkce': 'S256', 'basic': True,
+        'console': 'https://developer.x.com/en/portal/dashboard',
+        'fields': ('client_id', 'client_secret'),
+        'steps': ['In the X developer portal, open your app > User authentication settings.',
+                  'App permissions "Read and write", type "Native App", and the redirect address below.',
+                  'Copy the OAuth 2.0 client ID (and the secret, if X shows one) here.'],
+        'review': 'Posting through the X API is paid by use; check your plan in the developer portal.'},
+    'linkedin': {
+        'label': 'LinkedIn', 'app': 'linkedin_app',
+        'authorize': 'https://www.linkedin.com/oauth/v2/authorization', 'token': 'https://www.linkedin.com/oauth/v2/accessToken',
+        'scopes': ['openid', 'profile', 'w_member_social'], 'pkce': None,
+        'console': 'https://www.linkedin.com/developers/apps',
+        'fields': ('client_id', 'client_secret'),
+        'steps': ['Create an app in LinkedIn Developers (it asks for a company page).',
+                  'Products: add "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn".',
+                  'Auth > Authorized redirect URLs: add the redirect address below.',
+                  'Copy the client ID and the client secret here.'],
+        'review': 'The LinkedIn sign-in lasts 60 days; connect again when the app warns.'},
+    'meta': {
+        'label': 'Facebook and Instagram', 'app': 'meta_app', 'redirect': RELAY,
+        'authorize': 'https://www.facebook.com/v23.0/dialog/oauth', 'token': GRAPH + '/oauth/access_token',
+        'scopes': ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'business_management',
+                   'instagram_basic', 'instagram_content_publish'], 'sep': ',', 'pkce': None,
+        'console': 'https://developers.facebook.com/apps',
+        'fields': ('client_id', 'client_secret'),
+        'steps': ['Create an app in Meta for Developers, use case "Manage everything on your Page" and Instagram.',
+                  'Facebook Login for Business > Settings > Valid OAuth Redirect URIs: add the redirect address below.',
+                  'App settings > Basic: copy the App ID (client ID) and the App secret here.',
+                  'Your Instagram must be a professional account linked to the Facebook Page.'],
+        'review': 'While the Meta app is in development mode it only works for people with a role in the app; '
+                  'App Review is needed for anyone else.'},
+    'threads': {
+        'label': 'Threads', 'app': 'threads_app', 'redirect': RELAY,
+        'authorize': 'https://threads.net/oauth/authorize', 'token': 'https://graph.threads.net/oauth/access_token',
+        'scopes': ['threads_basic', 'threads_content_publish'], 'sep': ',', 'pkce': None,
+        'console': 'https://developers.facebook.com/apps',
+        'fields': ('client_id', 'client_secret'),
+        'steps': ['In Meta for Developers, add the use case "Access the Threads API" to your app.',
+                  'Threads > Settings: add the redirect address below to Redirect Callback URLs.',
+                  'Copy the Threads app ID and the Threads app secret here.',
+                  'Add your Threads account as a Threads tester and accept the invitation in Threads.'],
+        'review': 'Until Meta reviews the app, only its testers can connect. The sign-in lasts 60 days.'},
+}
+OF = {'facebook': 'meta', 'instagram': 'meta'}  # one Meta sign-in fills both
+PASTE = {  # what to type instead of signing in, and where to get it
+    'threads': 'Or paste a token: Meta for Developers > your app > Threads API > generate a token for your account.',
+    'instagram': 'Or paste a token: Graph API Explorer > your Page > Get Page Access Token, and the Instagram account ID.',
+    'facebook': 'Or paste a token: Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).',
+    'bluesky': 'Bluesky > Settings > Privacy and security > App passwords > Add. Use your handle and that password.',
+}
+
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+
+
+def pkce(kind):
+    """(verifier, challenge). TikTok wants the hex of the SHA-256, everyone else base64url (RFC 7636)."""
+    verifier = _b64(secrets.token_bytes(48))
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return verifier, (digest.hex() if kind == 'hex' else _b64(digest))
+
+
+def provider(platform):
+    return OF.get(platform, platform)
+
+
+def redirect_of(prov):
+    return PROVIDERS[prov].get('redirect', REDIRECT)
+
+
+def app_of(platform):
+    value, _ = vault.load(PROVIDERS[provider(platform)]['app'])
+    if value and 'installed' in value:  # a client_secret.json downloaded from Google Cloud
+        value = value['installed']
+    return value or {}
+
+
+def save_app(platform, form: dict):
+    """Keeps the developer app's ID and secret in the vault (a Google client as client_secret.json, as youtube_api reads it)."""
+    platform = provider(platform); p = PROVIDERS[platform]; old = app_of(platform)
+    value = {**old, **{k: (form.get(k) or '').strip() for k in p['fields'] if (form.get(k) or '').strip()}}
+    if not value.get(p['fields'][0]):
+        raise SystemExit(f'{p["label"]}: missing {p["fields"][0]}')
+    if platform == 'youtube':
+        value = {'installed': {**value, 'auth_uri': p['authorize'], 'token_uri': p['token'], 'redirect_uris': ['http://localhost']}}
+    return vault.save(p['app'], value)
+
+
+def authorize_url(platform, app: dict, state: str, challenge: str | None):
+    platform = provider(platform); p = PROVIDERS[platform]
+    q = {p.get('id_name', 'client_id'): app[p['fields'][0]], 'response_type': 'code', 'redirect_uri': redirect_of(platform),
+         'scope': p.get('sep', ' ').join(p['scopes']), 'state': state, **p.get('extra', {})}
+    if challenge:
+        q.update(code_challenge=challenge, code_challenge_method='S256')
+    return p['authorize'] + '?' + urllib.parse.urlencode(q)
+
+
+def _post(url, data: dict, headers=None):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), method='POST',
+                                 headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed https endpoints
+            return json.loads(r.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read() or b'{}')
+        except ValueError:
+            return {'error': f'http_{e.code}'}
+
+
+def exchange(platform, app: dict, code: str, verifier: str | None, post=_post, now=None):
+    """Trades the code for the token and returns what the vault keeps for that platform."""
+    platform = provider(platform); p = PROVIDERS[platform]; now = now or datetime.now(timezone.utc)
+    body = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_of(platform), p.get('id_name', 'client_id'): app[p['fields'][0]]}
+    if verifier:
+        body['code_verifier'] = verifier
+    headers = {}
+    if p.get('basic') and app.get('client_secret'):
+        headers['Authorization'] = 'Basic ' + base64.b64encode(f"{app['client_id']}:{app['client_secret']}".encode()).decode()
+    elif app.get('client_secret'):
+        body['client_secret'] = app['client_secret']
+    r = post(p['token'], body, headers)
+    if not r.get('access_token'):
+        raise SystemExit(f'{p["label"]} refused the sign-in: {r.get("error_description") or r.get("error") or r}')
+    expires = now + timedelta(seconds=int(r.get('expires_in') or 3600))
+    if platform == 'youtube':
+        return {'token': r['access_token'], 'refresh_token': r.get('refresh_token'), 'token_uri': p['token'],
+                'client_id': app['client_id'], 'client_secret': app.get('client_secret'), 'scopes': p['scopes'],
+                'expiry': expires.strftime('%Y-%m-%dT%H:%M:%SZ'), 'issued_at': now.isoformat()}
+    out = {'access_token': r['access_token'], 'refresh_token': r.get('refresh_token'), 'expires_at': expires.isoformat(timespec='seconds'),
+           'scope': r.get('scope'), 'connected_at': now.isoformat(timespec='seconds')}
+    if platform == 'threads':
+        out['user_id'] = str(r.get('user_id') or '')
+    if platform == 'tiktok':
+        out['open_id'] = r.get('open_id')
+        if r.get('refresh_expires_in'):
+            out['refresh_expires_at'] = (now + timedelta(seconds=int(r['refresh_expires_in']))).isoformat(timespec='seconds')
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _linkedin_urn(token):
+    import urllib.request
+    req = urllib.request.Request('https://api.linkedin.com/v2/userinfo', headers={'Authorization': f'Bearer {token}'})
+    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - fixed https endpoint
+        return 'urn:li:person:' + json.loads(r.read())['sub']
+
+
+class _Answer(http.server.BaseHTTPRequestHandler):
+    got: dict = {}
+
+    def do_GET(self):  # noqa: N802 - http.server's name
+        u = urllib.parse.urlparse(self.path)
+        if u.path != '/callback':
+            self.send_response(404); self.end_headers(); return
+        type(self).got.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()})
+        ok = 'code' in type(self).got
+        page = ('<h2>newsreel</h2><p>' + ('Account connected. You can close this tab and go back to newsreel.' if ok
+                                          else 'The sign-in did not finish. Go back to newsreel and try again.') + '</p>')
+        self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
+        self.wfile.write(f'<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;margin:3em">{page}'.encode())
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
+
+    def log_message(self, *a):
+        pass
+
+
+def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None = None):
+    """Opens the sign-in page, waits for the answer and saves the token. Returns {'ok', 'account', 'saved_to'}."""
+    asked = platform; platform = provider(platform); p = PROVIDERS[platform]; app = app_of(platform)
+    if not app.get(p['fields'][0]):
+        raise SystemExit(f'Save the {p["label"]} developer app first.')
+    state = secrets.token_urlsafe(24)
+    verifier, challenge = pkce(p['pkce']) if p.get('pkce') else (None, None)
+    handler = type('Answer', (_Answer,), {'got': {}})
+    try:
+        server = http.server.HTTPServer(('127.0.0.1', PORT), handler)
+    except OSError:
+        raise SystemExit(f'Port {PORT} is busy: close the other sign-in and try again.') from None
+    server.timeout = 1
+    url = authorize_url(platform, app, state, challenge)
+    if open_url:
+        open_url(url)
+    else:
+        import webbrowser
+        webbrowser.open(url)
+    end = datetime.now() + timedelta(seconds=timeout)
+    try:
+        while not handler.got and datetime.now() < end and not (cancel and cancel.is_set()):
+            server.handle_request()
+    finally:
+        server.server_close()
+    got = handler.got
+    if not got:
+        raise SystemExit('Cancelled.' if cancel and cancel.is_set() else 'Nobody signed in within 5 minutes.')
+    if got.get('state') != state:
+        raise SystemExit('The answer did not match this sign-in (state). Try again.')
+    if 'code' not in got:
+        raise SystemExit(f'{p["label"]} did not authorize: {got.get("error_description") or got.get("error") or "no code"}')
+    value = exchange(platform, app, got['code'], verifier)
+    if platform == 'linkedin':
+        value['person_urn'] = _linkedin_urn(value['access_token'])
+    if platform == 'meta':
+        return meta_pages(app, value['access_token'], asked)
+    if platform == 'threads':
+        value = threads_long(app, value)
+    saved = vault.save(platform, value)
+    return {'ok': True, 'platform': asked, 'saved_to': saved, 'account': account(asked)}
+
+
+def _get(url, params: dict):
+    import urllib.request
+    with urllib.request.urlopen(url + '?' + urllib.parse.urlencode(params), timeout=60) as r:  # noqa: S310 - fixed https endpoints
+        return json.loads(r.read() or b'{}')
+
+
+def meta_pages(app, user_token, asked='facebook', get=_get, now=None):
+    """From a Meta user token: a long-lived one, then the Page token (Facebook) and the Instagram account linked to the Page.
+    A Page token made from a long-lived user token does not expire. Saves both; returns what it found."""
+    now = now or datetime.now(timezone.utc)
+    long = get(GRAPH + '/oauth/access_token', {'grant_type': 'fb_exchange_token', 'client_id': app['client_id'],
+                                               'client_secret': app.get('client_secret', ''), 'fb_exchange_token': user_token})
+    token = long.get('access_token') or user_token
+    pages = get(GRAPH + '/me/accounts', {'fields': 'id,name,access_token,instagram_business_account{id,username}', 'access_token': token}).get('data') or []
+    if not pages:
+        raise SystemExit('Meta returned no Facebook Page for this account: pick at least one Page when signing in.')
+    want = str(__import__('newsreel.util', fromlist=['cfg']).cfg('platforms.facebook.page_id') or '')
+    page = next((x for x in pages if x['id'] == want), pages[0])
+    vault.save('facebook', {'page_token': page['access_token'], 'page_id': page['id'], 'page_name': page.get('name'),
+                            'connected_at': now.isoformat(timespec='seconds')})
+    found = {'facebook': page.get('name')}
+    ig = page.get('instagram_business_account') or {}
+    if ig.get('id'):
+        vault.save('instagram', {'access_token': page['access_token'], 'ig_user_id': ig['id'], 'username': ig.get('username'),
+                                 'connected_at': now.isoformat(timespec='seconds')})
+        found['instagram'] = ig.get('username') or ig['id']
+    return {'ok': True, 'platform': asked, 'saved_to': 'vault', 'account': found, 'pages': [x.get('name') for x in pages]}
+
+
+def threads_long(app, value, get=_get, now=None):
+    """Trades the 1-hour Threads token for the 60-day one."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        r = get('https://graph.threads.net/access_token', {'grant_type': 'th_exchange_token', 'client_secret': app.get('client_secret', ''),
+                                                          'access_token': value['access_token']})
+    except OSError:
+        return value
+    if not r.get('access_token'):
+        return value
+    return {**value, 'access_token': r['access_token'],
+            'expires_at': (now + timedelta(seconds=int(r.get('expires_in') or 5184000))).isoformat(timespec='seconds')}
+
+
+def account(platform):
+    """Who the saved token belongs to, asked to the platform (never posts); None when it cannot tell."""
+    try:
+        if platform in ('youtube', 'tiktok'):
+            value, _ = vault.load(platform)
+            return ({'connected': True, 'expires': value.get('expiry') or value.get('expires_at')} if value else None)
+        from . import social
+        r = social.connect(platform)
+        return r.get('account') if r.get('ok') else None
+    except (SystemExit, OSError, ValueError, KeyError):
+        return None
+
+
+def disconnect(platform):
+    """Forgets the token on this computer (the platform keeps the app authorized until revoked there)."""
+    if vault.backend() == 'keyring':
+        try:
+            vault._keyring().delete_password(vault.SERVICE, platform)
+        except Exception:  # noqa: BLE001 - nothing stored is fine
+            pass
+    f = vault.path_of(platform)
+    if f.exists():
+        f.unlink()
+    return {'ok': True, 'platform': platform}
+
+
+def state():
+    """Per platform: connected or not, how it connects, and whether its developer app is saved."""
+    out = {}
+    for name in ('youtube', 'tiktok', 'threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin'):
+        try:
+            value, where = vault.load(name)
+        except SystemExit:
+            value, where = None, None
+        how = 'oauth' if provider(name) in PROVIDERS else 'paste'
+        out[name] = {'connected': bool(value), 'where': where, 'how': how,
+                     'app_saved': bool(app_of(name).get(PROVIDERS[provider(name)]['fields'][0])) if how == 'oauth' else None,
+                     'expires': (value or {}).get('expiry') or (value or {}).get('expires_at')}
+    return out
+
+
+def fresh(platform, value: dict, post=_post, now=None):
+    """An X token lasts 2 hours: renewed here with its refresh token (and saved) when it ends within 10 minutes."""
+    now = now or datetime.now(timezone.utc)
+    if platform != 'x' or not value.get('refresh_token') or not value.get('expires_at'):
+        return value
+    try:
+        ends = datetime.fromisoformat(value['expires_at'])
+    except ValueError:
+        return value
+    if ends > now + timedelta(minutes=10):
+        return value
+    app = app_of('x')
+    if not app.get('client_id'):
+        return value
+    headers = {}
+    body = {'grant_type': 'refresh_token', 'refresh_token': value['refresh_token'], 'client_id': app['client_id']}
+    if app.get('client_secret'):
+        headers['Authorization'] = 'Basic ' + base64.b64encode(f"{app['client_id']}:{app['client_secret']}".encode()).decode()
+    r = post(PROVIDERS['x']['token'], body, headers)
+    if not r.get('access_token'):
+        return value  # the call that follows reports the expired token; connecting again fixes it
+    new = {**value, 'access_token': r['access_token'], 'refresh_token': r.get('refresh_token', value['refresh_token']),
+           'expires_at': (now + timedelta(seconds=int(r.get('expires_in') or 7200))).isoformat(timespec='seconds')}
+    vault.save('x', new)
+    return new

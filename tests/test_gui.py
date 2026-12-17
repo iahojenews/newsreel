@@ -92,11 +92,11 @@ class Gui(unittest.TestCase):
         page = ChannelPage()
         self.assertTrue(page.changes.active); self.assertFalse(page.changes.dirty)
         self.assertTrue(any(b.text() == '?' for b in page.findChildren(QToolButton)))
-        handle = page.form.edits['handle']
-        handle.setText('sem arroba'); check = next(c for c in page.field_checks if c.field is handle)
+        name = page.form.edits['name']
+        name.setText(''); check = next(c for c in page.field_checks if c.field is name)
         self.assertFalse(check.run()); self.assertTrue(check.msg.text())
-        handle.setText('@iahojenews'); self.assertTrue(check.run())
-        handle.textEdited.emit('@x'); self.assertTrue(page.changes.dirty)
+        name.setText('IA Hoje'); self.assertTrue(check.run())
+        name.textEdited.emit('IA'); self.assertTrue(page.changes.dirty)
         page.form.edits['name'].setText(''); page.changes.save()  # refused: the screen keeps its edits
         self.assertTrue(page.changes.dirty)
         what, todo = forms.explain('urllib.error.URLError: <urlopen error [Errno 11001] getaddrinfo failed>')
@@ -155,6 +155,27 @@ class Gui(unittest.TestCase):
         self.assertTrue(make._wanted('https://x.example/feed', 'A IA do banco', ''))
         self.assertFalse(make._wanted('https://x.example/feed', 'Praia lotada no feriado', 'Ia chover'))  # 'ia' the verb is not the acronym
         self.assertTrue(make._wanted('https://other.example/feed', 'Anything', ''))
+
+    def test_accounts_connect_and_schedule_open_without_publishing(self):
+        from newsreel import oauth
+        from newsreel.gui import accounts
+        from newsreel.gui.more import PublishingPage
+        empty = {k: {'connected': False, 'where': None, 'how': 'oauth', 'app_saved': False, 'expires': None} for k in accounts.NAMES}
+        with mock.patch.object(oauth, 'state', lambda: empty), mock.patch.object(oauth, 'app_of', lambda p: {}):
+            page = PublishingPage(); page.resize(980, 640)
+            box = page.findChild(accounts.AccountsBox); self.assertIsNotNone(box)
+            self.assertEqual(set(box.ats), set(accounts.AccountsBox.AT))
+            for key in ('youtube', 'facebook', 'bluesky'):
+                d = accounts.ConnectDialog(key)
+                if key == 'bluesky':
+                    self.assertFalse(hasattr(d, 'go'))
+                else:
+                    self.assertFalse(d.go.isEnabled())  # no developer app saved yet
+                d.close()
+            s = accounts.ScheduleDialog('episodes/x/episode.json', 'episode')
+            self.assertFalse(s.ok.isEnabled())  # nothing connected: nothing to schedule
+        from newsreel.gui.settings import ChannelForm
+        self.assertNotIn('handle', ChannelForm().edits)
 
     def test_quick_tour_walks_and_ends(self):
         from newsreel.gui.tour import STOPS
