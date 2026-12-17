@@ -164,6 +164,8 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - Downloading a local model now starts the Ollama server automatically when it is installed but stopped, instead of failing with a refused connection.
 - Local UI static assets (CSS/JS) are versioned by content hash in the page, so the browser picks up a new design immediately after updating instead of rendering the new layout with yesterday's cached stylesheet. The voice preview's install hint is now translated too.
 - Local UI redesigned around a small design system: grouped sidebar navigation (Configuration / Channel / Production) with the channel and environment in the top bar, numbered wizard steps with done/current states, two-column settings forms on wide screens, and consistent cards, tables, banners and buttons across every page. Same FastAPI + Jinja2 + HTMX stack, no build step and no external assets.
+- Meta and Threads sign-in trade the code through a small Cloudflare Worker (broker/) that keeps the app secret; no secret ships in the app or the installer. X keeps PKCE with no secret.
+- Connect is one button: the app carries the project's official apps (public IDs only, in newsreel/official_apps.json). Your own developer app and the pasted token are advanced options.
 
 ### Fixed
 - Windows: the voice preview's lock check probed a process with `os.kill(pid, 0)`, which on Windows sends Ctrl+C to the whole console group; it asks `tasklist` instead (this also stopped the Windows CI run).
@@ -173,6 +175,7 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - Installs and checks started from the installed app no longer open a terminal window (npm, git, pip ran in a console of their own under pythonw). Tools: buttons in two columns with the whole name, each run on two lines.
 - Characters broken in the Publishing screen are fixed.
 - Schedule: unticking "I approve each episode before it is published" is saved (it was dropped before), and the summary of the "some hours before" mode says how many hours instead of a fixed time.
+- "Show details" during production shows the log again on Windows (its line ends were read as progress redraws, which blanked every line).
 
 ### Security
 - The local UI's file and script routes check paths with `appcore.inside` (real path inside an allowed folder, links followed), and the font route answers only catalog names, so CodeQL can follow the checks; two tests no longer use `tempfile.mktemp` or a URL substring check.
