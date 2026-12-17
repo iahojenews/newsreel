@@ -94,7 +94,8 @@ class Detail(QWidget):
         if u.get('video'):
             add(t('Watch'), lambda: open_file(u['video']), True)
         if u.get('audio'):
-            add(t('Listen'), lambda: open_file(u['audio']))
+            from .player import Player
+            self.buttons.addWidget(Player(path(u['audio'])))
         if u.get('has_script'):
             add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec())
         if u.get('has_script') and u['kind'] == 'episode' and not u.get('published'):

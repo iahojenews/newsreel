@@ -43,7 +43,7 @@ class ResultsPage(Page):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers); self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.verticalHeader().setVisible(False)
         h = self.table.horizontalHeader(); h.setSectionResizeMode(QHeaderView.ResizeToContents); h.setSectionResizeMode(1, QHeaderView.Stretch)
-        self.table.setMinimumHeight(360)
+        self.table.setMinimumHeight(360); self.table.setMinimumWidth(300)
         self.body.addWidget(self.table, 1)
         add, again = QPushButton(t('Add numbers...')), QPushButton(t('Read again'))
         add.clicked.connect(self.add_numbers); again.clicked.connect(self.refresh)
@@ -142,7 +142,7 @@ class CalendarPage(Page):
 
     def build(self):
         row = QHBoxLayout()
-        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setMinimumWidth(520); self.cal.setMinimumHeight(420)
+        self.cal = QCalendarWidget(); self.cal.setGridVisible(True); self.cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader); self.cal.setMinimumWidth(400); self.cal.setMinimumHeight(420)
         self.cal.selectionChanged.connect(self.show_day); self.cal.currentPageChanged.connect(lambda *_: self.refresh())
         row.addWidget(self.cal, 3)
         right = QVBoxLayout(); self.day_title = QLabel(); f = self.day_title.font(); f.setBold(True); self.day_title.setFont(f)

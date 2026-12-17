@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence
 from PySide6.QtWidgets import (QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
@@ -78,7 +78,7 @@ class ToolsPage(Page):
 
 
 class MainWindow(QMainWindow):
-    GROUPS = (('Configuration', (('home', 'Home'), ('episodes', 'Episodes'))),
+    GROUPS = (('', (('home', 'Home'), ('episodes', 'Episodes'))),
               ('Channel', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
                            ('sources', 'Sources'), ('topics', 'Topics'), ('series', 'Series'), ('shorts', 'Shorts'))),
               ('Production', (('model', 'Model'), ('publishing', 'Publishing'), ('calendar', 'Calendar'), ('results', 'Results'),
@@ -92,8 +92,12 @@ class MainWindow(QMainWindow):
         self.pages: dict[str, Page] = {}
         self.stack = QStackedWidget()
         self.nav = QListWidget(); self.nav.setFrameShape(QListWidget.NoFrame)
-        self.nav.setSpacing(1)
+        self.nav.setSpacing(0)
         self.nav.setAttribute(Qt.WA_MacShowFocusRect, False)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav.setStyleSheet('QListWidget{background:transparent; outline:0;} QListWidget::item{padding:0 10px; border-radius:6px;}'
+                               'QListWidget::item:selected{background:palette(highlight); color:palette(highlighted-text);}'
+                               'QListWidget::item:hover:!selected{background:rgba(127,127,127,40);}')
         from .episodes import EpisodesPage
         from .more import BackupsPage, LearningPage, ModelPage, PublishingPage, SeriesPage, ShortsPage, SourcesPage, TopicsPage, VoicePage
         factories = {'home': lambda: HomePage(self.go), 'episodes': EpisodesPage, 'channel': ChannelPage, 'brand': BrandPage,
@@ -103,16 +107,23 @@ class MainWindow(QMainWindow):
         from .results import CalendarPage, ResultsPage
         factories.update(calendar=CalendarPage, results=ResultsPage)
         for group, items in self.GROUPS:
-            head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
-            f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.8); f.setBold(True); head.setFont(f)
-            self.nav.addItem(head)
+            if group:
+                head = QListWidgetItem(t(group).upper()); head.setFlags(Qt.NoItemFlags)
+                f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.78); f.setBold(True); f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
+                head.setFont(f); head.setSizeHint(QSize(0, 34)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
+                head.setForeground(self.palette().color(self.palette().ColorRole.Link))
+                self.nav.addItem(head)
             for key, label in items:
                 page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
-                it = QListWidgetItem(t(label)); it.setData(Qt.UserRole, key); self.nav.addItem(it)
+                it = QListWidgetItem(t(label)); it.setData(Qt.UserRole, key); it.setSizeHint(QSize(0, 27)); self.nav.addItem(it)
         self.nav.currentItemChanged.connect(self._on_nav)
-        side = QWidget(); side.setFixedWidth(230); sl = QVBoxLayout(side); sl.setContentsMargins(8, 8, 0, 8)
+        side = QWidget(); side.setFixedWidth(210); side.setObjectName('side')
+        side.setStyleSheet('#side{background:palette(alternate-base); border-right:1px solid rgba(127,127,127,50);}')
+        sl = QVBoxLayout(side); sl.setContentsMargins(10, 10, 10, 8); sl.setSpacing(4)
         sl.addWidget(self.nav, 1)
-        about = QPushButton(f"{t('About')} · {desktop.version()}"); about.setFlat(True)
+        about = QPushButton(f"newsreel {desktop.version().split('+')[0]}"); about.setFlat(True); about.setCursor(Qt.PointingHandCursor)
+        about.setToolTip(t('About newsreel')); about.setStyleSheet('QPushButton{color:palette(placeholder-text); text-align:left; padding:4px 10px;}')
+        f = about.font(); f.setPointSizeF(f.pointSizeF() * 0.85); about.setFont(f)
         about.clicked.connect(self.show_about); sl.addWidget(about)
         central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
         cl.addWidget(side); cl.addWidget(self.stack, 1)

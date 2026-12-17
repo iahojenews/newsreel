@@ -1,0 +1,2 @@
+- The screens fit the window: groups as cards with their title above, colors, palettes and fonts in as many columns as fit, long sentences that wrap, nothing cut at the right edge, and a compact sidebar that no longer scrolls.
+- Listen plays inside the app, with Pause, Continue and the time (music bed, reference voice, voice sample and episode audio).

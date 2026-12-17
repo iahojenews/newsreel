@@ -5,8 +5,8 @@ from __future__ import annotations
 import contextvars
 import traceback
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import appcore
 
@@ -42,6 +42,81 @@ class Result(QLabel):
         self.setText(''); self.hide()
 
 
+STYLE = '''
+QGroupBox { border: 1px solid rgba(127,127,127,70); border-radius: 10px; margin-top: 26px; padding-top: 6px; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; top: 2px; padding: 0 2px 6px 2px; }
+'''
+
+
+def apply_style(app):
+    """Cards for the groups of each screen, with the title above the card instead of across its border."""
+    app.setStyleSheet(STYLE)
+
+
+def tidy(root: QWidget):
+    """The same air everywhere: labels apart from their fields, rows apart from each other."""
+    from PySide6.QtWidgets import QFormLayout, QGroupBox
+    for form in root.findChildren(QFormLayout):
+        form.setHorizontalSpacing(18); form.setVerticalSpacing(10)
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+    for lab in root.findChildren(QLabel):  # a long sentence wraps instead of widening the screen
+        if len(lab.text()) > 60 and not lab.wordWrap():
+            lab.setWordWrap(True)
+    for box in root.findChildren(QGroupBox):
+        lay = box.layout()
+        if lay is not None:
+            lay.setContentsMargins(16, 14, 16, 14)
+            if lay.spacing() < 8:
+                lay.setSpacing(8)
+
+
+class Flow(QWidget):
+    """Cells in as many columns as fit the width (at most `columns`), each at least `cell` pixels wide: a narrow window
+    gets fewer columns instead of a form cut at the right edge."""
+
+    def __init__(self, cell: int = 220, columns: int = 3, spacing: int = 10, parent=None):
+        super().__init__(parent)
+        self.cell, self.max_cols = cell, columns
+        self.grid = QGridLayout(self); self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setHorizontalSpacing(spacing * 2); self.grid.setVerticalSpacing(spacing)
+        self.items: list[QWidget] = []; self.cols = 0
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+
+    def add(self, w: QWidget):
+        self.items.append(w); self._place(force=True)
+
+    def pair(self, label: str, w: QWidget) -> QWidget:
+        """A label and its field as one cell, the field taking the rest of the cell."""
+        cell = QWidget(); r = QHBoxLayout(cell); r.setContentsMargins(0, 0, 0, 0); r.setSpacing(10)
+        lab = QLabel(label); lab.setMinimumWidth(90); r.addWidget(lab); r.addWidget(w, 1)
+        self.add(cell)
+        return cell
+
+    def _place(self, force=False):
+        width = self.width() if self.isVisible() else self.cell * self.max_cols
+        cols = max(1, min(self.max_cols, (width + self.grid.horizontalSpacing()) // (self.cell + self.grid.horizontalSpacing())))
+        if cols == self.cols and not force:
+            return
+        self.cols = cols
+        for w in self.items:
+            self.grid.removeWidget(w)
+        for i, w in enumerate(self.items):
+            self.grid.addWidget(w, i // cols, i % cols)
+        for c in range(self.max_cols):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e); self._place()
+
+    def showEvent(self, e):
+        super().showEvent(e); self._place()
+
+    def minimumSizeHint(self):  # one column is always possible, so never ask the page for more than one cell
+        h = super().minimumSizeHint()
+        return QSize(min(h.width(), self.cell), h.height())
+
+
 class Page(QScrollArea):
     """A screen of the app: a title, a short explanation and its content, scrolling when the window is small."""
     title = ''
@@ -52,12 +127,13 @@ class Page(QScrollArea):
         super().__init__(parent)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)  # the content fits the width instead of running off it
         outer = QWidget(); row = QHBoxLayout(outer); row.setContentsMargins(0, 0, 0, 0)
         inner = QWidget(); inner.setMaximumWidth(self.max_width)
         row.addWidget(inner, 1); row.addStretch(0)
         self.body = QVBoxLayout(inner)
-        self.body.setContentsMargins(28, 22, 28, 22)
-        self.body.setSpacing(12)
+        self.body.setContentsMargins(32, 24, 32, 28)
+        self.body.setSpacing(16)
         head = QLabel(t(self.title))
         f = head.font(); f.setPointSizeF(f.pointSizeF() * 1.6); f.setBold(True); head.setFont(f)
         self.body.addWidget(head)
@@ -68,6 +144,7 @@ class Page(QScrollArea):
         self.setWidget(outer)
         self.build()
         self.body.addStretch(1)
+        tidy(inner)
 
     def build(self):  # pragma: no cover - every page overrides it
         pass

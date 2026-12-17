@@ -503,7 +503,8 @@ class VoicePage(Page):
         rl.addWidget(_muted(t('A clean recording of the voice the narration copies (WAV, 10 to 30 seconds, one person, no music).')))
         self.ref = QLabel(); self.ref.setWordWrap(True)
         pick = QPushButton(t('Choose a file...')); pick.clicked.connect(self.pick_ref)
-        self.play = QPushButton(t('Listen')); self.play.clicked.connect(self.listen_ref)
+        from .player import Player
+        self.play = Player(self.ref_path)
         rl.addWidget(self.ref); rl.addLayout(_row(pick, self.play))
         self.body.addWidget(ref)
 
@@ -530,7 +531,9 @@ class VoicePage(Page):
         hear = QGroupBox(t('Hear a sample')); hl = QVBoxLayout(hear)
         hl.addWidget(_muted(t('One sentence in the saved voice, made on this computer (a minute or two the first time).')))
         b = QPushButton(t('Make a sample')); b.clicked.connect(self.sample)
-        hl.addLayout(_row(b))
+        from .. import previews
+        from .player import Player
+        hl.addLayout(_row(b, Player(lambda: previews.preview_dir('voice') / 'audio' / 'final.wav', 'Listen to the last sample')))
         self.jobs = JobsView(actions=('preview-voice', 'voice-build')); self.jobs.setMinimumHeight(220); hl.addWidget(self.jobs)
         self.body.addWidget(hear)
 
@@ -687,11 +690,6 @@ class VoicePage(Page):
             shutil.copy2(name, dest)
         self.result.show_save(cm.save({'voice': {'reference_wav': brand_rel('voice', 'reference.wav')}}))
         self.refresh()
-
-    def listen_ref(self):
-        p = self.ref_path()
-        if p and p.exists():
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
     def pick_take(self):
         from .. import voice_samples

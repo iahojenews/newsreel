@@ -45,6 +45,26 @@ class Gui(unittest.TestCase):
     def saved(self):
         return json.loads(self.cfgfile.read_text(encoding='utf-8'))
 
+    def test_listen_plays_and_pauses_inside_the_app(self):
+        import wave
+        from newsreel.gui import player
+        wav = self.root / 'bed.wav'
+        with wave.open(str(wav), 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b'\0\0' * 16000)
+        played = []
+        with mock.patch.object(player._Sound, 'play', classmethod(lambda cls, f, owner: (played.append(f), setattr(cls, 'owner', owner)))), \
+                mock.patch.object(player, 'CACHE', self.root / 'cache'), mock.patch.object(player, 'duration', lambda p: 2.0):
+            p = player.Player(lambda: wav)
+            p.play()
+            self.assertTrue(p.playing); self.assertEqual(p.button.text(), appcore.t('Pause'))
+            self.assertTrue(played and played[0].exists())
+            p.pause()
+            self.assertFalse(p.playing); self.assertEqual(p.button.text(), appcore.t('Continue'))
+            other = player.Player(lambda: wav); other.play()
+            self.assertIs(player._Sound.owner, other)
+            other.stop()
+            self.assertEqual(other.button.text(), appcore.t('Listen'))
+
     def test_welcome_wizard_saves_each_step_and_ends_the_first_run(self):
         from newsreel import onboard
         from newsreel.gui import welcome

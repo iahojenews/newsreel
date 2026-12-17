@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
 from .. import appcore
 from .. import config_model as cm
 from ..util import cfg
-from .common import Page, Result, t
+from .common import Flow, Page, Result, t
 
 MINUTES = (2, 3, 5, 8, 10, 15)
 SHORT_TIMES = ('07:00', '09:00', '12:00', '15:00', '18:00', '21:00')
@@ -243,14 +243,15 @@ class BrandForm(QWidget):
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
 
         sty = QGroupBox(t('Style')); sl = QHBoxLayout(sty)
-        self.style_box = QComboBox(); self.style_box.setMinimumWidth(260)
+        self.style_box = QComboBox(); self.style_box.setMinimumWidth(200)
         use = QPushButton(t('Use this style')); use.clicked.connect(self.use_style)
         keep = QPushButton(t('Save the current look as a style...')); keep.clicked.connect(self.keep_style)
         self.drop_style = QPushButton(t('Remove')); self.drop_style.clicked.connect(self.remove_style)
         self.style_box.currentIndexChanged.connect(lambda _i: self.drop_style.setEnabled(bool((self.style_box.currentData() or {}).get('own'))))
+        sflow = Flow(cell=150, columns=4, spacing=6)
         for w in (self.style_box, use, keep, self.drop_style):
-            sl.addWidget(w)
-        sl.addStretch(1)
+            sflow.add(w)
+        sl.addWidget(sflow)
         lay.addWidget(sty)
 
         logo = QGroupBox(t('Logo')); ll = QHBoxLayout(logo)
@@ -265,30 +266,30 @@ class BrandForm(QWidget):
 
         pal = QGroupBox(t('Colors')); pl = QVBoxLayout(pal)
         hint = QLabel(t('Pick a ready palette, or adjust each color below.')); hint.setEnabled(False); pl.addWidget(hint)
-        row = QHBoxLayout(); self.palette = QButtonGroup(self); self.palette_buttons = {}
+        row = Flow(cell=110, columns=6, spacing=6); self.palette = QButtonGroup(self); self.palette_buttons = {}
         for key, (label, cols) in appcore_palettes().items():
             b = QPushButton(t(label)); b.setCheckable(True); b.setMinimumHeight(48)
             b.setStyleSheet(
                 'QPushButton{border:2px solid transparent; border-radius:8px; padding:6px 14px; color:%s;'
                 'background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 %s, stop:0.6 %s, stop:1 %s);}'
                 'QPushButton:checked{border-color: palette(highlight);}' % (cols['ink'], cols['background'], cols['primary'], cols['accent']))
-            self.palette.addButton(b); self.palette_buttons[key] = b; row.addWidget(b)
+            self.palette.addButton(b); self.palette_buttons[key] = b; row.add(b)
             b.clicked.connect(lambda _c=False, k=key: self.use_palette(k))
-        row.addStretch(1); pl.addLayout(row)
-        grid = QGridLayout(); self.colors = {}
-        for i, (k, label) in enumerate(COLOR_NAMES.items()):
-            sw = Swatch('#000000'); self.colors[k] = sw
-            grid.addWidget(QLabel(t(label)), i // 3, (i % 3) * 2); grid.addWidget(sw, i // 3, (i % 3) * 2 + 1)
-        pl.addLayout(grid)
+        pl.addWidget(row); pl.addSpacing(6)
+        grid = Flow(cell=250, columns=3, spacing=8); self.colors = {}
+        for k, label in COLOR_NAMES.items():
+            sw = Swatch('#000000'); sw.setMinimumWidth(100); self.colors[k] = sw
+            grid.pair(t(label), sw)
+        pl.addWidget(grid)
         lay.addWidget(pal)
 
         fonts = QGroupBox(t('Fonts')); fl = QVBoxLayout(fonts)
-        pairs = QGridLayout(); self.font_group = QButtonGroup(self); self.font_buttons = {}
-        for i, (key, label, display, body) in enumerate(appcore_font_pairs()):
+        pairs = Flow(cell=300, columns=2, spacing=6); self.font_group = QButtonGroup(self); self.font_buttons = {}
+        for key, label, display, body in appcore_font_pairs():
             b = QRadioButton(f'{t(label)}  ·  {display} + {body}'); self.font_group.addButton(b); self.font_buttons[key] = b
-            pairs.addWidget(b, i // 3, i % 3)
+            pairs.add(b)
             b.toggled.connect(lambda on, d=display, bd=body: on and self.use_fonts(d, bd))
-        fl.addLayout(pairs)
+        fl.addWidget(pairs)
         ff = QFormLayout(); self.font_display, self.font_body = QLineEdit(), QLineEdit()
         ff.addRow(t('Titles'), self.font_display); ff.addRow(t('Text'), self.font_body)
         fl.addLayout(ff)
@@ -297,9 +298,10 @@ class BrandForm(QWidget):
         lay.addWidget(fonts)
 
         snd = QGroupBox(t('Music and effects')); sf = QFormLayout(snd)
-        self.music = QComboBox(); self.music.setMinimumWidth(260)
+        self.music = QComboBox(); self.music.setMinimumWidth(200)
         own = QPushButton(t('Your own file...')); own.clicked.connect(self.pick_music)
-        play = QPushButton(t('Listen')); play.clicked.connect(self.play_music)
+        from .player import Player
+        play = Player(self._music_file)
         mrow = QHBoxLayout(); mrow.addWidget(self.music); mrow.addWidget(own); mrow.addWidget(play); mrow.addStretch(1)
         from PySide6.QtWidgets import QSlider
         self.music_level, self.sfx_level = QSlider(Qt.Horizontal), QSlider(Qt.Horizontal)
@@ -427,13 +429,6 @@ class BrandForm(QWidget):
             from .. import sound
             sound.write_bed(p.stem, p.parent)
         return p if p.exists() else None
-
-    def play_music(self):
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-        p = self._music_file()
-        if p:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
     def use_palette(self, key):
         for k, v in appcore_palettes()[key][1].items():
