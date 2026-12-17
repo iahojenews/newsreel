@@ -22,7 +22,14 @@ def fragments(folder: Path):
         m = FRAGMENT.match(f.name)
         if not m:
             continue
-        lines = [ln.rstrip() for ln in f.read_text(encoding='utf-8').splitlines() if ln.strip()]
+        lines = []
+        for ln in f.read_text(encoding='utf-8').splitlines():
+            if not ln.strip():
+                continue
+            if lines and ln[:1].isspace() and not ln.lstrip().startswith('- '):
+                lines[-1] += ' ' + ln.strip()  # a bullet wrapped over indented lines stays one bullet
+            else:
+                lines.append(ln.rstrip())
         out[m['section']] += [ln if ln.startswith('- ') else f'- {ln}' for ln in lines]
         files.append(f)
     return out, files

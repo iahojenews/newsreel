@@ -1,0 +1,1 @@
+- README and docs describe the desktop app (new docs/desktop-app.md: installers, welcome wizard, screens, Connect with OAuth, updates), the ready examples and the project website on GitHub Pages; the README no longer presents IA Hoje as the product's channel.

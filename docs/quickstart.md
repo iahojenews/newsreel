@@ -2,6 +2,8 @@
 
 From clone to your first episode. Budget an afternoon: most of it is downloads and recording your voice.
 
+The easiest start is the **desktop app** for macOS or Windows: download the installer from the [website](https://iahojenews.github.io/newsreel/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest), and its welcome wizard does the steps below for you ([desktop-app.md](desktop-app.md)). This page is the path from a clone, for agents, servers and anyone who prefers the terminal.
+
 ## 1. Install
 
 You need Python 3.10–3.12, Node.js 22.19+, FFmpeg and ~15 GB of disk (details in the [install guide](../.claude/skills/newsreel/references/01-install.md)).
@@ -58,6 +60,7 @@ Prefer to drive it yourself? The commands are in the [daily routine](../.claude/
 
 - **YouTube:** by browser (default) or by API: [youtube.md](youtube.md).
 - **TikTok:** by browser (default) or by the official API (experimental): [tiktok.md](tiktok.md).
+- **Threads, Instagram, Facebook, Bluesky, X, LinkedIn:** through their official APIs, connected once (in the app: Publishing › Accounts › Connect): [distribution.md](distribution.md).
 - **Podcast:** through Substack, whose RSS feed reaches Apple Podcasts, Spotify and Amazon Music: [substack.md](substack.md).
 
 ## 6. Schedule it
