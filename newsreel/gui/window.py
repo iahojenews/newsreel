@@ -231,6 +231,8 @@ class MainWindow(QMainWindow):
         self.badge_timer = QTimer(self); self.badge_timer.timeout.connect(self.update_badges); self.badge_timer.start(30_000)
         QTimer.singleShot(600, self.update_badges)
         QTimer.singleShot(1500, self.first_tour)
+        from .support import watch
+        self.usage_timer = watch(self)
         self.set_compact(self.settings.value('compact', False, type=bool))
 
     def update_badges(self):
@@ -392,7 +394,11 @@ class MainWindow(QMainWindow):
         keys = QAction(t('Keyboard shortcuts'), self); keys.triggered.connect(self.show_shortcuts)
         fb_ = QAction(t('Send feedback...'), self); fb_.triggered.connect(self.show_feedback)
         tour = QAction(t('Quick tour'), self); tour.triggered.connect(self.show_tour)
-        help_.addAction(fb_); help_.addAction(tour); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator(); help_.addAction(about)
+        from .support import Invite
+        star_ = QAction(t('Star newsreel on GitHub...'), self); star_.triggered.connect(lambda: Invite('star', self).exec())
+        sponsor = QAction(t('Support newsreel...'), self); sponsor.triggered.connect(lambda: Invite('sponsor', self).exec())
+        help_.addAction(fb_); help_.addAction(tour); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator()
+        help_.addAction(star_); help_.addAction(sponsor); help_.addSeparator(); help_.addAction(about)
 
     def go(self, key: str, job=None):
         key = key if key in self.pages else 'home'

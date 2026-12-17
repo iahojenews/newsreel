@@ -141,6 +141,19 @@ class Gui(unittest.TestCase):
         self.assertTrue(w.settings.value('tour_done', False, type=bool))
         w.settings.remove('tour_done'); w.close()
 
+    def test_star_and_sponsor_invitations_wait_for_real_use(self):
+        import tempfile, time as _time
+        from PySide6.QtCore import QSettings
+        from newsreel.gui import support
+        st = QSettings(tempfile.mktemp(suffix='.ini'), QSettings.IniFormat); u = support.Usage(st)
+        u.opened_today(); self.assertFalse(support.due('star', u))
+        st.setValue('usage/days', 'a,b,c'); u.add(2 * 3600)
+        self.assertTrue(support.due('star', u)); self.assertFalse(support.due('sponsor', u))
+        st.setValue('invite/star/snooze', _time.time() + 100); self.assertFalse(support.due('star', u))
+        st.setValue('usage/days', ','.join(str(i) for i in range(20))); u.add(6 * 3600)
+        st.setValue('invite/star/shown', _time.time() - 8 * 86400); self.assertTrue(support.due('sponsor', u))
+        st.setValue('invite/sponsor/never', True); self.assertFalse(support.due('sponsor', u))
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

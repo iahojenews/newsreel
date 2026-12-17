@@ -1198,5 +1198,22 @@
   "Tell us": "Conte para nós",
   "When the next episode goes out, what waits for your approval, the last episode and the topics in the queue.": "Quando sai o próximo episódio, o que espera a sua aprovação, o último episódio e os temas na fila.",
   "Your screens": "Suas telas",
-  "{i} of {n}": "{i} de {n}"
+  "{i} of {n}": "{i} de {n}",
+  "Accept": "Accept",
+  "Authorization": "Authorization",
+  "Bearer ": "Bearer ",
+  "Content-Length": "Content-Length",
+  "User-Agent": "User-Agent",
+  "Don't show again": "Não mostrar de novo",
+  "Enjoying newsreel?": "Está gostando do newsreel?",
+  "Give a star": "Dar uma estrela",
+  "Help newsreel keep going": "Ajude o newsreel a continuar",
+  "See GitHub Sponsors": "Ver o GitHub Sponsors",
+  "Star newsreel": "Estrela para o newsreel",
+  "Star newsreel on GitHub...": "Dar estrela ao newsreel no GitHub...",
+  "Support newsreel": "Apoiar o newsreel",
+  "Support newsreel...": "Apoiar o newsreel...",
+  "Thank you! newsreel got your star.": "Obrigado! O newsreel recebeu a sua estrela.",
+  "newsreel is free and open. A star on GitHub helps other creators find it, and takes one click.": "O newsreel é gratuito e aberto. Uma estrela no GitHub ajuda outros criadores a encontrá-lo, e leva um clique.",
+  "newsreel is made in the open and free to use. If it saves you time, you can support its development through GitHub Sponsors: any amount helps pay for new features and fixes.": "O newsreel é feito de forma aberta e é gratuito. Se ele poupa o seu tempo, você pode apoiar o desenvolvimento pelo GitHub Sponsors: qualquer valor ajuda a pagar novos recursos e correções."
 }
