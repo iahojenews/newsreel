@@ -108,12 +108,12 @@ def test_one_meta_sign_in_fills_facebook_and_instagram(store):
         if url.endswith('/oauth/access_token'):
             return {'access_token': 'long'}
         assert params['access_token'] == 'long'
-        return {'data': [{'id': '9', 'name': 'IA Hoje', 'access_token': 'page',
-                          'instagram_business_account': {'id': '17', 'username': 'iahojenews'}}]}
+        return {'data': [{'id': '9', 'name': 'Tech Today', 'access_token': 'page',
+                          'instagram_business_account': {'id': '17', 'username': 'techtoday'}}]}
     r = oauth.meta_pages({'client_id': 'a', 'client_secret': 'b'}, 'short', 'instagram', get=get)
     assert store['facebook']['page_token'] == 'page' and store['facebook']['page_id'] == '9'
     assert store['instagram'] == {**store['instagram'], 'access_token': 'page', 'ig_user_id': '17'}
-    assert r['account'] == {'facebook': 'IA Hoje', 'instagram': 'iahojenews'}
+    assert r['account'] == {'facebook': 'Tech Today', 'instagram': 'techtoday'}
     q = urllib.parse.parse_qs(urllib.parse.urlparse(oauth.authorize_url('facebook', {'client_id': 'a'}, 's', None)).query)
     assert q['redirect_uri'] == [oauth.RELAY] and 'instagram_content_publish' in q['scope'][0]
 

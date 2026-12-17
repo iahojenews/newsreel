@@ -1,0 +1,1 @@
+- newsreel stands apart from the IA Hoje channel: README, docs, the About screen, examples in docstrings and tests no longer present IA Hoje as the product's example channel. The example media keeps its attribution and license.

@@ -9,7 +9,7 @@ One installation runs any number of channels. Each has its own configuration, ep
 | Tokens | `~/.newsreel/` | `~/.newsreel/channels/<name>/` |
 | Commands | `newsreel <command>` | `newsreel --channel <name> <command>` or `NEWSREEL_CHANNEL=<name>` |
 
-An existing single-channel installation is the default channel and keeps working as it is (IA Hoje is channel 1).
+An existing single-channel installation is the default channel and keeps working as it is.
 
 ## A new channel
 

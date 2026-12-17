@@ -212,13 +212,13 @@ class SetupWizard(Serve):
         with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
             r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': '', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
             self.assertEqual(r.headers.get('hx-reswap'), 'none'); self.assertFalse(self.conf.exists())
-            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': 'IA Hoje', 'language': 'pt-BR',
+            r = self.post('/welcome', {'writer': 'claude', 'template': 'podcast', 'name': 'Tech Today', 'language': 'pt-BR',
                                        'timezone': 'America/Sao_Paulo', 'promise': 'IA sem jargão. Todo dia.',
-                                       'handle_youtube': 'iahoje', 'handle_tiktok': '@ia.hoje'})
-            self.assertEqual(r.status_code, 200); self.assertIn('IA Hoje', r.text)
+                                       'handle_youtube': 'iahoje', 'handle_tiktok': '@tech.today'})
+            self.assertEqual(r.status_code, 200); self.assertIn('Tech Today', r.text)
             saved = json.loads(self.conf.read_text())
             self.assertEqual(saved['channel']['handle'], '@iahoje')
-            self.assertEqual(saved['channel']['handles'], {'youtube': '@iahoje', 'tiktok': '@ia.hoje'})
+            self.assertEqual(saved['channel']['handles'], {'youtube': '@iahoje', 'tiktok': '@tech.today'})
             self.assertEqual((saved['content']['type'], saved.get('llm', {}).get('mode', 'claude')), ('podcast', 'claude'))
             self.conf.unlink()
             self.assertEqual(self.post('/welcome/skip', {}).headers['location'], '/')
@@ -227,11 +227,11 @@ class SetupWizard(Serve):
     def test_welcome_draft_survives_a_reload_and_is_cleared_on_save(self):
         self.conf.unlink(); self.login()
         with mock.patch('newsreel.onboard.data_dir', lambda: self.root / 'data'):
-            self.assertEqual(self.post('/welcome/draft', {'step': '3', 'name': 'IA Hoje', 'writer': 'claude', 'handle_tiktok': '@ia.hoje',
+            self.assertEqual(self.post('/welcome/draft', {'step': '3', 'name': 'Tech Today', 'writer': 'claude', 'handle_tiktok': '@tech.today',
                                                           'secret': 'dropped'}).status_code, 204)
             page = self.c.get('/welcome').text
-            self.assertIn('data-start="3"', page); self.assertIn('value="IA Hoje"', page); self.assertIn('@ia.hoje', page)
-            self.post('/welcome', {'writer': 'claude', 'template': 'daily-news', 'name': 'IA Hoje', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
+            self.assertIn('data-start="3"', page); self.assertIn('value="Tech Today"', page); self.assertIn('@tech.today', page)
+            self.post('/welcome', {'writer': 'claude', 'template': 'daily-news', 'name': 'Tech Today', 'language': 'pt-BR', 'timezone': 'America/Sao_Paulo'})
             self.assertFalse((self.root / 'data' / 'welcome-draft.json').exists())
 
     def test_jobs_run_on_their_own_and_survive_a_server_restart(self):

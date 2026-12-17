@@ -1,30 +1,311 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-lang="en" data-title-en="newsreel: privacy policy" data-title-pt="newsreel: política de privacidade">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>newsreel: privacy policy</title>
-<style>body{font-family:system-ui,sans-serif;max-width:42em;margin:4em auto;padding:0 1em;line-height:1.55;color:#1a1b1f}h3{margin-top:1.6em}</style>
+<meta name="description" content="Privacy policy of newsreel, open-source software that runs on your own computer. The project collects no personal data; platform tokens stay on your computer.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><img src="assets/icon.svg" alt="">newsreel</a>
+  <nav class="nav" aria-label="Site">
+    <a href="./"><span data-l="en">Home</span><span data-l="pt">Início</span></a>
+    <a href="./#download"><span data-l="en">Download</span><span data-l="pt">Baixar</span></a>
+    <a href="privacy.html" aria-current="page"><span data-l="en">Privacy</span><span data-l="pt">Privacidade</span></a>
+    <a href="terms.html"><span data-l="en">Terms</span><span data-l="pt">Termos</span></a>
+    <a href="https://github.com/iahojenews/newsreel">GitHub</a>
+    <button class="lang" id="lang" type="button" aria-label="Change language / Mudar idioma"><span data-l="en">Português</span><span data-l="pt">English</span></button>
+  </nav>
+</div></header>
+
+<main class="doc">
+
+<!-- ======================================================= ENGLISH ======================================================= -->
+<div data-l="en">
 <h1>Privacy policy</h1>
-<p><i>newsreel</i> (github.com/iahojenews/newsreel) is open-source software that people install and run on their own computer to
-produce and publish their own videos. Last updated: December 17, 2026.</p>
-<h3>What the project collects</h3>
-<p>Nothing. The newsreel project runs no server for the app, has no user accounts and receives no data from the people who use it.</p>
-<h3>What stays on your computer</h3>
-<p>When you connect a social network account (YouTube, TikTok, Facebook, Instagram, Threads, X, LinkedIn or Bluesky), the access
-token that platform gives you is stored only on your computer (in a file in your user folder, or in the operating system's
-credential store). newsreel uses it only to publish the videos and posts you choose and schedule, and to read who the account
-belongs to and the numbers of your own posts. It is never sent to the newsreel project or to anyone else.</p>
-<h3>Data sent to platforms</h3>
-<p>When you publish, the app sends your video, title, description and related fields directly from your computer to the platform you
-chose, under that platform's own terms and privacy policy. When the app's research or writing uses online services you configure
-(for example a language model provider), what is sent is governed by that provider.</p>
-<h3>Sign-in page</h3>
-<p>The page <code>oauth/callback.html</code> on this site only hands a sign-in answer back to the app on your own computer
-(127.0.0.1). It stores nothing and sends nothing elsewhere.</p>
-<h3>Removing your data</h3>
-<p>In the app, Publishing &gt; Accounts &gt; Disconnect deletes a token from your computer. Uninstalling the app and deleting its
-folder removes everything it kept. You can also revoke the app in each platform's settings.
-See <a href="oauth/deauthorize.html">removing access</a>.</p>
-<h3>Contact</h3>
-<p>Questions: open an issue at github.com/iahojenews/newsreel/issues.</p>
+<p class="meta">Effective and last updated: December 17, 2026. Applies to the newsreel app and to this website (iahojenews.github.io/newsreel).</p>
+
+<div class="summary"><strong>In short</strong>
+<ul>
+  <li>newsreel is free, open-source software that you install and run on your own computer. The project has no server for the app, no user accounts, no analytics and no advertising.</li>
+  <li>The project does not collect, receive, store, sell or share your personal data.</li>
+  <li>When you connect a social network account, its access token is stored only on your computer and is used only to do what you ask: publish your videos and posts, show which account is connected, and read the numbers of your own posts.</li>
+  <li>You can delete everything at any time: disconnect the account in the app, revoke access on the platform, or uninstall the app.</li>
+</ul></div>
+
+<h2 id="who">1. Who we are</h2>
+<p>"newsreel", "the project", "we" and "us" mean the open-source newsreel project published at
+<a href="https://github.com/iahojenews/newsreel">github.com/iahojenews/newsreel</a> under the MIT license, and its maintainers.
+"The app" is the newsreel software (desktop app, command line and the Python package). "You" is the person who installs and uses it.</p>
+<p>The app runs entirely on your computer. You are in control of it and of the data it handles there, and we have no access to that
+computer or that data.</p>
+
+<h2 id="collect">2. What the project collects</h2>
+<p>Nothing. We run no server that the app talks to, we do not offer accounts, and the app sends no telemetry, crash reports, usage
+statistics or identifiers to us. We never receive your platform tokens, your passwords, your videos, your posts or your metrics.</p>
+
+<h2 id="local">3. What the app keeps on your computer</h2>
+<p>To do its job the app stores, in folders on your own computer:</p>
+<ul>
+  <li><b>Your channel's settings and work</b>: configuration, brand files, voice reference, research notes, scripts, audio, video, images and the logs of each edition.</li>
+  <li><b>Developer app credentials</b> that you create yourself on each platform (for example a client ID and client secret).</li>
+  <li><b>Access tokens</b> that a platform gives the app after you sign in on that platform's own page, plus the account name or ID they belong to and when they expire.</li>
+</ul>
+<p>Tokens and credentials are kept in your operating system's credential store (macOS Keychain, Windows Credential Manager or
+Secret Service on Linux) when it is available, or otherwise in files under <code>~/.newsreel/</code> readable only by your user. They are never
+written to the project's repository, and the app checks for that. Your password is never seen by the app: you type it only on the
+platform's own sign-in page.</p>
+
+<h2 id="platforms">4. Platform data: what is accessed and why</h2>
+<p>You choose which accounts to connect. For each one the app asks only for the permissions below, and uses them only for the purpose
+shown, from your computer, when you ask it to or at the times you schedule.</p>
+<table>
+  <tr><th>Platform</th><th>Permissions requested</th><th>What the app does with them</th></tr>
+  <tr><td>YouTube (Google)</td><td><code>youtube.upload</code>, <code>youtube.force-ssl</code>, <code>yt-analytics.readonly</code></td>
+      <td>Upload your videos and set their title, description, thumbnail, captions, playlists and schedule; read the performance numbers of your own channel's videos.</td></tr>
+  <tr><td>TikTok</td><td><code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code></td>
+      <td>Show which account is connected (name and avatar); upload and publish your videos.</td></tr>
+  <tr><td>Facebook and Instagram (Meta)</td><td><code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>business_management</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code></td>
+      <td>List the Pages you manage so you can pick one; publish your videos and posts to that Page and to the Instagram professional account linked to it; read the engagement numbers of those posts.</td></tr>
+  <tr><td>Threads (Meta)</td><td><code>threads_basic</code>, <code>threads_content_publish</code></td>
+      <td>Show which account is connected; publish your posts.</td></tr>
+  <tr><td>X</td><td><code>tweet.read</code>, <code>tweet.write</code>, <code>users.read</code>, <code>media.write</code>, <code>offline.access</code></td>
+      <td>Show which account is connected; upload media and publish your posts; read your own posts' numbers; keep the connection without asking you to sign in every day.</td></tr>
+  <tr><td>LinkedIn</td><td><code>openid</code>, <code>profile</code>, <code>w_member_social</code></td>
+      <td>Show which account is connected; publish your posts.</td></tr>
+  <tr><td>Bluesky</td><td>App password you create</td><td>Publish your posts.</td></tr>
+</table>
+<p>The app does not read your private messages, your contacts or followers' personal data, or content from other people's accounts,
+and does not post anything you did not create or schedule. Data received from a platform is used only inside the app on your
+computer, to provide the features you use. It is not sold, not used for advertising, not used to train AI models, and not transferred
+to anyone.</p>
+
+<h3 id="google">Google and YouTube</h3>
+<p>newsreel's use and transfer of information received from Google APIs adheres to the
+<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use
+requirements. The app uses YouTube API Services; by connecting YouTube you also agree to the
+<a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's handling of your data is described in the
+<a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke the app's access at any time at
+<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2 id="sharing">5. When data leaves your computer</h2>
+<p>Only in these cases, and always directly from your computer, never through us:</p>
+<ul>
+  <li><b>When you publish</b>, the app sends your video, text, images and related fields to the platform you chose, under that platform's terms and privacy policy.</li>
+  <li><b>When you sign in or renew a connection</b>, the app talks to that platform's sign-in and token endpoints.</li>
+  <li><b>When you configure online services</b> for research or writing (for example a hosted language model, a search service or news feeds), the app sends them what those steps need, under their own terms. With a local model, the writing never leaves your computer.</li>
+</ul>
+<p>The privacy policies of the platforms are at:
+<a href="https://policies.google.com/privacy">Google</a>,
+<a href="https://www.tiktok.com/legal/privacy-policy">TikTok</a>,
+<a href="https://www.facebook.com/privacy/policy/">Meta</a>,
+<a href="https://x.com/en/privacy">X</a>,
+<a href="https://www.linkedin.com/legal/privacy-policy">LinkedIn</a> and
+<a href="https://bsky.social/about/support/privacy-policy">Bluesky</a>.</p>
+
+<h2 id="signin-page">6. The sign-in relay page</h2>
+<p>Meta (Facebook, Instagram, Threads) sends its sign-in answer only to an https address. The page
+<code>oauth/callback.html</code> on this website receives that answer in your browser and immediately hands it, unchanged, to the
+app running on your own computer (<code>127.0.0.1</code>). It runs only in your browser, stores nothing, sets no cookies and sends nothing
+anywhere else.</p>
+
+<h2 id="website">7. This website</h2>
+<p>This site is static and hosted by GitHub Pages. We use no cookies, analytics or trackers. The site remembers your language choice
+in your browser's local storage, and the download section asks GitHub's public API for the newest release. GitHub, as the host,
+may log technical data such as your IP address to operate and secure its service, as described in the
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.
+If you open an issue on GitHub, what you write is public and handled under GitHub's terms.</p>
+
+<h2 id="retention">8. Retention and deletion</h2>
+<p>Everything the app stores stays on your computer until you delete it. Tokens remain until you disconnect the account, revoke
+access on the platform or the token expires. To delete your data:</p>
+<ul>
+  <li>In the app, open <b>Publishing &gt; Accounts</b> and press <b>Disconnect</b> for an account: its token is deleted from your computer.</li>
+  <li>Revoke the app on the platform: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Settings and privacy &gt; Security &gt; Apps and services), Facebook (Settings &gt; Apps and websites, or Business integrations), Instagram (Settings &gt; Website permissions &gt; Apps and websites), Threads (Settings &gt; Account &gt; Website permissions), X (Settings &gt; Security and account access &gt; Apps and sessions), LinkedIn (Settings &gt; Data privacy &gt; Permitted services).</li>
+  <li>Uninstall the app and delete its folders (the channel folder and <code>~/.newsreel/</code>) to remove everything it kept.</li>
+</ul>
+<p>Because the project never receives your data, there is nothing for us to delete on our side. Step-by-step instructions are on the
+<a href="oauth/deauthorize.html">data deletion page</a>.</p>
+
+<h2 id="security">9. Security</h2>
+<p>Tokens are stored in the operating system's credential store or in owner-only files, connections to platforms use HTTPS, sign-ins use
+the platforms' official OAuth flows (with PKCE where supported) and a state check, and the project's tests fail if a token-like string
+appears in the repository. No method is perfectly secure, so keep your computer and its user account protected. To report a
+vulnerability, follow the <a href="https://github.com/iahojenews/newsreel/security/policy">security policy</a>.</p>
+
+<h2 id="rights">10. Your rights</h2>
+<p>Depending on where you live, laws such as Brazil's LGPD, the EU and UK GDPR or US state privacy laws give you rights to access,
+correct, delete or port your personal data and to object to its processing. Since the app keeps your data only on your computer, you
+can exercise these rights directly there, and with each platform for the data it holds. If you contact us, we will answer, and we will
+confirm that we hold no personal data about you as a user of the app.</p>
+
+<h2 id="children">11. Children</h2>
+<p>newsreel is not directed at children under 13 (or the minimum age in your country), and we do not knowingly collect data from them.
+Each platform's own age rules apply to the accounts you connect.</p>
+
+<h2 id="changes">12. Changes to this policy</h2>
+<p>If this policy changes, the new version is published on this page with a new date. Every past version is kept in the
+<a href="https://github.com/iahojenews/newsreel/commits/beta/docs/privacy.html">repository history</a>. If a change ever affects how data
+is handled, it will also be noted in the app's release notes.</p>
+
+<h2 id="contact">13. Contact</h2>
+<p>For questions about this policy or your data, open an issue at
+<a href="https://github.com/iahojenews/newsreel/issues">github.com/iahojenews/newsreel/issues</a>. For anything you prefer not to make
+public, use GitHub's private vulnerability reporting in the
+<a href="https://github.com/iahojenews/newsreel/security">repository's Security tab</a>.</p>
+</div>
+
+<!-- ======================================================= PORTUGUÊS ======================================================= -->
+<div data-l="pt">
+<h1>Política de privacidade</h1>
+<p class="meta">Vigente e atualizada em 17 de dezembro de 2026. Vale para o app newsreel e para este site (iahojenews.github.io/newsreel).</p>
+
+<div class="summary"><strong>Em resumo</strong>
+<ul>
+  <li>O newsreel é um software gratuito e de código aberto que você instala e roda no seu próprio computador. O projeto não tem servidor para o app, não tem contas de usuário, não faz análise de uso e não tem publicidade.</li>
+  <li>O projeto não coleta, não recebe, não guarda, não vende e não compartilha os seus dados pessoais.</li>
+  <li>Quando você conecta uma conta de rede social, o token de acesso fica só no seu computador e é usado só para o que você pede: publicar seus vídeos e posts, mostrar qual conta está conectada e ler os números dos seus próprios posts.</li>
+  <li>Você pode apagar tudo quando quiser: desconectar a conta no app, revogar o acesso na plataforma ou desinstalar o app.</li>
+</ul></div>
+
+<h2>1. Quem somos</h2>
+<p>"newsreel", "o projeto" e "nós" significam o projeto de código aberto newsreel, publicado em
+<a href="https://github.com/iahojenews/newsreel">github.com/iahojenews/newsreel</a> sob a licença MIT, e seus mantenedores.
+"O app" é o software newsreel (app desktop, linha de comando e o pacote Python). "Você" é quem instala e usa.</p>
+<p>O app roda inteiro no seu computador. Você controla o app e os dados que ele trata ali, e nós não temos acesso a esse computador nem
+a esses dados.</p>
+
+<h2>2. O que o projeto coleta</h2>
+<p>Nada. Não mantemos servidor com o qual o app converse, não oferecemos contas, e o app não envia para nós telemetria, relatórios de
+erro, estatísticas de uso nem identificadores. Nunca recebemos seus tokens, suas senhas, seus vídeos, seus posts ou suas métricas.</p>
+
+<h2>3. O que o app guarda no seu computador</h2>
+<p>Para funcionar, o app guarda, em pastas do seu próprio computador:</p>
+<ul>
+  <li><b>Configurações e trabalho do seu canal</b>: configuração, arquivos de marca, referência de voz, notas de pesquisa, roteiros, áudio, vídeo, imagens e os registros de cada edição.</li>
+  <li><b>Credenciais de apps de desenvolvedor</b> que você mesmo cria em cada plataforma (por exemplo um client ID e um client secret).</li>
+  <li><b>Tokens de acesso</b> que a plataforma entrega ao app depois que você entra na página de login da própria plataforma, com o nome ou ID da conta e a data em que expiram.</li>
+</ul>
+<p>Tokens e credenciais ficam no cofre de credenciais do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou Secret
+Service no Linux) quando disponível, ou em arquivos em <code>~/.newsreel/</code> que só o seu usuário lê. Nunca vão para o repositório do
+projeto, e o app confere isso. O app nunca vê a sua senha: você a digita só na página de login da plataforma.</p>
+
+<h2>4. Dados das plataformas: o que é acessado e por quê</h2>
+<p>Você escolhe quais contas conectar. Para cada uma, o app pede só as permissões abaixo e as usa só para a finalidade indicada, a
+partir do seu computador, quando você pede ou nos horários que você agenda.</p>
+<table>
+  <tr><th>Plataforma</th><th>Permissões pedidas</th><th>O que o app faz com elas</th></tr>
+  <tr><td>YouTube (Google)</td><td><code>youtube.upload</code>, <code>youtube.force-ssl</code>, <code>yt-analytics.readonly</code></td>
+      <td>Enviar seus vídeos e definir título, descrição, miniatura, legendas, playlists e agendamento; ler os números de desempenho dos vídeos do seu próprio canal.</td></tr>
+  <tr><td>TikTok</td><td><code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code></td>
+      <td>Mostrar qual conta está conectada (nome e avatar); enviar e publicar seus vídeos.</td></tr>
+  <tr><td>Facebook e Instagram (Meta)</td><td><code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>business_management</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code></td>
+      <td>Listar as Páginas que você administra para você escolher uma; publicar seus vídeos e posts nessa Página e na conta profissional do Instagram ligada a ela; ler os números de engajamento desses posts.</td></tr>
+  <tr><td>Threads (Meta)</td><td><code>threads_basic</code>, <code>threads_content_publish</code></td>
+      <td>Mostrar qual conta está conectada; publicar seus posts.</td></tr>
+  <tr><td>X</td><td><code>tweet.read</code>, <code>tweet.write</code>, <code>users.read</code>, <code>media.write</code>, <code>offline.access</code></td>
+      <td>Mostrar qual conta está conectada; enviar mídia e publicar seus posts; ler os números dos seus próprios posts; manter a conexão sem pedir login todo dia.</td></tr>
+  <tr><td>LinkedIn</td><td><code>openid</code>, <code>profile</code>, <code>w_member_social</code></td>
+      <td>Mostrar qual conta está conectada; publicar seus posts.</td></tr>
+  <tr><td>Bluesky</td><td>Senha de app criada por você</td><td>Publicar seus posts.</td></tr>
+</table>
+<p>O app não lê suas mensagens privadas, seus contatos, dados pessoais de seguidores nem conteúdo de contas de outras pessoas, e não
+publica nada que você não criou ou agendou. Os dados recebidos de uma plataforma são usados só dentro do app, no seu computador, para
+os recursos que você usa. Não são vendidos, não são usados para publicidade nem para treinar modelos de IA, e não são transferidos a
+ninguém.</p>
+
+<h3>Google e YouTube</h3>
+<p>O uso e a transferência, pelo newsreel, de informações recebidas das APIs do Google seguem a
+<a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados do Usuário dos Serviços de API do Google</a>,
+incluindo os requisitos de Uso Limitado. O app usa os Serviços de API do YouTube; ao conectar o YouTube você também concorda com os
+<a href="https://www.youtube.com/t/terms">Termos de Serviço do YouTube</a>, e o tratamento dos seus dados pelo Google está na
+<a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>. Você pode revogar o acesso do app a qualquer momento
+em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2>5. Quando dados saem do seu computador</h2>
+<p>Só nestes casos, e sempre direto do seu computador, nunca por nós:</p>
+<ul>
+  <li><b>Ao publicar</b>, o app envia seu vídeo, texto, imagens e campos relacionados para a plataforma escolhida, sob os termos e a política de privacidade dela.</li>
+  <li><b>Ao entrar ou renovar uma conexão</b>, o app fala com os endereços de login e de token da plataforma.</li>
+  <li><b>Quando você configura serviços online</b> para pesquisa ou redação (por exemplo um modelo de linguagem hospedado, um serviço de busca ou feeds de notícias), o app envia a eles o que essas etapas precisam, sob os termos de cada um. Com um modelo local, a redação nunca sai do seu computador.</li>
+</ul>
+<p>As políticas de privacidade das plataformas estão em:
+<a href="https://policies.google.com/privacy">Google</a>,
+<a href="https://www.tiktok.com/legal/privacy-policy">TikTok</a>,
+<a href="https://www.facebook.com/privacy/policy/">Meta</a>,
+<a href="https://x.com/pt/privacy">X</a>,
+<a href="https://www.linkedin.com/legal/privacy-policy">LinkedIn</a> e
+<a href="https://bsky.social/about/support/privacy-policy">Bluesky</a>.</p>
+
+<h2>6. A página de retorno do login</h2>
+<p>A Meta (Facebook, Instagram, Threads) só devolve a resposta do login para um endereço https. A página
+<code>oauth/callback.html</code> deste site recebe essa resposta no seu navegador e a repassa na hora, sem alteração, para o app que
+roda no seu próprio computador (<code>127.0.0.1</code>). Ela roda só no seu navegador, não guarda nada, não cria cookies e não envia
+nada para outro lugar.</p>
+
+<h2>7. Este site</h2>
+<p>Este site é estático e hospedado pelo GitHub Pages. Não usamos cookies, ferramentas de análise nem rastreadores. O site lembra o
+idioma escolhido no armazenamento local do seu navegador, e a seção de download consulta a API pública do GitHub para achar a versão
+mais recente. O GitHub, como hospedeiro, pode registrar dados técnicos como o seu endereço IP para operar e proteger o serviço, conforme a
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Declaração de Privacidade do GitHub</a>.
+Se você abrir uma issue no GitHub, o que escrever fica público e é tratado sob os termos do GitHub.</p>
+
+<h2>8. Retenção e exclusão</h2>
+<p>Tudo o que o app guarda fica no seu computador até você apagar. Os tokens ficam até você desconectar a conta, revogar o acesso na
+plataforma ou o token expirar. Para apagar os seus dados:</p>
+<ul>
+  <li>No app, abra <b>Publicação &gt; Contas</b> e toque em <b>Desconectar</b> na conta: o token é apagado do seu computador.</li>
+  <li>Revogue o app na plataforma: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Configurações e privacidade &gt; Segurança &gt; Apps e serviços), Facebook (Configurações &gt; Apps e sites, ou Integrações comerciais), Instagram (Configurações &gt; Permissões do site &gt; Apps e sites), Threads (Configurações &gt; Conta &gt; Permissões do site), X (Configurações &gt; Segurança e acesso à conta &gt; Apps e sessões), LinkedIn (Configurações &gt; Privacidade de dados &gt; Serviços permitidos).</li>
+  <li>Desinstale o app e apague as pastas dele (a pasta do canal e <code>~/.newsreel/</code>) para remover tudo o que ele guardou.</li>
+</ul>
+<p>Como o projeto nunca recebe os seus dados, não há nada para apagarmos do nosso lado. O passo a passo está na
+<a href="oauth/deauthorize.html">página de exclusão de dados</a>.</p>
+
+<h2>9. Segurança</h2>
+<p>Os tokens ficam no cofre de credenciais do sistema ou em arquivos que só o dono lê, a conexão com as plataformas usa HTTPS, os
+logins usam os fluxos OAuth oficiais das plataformas (com PKCE quando suportado) e uma conferência de estado, e os testes do projeto
+falham se algo parecido com um token aparecer no repositório. Nenhum método é perfeitamente seguro, então mantenha o seu computador e o
+seu usuário protegidos. Para relatar uma vulnerabilidade, siga a
+<a href="https://github.com/iahojenews/newsreel/security/policy">política de segurança</a>.</p>
+
+<h2>10. Seus direitos</h2>
+<p>Conforme o lugar onde você mora, leis como a LGPD (Lei 13.709/2018), o GDPR da União Europeia e do Reino Unido ou leis estaduais dos
+EUA garantem direitos de acesso, correção, exclusão e portabilidade dos seus dados pessoais e de oposição ao tratamento. Como o app
+guarda os seus dados só no seu computador, você exerce esses direitos diretamente ali, e com cada plataforma para os dados que ela
+mantém. Se você falar conosco, responderemos e confirmaremos que não temos dados pessoais seus como usuário do app.</p>
+
+<h2>11. Crianças</h2>
+<p>O newsreel não é dirigido a menores de 13 anos (ou da idade mínima do seu país), e não coletamos dados deles. As regras de idade de
+cada plataforma valem para as contas que você conecta.</p>
+
+<h2>12. Mudanças nesta política</h2>
+<p>Se esta política mudar, a nova versão é publicada nesta página com nova data. Todas as versões anteriores ficam no
+<a href="https://github.com/iahojenews/newsreel/commits/beta/docs/privacy.html">histórico do repositório</a>. Se uma mudança afetar o
+tratamento de dados, ela também aparece nas notas de versão do app.</p>
+
+<h2>13. Contato</h2>
+<p>Para dúvidas sobre esta política ou sobre os seus dados, abra uma issue em
+<a href="https://github.com/iahojenews/newsreel/issues">github.com/iahojenews/newsreel/issues</a>. Para algo que você prefira não deixar
+público, use o relato privado de vulnerabilidades na
+<a href="https://github.com/iahojenews/newsreel/security">aba Security do repositório</a>.</p>
+</div>
+
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div><strong style="color:#fff">newsreel</strong><br>
+    <span data-l="en">Open-source software under the MIT license.</span><span data-l="pt">Software open source sob a licença MIT.</span></div>
+  <ul>
+    <li><a href="privacy.html"><span data-l="en">Privacy policy</span><span data-l="pt">Política de privacidade</span></a></li>
+    <li><a href="terms.html"><span data-l="en">Terms of use</span><span data-l="pt">Termos de uso</span></a></li>
+    <li><a href="oauth/deauthorize.html"><span data-l="en">Delete your data</span><span data-l="pt">Excluir seus dados</span></a></li>
+    <li><a href="https://github.com/iahojenews/newsreel/issues"><span data-l="en">Contact</span><span data-l="pt">Contato</span></a></li>
+    <li><a href="https://github.com/iahojenews/newsreel">GitHub</a></li>
+  </ul>
+</div></footer>
+</body>
 </html>

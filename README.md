@@ -6,6 +6,8 @@
 ![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue.svg)
 ![Built for Claude Code](https://img.shields.io/badge/agent-Claude%20Code-orange.svg)
 
+Website, downloads, privacy and terms: [iahojenews.github.io/newsreel](https://iahojenews.github.io/newsreel/)
+
 **A local-first content platform: define the subject, the theme and the frequency, and produce posts, videos and podcasts on your own machine — with no paid AI licence required.**
 
 <img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
@@ -75,7 +77,7 @@ newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · 
 
 | Format | How |
 |---|---|
-| Daily news episode + Shorts | `content.type: news-episode` — the configuration IA Hoje runs |
+| Daily news episode + Shorts | `content.type: news-episode` |
 | Long-form video | `content.type: long-form` — chaptered script, retention structure, its own thumbnails ([docs/long-form.md](docs/long-form.md)) |
 | Audio podcast | `content.type: podcast` — episode, article and RSS feed through Substack |
 | Social posts | each Short on Threads, Instagram, Facebook, Bluesky, X and LinkedIn, per-channel platforms and times ([docs/distribution.md](docs/distribution.md)); an optional third-party scheduler (Buffer/Metricool) can act as MVP/fallback ([docs/scheduler-decision.md](docs/scheduler-decision.md)) |
@@ -132,13 +134,6 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 [Quickstart](docs/quickstart.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
 
-## In production: IA Hoje, the example channel
-
-newsreel came out of the pipeline behind **IA Hoje**, a Brazilian Portuguese channel that publishes an AI news episode and Shorts every day — the first channel built on the platform, and the example its defaults are tuned against. The demo is [this Short](https://youtube.com/shorts/g1D_6sFN7t4).
-
-- YouTube: [@iahojenews](https://www.youtube.com/@iahojenews)
-- Substack (article + podcast): [iahoje.news](https://www.iahoje.news)
-
 ## Responsibility
 
 - **Voice:** clone only your own voice or that of someone who agreed in writing. Label the content as AI-generated or altered on each platform.
@@ -147,7 +142,7 @@ newsreel came out of the pipeline behind **IA Hoje**, a Brazilian Portuguese cha
 
 ## Credits
 
-newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)) to produce the IA Hoje channel, with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)), who helped make IA Hoje happen.
+newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)).
 
 ## Contributing, security and license
 
