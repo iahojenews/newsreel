@@ -173,6 +173,9 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - Characters broken in the Publishing screen are fixed.
 - Schedule: unticking "I approve each episode before it is published" is saved (it was dropped before), and the summary of the "some hours before" mode says how many hours instead of a fixed time.
 
+### Security
+- The local UI's file and script routes check paths with `appcore.inside` (real path inside an allowed folder, links followed), and the font route answers only catalog names, so CodeQL can follow the checks; two tests no longer use `tempfile.mktemp` or a URL substring check.
+
 ## [0.2.1] — 2026-12-08
 
 First release published to PyPI (`pip install newsreel`).

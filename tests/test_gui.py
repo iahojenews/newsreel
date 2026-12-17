@@ -190,7 +190,8 @@ class Gui(unittest.TestCase):
         import tempfile, time as _time
         from PySide6.QtCore import QSettings
         from newsreel.gui import support
-        st = QSettings(tempfile.mktemp(suffix='.ini'), QSettings.IniFormat); u = support.Usage(st)
+        fd, ini = tempfile.mkstemp(suffix='.ini'); os.close(fd); self.addCleanup(os.remove, ini)
+        st = QSettings(ini, QSettings.IniFormat); u = support.Usage(st)
         u.opened_today(); self.assertFalse(support.due('star', u))
         st.setValue('usage/days', 'a,b,c'); u.add(2 * 3600)
         self.assertTrue(support.due('star', u)); self.assertFalse(support.due('sponsor', u))

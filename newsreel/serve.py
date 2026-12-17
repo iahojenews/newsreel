@@ -415,7 +415,8 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     def welcome_font(family: str):
         """A catalog font for the live preview: the installed file, else a cached download (data/font-cache)."""
         from . import onboard
-        if family not in onboard.FONT_CATALOG:
+        family = {k: k for k in onboard.FONT_CATALOG}.get(family)  # the catalog's own name, never the request's text
+        if family is None:
             return PlainTextResponse('Unknown font', 404)
         have = sorted((ROOT / 'brand' / 'fonts').glob(f'{family}*.ttf'))
         f = have[0] if have else (onboard.bundled_font(family) or data_dir() / 'font-cache' / f'{family}.ttf')
@@ -527,9 +528,9 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
 
     @app.get('/episodes/script', response_class=HTMLResponse)
     def episode_script(request: Request, unit: str = ''):
-        p = (ROOT / unit).resolve()
-        root = episodes_dir().resolve()
-        if not unit.endswith('.json') or root not in p.parents or not p.is_file():
+        from .appcore import inside
+        p = inside(ROOT, unit, [episodes_dir()])
+        if not unit.endswith('.json') or p is None or p == Path(os.path.realpath(episodes_dir())) or not p.is_file():
             return PlainTextResponse('Not found', 404)
         d = read(p)
         return page(request, 'script.html', d=d, unit=unit, srcs={x['id']: x for x in d.get('sources') or []})
