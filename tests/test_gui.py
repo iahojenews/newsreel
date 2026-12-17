@@ -132,6 +132,15 @@ class Gui(unittest.TestCase):
         page.search.setText('zzz-nothing-has-this-title')
         self.assertFalse(page.empty.isHidden()); self.assertTrue(page.list.isHidden())
 
+    def test_quick_tour_walks_and_ends(self):
+        from newsreel.gui.tour import STOPS
+        from newsreel.gui.window import MainWindow
+        w = MainWindow(); w.show(); w.show_tour(); tour = w.tour
+        for _ in STOPS:
+            tour.next.click()
+        self.assertTrue(w.settings.value('tour_done', False, type=bool))
+        w.settings.remove('tour_done'); w.close()
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

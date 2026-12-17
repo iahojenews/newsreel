@@ -1,7 +1,7 @@
 """The main window: a native menu bar, the list of screens on the left and the chosen screen on the right."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSettings, QSize, Qt, QUrl
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence
 from PySide6.QtWidgets import (QFrame, QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
                                QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
@@ -230,6 +230,7 @@ class MainWindow(QMainWindow):
         self.approvals = QTimer(self); self.approvals.timeout.connect(self.check_phone); self.approvals.start(60_000)
         self.badge_timer = QTimer(self); self.badge_timer.timeout.connect(self.update_badges); self.badge_timer.start(30_000)
         QTimer.singleShot(600, self.update_badges)
+        QTimer.singleShot(1500, self.first_tour)
         self.set_compact(self.settings.value('compact', False, type=bool))
 
     def update_badges(self):
@@ -268,6 +269,26 @@ class MainWindow(QMainWindow):
         self.go('home'); prod = self.pages['home'].production
         target = prod.topic if prod.topic.isVisible() else prod.start
         self.pages['home'].ensureWidgetVisible(prod.start); target.setFocus(Qt.ShortcutFocusReason)
+
+    def first_tour(self):
+        from PySide6.QtWidgets import QApplication
+        if self.settings.value('tour_done', False, type=bool) or not self.isVisible():
+            return
+        if QApplication.activeModalWidget() is not None:  # the welcome wizard first
+            QTimer.singleShot(2000, self.first_tour); return
+        self.show_tour()
+
+    def show_tour(self):
+        from .tour import Tour
+        old = getattr(self, 'tour', None)
+        try:
+            if old is not None and old.isVisible():
+                return
+        except RuntimeError:  # the last tour was closed and deleted
+            pass
+        if self.compact:
+            self.set_compact(False)
+        self.tour = Tour(self)
 
     def open_palette(self):
         from .palette import CommandPalette
@@ -370,7 +391,8 @@ class MainWindow(QMainWindow):
         wiz = QAction(t('Welcome wizard...'), self); wiz.triggered.connect(self.show_welcome)
         keys = QAction(t('Keyboard shortcuts'), self); keys.triggered.connect(self.show_shortcuts)
         fb_ = QAction(t('Send feedback...'), self); fb_.triggered.connect(self.show_feedback)
-        help_.addAction(fb_); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator(); help_.addAction(about)
+        tour = QAction(t('Quick tour'), self); tour.triggered.connect(self.show_tour)
+        help_.addAction(fb_); help_.addAction(tour); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator(); help_.addAction(about)
 
     def go(self, key: str, job=None):
         key = key if key in self.pages else 'home'

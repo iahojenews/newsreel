@@ -1185,5 +1185,18 @@
   "Write a subject on the right and add it: the next editions follow the queue.": "Escreva um assunto à direita e adicione: as próximas edições seguem a fila.",
   "Write the first topic": "Escrever o primeiro tema",
   "AI agents arrive": "Agentes de IA chegam",
-  "TODAY": "HOJE"
+  "TODAY": "HOJE",
+  "Ctrl+K finds any screen, setting, episode or topic. Ctrl+B folds the sidebar into icons.": "Ctrl+K encontra qualquer tela, configuração, episódio ou tema. Ctrl+B deixa a barra lateral só com ícones.",
+  "Day to day first (Home, Episodes, Topics, Calendar, Results), then the channel settings and how it is made. The small numbers show what waits for you.": "Primeiro o uso diário (Início, Episódios, Temas, Calendário, Resultados), depois as configurações do canal e como ele é feito. Os números pequenos mostram o que espera por você.",
+  "Find anything": "Encontre qualquer coisa",
+  "Home at a glance": "O Início num relance",
+  "Make an episode": "Faça um episódio",
+  "Quick tour": "Tour rápido",
+  "Research, script, voice and video, step by step. Nothing is published without your OK, and you can pause it.": "Pesquisa, roteiro, voz e vídeo, passo a passo. Nada é publicado sem o seu OK, e dá para pausar.",
+  "Skip the tour": "Pular o tour",
+  "Something does not work, or you have an idea? Send it from here: it becomes an issue in the newsreel project.": "Algo não funciona ou você tem uma ideia? Envie daqui: vira uma issue no projeto do newsreel.",
+  "Tell us": "Conte para nós",
+  "When the next episode goes out, what waits for your approval, the last episode and the topics in the queue.": "Quando sai o próximo episódio, o que espera a sua aprovação, o último episódio e os temas na fila.",
+  "Your screens": "Suas telas",
+  "{i} of {n}": "{i} de {n}"
 }
