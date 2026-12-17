@@ -1222,5 +1222,7 @@
   "Find a screen, setting, episode or topic": "Encontre uma tela, configuração, episódio ou tema",
   "Hi, {name}": "Olá, {name}",
   "Search...": "Buscar...",
-  "Sidebar with icons only": "Barra lateral só com ícones"
+  "Sidebar with icons only": "Barra lateral só com ícones",
+  "The model ran long; asking again": "O modelo se estendeu demais; pedindo de novo",
+  "Show the ready-made examples": "Ver os exemplos prontos"
 }

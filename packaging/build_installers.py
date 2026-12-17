@@ -41,8 +41,27 @@ def files() -> list[str]:
                   and not any(('/' + n).startswith(k) if k.endswith('/') else '/' + n == k for k in keep))
 
 
+READY_URL = 'https://github.com/iahojenews/newsreel/releases/download/examples/newsreel-examples.zip'
+
+
+def ready_examples() -> list[str]:
+    """The examples already made (videos, thumbnails), so the app shows them at once: examples/ready from
+    scripts/pack_examples.py, or the newsreel-examples.zip of the "examples" release when it is not here."""
+    ready = ROOT / 'examples' / 'ready'
+    if not ready.exists():
+        import io
+        import urllib.request
+        try:
+            with urllib.request.urlopen(READY_URL, timeout=120) as r:  # noqa: S310 - fixed https address
+                zipfile.ZipFile(io.BytesIO(r.read())).extractall(ready)
+        except OSError as e:
+            print(f'no ready examples in the installer ({e}); run scripts/pack_examples.py or publish {READY_URL}')
+            return []
+    return sorted(p.relative_to(ROOT).as_posix() for p in ready.rglob('*') if p.is_file())
+
+
 def snapshot(dest: Path, ver: str) -> int:
-    names = files()
+    names = sorted(set(files()) | set(ready_examples()))
     for n in names:
         (dest / n).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / n, dest / n)

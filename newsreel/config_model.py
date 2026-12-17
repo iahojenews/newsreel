@@ -180,6 +180,7 @@ class Source(Section):
     enabled: bool = True
     weight: float = Field(1.0, ge=0.0, le=5.0)
     beats: list[str] = []
+    keywords: list[str] = []  # when set, only items that mention one of these words are read (for busy general feeds)
 
 
 class Experiments(Section):

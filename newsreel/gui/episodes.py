@@ -189,7 +189,7 @@ class EpisodesPage(Page):
         split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
         self.body.addWidget(split, 1)
         self.list.currentItemChanged.connect(lambda cur, _p: self.detail.show_unit(cur.data(Qt.UserRole) if cur else None))
-        row = QHBoxLayout(); self.examples = QPushButton(t('Show the examples that come with newsreel')); self.examples.setCheckable(True)
+        row = QHBoxLayout(); self.examples = QPushButton(t('Show the ready-made examples')); self.examples.setCheckable(True)
         self.examples.toggled.connect(lambda _on: self.refresh()); row.addWidget(self.examples); row.addStretch(1)
         self.body.addLayout(row)
         self.refresh()

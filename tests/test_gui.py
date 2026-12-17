@@ -148,6 +148,14 @@ class Gui(unittest.TestCase):
         self.assertEqual(cb.text(), ''); self.assertLess(host.minimumSizeHint().width(), 200)
         cb.property('wrapped').mousePressEvent(type('E', (), {'accept': lambda self: None})()); self.assertTrue(cb.isChecked())
 
+    def test_source_keywords_filter_a_busy_feed(self):
+        from newsreel import make
+        make.KEYS['https://x.example/feed'] = ['inteligência artificial', 'IA']
+        self.assertTrue(make._wanted('https://x.example/feed', 'Nova lei de Inteligencia Artificial', ''))
+        self.assertTrue(make._wanted('https://x.example/feed', 'A IA do banco', ''))
+        self.assertFalse(make._wanted('https://x.example/feed', 'Praia lotada no feriado', 'Ia chover'))  # 'ia' the verb is not the acronym
+        self.assertTrue(make._wanted('https://other.example/feed', 'Anything', ''))
+
     def test_quick_tour_walks_and_ends(self):
         from newsreel.gui.tour import STOPS
         from newsreel.gui.window import MainWindow

@@ -139,7 +139,7 @@ def _unit(f: Path, kind: str):
             'pending': len(d.get('distribution_pending') or []), 'thumb': thumb, 'video': outs.get('video'),
             'audio': rel(audio) if audio.exists() else None, 'has_script': bool(d.get('script_turns')),
             'stories': len([x for x in d.get('stories') or [] if x.get('included', True)]), 'published': bool(published),
-            'example': ep_folder.name.startswith('demo-'), 'summary': d.get('summary') or ''}
+            'example': ep_folder.name.startswith('demo-') or READY in ep_folder.parents, 'summary': d.get('summary') or ''}
 
 
 def unit_state(u: dict, prod: dict | None) -> str:
@@ -160,9 +160,15 @@ def unit_state(u: dict, prod: dict | None) -> str:
     return 'Draft'
 
 
+READY = ROOT / 'examples' / 'ready'  # examples already made, shipped with the app: opened, never generated on the spot
+
+
 def units():
     root = episodes_dir(); rows = []
-    for ep in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.exists() else []:
+    folders = sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.exists() else []
+    made = {p.name for p in folders}
+    folders += [p for p in sorted(READY.iterdir()) if p.is_dir() and p.name not in made] if READY.exists() else []
+    for ep in folders:
         try:
             if (ep / 'episode.json').exists():
                 rows.append(_unit(ep / 'episode.json', 'episode'))

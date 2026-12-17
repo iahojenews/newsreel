@@ -75,6 +75,7 @@ class SourcesPage(Page):
         w = QDoubleSpinBox(); w.setRange(0, 5); w.setSingleStep(.5); w.setValue(float(s.get('weight', 1.0)))
         self.table.setCellWidget(r, 4, w)
         self.table.item(r, 1).setData(Qt.UserRole, s.get('beats') or [])
+        self.table.item(r, 1).setData(Qt.UserRole + 1, s.get('keywords') or [])  # kept as is: edited in the file for now
         if not s:
             self.table.editItem(self.table.item(r, 1))
 
@@ -105,7 +106,8 @@ class SourcesPage(Page):
                 continue
             out.append({'name': name, 'url': url, 'kind': self.table.cellWidget(r, 3).currentData(),
                         'enabled': self.table.cellWidget(r, 0).findChild(QCheckBox).isChecked(),
-                        'weight': self.table.cellWidget(r, 4).value(), 'beats': self.table.item(r, 1).data(Qt.UserRole) or []})
+                        'weight': self.table.cellWidget(r, 4).value(), 'beats': self.table.item(r, 1).data(Qt.UserRole) or [],
+                        **({'keywords': kw} if (kw := self.table.item(r, 1).data(Qt.UserRole + 1)) else {})})
         return out
 
     def submit(self):

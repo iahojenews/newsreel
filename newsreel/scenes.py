@@ -608,8 +608,10 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     ins = ['-i', str(voice), '-i', str(out)]; fc = f'[0:a]aformat=channel_layouts=stereo,apad=whole_dur={duration}[v];[1:a]aformat=channel_layouts=stereo[s];'
     if music:
         ins += ['-stream_loop', '-1', '-i', str(music)]
+        # a filter label is read once: the voice is split, one copy ducks the music and the other goes to the mix
+        fc = fc.replace('[v];', ',asplit=2[v][vk];', 1)
         fc += (f'[2:a]atrim=0:{duration},volume={music_gain},afade=t=out:st={max(duration - 1.5, 0):.3f}:d=1.5,aformat=channel_layouts=stereo[m];'
-               '[m][v]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
+               '[m][vk]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
     else:
         fc += '[v][s]amix=inputs=2:normalize=0:duration=first'
     fc += ',loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[o]'

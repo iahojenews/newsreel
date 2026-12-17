@@ -1,0 +1,5 @@
+- Examples come ready with the app (examples/ready, from scripts/pack_examples.py or the "examples" release): the Episodes screen opens a finished video instead of making one.
+- A source can carry keywords: a busy general feed only brings the items that mention them.
+- Feeds that refuse non-browsers (403) are read again as a browser; feeds sent gzipped (g1) are opened.
+- A local model that runs long while choosing stories is asked again with more room instead of stopping the edition.
+- Fixed: the mix with a music bed failed on recent FFmpeg (the voice label was read twice), stopping every video with music.
