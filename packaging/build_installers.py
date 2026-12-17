@@ -27,7 +27,7 @@ NEVER = ('config/backups/', 'channels/', 'dist/', 'build/')  # channel data or o
 
 
 def version() -> str:
-    v = subprocess.run(['git', 'describe', '--tags', '--always'], cwd=ROOT, capture_output=True, text=True).stdout.strip().lstrip('v')
+    v = subprocess.run(['git', 'describe', '--tags', '--match', 'v*', '--always'], cwd=ROOT, capture_output=True, text=True).stdout.strip().lstrip('v')
     tag, _, rest = v.partition('-')
     n, _, sha = rest.partition('-')
     return f'{tag}.post{n}+{sha}' if n.isdigit() else (tag or '0.0.0')  # PEP 440: 0.2.1.post76+g2f8457d
