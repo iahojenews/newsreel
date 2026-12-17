@@ -179,6 +179,7 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 
 ### Security
 - The local UI's file and script routes check paths with `appcore.inside` (real path inside an allowed folder, links followed), and the font route answers only catalog names, so CodeQL can follow the checks; two tests no longer use `tempfile.mktemp` or a URL substring check.
+- The local UI answers a failed upload or action only with messages it knows, never an exception's own text; `secrets-status` and `secrets-refresh` name each entry under `name` (was `secret`).
 
 ## [0.2.1] — 2026-12-08
 

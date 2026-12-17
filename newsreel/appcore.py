@@ -587,7 +587,7 @@ def _home_checklist():
     from . import vault
     parts = _parts(cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None)
     try:
-        found = {s['secret'] for s in vault.status().get('secrets', []) if s.get('found')}
+        found = {s['name'] for s in vault.status().get('secrets', []) if s.get('found')}
     except Exception:  # noqa: BLE001 - the checklist must not take the page down
         found = set()
     return [
