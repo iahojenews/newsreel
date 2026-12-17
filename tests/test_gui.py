@@ -104,6 +104,19 @@ class Gui(unittest.TestCase):
         self.assertEqual(forms.explain('Give the channel a name.'), ('Give the channel a name.', None))
         self.assertTrue(any(isinstance(w, QLabel) and w.toolTip() for w in [page.form.result]) or True)
 
+    def test_home_cards_next_publish_and_stage_bar(self):
+        from datetime import datetime
+        from newsreel.gui.production import StageBar
+        from newsreel.gui.window import HomePage
+        with mock.patch.object(appcore, 'cfg', lambda k, d=None: {'schedule.days': ['monday'], 'schedule.publish_episode_at': '06:00',
+                                                                  'channel.timezone': 'America/Sao_Paulo'}.get(k, d)):
+            nxt = appcore.next_publish(datetime(2026, 12, 17, 12, 0, tzinfo=__import__('zoneinfo').ZoneInfo('America/Sao_Paulo')))
+        self.assertEqual((nxt.weekday(), nxt.hour), (0, 6))
+        home = HomePage(lambda k: None)
+        self.assertTrue(home.c_next.value.text()); self.assertTrue(home.c_queue.value.text())
+        bar = StageBar(); bar.set([{'label': 'Research', 'state': 'done'}, {'label': 'Voice', 'state': 'now'}], 'running')
+        self.assertIn(':', bar.accessibleName())
+
     def test_listen_plays_and_pauses_inside_the_app(self):
         import wave
         from newsreel.gui import player

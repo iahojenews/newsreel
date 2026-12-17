@@ -483,6 +483,25 @@ def schedule_summary() -> str:
              pub=pub, approval=approval)
 
 
+def next_publish(now=None):
+    """When the next episode goes out, by the schedule, in the channel's time zone (None with no episode day)."""
+    from datetime import datetime, timedelta
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(cfg('channel.timezone') or 'UTC')
+    except Exception:  # noqa: BLE001 - an unknown zone falls back to the computer's
+        tz = None
+    days = cfg('schedule.days') or [d for d, _l in WEEKDAY_LABELS]
+    order = [d for d, _l in WEEKDAY_LABELS]
+    hh, mm = (int(x) for x in (cfg('schedule.publish_episode_at') or '06:00').split(':')[:2])
+    now = now or datetime.now(tz)
+    for add in range(8):
+        day = (now + timedelta(days=add)).replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if order[day.weekday()] in days and day > now:
+            return day
+    return None
+
+
 def is_news_channel() -> bool:
     return (cfg('content.type') or 'news-episode') == 'news-episode'
 
@@ -543,7 +562,8 @@ def production_state():
     return {'job': job, 'waiting': bool(p.get('waiting')), 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
             'stages': [{'key': k, 'label': lbl, 'state': 'done' if done or i < at else ('now' if i == at else 'todo')}
                        for i, (k, lbl) in enumerate(PRODUCTION_STAGES)],
-            'elapsed': int((job.get('ended') or time.time()) - job['started'])}
+            'elapsed': int((job.get('ended') or time.time()) - job['started']), 'paused': bool(job.get('paused')),
+            'typical': typical_production_minutes()}
 
 
 def _home_checklist():
@@ -677,6 +697,7 @@ def _refresh(job):
     except (OSError, ValueError):
         meta = {}
     job.update({k: meta[k] for k in ('state', 'code', 'ended') if k in meta})
+    job['paused'] = meta.get('paused') if job.get('state') == 'running' else None
     if job['state'] == 'running' and not _alive(meta.get('runner_pid') or job.get('runner_pid')) and time.time() - job['started'] > 5:
         # the runner died without writing its exit code (machine restart, kill, or a cancel on Windows)
         job.update(state='cancelled' if meta.get('cancel') else 'failed', code=None)
@@ -689,6 +710,73 @@ def _refresh(job):
     except OSError:
         pass
     return job
+
+
+def _tree(pid: int) -> list[int]:
+    """A process and everything it started, on Windows (a snapshot of the process list)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
+                    ('th32DefaultHeapID', ctypes.c_void_p), ('th32ModuleID', wintypes.DWORD), ('cntThreads', wintypes.DWORD),
+                    ('th32ParentProcessID', wintypes.DWORD), ('pcPriClassBase', ctypes.c_long), ('dwFlags', wintypes.DWORD),
+                    ('szExeFile', ctypes.c_wchar * 260)]
+    k32 = ctypes.windll.kernel32
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)
+    children: dict[int, list[int]] = {}
+    e = Entry(); e.dwSize = ctypes.sizeof(Entry)
+    ok = k32.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        children.setdefault(e.th32ParentProcessID, []).append(e.th32ProcessID)
+        ok = k32.Process32NextW(snap, ctypes.byref(e))
+    k32.CloseHandle(snap)
+    out, todo = [], [int(pid)]
+    while todo:
+        p = todo.pop()
+        if p not in out:
+            out.append(p); todo += children.get(p, [])
+    return out
+
+
+def pause_job(job, pause: bool = True) -> bool:
+    """Pauses a running job and everything it started, or lets it go on. The time paused is not lost work: it
+    continues from where it stopped."""
+    _refresh(job)
+    if job.get('state') != 'running' or not job.get('status'):
+        return False
+    status = Path(job['status'])
+    try:
+        meta = json.loads(status.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    pid = meta.get('runner_pid') or job.get('runner_pid')
+    try:
+        if os.name == 'nt':
+            import ctypes
+            ntdll, k32 = ctypes.windll.ntdll, ctypes.windll.kernel32
+            for p in _tree(pid):
+                h = k32.OpenProcess(0x0800, False, p)  # PROCESS_SUSPEND_RESUME
+                if h:
+                    (ntdll.NtSuspendProcess if pause else ntdll.NtResumeProcess)(h); k32.CloseHandle(h)
+        else:
+            os.killpg(os.getpgid(pid), signal.SIGSTOP if pause else signal.SIGCONT)
+    except (OSError, TypeError, ProcessLookupError, AttributeError):
+        return False
+    if pause:
+        meta['paused'] = time.time()
+    else:
+        meta['paused_total'] = meta.get('paused_total', 0) + time.time() - (meta.pop('paused', None) or time.time())
+    tmp = status.with_suffix('.tmp'); tmp.write_text(json.dumps(meta), encoding='utf-8'); os.replace(tmp, status)
+    job['paused'] = meta.get('paused')
+    return True
+
+
+def typical_production_minutes() -> int | None:
+    """How long the last finished productions took (their median), to say about how long the next one takes."""
+    took = sorted((j['ended'] - j['started']) / 60 for j in _jobs()
+                  if j['action'] == 'first-episode' and j['state'] == 'done' and j.get('ended'))
+    return round(took[len(took) // 2]) if took else None
 
 
 def cancel_job(job) -> bool:

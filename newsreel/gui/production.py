@@ -3,7 +3,7 @@ as the web UI, so a job started anywhere shows up here, and refresh themselves w
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Qt, Signal
-from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget)
 
 from .. import appcore
@@ -113,6 +113,41 @@ class Parts(QWidget):
         return [t(p['label']) for p in appcore._parts(local_model()) if not p['ok']]
 
 
+class StageBar(QWidget):
+    """The stages of a production as one bar: done, the one running now (with its share of the time) and what is next."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.stages, self.state = [], None
+        self.setMinimumHeight(46)
+
+    def set(self, stages, state):
+        self.stages, self.state = stages, state
+        self.setAccessibleName(' · '.join(f"{t(s['label'])}: {t({'done': 'done', 'now': 'now', 'todo': 'next'}[s['state']])}"
+                                          for s in stages))
+        self.update()
+
+    def paintEvent(self, _e):
+        from PySide6.QtGui import QColor, QPainter, QPalette
+        if not self.stages:
+            return
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette(); hi = pal.color(QPalette.Highlight); mid = pal.color(QPalette.Mid)
+        bad = QColor('#E5534B')
+        n, gap, h = len(self.stages), 4, 8
+        w = (self.width() - gap * (n - 1)) / n
+        for i, s in enumerate(self.stages):
+            x = i * (w + gap)
+            color = hi if s['state'] == 'done' else (bad if s['state'] == 'now' and self.state == 'failed' else
+                                                     hi.lighter(135) if s['state'] == 'now' else mid)
+            p.setPen(Qt.NoPen); p.setBrush(color); p.drawRoundedRect(int(x), 4, int(w), h, 4, 4)
+            f = p.font(); f.setBold(s['state'] == 'now'); f.setPointSizeF(f.pointSizeF() * .9); p.setFont(f)
+            p.setPen(pal.color(QPalette.WindowText if s['state'] != 'todo' else QPalette.PlaceholderText))
+            mark = {'done': '✓ ', 'now': '● ' if self.state == 'running' else '', 'todo': ''}[s['state']]
+            p.drawText(int(x), 18, int(w), 24, Qt.AlignLeft | Qt.AlignVCenter, mark + t(s['label']))
+        p.end()
+
+
 class Production(QWidget):
     """Start production (with the topic when the channel is not news) and follow it: stages, the current step,
     the time it has taken, Cancel and the log."""
@@ -128,14 +163,17 @@ class Production(QWidget):
         lay.addWidget(self.topic)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
         self.cancel = QPushButton(t('Cancel production'))
+        self.pause = QPushButton(t('Pause')); self.pause.setToolTip(t('Stops the production where it is, without losing anything. Continue whenever you want.'))
+        self.pause.clicked.connect(self.toggle_pause)
         self.review = QPushButton(t('Review the script now')); self.review.clicked.connect(self.open_review)
-        row.addWidget(self.start); row.addWidget(self.cancel); row.addWidget(self.review); row.addStretch(1); lay.addLayout(row)
-        self.stages = QHBoxLayout(); lay.addLayout(self.stages)
+        row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review); row.addStretch(1)
+        lay.addLayout(row)
+        self.stagebar = StageBar(); lay.addWidget(self.stagebar)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
         lay.addWidget(self.bar)
         self.step = QLabel(); self.step.setWordWrap(True); lay.addWidget(self.step)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(160)
-        self.details = Collapsible(t('Log'), self.log); lay.addWidget(self.details)
+        self.details = Collapsible(t('Show details'), self.log); lay.addWidget(self.details)  # the technical log, closed
         self.result = Result(); lay.addWidget(self.result)
         self.start.clicked.connect(self.go)
         self.cancel.clicked.connect(self.stop)
@@ -169,10 +207,19 @@ class Production(QWidget):
                 appcore.cancel_job(job)
         QTimer.singleShot(1500, self.refresh)
 
+    def toggle_pause(self):
+        prod = appcore.production_state()
+        if prod and prod['job']['state'] == 'running':
+            job = appcore.JOBS.get(prod['job']['id'])
+            if job and not appcore.pause_job(job, not prod.get('paused')):
+                self.result.bad(t('Could not pause the production.'))
+        self.refresh()
+
     def refresh(self):
         prod = appcore.production_state()
         j = prod['job'] if prod else None
         running = bool(j and j['state'] == 'running')
+        paused = bool(prod and prod.get('paused'))
         news = appcore.is_news_channel()
         writer = cfg('llm.mode') or 'claude'
         if running:
@@ -184,22 +231,20 @@ class Production(QWidget):
                                if writer == 'claude' else
                                t("Everything runs on this computer: it reads the day's news from your sources and news search, the local model picks the stories and writes the script, then voice, scenes and render. It takes a while (the voice is the slow part). Nothing is published."))
         self.topic.setVisible(not news and not running)
-        self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running)
-        while self.stages.count():
-            w = self.stages.takeAt(0).widget()
-            if w:
-                w.deleteLater()
+        self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
+        self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))
+        self.stagebar.setVisible(bool(j))
         if j:
-            for s in prod['stages']:
-                mark = {'done': '✓', 'now': '●' if running else ('✗' if j['state'] == 'failed' else '■'), 'todo': '○'}[s['state']]
-                lab = QLabel(f"{mark} {t(s['label'])}"); lab.setEnabled(s['state'] != 'todo')
-                self.stages.addWidget(lab)
-                if s is not prod['stages'][-1]:
-                    line = QFrame(); line.setFrameShape(QFrame.HLine); line.setEnabled(False); self.stages.addWidget(line, 1)
+            self.stagebar.set(prod['stages'], j['state'])
             if running:
                 step = t(prod['step']) if prod.get('step') else '…'
                 detail = f" · {prod['detail']}" if prod.get('detail') else ''
-                self.step.setText(f"{step}{detail} · {prod['elapsed'] // 60} min")
+                mins = prod['elapsed'] // 60
+                left = ''
+                if prod.get('typical'):
+                    rest = prod['typical'] - mins
+                    left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
+                self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
             elif j['state'] == 'done':
@@ -207,7 +252,10 @@ class Production(QWidget):
             elif j['state'] == 'cancelled':
                 self.step.setText(t('Production cancelled.'))
             else:
-                self.step.setText(t('Production stopped.') + (f" {prod['detail']}" if prod.get('detail') else ''))
+                from .forms import explain
+                what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
+                self.step.setText(t('Production stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else
+                                  '\n' + t('Open "Show details" to see where it stopped, then try again.')))
             if self.log.toPlainText() != (j.get('output') or ''):
                 self.log.setPlainText(j.get('output') or '')
         else:

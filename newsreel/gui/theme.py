@@ -188,6 +188,8 @@ def apply(app: QApplication):
 QGroupBox {{ border: 1px solid rgba(127,127,127,70); border-radius: 10px; margin-top: 28px; padding-top: 6px; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; padding: 0 2px 6px 2px; }}
 QLabel[muted="true"] {{ color: {m}; }}
+QFrame#card {{ border: 1px solid rgba(127,127,127,70); border-radius: 10px; background: rgba(127,127,127,18); }}
+QFrame#card QLabel {{ background: transparent; border: none; }}
 QPushButton[primary="true"] {{ background: {hi}; color: {hit}; border: 1px solid {hi}; border-radius: 6px; padding: 6px 16px; font-weight: 600; }}
 QPushButton[primary="true"]:hover {{ background: {QColor(hi).lighter(112).name()}; }}
 QPushButton[primary="true"]:disabled {{ background: rgba(127,127,127,60); border-color: transparent; color: {m}; }}

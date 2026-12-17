@@ -51,7 +51,7 @@ def entries(window) -> list[dict]:
                         out.append({'kind': 'setting', 'text': f"{w.text()} · {box.title() or labels.get(key, key)}", 'key': key,
                                     'widget': (field.widget() if field and field.widget() else w)})
     try:
-        for u in appcore.section(appcore.units)[:60]:
+        for u in (appcore.section(appcore.units).get('data') or [])[:60]:
             out.append({'kind': 'episode', 'text': f"{u.get('title') or t('Untitled')} · {u.get('date') or ''}", 'key': 'episodes',
                         'unit': u['unit']})
     except Exception:  # noqa: BLE001 - the palette opens even when the episodes folder cannot be read

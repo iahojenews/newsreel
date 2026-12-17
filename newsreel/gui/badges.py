@@ -16,7 +16,7 @@ def compute() -> dict[str, tuple[int, str]]:
     out: dict[str, tuple[int, str]] = {}
     try:
         prod = appcore.production_state()
-        rows = appcore.section(appcore.units)
+        rows = appcore.section(appcore.units).get('data') or []
         waiting = [u for u in rows if appcore.unit_state(u, prod) in ('Waiting for your review', 'Waiting for approval')]
         if waiting:
             out['episodes'] = (len(waiting), t('{n} waiting for you', n=len(waiting)))

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence
-from PySide6.QtWidgets import (QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton,
-                               QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
+                               QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import appcore, desktop, util
 from ..util import cfg
@@ -14,30 +14,98 @@ from .jobs import JobsView
 from .settings import BrandPage, ChannelPage, SchedulePage
 
 
+class Card(QFrame):
+    """One tile of the Home dashboard: a big value, what it is, a line under it and one action."""
+
+    def __init__(self, icon: str, title: str, parent=None):
+        super().__init__(parent)
+        from . import theme
+        self.setObjectName('card'); self.setMinimumHeight(132)
+        lay = QVBoxLayout(self); lay.setContentsMargins(16, 14, 16, 14); lay.setSpacing(4)
+        top = QHBoxLayout(); ic = QLabel(); ic.setPixmap(theme.pixmap(icon, 18, self.palette().color(self.palette().ColorRole.Link)))
+        head = QLabel(t(title)); head.setProperty('muted', True)
+        top.addWidget(ic); top.addWidget(head, 1); lay.addLayout(top)
+        self.value = QLabel(); f = self.value.font(); f.setPointSizeF(f.pointSizeF() * 1.5); f.setBold(True); self.value.setFont(f)
+        self.value.setWordWrap(True)
+        self.line = QLabel(); self.line.setWordWrap(True); self.line.setProperty('muted', True)
+        self.action = QPushButton(); self.action.setFlat(True); self.action.setCursor(Qt.PointingHandCursor)
+        self.action.setStyleSheet('QPushButton{color: palette(link); text-align:left; padding:2px 0;}')
+        lay.addWidget(self.value); lay.addWidget(self.line); lay.addStretch(1); lay.addWidget(self.action, 0, Qt.AlignLeft)
+        self._slot = None
+
+    def fill(self, value: str, line: str = '', action: str = '', on=None):
+        self.value.setText(value); self.line.setText(line); self.line.setVisible(bool(line))
+        self.action.setText(action); self.action.setVisible(bool(action))
+        if self._slot is not None:
+            self.action.clicked.disconnect(self._slot)
+        self._slot = on
+        if on is not None:
+            self.action.clicked.connect(on)
+
+
 class HomePage(Page):
     title = 'Home'
+    max_width = 1100
 
     def __init__(self, go, parent=None):
         self.go = go
         super().__init__(parent)
 
     def build(self):
+        from .common import Flow
         from .production import Parts, Production
         self.name = QLabel(); f = self.name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); self.name.setFont(f)
-        self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setEnabled(False)
+        self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setProperty('muted', True)
         self.body.addWidget(self.name); self.body.addWidget(self.summary)
+        self.summary.hide()  # the Next episode card says it
+        self.cards = Flow(cell=230, columns=4, spacing=12)
+        self.c_next, self.c_wait = Card('calendar', 'Next episode'), Card('check', 'Waiting for you')
+        self.c_last, self.c_queue = Card('episodes', 'Last episode'), Card('topics', 'Topics in the queue')
+        for c in (self.c_next, self.c_wait, self.c_last, self.c_queue):
+            self.cards.add(c)
+        self.body.addWidget(self.cards)
         box = QGroupBox(); bl = QVBoxLayout(box); self.production = Production(); bl.addWidget(self.production)
         self.body.addWidget(box)
+        self.check_box = QGroupBox(); cl = QVBoxLayout(self.check_box)
+        self.check_bar = QProgressBar(); self.check_bar.setTextVisible(False); self.check_bar.setMaximumHeight(8)
+        cl.addWidget(self.check_bar)
+        self.checklist = QVBoxLayout(); cl.addLayout(self.checklist); self.body.addWidget(self.check_box)
         self.parts_box = QGroupBox(t('Parts installed on this computer')); pl = QVBoxLayout(self.parts_box)
         self.parts = Parts(); pl.addWidget(self.parts); self.body.addWidget(self.parts_box)
         self.parts.changed.connect(self.refresh)
-        self.check_box = QGroupBox(); self.checklist = QVBoxLayout(self.check_box); self.body.addWidget(self.check_box)
         self.refresh()
+
+    def fill_cards(self):
+        nxt = appcore.next_publish()
+        days = (nxt.date() - __import__('datetime').date.today()).days if nxt else None
+        when = (t('Today') if days == 0 else t('Tomorrow') if days == 1 else nxt.strftime('%d/%m')) if nxt else '—'
+        self.c_next.fill(f"{when} · {nxt:%H:%M}" if nxt else '—', appcore.schedule_summary(), t('Change the schedule'),
+                         lambda: self.go('schedule'))
+        try:
+            prod = appcore.production_state(); rows = appcore.section(appcore.units).get('data') or []
+        except Exception:  # noqa: BLE001 - the dashboard shows what it can
+            prod, rows = None, []
+        rows = [u for u in rows if u.get('kind') == 'episode' and not u.get('example')]
+        waiting = [u for u in rows if appcore.unit_state(u, prod) in ('Waiting for your review', 'Waiting for approval')]
+        self.c_wait.fill(str(len(waiting)), (waiting[0].get('title') or '') if waiting else t('Nothing to approve now.'),
+                         t('Review') if waiting else '', (lambda: self.go('episodes')) if waiting else None)
+        last = rows[0] if rows else None
+        self.c_last.fill(last.get('title') or t('Untitled') if last else t('None yet'),
+                         f"{last.get('date') or ''} · {t(appcore.unit_state(last, prod))}" if last else t('The first one shows up here.'),
+                         t('Open') if last else '', (lambda: self.go('episodes')) if last else None)
+        try:
+            from .. import topics
+            queued = topics.listing()['topics']
+        except Exception:  # noqa: BLE001
+            queued = []
+        self.c_queue.fill(str(len(queued)), queued[0].get('subject', '') if queued else t('Add topics you want covered.'),
+                          t('See the topics'), lambda: self.go('topics'))
 
     def refresh(self):
         self.name.setText(cfg('channel.name') or 'newsreel')
         self.summary.setText(appcore.schedule_summary())
         self.parts_box.setVisible(bool(self.parts.missing()))
+        self.fill_cards()
         while self.checklist.count():
             w = self.checklist.takeAt(0).widget()
             if w:
@@ -46,11 +114,15 @@ class HomePage(Page):
         left = [i for i in items if not i['ok']]
         self.check_box.setTitle(t('Getting the channel ready') + ' · ' + t('{done} of {total} done', done=len(items) - len(left), total=len(items))
                                 if left else t('Everything is set'))
+        self.check_box.setVisible(bool(left))  # once everything is set, the list gives its room to the rest
+        self.check_bar.setRange(0, len(items)); self.check_bar.setValue(len(items) - len(left))
         targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/voice': 'voice', '/publishing': 'publishing'}
         for item in items:
             row = QWidget(); rl = QHBoxLayout(row); rl.setContentsMargins(0, 0, 0, 0)
             mark = QLabel('✓' if item['ok'] else '○'); mark.setFixedWidth(18)
-            label = QLabel(t(item['label'])); label.setEnabled(not item['ok'])
+            label = QLabel(t(item['label']))
+            if item['ok']:
+                label.setProperty('muted', True)
             rl.addWidget(mark); rl.addWidget(label); rl.addStretch(1)
             if not item['ok']:
                 b = QPushButton(t('Open')); b.clicked.connect(lambda _c=False, k=targets.get(item['href'], 'tools'): self.go(k))
