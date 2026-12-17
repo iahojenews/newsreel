@@ -83,7 +83,6 @@ jobs:
           name: windows
           path: |
             dist/*-windows-setup.exe
-            dist/*-windows.zip
             dist/demo-media.zip
 
   mac:
@@ -122,7 +121,10 @@ jobs:
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v3
         with:
-          files: installers/*
+          files: |
+            installers/*-windows-setup.exe
+            installers/*-mac.dmg
+            installers/demo-media.zip
           generate_release_notes: false
           # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds
           prerelease: ${{ contains(github.ref_name, '-') }}
