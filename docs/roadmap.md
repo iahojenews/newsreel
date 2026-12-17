@@ -18,8 +18,8 @@ Nothing queued here right now — see the open [issues](https://github.com/iahoj
 - **`newsreel locales --check`.** Fails when a locale is missing a key that `en.json` has, and runs in CI.
 - **Audio-only podcast file.** `newsreel podcast-audio <episode>` writes `<stem>.m4a` (AAC 128k, same loudness) for hosts that want audio only.
 - **More podcast directories in `podcast-check`.** Podcast Index is checked when `platforms.directories.podcast_index.feed_id` is set.
-- **Docker image on GHCR**, built and pushed by CI on each tag (`ghcr.io/iahojenews/newsreel`).
-- **PyPI**: the steps in [pypi.md](pypi.md) are done (engine setup command, project template, trusted publishing); what is left is the one-time setup on PyPI and the first tag.
+- **Docker image on GHCR** (`ghcr.io/iahojenews/newsreel`): pushed on tags up to 0.2.1; since 0.3 only by hand, because the app is the product.
+- **PyPI**: published up to 0.2.1; since 0.3 releases ship only the app's installers ([pypi.md](pypi.md)).
 
 ## Later
 

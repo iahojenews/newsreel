@@ -1,8 +1,7 @@
 name: Docker
 
+# Run by hand only: releases no longer publish the image to GHCR (the app is the product, docs/distribution.md).
 on:
-  push:
-    tags: 'v*'
   workflow_dispatch:
 
 permissions:

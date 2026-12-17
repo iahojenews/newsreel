@@ -1,21 +1,20 @@
 name: Release
 
+# A v* tag publishes the app's installers on the GitHub release, where the app's updater looks for them
+# (newsreel/desktop.py: assets ending -windows-setup.exe and -mac.dmg). Nothing goes to PyPI or GHCR:
+# the app is the product (decision of 2026-12-17, docs/distribution.md).
 on:
   push:
     tags: 'v*'
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  publish:
+  check:
     runs-on: ubuntu-latest
-    environment: pypi
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -27,26 +26,103 @@ jobs:
         run: python -m pytest tests -v
       - name: Locales are complete
         run: python -m newsreel locales --check
-      - name: Sync the packaged engine and template files
-        run: python scripts/sync_package_data.py
-      - name: Build the distribution
-        run: python -m build
-      - name: Zip the demo media (the real Short that newsreel demo renders)
+
+  examples:
+    # the ready examples the app shows on first start: the demo rendered in the Docker image, then packed
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Render the demo inside the container
+        run: |
+          docker build -t newsreel .
+          mkdir -p episodes
+          docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
+          sudo chown -R "$(id -u)" episodes
+          test -s episodes/demo-openui/shorts/github/openui-short.mp4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Pack them
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install -e .
+          python scripts/pack_examples.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: examples
+          path: examples/ready
+
+  windows:
+    needs: examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the installer's version comes from the tag (git describe)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          name: examples
+          path: examples/ready
+      - name: NSIS (makensis builds the setup .exe)
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Build the Windows installer
+        run: python packaging/build_installers.py windows
+      - name: The setup .exe is there
+        run: ls dist/*-windows-setup.exe
+      - name: Zip the demo media (the real Short that newsreel demo-media downloads from the latest release)
         run: |
           cd examples/openui
-          zip -r ../../demo-media.zip . -x 'deliverables/*' 'video/*'
-          cd ../.. && unzip -l demo-media.zip | grep -q 'shorts/github/audio/final.wav'
+          zip -r ../../dist/demo-media.zip . -x 'deliverables/*' 'video/*'
+          cd ../.. && unzip -l dist/demo-media.zip | grep -q 'shorts/github/audio/final.wav'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: |
+            dist/*-windows-setup.exe
+            dist/*-windows.zip
+            dist/demo-media.zip
+
+  mac:
+    needs: examples
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          name: examples
+          path: examples/ready
+      - name: Build the Mac installer (hdiutil)
+        run: python packaging/build_installers.py mac
+      - name: The .dmg is there
+        run: ls dist/*-mac.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mac
+          path: dist/*-mac.dmg
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: installers
+          merge-multiple: true
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            dist/*
-            demo-media.zip
+          files: installers/*
           generate_release_notes: false
-          # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: docs/branching.md
+          # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds
           prerelease: ${{ contains(github.ref_name, '-') }}
-      # Turned on once the trusted publisher exists on PyPI (docs/pypi.md):
-      # repository variable PYPI_PUBLISH = true. Until then the step is skipped, not failed.
-      - name: Publish to PyPI
-        if: vars.PYPI_PUBLISH == 'true'
-        uses: pypa/gh-action-pypi-publish@release/v1

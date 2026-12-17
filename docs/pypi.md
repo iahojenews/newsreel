@@ -1,5 +1,7 @@
 # Publishing newsreel to PyPI
 
+**Stopped since 0.3.0 (decision of 2026-12-17):** the desktop app is the product, so a `v*` tag publishes only the app's installers on the GitHub release (`.github/workflows/release.yml`). The versions already on PyPI stay there, the last being 0.2.1. The rest of this page records how publishing worked, in case it comes back.
+
 **Published:** https://pypi.org/project/newsreel/ — first release 0.2.1 on 2026-12-08, uploaded by `release.yml` through the trusted publisher and checked with `pip install newsreel==0.2.1` in a clean venv (#8). Every `v*` tag now publishes the same way.
 
 ## What PyPI gives, and what it does not

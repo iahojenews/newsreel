@@ -4,7 +4,7 @@ The image runs newsreel without Python, FFmpeg or Node on your machine. CI build
 
 ## Published image
 
-Every `v*` tag publishes the image to the GitHub Container Registry as `ghcr.io/iahojenews/newsreel` (`.github/workflows/docker.yml`), tagged with the version, `major.minor` and `latest`, with a provenance attestation. Use the published image instead of building it yourself:
+Releases no longer publish the image (the desktop app is the product). `.github/workflows/docker.yml` can still push it to `ghcr.io/iahojenews/newsreel` when run by hand (Actions → Docker → Run workflow); the images already there stay, frozen at 0.2.1:
 
 ```bash
 docker pull ghcr.io/iahojenews/newsreel:latest

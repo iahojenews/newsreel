@@ -13,7 +13,7 @@ For people who want to run their own channel on the local-first content platform
 | [Substack](substack.md) | why Substack is the podcast hub and how an episode reaches Apple, Spotify and Amazon |
 | [Podcast](podcast.md) | audio/video file, RSS feed and the distribution check |
 | [FAQ](faq.md) | common questions |
-| [PyPI](pypi.md) | publishing to PyPI: trusted publishing, version from the tag, and what is left before the first release |
+| [PyPI](pypi.md) | PyPI: stopped since 0.3.0 (releases ship the app's installers); how publishing worked |
 | [Local and hybrid LLM](local-llm.md) | writing with Claude, the API, a local model, or hybrid/local modes |
 | [Local-first audit](local-first.md) | which steps still assume a paid AI licence, measured by `local-first-check` |
 | [Long-form video](long-form.md) | chaptered script, retention structure, long-form thumbnails |

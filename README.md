@@ -1,14 +1,15 @@
-# newsreel
+# newsreel: open-source AI video generator for YouTube, Shorts, TikTok and podcasts, running on your own computer
 
+[![Latest release](https://img.shields.io/github/v/release/iahojenews/newsreel?label=download)](https://github.com/iahojenews/newsreel/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/iahojenews/newsreel/total.svg)](https://github.com/iahojenews/newsreel/releases)
+![macOS and Windows](https://img.shields.io/badge/app-macOS%20%7C%20Windows-lightgrey.svg)
 [![CI](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml/badge.svg)](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/newsreel.svg)](https://pypi.org/project/newsreel/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue.svg)
-![Built for Claude Code](https://img.shields.io/badge/agent-Claude%20Code-orange.svg)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**A local-first content platform: define the subject, the theme and the frequency, and produce posts, videos and podcasts on your own machine — with no paid AI licence required.**
+**newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn, Bluesky and Substack. No subscription, no cloud of ours, no paid AI licence required.**
 
-**Website, downloads, privacy and terms: [iahojenews.github.io/newsreel](https://iahojenews.github.io/newsreel/)**
+**[Download for macOS or Windows](https://github.com/iahojenews/newsreel/releases/latest)** · [Website](https://iahojenews.github.io/newsreel/) · [Documentation](docs/README.md) · [FAQ](#faq) · [Em português](#em-português)
 
 <img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
 
@@ -41,9 +42,41 @@ Download the installer for your system from the [website](https://iahojenews.git
 - **Publishing accounts.** Publishing › Accounts › **Connect** signs in on the platform's own page (OAuth): YouTube, TikTok, X and LinkedIn answer straight to the app on 127.0.0.1; Facebook, Instagram and Threads go through the project's https page, and one Meta sign-in fills the Page and its linked Instagram. Bluesky uses an app password. It is one button: the app carries the project's official apps (public IDs only), and your own developer app is an advanced option. Tokens stay on your computer, and nothing is posted without your approval.
 - **Updates.** The app checks for a new release once a day and only asks; your channel's data is kept on an update.
 
-More in [docs/desktop-app.md](docs/desktop-app.md). Prefer the terminal or a server? Read on.
+More in [docs/desktop-app.md](docs/desktop-app.md).
 
-## Run the demo in 5 minutes
+| Home | Voice |
+|---|---|
+| <img src="docs/img/app-home.png" alt="newsreel desktop app: the Home screen with the next episode, what waits for approval and the setup checklist" width="400"> | <img src="docs/img/app-voice.png" alt="newsreel desktop app: the Voice screen, where you record or choose the reference for voice cloning" width="400"> |
+| **Model** | **Publishing** |
+| <img src="docs/img/app-model.png" alt="newsreel desktop app: the Model screen, choosing Claude Code, a local LLM or both to write the scripts" width="400"> | <img src="docs/img/app-publishing.png" alt="newsreel desktop app: the Publishing screen with one-click Connect for YouTube, TikTok, Instagram, Threads and more" width="400"> |
+
+## Features
+
+- **AI script writing with verified sources.** Every fact needs a source and a date; a fact outside the edition's day, an unsourced claim or a repeated story is blocked before the voice.
+- **Voice cloning and text-to-speech on your machine** with VoxCPM2, checked word by word with Whisper, in English, Brazilian Portuguese, Spanish, French, German and Italian, with dubbing between them.
+- **Animated scenes and video render** (HyperFrames, GSAP, FFmpeg): a 16:9 episode, a chaptered long-form video, vertical Shorts for YouTube Shorts, TikTok and Reels, captions, A/B thumbnails and a −14 LUFS audio master.
+- **Publishing automation through official APIs**, one-click Connect per platform, per-channel times and a publishing queue. Nothing goes out without your approval.
+- **Local LLM or Claude, your pick**: Ollama, llama.cpp or LM Studio for a fully local, private and free pipeline, Claude for the best quality, or a hybrid; the app recommends a model for your hardware.
+- **Podcast and newsletter** from the same script: an article with every source, an RSS feed through Substack, or a ready podcast folder.
+- **Learns from your own metrics**: experiments, A/B thumbnail tests and a Thompson Sampling bandit, gated by off-policy evaluation.
+- **Several channels, any niche**: daily news, explainers, tutorials, lists, reviews, long-form, faceless or with your own voice.
+
+## How it compares
+
+| | newsreel | Cloud AI video generators | Scheduling tools | Editing by hand |
+|---|---|---|---|---|
+| Price | free, open source (MIT) | monthly subscription, per-minute credits | monthly subscription | your time |
+| Where it runs | your computer | their servers | their servers | your computer |
+| Research and fact check | built in, with sources and dates | rarely | no | manual |
+| Voice | your own cloned voice, locally | stock or cloud-cloned voices | no | you record |
+| Publishing | official APIs, 9 platforms | export, sometimes a few platforms | yes | manual uploads |
+| Your files and tokens | stay on your machine | uploaded | uploaded | stay with you |
+
+## For developers
+
+Everything below is for contributors, agents, servers and Linux, where there is no installer: the app above needs none of it.
+
+### Run the demo from a clone
 
 Needs Python 3.10–3.12, Node.js 22.19+ and FFmpeg. The demo renders a **real, published Short** from its finished narration, so it does not download the voice model.
 
@@ -54,19 +87,13 @@ cd engine && npm ci && npx hyperframes browser ensure && cd ..
 python -m newsreel demo                                      # writes episodes/demo-openui/.../openui-short.mp4
 ```
 
-The Python package is also on PyPI (`pip install newsreel`); the clone above is still the way to run the whole project, since it carries the engine, the examples and the agent skill.
-
-Or with Docker, nothing else installed:
-```bash
-docker compose run --rm newsreel demo
-```
-Or pull the published image instead of building it: `docker pull ghcr.io/iahojenews/newsreel:latest` (published on every v* tag).
+Or build the Docker image from the clone and run it there (releases no longer publish an image): `docker compose run --rm newsreel demo`.
 
 <img src="docs/img/demo-frame.png" alt="A frame of the demo Short: the number 1.306 counting up" width="270">
 
 More in [docs/demo.md](docs/demo.md) and [docs/docker.md](docs/docker.md).
 
-## Your own channel from a clone
+### Your own channel from a clone
 
 ```bash
 bash install/install.sh                                          # macOS/Linux
@@ -151,6 +178,24 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 [Website](https://iahojenews.github.io/newsreel/) · [Desktop app](docs/desktop-app.md) · [Quickstart](docs/quickstart.md) · [Setup wizard](docs/setup-wizard.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
 
+## FAQ
+
+**Is newsreel free?** Yes. The app and the code are free and open source under the MIT license, and the models it installs are open. You can run the whole pipeline with a local LLM and pay nothing; Claude is optional.
+
+**Does it need a GPU or the cloud?** No. It runs on a regular Mac or Windows PC; an NVIDIA GPU or Apple Silicon only makes the voice faster. Nothing is uploaded except what you choose to publish.
+
+**Can it make faceless YouTube channels and TikTok videos automatically?** It produces the episode, the Shorts, thumbnails, titles, descriptions and tags, and publishes on your schedule after you approve. It is built for consistent, sourced channels, not for spam: platforms require the AI label, and newsreel sets it.
+
+**Which languages?** The app is in English and Brazilian Portuguese; channels deliver in English, Portuguese, Spanish, French, German or Italian.
+
+**Is it a YouTube automation tool, a text-to-video tool or a podcast tool?** All three, from one script: video, Shorts, article and podcast feed.
+
+More answers in [docs/faq.md](docs/faq.md).
+
+## Em português
+
+O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn, Bluesky e Substack pelas APIs oficiais. Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://iahojenews.github.io/newsreel/).
+
 ## Responsibility
 
 - **Voice:** clone only your own voice or that of someone who agreed in writing. Label the content as AI-generated or altered on each platform.
@@ -163,4 +208,4 @@ newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github
 
 ## Contributing, security and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md); the [privacy policy](https://iahojenews.github.io/newsreel/privacy.html) and [terms](https://iahojenews.github.io/newsreel/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md); for LLMs and agents, [llms.txt](llms.txt); the [privacy policy](https://iahojenews.github.io/newsreel/privacy.html) and [terms](https://iahojenews.github.io/newsreel/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).

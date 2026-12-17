@@ -3,7 +3,7 @@
 newsreel keeps what runs the channel apart from what is still being tried. Two long-lived branches, short-lived branches for the work, and a pull request at every step.
 
 ```
-feature/<issue>-<slug> ──PR──► beta ──PR (release)──► main ──tag vX.Y.Z──► GitHub release, PyPI, GHCR
+feature/<issue>-<slug> ──PR──► beta ──PR (release)──► main ──tag vX.Y.Z──► GitHub release with the installers
                                  │
                                  └── tag vX.Y.Z-beta.N (optional pre-release)
 hotfix/<slug> ──PR──► main, then main is merged back into beta
@@ -22,8 +22,8 @@ hotfix/<slug> ──PR──► main, then main is merged back into beta
 2. **A feature branch starts from `beta` and its PR targets `beta`.** Name it after the issue: `feature/25-youtube-analytics`. Write `Closes #25` in the PR body.
 3. **Homologate on staging before promoting.** Update the staging checkout to `beta`, run the tests and a dry run of the day's routine there (`nr-staging demo`, `nr-staging produce ... --draft`, publishers in dry run). Staging never publishes.
 4. **Promote with a release PR from `beta` to `main`.** Title: `Release vX.Y.Z`. The body lists what changes for the channel and the homologation done. In that PR run `python scripts/collect_changelog.py X.Y.Z`, which moves the `changelog.d/` fragments into `CHANGELOG.md` under the new version.
-5. **Tag on `main` after the merge**: `vX.Y.Z`. The release workflow builds the package, the GitHub release, the PyPI upload and the `latest` Docker image.
-6. **Pre-releases are optional** and tagged on `beta` as `vX.Y.Z-beta.N`. The workflow marks the GitHub release as a pre-release, PyPI receives `X.Y.ZbN` (pip ignores it unless asked with `--pre`) and Docker gets `X.Y.Z-beta.N` and `beta`, never `latest`.
+5. **Tag on `main` after the merge**: `vX.Y.Z`. The release workflow runs the checks, builds the Windows setup `.exe` and the Mac `.dmg`, and attaches them to the GitHub release, where the app's updater finds them. Nothing goes to PyPI or GHCR.
+6. **Pre-releases are optional** and tagged on `beta` as `vX.Y.Z-beta.N`. The workflow marks the GitHub release as a pre-release, which the updater offers only to beta builds of the app.
 7. **Hotfixes** go `hotfix/<slug>` → PR to `main` → patch tag `vX.Y.Z+1` → merge `main` back into `beta` so the fix is not lost in the next release.
 8. **Production updates only from a tag** (or from `main`), never from `beta` or a feature branch.
 
