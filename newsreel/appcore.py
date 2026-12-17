@@ -111,7 +111,7 @@ def inside(root, relpath: str, bases) -> Path | None:
     full = os.path.realpath(os.path.join(str(root), relpath))
     for base in bases:
         b = os.path.realpath(str(base))
-        if full == b or full.startswith(b.rstrip(os.sep) + os.sep):
+        if full.startswith(b.rstrip(os.sep) + os.sep):  # strictly inside: a folder itself is never a file to serve
             return Path(full)
     return None
 

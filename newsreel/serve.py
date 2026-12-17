@@ -530,7 +530,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     def episode_script(request: Request, unit: str = ''):
         from .appcore import inside
         p = inside(ROOT, unit, [episodes_dir()])
-        if not unit.endswith('.json') or p is None or p == Path(os.path.realpath(episodes_dir())) or not p.is_file():
+        if not unit.endswith('.json') or p is None or not p.is_file():
             return PlainTextResponse('Not found', 404)
         d = read(p)
         return page(request, 'script.html', d=d, unit=unit, srcs={x['id']: x for x in d.get('sources') or []})
