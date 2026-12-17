@@ -1,1 +1,2 @@
 - A `v*` tag now publishes only the app's installers: the release workflow builds the Windows setup `.exe` (NSIS on Ubuntu) and the Mac `.dmg` (macOS runner) and attaches them to the GitHub release, where the updater finds them. PyPI and the GHCR image are no longer published on tags (the Docker workflow runs by hand only); what is already there stays.
+- The README and the website lead with the installers of the latest release; cloning, the demo and Docker moved to a "For developers" section. The site's download buttons point at the newest stable release.

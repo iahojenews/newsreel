@@ -40,9 +40,13 @@ Download the installer for your system from the [website](https://iahojenews.git
 - **Publishing accounts.** Publishing › Accounts › **Connect** signs in on the platform's own page (OAuth): YouTube, TikTok, X and LinkedIn answer straight to the app on 127.0.0.1; Facebook, Instagram and Threads go through the project's https page, and one Meta sign-in fills the Page and its linked Instagram. Bluesky uses an app password. It is one button: the app carries the project's official apps (public IDs only), and your own developer app is an advanced option. Tokens stay on your computer, and nothing is posted without your approval.
 - **Updates.** The app checks for a new release once a day and only asks; your channel's data is kept on an update.
 
-More in [docs/desktop-app.md](docs/desktop-app.md). Prefer the terminal or a server? Read on.
+More in [docs/desktop-app.md](docs/desktop-app.md).
 
-## Run the demo in 5 minutes
+## For developers
+
+Everything below is for contributors, agents, servers and Linux, where there is no installer: the app above needs none of it.
+
+### Run the demo from a clone
 
 Needs Python 3.10–3.12, Node.js 22.19+ and FFmpeg. The demo renders a **real, published Short** from its finished narration, so it does not download the voice model.
 
@@ -53,17 +57,13 @@ cd engine && npm ci && npx hyperframes browser ensure && cd ..
 python -m newsreel demo                                      # writes episodes/demo-openui/.../openui-short.mp4
 ```
 
-Or with Docker, nothing else installed:
-```bash
-docker compose run --rm newsreel demo
-```
-The Docker image is built locally from the repository; releases no longer push it to a registry.
+Or build the Docker image from the clone and run it there (releases no longer publish an image): `docker compose run --rm newsreel demo`.
 
 <img src="docs/img/demo-frame.png" alt="A frame of the demo Short: the number 1.306 counting up" width="270">
 
 More in [docs/demo.md](docs/demo.md) and [docs/docker.md](docs/docker.md).
 
-## Your own channel from a clone
+### Your own channel from a clone
 
 ```bash
 bash install/install.sh                                          # macOS/Linux

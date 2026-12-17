@@ -27,7 +27,7 @@
     downloads();
   });
 
-  // Point the download buttons at the newest desktop pre-release. The static links already go to the
+  // Point the download buttons at the newest stable release with installers (a pre-release only when there is none). The static links already go to the
   // releases page, so the buttons still work if GitHub's API is unreachable or rate-limited.
   function downloads() {
     var mac = document.getElementById('dl-mac'), win = document.getElementById('dl-win');
@@ -38,9 +38,10 @@
     fetch('https://api.github.com/repos/iahojenews/newsreel/releases?per_page=20', { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
-        var rel = (list || []).filter(function (r) {
+        var all = (list || []).filter(function (r) {
           return !r.draft && (r.assets || []).some(function (a) { return /\.(dmg|exe)$/i.test(a.name); });
-        })[0];
+        });
+        var rel = all.filter(function (r) { return !r.prerelease; })[0] || all[0];
         if (!rel) return;
         rel.assets.forEach(function (a) {
           if (mac && /\.dmg$/i.test(a.name)) { mac.href = a.browser_download_url; mac.dataset.ok = '1'; }
