@@ -55,6 +55,14 @@ class Gui(unittest.TestCase):
             w.refresh(); job['state'] = 'done'; w.refresh()
         self.assertEqual(calls, [1])  # one signal, not a loop until the stack overflows
 
+    def test_font_pair_cards_show_their_fonts_under_the_app_style(self):
+        from newsreel.gui.common import Flow, apply_style
+        from newsreel.gui.fonts import PairCard
+        apply_style(self.app)  # its button min-height once squeezed each card to 20 px, labels hidden
+        f = Flow(cell=230, columns=3); c = PairCard('Modern', 'Sora', 'Manrope'); f.add(c); f.resize(800, 300); f.show()
+        self.app.processEvents()
+        self.assertGreaterEqual(c.height(), c.layout().sizeHint().height())
+
     def test_theme_icons_contrast_and_primary_button(self):
         from PySide6.QtGui import QColor
         from PySide6.QtWidgets import QLabel, QPushButton, QWidget
