@@ -116,7 +116,7 @@ class ConnectDialog(QDialog):
             e = QLineEdit(); e.setPlaceholderText(t('saved') if app.get(f) else '')
             if 'secret' in f:
                 e.setEchoMode(QLineEdit.Password)
-            self.inputs[f] = e; form.addRow(t({'client_id': 'Client ID', 'client_secret': 'Client secret', 'client_key': 'Client key'}[f]), e)
+            self.inputs[f] = e; form.addRow(t({'client_id': 'Client ID', 'client_secret': 'Client secret', 'client_key': 'Client key', 'config_id': 'Configuration ID'}[f]), e)
         lay.addLayout(form)
         save = QPushButton(t('Save the app')); save.clicked.connect(self.save_app)
         row = QHBoxLayout(); row.addWidget(save); row.addWidget(console); row.addStretch(1); lay.addLayout(row)

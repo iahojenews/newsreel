@@ -170,3 +170,25 @@ class Config(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OllamaContext(unittest.TestCase):
+    def test_a_long_prompt_gets_a_window_with_room_for_the_reply(self):
+        self.assertEqual(llm.context_for([{'content': 'x'}], 100), 8192)
+        big = llm.context_for([{'content': 'x' * 30000}], 5000)
+        self.assertGreaterEqual(big, 10000 + 5000); self.assertEqual(big % 2048, 0)
+        self.assertEqual(llm.context_for([{'content': 'x' * 900000}], 5000), 32768)
+
+    def test_ollama_goes_native_with_num_ctx_and_no_thinking(self):
+        seen = {}
+
+        def post(url, body, timeout=0):
+            seen.update(url=url, body=body)
+            return {'message': {'content': '{"a": 1}'}, 'done_reason': 'stop', 'prompt_eval_count': 3, 'eval_count': 2}
+        s = llm.Spec('openai-compatible', model='m', base_url='http://127.0.0.1:11434/v1',
+                     options={'request': {'reasoning_effort': 'none', 'frequency_penalty': .4}})
+        with mock.patch.object(llm, '_post', post):
+            r = llm.chat(s, [{'role': 'user', 'content': 'hi'}], schema={'type': 'object'}, max_tokens=500)
+        self.assertTrue(seen['url'].endswith('/api/chat')); self.assertIs(seen['body']['think'], False)
+        self.assertEqual(seen['body']['options']['num_predict'], 500); self.assertEqual(seen['body']['format'], {'type': 'object'})
+        self.assertEqual(r['data'], {'a': 1})

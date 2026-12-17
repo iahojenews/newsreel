@@ -116,6 +116,8 @@ def test_one_meta_sign_in_fills_facebook_and_instagram(store):
     assert r['account'] == {'facebook': 'IA Hoje', 'instagram': 'iahojenews'}
     q = urllib.parse.parse_qs(urllib.parse.urlparse(oauth.authorize_url('facebook', {'client_id': 'a'}, 's', None)).query)
     assert q['redirect_uri'] == [oauth.RELAY] and 'instagram_content_publish' in q['scope'][0]
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(oauth.authorize_url('instagram', {'client_id': 'a', 'config_id': '166'}, 's', None)).query)
+    assert q['config_id'] == ['166'] and 'scope' not in q
 
 
 def test_relay_page_hands_the_answer_to_the_loopback_address():

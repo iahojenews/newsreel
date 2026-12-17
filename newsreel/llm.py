@@ -204,6 +204,11 @@ def _openai(s, messages, system, schema, max_tokens, transport):
         raise LLMError('openai-compatible needs a model name (llm.local.model, e.g. "qwen3:8b")')
     base = (s.base_url or DEFAULT_LOCAL_URL).rstrip('/')
     msgs = ([{'role': 'system', 'content': system}] if system else []) + messages
+    if transport is None and base.endswith(':11434/v1'):
+        try:
+            return _ollama_chat(s, base[:-3], msgs, schema, max_tokens)
+        except _NotNative:
+            pass
     body = {'model': s.model, 'messages': msgs, 'max_tokens': max_tokens, 'stream': False, **s.options.get('request', {})}
     if schema is not None:
         body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'reply', 'schema': schema, 'strict': True}}
@@ -215,6 +220,44 @@ def _openai(s, messages, system, schema, max_tokens, transport):
     return {'text': (choice.get('message') or {}).get('content') or '', 'model': out.get('model') or s.model,
             'stop': choice.get('finish_reason'),
             'usage': {'input_tokens': u.get('prompt_tokens', 0), 'output_tokens': u.get('completion_tokens', 0)}}
+
+
+class _NotNative(Exception):
+    pass
+
+
+def context_for(msgs, max_tokens, cap=32768):
+    """Ollama gives every model a 4,096-token window unless asked: a long prompt then leaves no room for the reply,
+    which stops mid-JSON (it looks like max_tokens). Room for the prompt (about 3 characters a token in Portuguese)
+    plus the reply, rounded up to 2,048."""
+    need = sum(len(m.get('content') or '') for m in msgs) // 3 + min(max_tokens, 8000) + 512
+    return min(cap, max(8192, -(-need // 2048) * 2048))
+
+
+def _ollama_chat(s, root, msgs, schema, max_tokens):
+    """Ollama's own endpoint, which takes the context size (num_ctx) and turns thinking off (think: false);
+    its OpenAI-compatible one takes neither."""
+    req = s.options.get('request', {})
+    opts = {'num_ctx': int(s.options.get('num_ctx') or context_for(msgs, max_tokens)), 'num_predict': max_tokens}
+    if req.get('frequency_penalty') is not None:
+        opts['frequency_penalty'] = req['frequency_penalty']
+    if req.get('temperature') is not None:
+        opts['temperature'] = req['temperature']
+    body = {'model': s.model, 'messages': msgs, 'stream': False, 'options': opts}
+    if req.get('reasoning_effort') == 'none':
+        body['think'] = False
+    if schema is not None:
+        body['format'] = schema
+    try:
+        out = _post(f'{root}/api/chat', body)
+    except LLMError as e:
+        if 'HTTP 404' in str(e):
+            raise _NotNative from None
+        raise
+    if out.get('done_reason') == 'length':
+        raise LLMError(f'{s.model} stopped at max_tokens ({max_tokens}); the reply is incomplete')
+    return {'text': (out.get('message') or {}).get('content') or '', 'model': out.get('model') or s.model, 'stop': out.get('done_reason'),
+            'usage': {'input_tokens': out.get('prompt_eval_count', 0), 'output_tokens': out.get('eval_count', 0)}}
 
 
 # ------------------------------------------------------------------ local model facts (#57, #61)

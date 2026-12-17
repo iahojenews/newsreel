@@ -1,0 +1,2 @@
+- Local model on Ollama: requests go to Ollama's own endpoint with a context window sized to the prompt (the default 4,096 tokens cut long replies mid-JSON, which looked like max_tokens) and thinking off.
+- Meta sign-in accepts a Facebook Login for Business configuration ID.

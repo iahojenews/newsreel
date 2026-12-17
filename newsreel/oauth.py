@@ -82,9 +82,10 @@ PROVIDERS = {
         'scopes': ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'business_management',
                    'instagram_basic', 'instagram_content_publish'], 'sep': ',', 'pkce': None,
         'console': 'https://developers.facebook.com/apps',
-        'fields': ('client_id', 'client_secret'),
+        'fields': ('client_id', 'client_secret', 'config_id'),
         'steps': ['Create an app in Meta for Developers, use case "Manage everything on your Page" and Instagram.',
                   'Facebook Login for Business > Settings > Valid OAuth Redirect URIs: add the redirect address below.',
+                  'Facebook Login for Business > Configurations: create one with a user access token and these permissions; copy its ID here.',
                   'App settings > Basic: copy the App ID (client ID) and the App secret here.',
                   'Your Instagram must be a professional account linked to the Facebook Page.'],
         'review': 'While the Meta app is in development mode it only works for people with a role in the app; '
@@ -151,6 +152,8 @@ def authorize_url(platform, app: dict, state: str, challenge: str | None):
     platform = provider(platform); p = PROVIDERS[platform]
     q = {p.get('id_name', 'client_id'): app[p['fields'][0]], 'response_type': 'code', 'redirect_uri': redirect_of(platform),
          'scope': p.get('sep', ' ').join(p['scopes']), 'state': state, **p.get('extra', {})}
+    if app.get('config_id'):  # Facebook Login for Business: the configuration carries the permissions
+        q.pop('scope'); q['config_id'] = app['config_id']
     if challenge:
         q.update(code_challenge=challenge, code_challenge_method='S256')
     return p['authorize'] + '?' + urllib.parse.urlencode(q)

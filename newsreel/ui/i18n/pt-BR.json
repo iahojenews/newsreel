@@ -1297,5 +1297,7 @@
   "Graph API Explorer > your Page > Get Page Access Token (with pages_manage_posts).": "Graph API Explorer > sua Página > Get Page Access Token (com pages_manage_posts).",
   "Client ID": "ID do cliente",
   "Client secret": "Chave secreta do cliente",
-  "Client key": "Client key"
+  "Client key": "Client key",
+  "Configuration ID": "ID da configuração",
+  "Facebook Login for Business > Configurations: create one with a user access token and these permissions; copy its ID here.": "Login do Facebook para Empresas > Configurações: crie uma com token de acesso do usuário e estas permissões, e copie o ID dela aqui."
 }
