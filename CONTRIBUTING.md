@@ -4,9 +4,9 @@ Thanks for your interest. newsreel is a local video pipeline driven by an agent;
 
 ## Setup
 ```bash
-python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+python -m venv .venv && .venv/bin/pip install -e ".[dev,ui]"
 cd engine && npm ci && npx hyperframes browser ensure && cd ..
-python -m unittest discover -s tests -t .
+python -m pytest tests
 ruff check newsreel tests
 python -m newsreel demo        # scenes and render end to end
 ```
