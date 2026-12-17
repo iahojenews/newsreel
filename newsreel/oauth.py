@@ -132,9 +132,6 @@ def redirect_of(prov):
 
 
 OFFICIAL_FILE = Path(__file__).with_name('official_apps.json')
-# The secrets of the project's apps are never in Git: the installer build (packaging/build_installers.py, fed by the
-# repository's Actions secrets) writes them here. A copy from source has none, and those sign-ins wait for it.
-OFFICIAL_SECRETS = Path(__file__).with_name('official_secrets.json')
 
 
 def _json(f):
@@ -145,16 +142,14 @@ def _json(f):
 
 
 def official(platform):
-    """The project's own app for this platform, when this version carries one that works: its public ID, plus the
-    secret (from the installer build) or a broker when the platform needs the secret for the token trade; else {}."""
+    """The project's own app for this platform, when this version carries one that works: its public ID and, when the
+    platform needs the app secret for the token trade, the broker (broker/, a Cloudflare Worker that keeps the secret;
+    no secret ever ships in the app). Else {}."""
     data = _json(OFFICIAL_FILE); prov = provider(platform)
-    app = {**dict((data.get('apps') or {}).get(prov) or {}), **{k: v for k, v in (_json(OFFICIAL_SECRETS).get(prov) or {}).items() if v}}
-    if not app.get(PROVIDERS[prov]['fields'][0]):
+    app = dict((data.get('apps') or {}).get(prov) or {})
+    if not app.get(PROVIDERS[prov]['fields'][0]) or (app.get('via_broker') and not data.get('broker')):
         return {}
-    broker = data.get('broker') if app.get('via_broker') and not app.get('client_secret') else None
-    if app.get('via_broker') and not app.get('client_secret') and not broker:
-        return {}
-    return {**app, 'official': True, 'broker': broker}
+    return {**app, 'official': True, 'broker': data.get('broker') if app.get('via_broker') else None}
 
 
 def own_app(platform):

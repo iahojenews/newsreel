@@ -135,6 +135,10 @@ class CleanOutput(unittest.TestCase):
         raw = "\x1b[?25l\x1b[1Gpulling abc: 41%\r\x1b[1Gpulling abc: 42%\n\x1b[?25hverifying\n"
         self.assertEqual(serve.clean_output(raw), "verifying\npulling abc: 42%")  # newest first
 
+    def test_windows_line_ends_keep_every_line(self):
+        raw = "[research] Writing the dossier\r\n[script] Making the script longer\r\n"
+        self.assertEqual(serve.clean_output(raw), "[script] Making the script longer\n[research] Writing the dossier")
+
     def test_tail_only(self):
         raw = "\n".join(f"line {i}" for i in range(100))
         out = serve.clean_output(raw).splitlines()

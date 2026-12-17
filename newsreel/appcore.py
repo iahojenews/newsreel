@@ -221,7 +221,7 @@ def clean_output(text: str) -> str:
     carriage-return segment of each line (progress bars redraw in place), and
     show the last 40 lines newest first, so progress is visible without scrolling."""
     lines = []
-    for raw in _ANSI.sub('', text or '').split('\n'):
+    for raw in _ANSI.sub('', text or '').replace('\r\n', '\n').split('\n'):  # Windows line ends are not redraws
         line = raw.split('\r')[-1].rstrip()
         if line.strip():
             lines.append(line)
