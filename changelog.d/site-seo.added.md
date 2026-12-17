@@ -1,0 +1,1 @@
+- The README opens with what newsreel is, badges, screenshots of the app, features, a comparison and a FAQ, with a section in Portuguese. The website gains search and social metadata, JSON-LD (SoftwareApplication and FAQ), a visible FAQ, `sitemap.xml`, `robots.txt` and `llms.txt` (also at the repository root). CODE_OF_CONDUCT.md, CITATION.cff and issue-template links were added.
