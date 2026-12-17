@@ -1,6 +1,7 @@
 """Smoke and security tests of the local UI (#46, #53). Skipped when the ui extra is not installed."""
 import json
 import os
+import shutil
 import signal
 import tempfile
 import unittest
@@ -458,7 +459,8 @@ class ServeToken(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'NEWSREEL_HOME': d}):
             a = serve.serve_token('127.0.0.1')
             self.assertEqual(serve.serve_token('127.0.0.1'), a)
-            self.assertEqual(oct(os.stat(Path(d) / 'serve-token').st_mode & 0o777), '0o600')
+            if os.name != 'nt':  # Windows has no POSIX mode bits: the file lives in the user's own profile folder
+                self.assertEqual(oct(os.stat(Path(d) / 'serve-token').st_mode & 0o777), '0o600')
             self.assertNotEqual(serve.serve_token('10.0.0.5'), a)
 
 
@@ -586,6 +588,7 @@ class VoiceTakes(Serve):
                                                                  + random.gauss(0, noise))))) for i in range(int(24000 * seconds)))
         w.writeframes(fr); w.close(); return b.getvalue()
 
+    @unittest.skipUnless(shutil.which(voice_samples._ffmpeg()), 'ffmpeg is needed to convert a take')
     def test_a_take_is_saved_checked_and_listed(self):
         self.login()
         r = self.c.get('/voice'); self.assertEqual(r.status_code, 200); self.assertIn('id="vt"', r.text)
