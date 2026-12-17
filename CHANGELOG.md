@@ -136,7 +136,7 @@ newsreel becomes an app. Installers for macOS and Windows open a native app (Qt)
 - A quick tour on the first open lights up the sidebar, the Home cards, Start production, the search and Feedback, one at a time; Help › Quick tour shows it again.
 - Clearer look: icons in the sidebar and on the usual buttons, the main action of each form highlighted, group titles in bold and secondary text that keeps AA contrast.
 - Preferences: accent color (neutral or the channel's own colors), text size (90 to 140%) and animations (as the system, always on or off); a soft fade when changing screens unless the system asks for reduced motion.
-- Project website on GitHub Pages (`docs/`, served at iahojenews.github.io/newsreel): home page with features and download buttons for the newest desktop pre-release, in English and Brazilian Portuguese; full privacy policy (every permission the app requests, Google Limited Use statement, retention, deletion, rights, contact), terms of use and data deletion page. `tests/test_site.py` fails when the app asks for a permission the privacy policy does not list.
+- Project website on GitHub Pages (`docs/` on `main`, served at iahojenews.github.io/newsreel): home page with features and download buttons for the newest desktop pre-release, in English and Brazilian Portuguese; full privacy policy (every permission the app requests, Google Limited Use statement, retention, deletion, rights, contact), terms of use and data deletion page. `tests/test_site.py` fails when the app asks for a permission the privacy policy does not list.
 
 ### Changed
 - README shows the PyPI badge and `pip install newsreel`; `docs/pypi.md` records the first upload (0.2.1) (#8).
