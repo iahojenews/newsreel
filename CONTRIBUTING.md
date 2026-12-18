@@ -18,6 +18,8 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 
 `main` is the latest release that channels run; `release-beta` holds the approved changes not yet released. Branch from `release-beta` (`feature/<issue>-<slug>`) and open the PR against it. A code owner reviews every PR, and the PR title must be a Conventional Commit (`feat: ...`, `fix: ...`): PRs are squash-merged and release-please builds the changelog and the next version from those titles. A release happens only when the maintainer merges release-please's release PR. Details: [docs/branching.md](docs/branching.md). To try `release-beta` with your channel's settings without publishing anything, use a staging copy: [docs/staging.md](docs/staging.md).
 
+Pull requests to `beta`, `release-beta` and `main` get an automatic review from Greptile. What it checks, the files it reads for context and what it skips live in [.greptile/](.greptile/) (`config.json`, `rules.md`, `files.json`); when a rule below changes, update `.greptile/rules.md` in the same PR.
+
 ## Rules
 
 - **English everywhere in the repository**: code, messages, docs, the skill, commits. What a channel delivers comes from its locale (`newsreel/locales/<lang>.json`); never hard-code delivery text in Python or the scene engine. Use `i18n.label(...)` for labels and `i18n.setting(...)` for configurable texts.
