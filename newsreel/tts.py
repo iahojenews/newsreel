@@ -23,9 +23,6 @@ from pathlib import Path
 from .checks import style_prefix
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")  # Apple GPU: run the few ops MPS lacks on the CPU
-# Apple GPU: stop at the memory macOS gives it (an error, which synthesize answers on the processor) instead of the
-# default 1.7x, which swaps for minutes on one sentence
-os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.0")
 from .util import MODELS, cfg, project_path, read, tool, write
 
 os.environ.setdefault('HF_HOME', str(MODELS / 'hf'))
@@ -51,11 +48,6 @@ def runtime_device(torch) -> str:
     GPU on a Mac with room for it, else the processor. NEWSREEL_TTS_DEVICE overrides it."""
     from .hardware import torch_device
     return torch_device(torch)
-
-
-def out_of_memory(e: BaseException) -> bool:
-    """PyTorch's "MPS backend out of memory" (or CUDA's): the device is full, not the code wrong."""
-    return isinstance(e, RuntimeError) and 'out of memory' in str(e).lower()
 
 
 def _count(done: int, total: int, eta: float | None):
@@ -112,7 +104,8 @@ def synthesize(unit: Path):
         return VoxCPM.from_pretrained(model_dir(), load_denoiser=False, optimize=False, device=dev)
 
     def say(kw, seed):
-        """One turn; on Apple's GPU out of memory, the model moves to the processor and the turn is said again."""
+        """One turn; when Apple's GPU fails (out of memory, an op or setting MPS refuses), the model moves to the
+        processor and the turn is said again."""
         nonlocal model, device
         for attempt in (1, 2):
             try:
@@ -122,9 +115,9 @@ def synthesize(unit: Path):
                 with torch.inference_mode():
                     return np.asarray(model.generate(**kw), dtype=np.float32)
             except RuntimeError as e:
-                if attempt == 2 or device != 'mps' or not out_of_memory(e):
+                if attempt == 2 or device != 'mps':
                     raise
-                print("[voice] Apple's GPU ran out of memory: going on with the processor (slower)", flush=True)
+                print(f"[voice] Apple's GPU failed ({str(e)[:160]}): going on with the processor (slower)", flush=True)
                 model = None; gc.collect(); torch.mps.empty_cache(); device = 'cpu'
     made, began = 0, time.time()  # turns synthesized here (not from the cache), for the time left
     for i, t in enumerate(turns):

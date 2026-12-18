@@ -944,7 +944,9 @@ def render_workers(project: Path) -> int:
 
 def _render(project: Path, args: list, out: Path, log: str):
     from .hardware import gpu_encode
-    if gpu_encode(cfg('video.gpu_encode')):  # VideoToolbox on Apple silicon; HyperFrames uses libx264 when none works
+    # VideoToolbox on Apple silicon, final render only: an M1 Pro encoded the delivery render in 25 s instead of 46 s,
+    # but the draft (no bitrate) came out slower and 3.5x bigger. HyperFrames uses libx264 when no GPU encoder works.
+    if '--video-bitrate' in args and gpu_encode(cfg('video.gpu_encode')):
         args = [*args, '--gpu']
     n = render_workers(project)
     if n == 1:

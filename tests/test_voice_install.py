@@ -33,8 +33,7 @@ def test_the_machine_picks_its_accelerator():
     assert hardware.accelerator(nv, 16 * GB, 'Windows', 'AMD64') == 'cuda'
     assert hardware.accelerator([], 16 * GB, 'Windows', 'AMD64') == 'cpu'
     assert hardware.accelerator([{'vendor': 'apple'}], 64 * GB, 'Darwin', 'arm64') == 'mps'
-    assert hardware.accelerator([{'vendor': 'apple'}], 16 * GB, 'Darwin', 'arm64') == 'mps'  # the LLM leaves memory first
-    assert hardware.accelerator([{'vendor': 'apple'}], 8 * GB, 'Darwin', 'arm64') == 'cpu'
+    assert hardware.accelerator([{'vendor': 'apple'}], 16 * GB, 'Darwin', 'arm64') == 'cpu'  # float32 swapped on an M1 Pro
 
 
 def test_the_device_follows_what_torch_can_use(monkeypatch):
