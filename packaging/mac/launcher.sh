@@ -15,6 +15,10 @@ OLD="$(cat "$APP/VERSION" 2>/dev/null || echo none)"
 if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   say "Preparando o newsreel $NEW (só na primeira vez, alguns minutos)…"
   rsync -a --delete --exclude-from="$RES/keep.txt" "$RES/app/" "$APP/" || fail "Não foi possível copiar o app."
+  # a new icon under the same bundle: Finder and the Dock keep the old one until the bundle is touched and registered again
+  BUNDLE="$(cd "$RES/../.." && pwd)"
+  touch "$BUNDLE" 2>/dev/null || true
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$BUNDLE" >/dev/null 2>&1 || true
   UV="$RES/uv"
   "$UV" --version >/dev/null 2>&1 || UV="$(command -v uv || true)"
   if [ -z "$UV" ]; then
