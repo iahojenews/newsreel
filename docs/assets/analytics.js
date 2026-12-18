@@ -2,8 +2,9 @@
 //
 // Load this file in <head> without async/defer, before anything else that uses the dataLayer.
 // - Consent Mode v2: every storage type starts "denied". Analytics turns on only after the visitor accepts in the
-//   banner (LGPD/GDPR opt-in). A browser that sends Global Privacy Control (or Do Not Track) is treated as a refusal
-//   (US state laws such as the CCPA/CPRA). Advertising storage is always denied: the site shows no ads.
+//   banner (LGPD/GDPR opt-in). The banner shows to every visitor who has not chosen yet. A browser that sends Global
+//   Privacy Control (or Do Not Track) keeps analytics off unless the visitor accepts anyway, and the banner says that
+//   it saw the signal (US state laws such as the CCPA/CPRA). Advertising storage is always denied: the site shows no ads.
 // - The choice is kept in localStorage under "newsreel-consent" for 12 months; "Cookie settings" in the footer
 //   ([data-consent-open]) reopens the banner.
 // - Events use GA4's own names and parameters so no custom definitions are needed in GA4:
@@ -24,7 +25,7 @@
     } catch (e) { return null; }
   }
   var nav = navigator, optOut = nav.globalPrivacyControl === true || nav.doNotTrack === '1' || w.doNotTrack === '1';
-  var choice = optOut ? 'denied' : stored();
+  var choice = stored();
 
   gtag('consent', 'default', {
     ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
@@ -34,7 +35,7 @@
   gtag('set', 'ads_data_redaction', true);
   var lang = (d.documentElement.getAttribute('lang') || 'en');
   var path = location.pathname;
-  var group = /\/(privacy|terms)\.html$/.test(path) ? 'legal' : /\/about\.html$/.test(path) ? 'about' : 'home';
+  var group = /\/(privacy|terms|deauthorize)\.html$/.test(path) ? 'legal' : /\/about\.html$/.test(path) ? 'about' : 'home';
   w.dataLayer.push({ content_group: group, page_language: lang });
 
   (function (s, i) {
@@ -57,11 +58,14 @@
   // ---- consent banner ----
   var TEXT = {
     en: ['We use Google Analytics, only if you allow it, to count visits and see which parts of the site help people. No ads, no selling of data.',
-      'Accept', 'Reject', 'Privacy policy', 'privacy.html#website'],
+      'Accept', 'Reject', 'Privacy policy', 'privacy.html#website',
+      'Your browser asks sites not to track you (Global Privacy Control or Do Not Track), so analytics stays off unless you accept.'],
     pt: ['Usamos o Google Analytics, só se você permitir, para contar visitas e entender o que ajuda as pessoas no site. Sem anúncios e sem venda de dados.',
-      'Aceitar', 'Recusar', 'Política de privacidade', 'pt-br/privacy.html#site'],
+      'Aceitar', 'Recusar', 'Política de privacidade', 'pt-br/privacy.html#site',
+      'Seu navegador pede aos sites que não rastreiem você (Global Privacy Control ou Do Not Track), então a análise fica desligada a menos que você aceite.'],
     'pt-PT': ['Utilizamos o Google Analytics, apenas se o permitir, para contar visitas e perceber o que ajuda as pessoas no site. Sem anúncios e sem venda de dados.',
-      'Aceitar', 'Rejeitar', 'Política de privacidade', 'pt-br/privacy.html#site']
+      'Aceitar', 'Rejeitar', 'Política de privacidade', 'pt-pt/privacy.html#site',
+      'O seu navegador pede aos sites que não o rastreiem (Global Privacy Control ou Do Not Track), por isso a análise fica desligada a menos que aceite.']
   };
   function save(c) {
     try { localStorage.setItem(KEY, JSON.stringify({ c: c, t: Date.now() })); } catch (e) { /* private mode */ }
@@ -100,6 +104,12 @@
     a.href = up + t[4]; a.textContent = t[3]; a.style.color = '#ffb39c';
     p.appendChild(a);
     b.appendChild(p);
+    if (optOut) {
+      var g = d.createElement('p');
+      g.style.cssText = 'margin:0 0 .8rem;font-size:13px;opacity:.85';
+      g.textContent = t[5];
+      b.appendChild(g);
+    }
     [['granted', t[1], '#2b3bff', '#fff'], ['denied', t[2], 'transparent', '#fff7f0']].forEach(function (x) {
       var btn = d.createElement('button');
       btn.type = 'button'; btn.textContent = x[1];

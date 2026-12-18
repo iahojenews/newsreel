@@ -104,13 +104,13 @@ Google signals and ad personalisation are off, and the data is not used for adve
 <table>
   <tr><th>Name</th><th>Type and provider</th><th>Purpose</th><th>Duration</th></tr>
   <tr><td><code>newsreel-consent</code></td><td>Local storage, this site</td><td>Remembers your cookie choice (necessary)</td><td>12 months</td></tr>
-  <tr><td><code>newsreel-lang</code></td><td>Local storage, this site</td><td>Remembers the language of the data deletion page (necessary)</td><td>Until you clear it</td></tr>
   <tr><td><code>_ga</code>, <code>_ga_JC18WKM399</code></td><td>Cookies, Google Analytics</td><td>Tell visits apart and count sessions (only with consent)</td><td>Up to 2 years</td></tr>
 </table>
 <p><b>Legal basis and your choices.</b> Analytics is based on your consent (LGPD art. 7, I; GDPR art. 6(1)(a) and the ePrivacy rules).
 You can refuse with the same ease as accepting, and withdraw at any time under <a href="#cookies" data-consent-open>Cookie settings</a>
 in the footer; withdrawing stops further collection and deletes the Google Analytics cookies from this site. If your browser sends a
-<b>Global Privacy Control</b> or Do Not Track signal, we treat it as a refusal and do not ask. We do not sell or share personal information
+<b>Global Privacy Control</b> or Do Not Track signal, analytics stays off unless you accept in the banner, which reminds you of that
+signal; the signal itself is never read as consent. We do not sell or share personal information
 for cross-context behavioural advertising, as those terms are defined in US state laws such as the CCPA/CPRA.</p>
 <p><b>Retention and transfers.</b> Google Analytics keeps event data for 14 months, then deletes it. Google processes the data as our
 processor under the <a href="https://business.safety.google/adsprocessorterms/">Google Ads Data Processing Terms</a>, which may involve
@@ -121,12 +121,12 @@ transfers to the United States and other countries covered by the EU-US Data Pri
 <p>Everything the app stores stays on your computer until you delete it. Tokens remain until you disconnect the account, revoke
 access on the platform or the token expires. To delete your data:</p>
 <ul>
-  <li>In the app, open <b>Publishing &gt; Accounts</b> and press <b>Disconnect</b> for an account: its token is deleted from your computer.</li>
+  <li>In the app, open <b>Social networks &gt; Accounts</b> and press <b>Disconnect</b> for an account: its token is deleted from your computer.</li>
   <li>Revoke the app on the platform: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Settings and privacy &gt; Security &gt; Apps and services), Facebook (Settings &gt; Apps and websites, or Business integrations), Instagram (Settings &gt; Website permissions &gt; Apps and websites), Threads (Settings &gt; Account &gt; Website permissions), X (Settings &gt; Security and account access &gt; Apps and sessions), LinkedIn (Settings &gt; Data privacy &gt; Permitted services).</li>
   <li>Uninstall the app and delete its folders (the channel folder and <code>~/.newsreel/</code>) to remove everything it kept.</li>
 </ul>
 <p>Because the project keeps none of your data, there is nothing for us to delete on our side. Step-by-step instructions are on the
-<a href="{R}oauth/deauthorize.html">data deletion page</a>.</p>
+<a href="{D}">data deletion page</a>.</p>
 
 <h2 id="security">9. Security</h2>
 <p>Tokens are stored in the operating system's credential store or in owner-only files, connections to platforms use HTTPS, sign-ins use

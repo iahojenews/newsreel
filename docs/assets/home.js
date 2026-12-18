@@ -1,5 +1,14 @@
-// newsreel home pages: download buttons for this visitor's system, the newest installer from GitHub, and the
-// Pix "copy" button. Analytics and consent live in analytics.js.
+// newsreel website: the menu button on narrow screens, download buttons for this visitor's system, the newest
+// installer from GitHub, the Pix "copy" button and the screenshot gallery. Analytics and consent live in analytics.js.
+(function () {
+  // The menu closes after a link is chosen, on Esc and on a click outside it.
+  var menu = document.querySelector('details.menu');
+  if (!menu) return;
+  menu.addEventListener('click', function (ev) { if (ev.target.closest('a')) menu.open = false; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  document.addEventListener('click', function (ev) { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
+})();
+
 (function () {
   var ua = navigator.userAgent || '', plat = navigator.platform || '';
   var os = /Mac|iPhone|iPad/i.test(plat + ua) ? 'mac' : /Win/i.test(plat + ua) ? 'win' : '';
@@ -14,7 +23,7 @@
 
   // The newest stable release with installers (a pre-release only when there is none). Static links already
   // point at releases/latest, so every button still works if the API is unreachable or rate-limited.
-  fetch('https://api.github.com/repos/iahojenews/newsreel/releases?per_page=20', { headers: { Accept: 'application/vnd.github+json' } })
+  if (document.querySelector('[data-dl], [data-release]')) fetch('https://api.github.com/repos/iahojenews/newsreel/releases?per_page=20', { headers: { Accept: 'application/vnd.github+json' } })
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (list) {
       var all = (list || []).filter(function (r) {

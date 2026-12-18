@@ -1,0 +1,165 @@
+<h1>Política de privacidade</h1>
+<p class="meta">Em vigor e atualizada a 18 de dezembro de 2026. Aplica-se à aplicação newsreel e a este site (newsreel.iahoje.news).</p>
+
+<div class="summary"><strong>Em resumo</strong>
+<ul>
+  <li>O newsreel é um software gratuito e de código aberto que instala e executa no seu próprio computador. O projeto não guarda dados da aplicação: além de um pequeno intermediário de início de sessão que não guarda nada (secção 5), não mantém servidor, não tem contas de utilizador nem publicidade, e a aplicação não envia dados de utilização.</li>
+  <li>Este site usa o Google Analytics apenas se aceitar no aviso de cookies; pode mudar a sua escolha quando quiser em <a href="#cookies" data-consent-open>Preferências de cookies</a>.</li>
+  <li>A aplicação não nos envia os seus dados pessoais, e o projeto nunca vende nem partilha dados pessoais.</li>
+  <li>Quando liga uma conta de rede social, o token de acesso fica apenas no seu computador e é usado só para o que pedir: publicar os seus vídeos e publicações, mostrar que conta está ligada e ler os números das suas próprias publicações.</li>
+  <li>Pode apagar tudo quando quiser: desligar a conta na aplicação, revogar o acesso na plataforma ou desinstalar a aplicação.</li>
+</ul></div>
+
+<h2>1. Quem somos</h2>
+<p>"newsreel", "o projeto" e "nós" designam o projeto de código aberto newsreel, publicado em
+<a href="https://github.com/iahojenews/newsreel">github.com/iahojenews/newsreel</a> sob a licença MIT, e os seus responsáveis pela manutenção.
+"A aplicação" é o software newsreel (aplicação de secretária, linha de comandos e o pacote Python). "O utilizador" é quem a instala e usa.</p>
+<p>A aplicação corre inteiramente no seu computador. O utilizador controla a aplicação e os dados que ela trata nesse computador, e nós não
+temos acesso a esse computador nem a esses dados.</p>
+
+<h2>2. O que o projeto recolhe</h2>
+<p>Da aplicação, nada fica connosco. Além do intermediário de início de sessão descrito na secção 5, que reencaminha os inícios de sessão sem
+os guardar, não mantemos nenhum servidor com o qual a aplicação comunique, não oferecemos contas, e a aplicação não nos envia telemetria,
+relatórios de erro, estatísticas de utilização nem identificadores. Nunca guardamos os seus tokens e nunca recebemos as suas palavras-passe, os
+seus vídeos, as suas publicações ou as suas métricas. O único dado que o projeto recebe são as estatísticas de utilização do site, e apenas com o
+seu consentimento (secção 7).</p>
+
+<h2>3. O que a aplicação guarda no seu computador</h2>
+<p>Para funcionar, a aplicação guarda, em pastas do seu próprio computador:</p>
+<ul>
+  <li><b>Definições e trabalho do seu canal</b>: configuração, ficheiros de marca, referência de voz, notas de pesquisa, guiões, áudio, vídeo, imagens e os registos de cada edição.</li>
+  <li><b>Credenciais de aplicações de programador</b> que o utilizador cria em cada plataforma (por exemplo um client ID e um client secret).</li>
+  <li><b>Tokens de acesso</b> que a plataforma entrega à aplicação depois de iniciar sessão na página da própria plataforma, com o nome ou ID da conta e a data em que expiram.</li>
+</ul>
+<p>Tokens e credenciais ficam no cofre de credenciais do sistema (Porta-chaves do macOS, Gestor de Credenciais do Windows ou Secret
+Service no Linux) quando disponível, ou em ficheiros em <code>~/.newsreel/</code> que só o seu utilizador consegue ler. Nunca vão para o
+repositório do projeto, e a aplicação verifica isso. A aplicação nunca vê a sua palavra-passe: introdu-la apenas na página de início de
+sessão da plataforma.</p>
+
+<h2>4. Dados das plataformas: o que é acedido e porquê</h2>
+<p>É o utilizador quem escolhe que contas ligar. Para cada uma, a aplicação pede apenas as permissões abaixo e usa-as só para a finalidade
+indicada, a partir do seu computador, quando o pede ou nos horários que agenda.</p>
+<table>
+  <tr><th>Plataforma</th><th>Permissões pedidas</th><th>O que a aplicação faz com elas</th></tr>
+  <tr><td>YouTube (Google)</td><td><code>youtube.upload</code>, <code>youtube.force-ssl</code>, <code>yt-analytics.readonly</code></td>
+      <td>Enviar os seus vídeos e definir título, descrição, miniatura, legendas, listas de reprodução e agendamento; ler os números de desempenho dos vídeos do seu próprio canal.</td></tr>
+  <tr><td>TikTok</td><td><code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code></td>
+      <td>Mostrar que conta está ligada (nome e avatar); enviar e publicar os seus vídeos.</td></tr>
+  <tr><td>Facebook e Instagram (Meta)</td><td><code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>business_management</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code></td>
+      <td>Listar as Páginas que administra para escolher uma; publicar os seus vídeos e publicações nessa Página e na conta profissional do Instagram associada; ler os números de interação dessas publicações.</td></tr>
+  <tr><td>Threads (Meta)</td><td><code>threads_basic</code>, <code>threads_content_publish</code></td>
+      <td>Mostrar que conta está ligada; publicar as suas publicações.</td></tr>
+  <tr><td>X</td><td><code>tweet.read</code>, <code>tweet.write</code>, <code>users.read</code>, <code>media.write</code>, <code>offline.access</code></td>
+      <td>Mostrar que conta está ligada; enviar multimédia e publicar as suas publicações; ler os números das suas próprias publicações; manter a ligação sem pedir início de sessão todos os dias.</td></tr>
+  <tr><td>LinkedIn</td><td><code>openid</code>, <code>profile</code>, <code>w_member_social</code></td>
+      <td>Mostrar que conta está ligada; publicar as suas publicações.</td></tr>
+  <tr><td>Bluesky</td><td>Palavra-passe de aplicação criada pelo utilizador</td><td>Publicar as suas publicações.</td></tr>
+</table>
+<p>A aplicação não lê as suas mensagens privadas, os seus contactos, dados pessoais de seguidores nem conteúdo de contas de outras pessoas,
+e não publica nada que não tenha criado ou agendado. Os dados recebidos de uma plataforma são usados apenas dentro da aplicação, no seu
+computador, para as funcionalidades que usa. Não são vendidos, não são usados para publicidade nem para treinar modelos de IA, e não são
+transferidos para ninguém.</p>
+
+<h3>Google e YouTube</h3>
+<p>A utilização e a transferência, pelo newsreel, de informações recebidas das APIs da Google cumprem a
+<a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados do Utilizador dos Serviços de API da Google</a>,
+incluindo os requisitos de Utilização Limitada. A aplicação usa os Serviços de API do YouTube; ao ligar o YouTube aceita também os
+<a href="https://www.youtube.com/t/terms">Termos de Serviço do YouTube</a>, e o tratamento dos seus dados pela Google consta da
+<a href="https://policies.google.com/privacy">Política de Privacidade da Google</a>. Pode revogar o acesso da aplicação a qualquer
+momento em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2>5. Quando há dados que saem do seu computador</h2>
+<p>Apenas nestes casos, diretamente a partir do seu computador, com a única exceção do intermediário de início de sessão descrito abaixo:</p>
+<ul>
+  <li><b>Ao publicar</b>, a aplicação envia o seu vídeo, texto, imagens e campos relacionados para a plataforma escolhida, ao abrigo dos termos e da política de privacidade dessa plataforma.</li>
+  <li><b>Ao iniciar sessão ou renovar uma ligação</b>, a aplicação comunica com os endereços de início de sessão e de token da plataforma. O YouTube, o Facebook, o Instagram e o Threads exigem o segredo da aplicação para trocar o código de início de sessão de utilização única por um token, e um segredo não fica protegido dentro de uma aplicação de secretária. Nesses casos, quando usa a aplicação do projeto (a opção predefinida), o seu computador envia o código de utilização única, ou o token de renovação no caso do YouTube, para o <b>intermediário de início de sessão</b> do projeto, um pequeno Cloudflare Worker em <code>newsreel-auth.fel-venturini.workers.dev</code> com <a href="https://github.com/iahojenews/newsreel/tree/main/broker">código público</a>. Este acrescenta o segredo, faz a troca com a plataforma e devolve o token ao seu computador, sem guardar nem registar o código ou o token. A Cloudflare, que o executa, pode manter registos técnicos como endereços IP, nos termos da <a href="https://www.cloudflare.com/privacypolicy/">Política de Privacidade da Cloudflare</a>. Se ligar a conta com a sua própria aplicação de programador (opção avançada), o intermediário não é usado.</li>
+  <li><b>Quando configura serviços online</b> para pesquisa ou redação (por exemplo um modelo de linguagem alojado, um serviço de pesquisa ou feeds de notícias), a aplicação envia-lhes o que essas etapas precisam, ao abrigo dos termos de cada um. Com um modelo local, a redação nunca sai do seu computador.</li>
+</ul>
+<p>As políticas de privacidade das plataformas estão em:
+<a href="https://policies.google.com/privacy">Google</a>,
+<a href="https://www.tiktok.com/legal/privacy-policy">TikTok</a>,
+<a href="https://www.facebook.com/privacy/policy/">Meta</a>,
+<a href="https://x.com/pt/privacy">X</a>,
+<a href="https://www.linkedin.com/legal/privacy-policy">LinkedIn</a> e
+<a href="https://bsky.social/about/support/privacy-policy">Bluesky</a>.</p>
+
+<h2>6. A página de regresso do início de sessão</h2>
+<p>A Meta (Facebook, Instagram, Threads) só devolve a resposta do início de sessão para um endereço https. A página
+<code>oauth/callback.html</code> deste site recebe essa resposta no seu navegador e reencaminha-a de imediato, sem alterações, para a
+aplicação que corre no seu próprio computador (<code>127.0.0.1</code>). Corre apenas no seu navegador, não guarda nada, não cria cookies e
+não envia nada para outro lado.</p>
+
+<h2 id="site">7. Este site, cookies e Google Analytics</h2>
+<p>Este site é estático e alojado no GitHub Pages. O GitHub, enquanto fornecedor de alojamento, pode registar dados técnicos como o seu
+endereço IP para operar e proteger o serviço, nos termos da
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Declaração de Privacidade do GitHub</a>. A
+secção de transferências consulta a API pública do GitHub para encontrar a versão mais recente. Se abrir uma issue no GitHub, o que escrever
+fica público e é tratado nos termos do GitHub.</p>
+<p><b>Google Analytics 4, só com o seu consentimento.</b> Para perceber quantas pessoas visitam o site e o que é útil a cada uma, usamos o
+Google Analytics 4 (da Google, carregado através do Google Tag Manager). Na primeira visita, um aviso pede a sua autorização; até aceitar, o
+Modo de Consentimento da Google mantém o armazenamento de análise desligado e nenhum cookie de análise é criado. Se aceitar, o Google
+Analytics regista:</p>
+<ul>
+  <li>páginas vistas, a página de onde veio, localização aproximada (país e cidade, deduzidos do endereço IP, que o Google Analytics 4 não guarda), idioma, dispositivo, navegador e sistema operativo;</li>
+  <li>interações neste site: transferências do instalador, cliques em ligações para outros sites, perguntas abertas nas perguntas frequentes, mudança de idioma, cópia da chave Pix e até onde percorre a página.</li>
+</ul>
+<p>Nunca regista o seu nome, o seu e-mail, o conteúdo do seu canal nem nada da aplicação no seu computador. As funcionalidades de publicidade,
+os Google Signals e a personalização de anúncios estão desligados, e os dados não são usados para publicidade.</p>
+<table>
+  <tr><th>Nome</th><th>Tipo e fornecedor</th><th>Finalidade</th><th>Duração</th></tr>
+  <tr><td><code>newsreel-consent</code></td><td>Armazenamento local, este site</td><td>Guarda a sua escolha sobre cookies (necessário)</td><td>12 meses</td></tr>
+  <tr><td><code>_ga</code>, <code>_ga_JC18WKM399</code></td><td>Cookies, Google Analytics</td><td>Distinguir visitas e contar sessões (só com consentimento)</td><td>Até 2 anos</td></tr>
+</table>
+<p><b>Fundamento jurídico e as suas escolhas.</b> A análise baseia-se no seu consentimento (RGPD, artigo 6.º, n.º 1, alínea a), a Lei
+n.º 41/2004 relativa à privacidade nas comunicações eletrónicas e, no Brasil, a LGPD, art. 7.º, I). Recusar é tão fácil como aceitar, e
+pode retirar o consentimento quando quiser em <a href="#cookies" data-consent-open>Preferências de cookies</a>, no rodapé; ao retirá-lo, a
+recolha termina e os cookies do Google Analytics deste site são apagados. Se o seu navegador enviar o sinal <b>Global Privacy Control</b>
+ou Do Not Track, o Google Analytics fica desligado a menos que aceite no aviso, que lembra esse sinal; o sinal em si nunca é tomado como
+consentimento. Não vendemos nem partilhamos informações pessoais para publicidade comportamental, nos termos das leis estaduais dos EUA
+como a CCPA/CPRA.</p>
+<p><b>Conservação e transferências.</b> O Google Analytics conserva os dados de eventos durante 14 meses e depois apaga-os. A Google trata
+os dados como nosso subcontratante, nos termos dos <a href="https://business.safety.google/adsprocessorterms/">Termos de Tratamento de Dados
+da Google</a>, o que pode implicar transferências para os Estados Unidos e outros países, ao abrigo do Quadro de Privacidade de Dados UE-EUA
+e de cláusulas contratuais-tipo. Veja <a href="https://policies.google.com/technologies/partner-sites?hl=pt-PT">como a Google usa as
+informações dos sites que utilizam os seus serviços</a>.</p>
+
+<h2>8. Conservação e eliminação</h2>
+<p>Tudo o que a aplicação guarda fica no seu computador até o apagar. Os tokens ficam até desligar a conta, revogar o acesso na
+plataforma ou o token expirar. Para apagar os seus dados:</p>
+<ul>
+  <li>Na aplicação, abra <b>Redes sociais &gt; Contas</b> e clique em <b>Desconectar</b> na conta: o token é apagado do seu computador.</li>
+  <li>Revogue a aplicação na plataforma: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Definições e privacidade &gt; Segurança &gt; Apps e serviços), Facebook (Definições &gt; Apps e sites, ou Integrações empresariais), Instagram (Definições &gt; Permissões do site &gt; Apps e sites), Threads (Definições &gt; Conta &gt; Permissões do site), X (Definições &gt; Segurança e acesso à conta &gt; Apps e sessões), LinkedIn (Definições &gt; Privacidade dos dados &gt; Serviços permitidos).</li>
+  <li>Desinstale a aplicação e apague as respetivas pastas (a pasta do canal e <code>~/.newsreel/</code>) para remover tudo o que ela guardou.</li>
+</ul>
+<p>Como o projeto não guarda nenhum dado seu, não há nada a apagar do nosso lado. O passo a passo está na
+<a href="{D}">página de eliminação de dados</a>.</p>
+
+<h2>9. Segurança</h2>
+<p>Os tokens ficam no cofre de credenciais do sistema ou em ficheiros que só o dono consegue ler, a ligação às plataformas usa HTTPS, os
+inícios de sessão usam os fluxos OAuth oficiais das plataformas (com PKCE quando suportado) e uma verificação de estado, e os testes do
+projeto falham se algo parecido com um token aparecer no repositório. Nenhum método é perfeitamente seguro, por isso mantenha o seu
+computador e o seu utilizador protegidos. Para comunicar uma vulnerabilidade, siga a
+<a href="https://github.com/iahojenews/newsreel/security/policy">política de segurança</a>.</p>
+
+<h2>10. Os seus direitos</h2>
+<p>Consoante o local onde vive, leis como o RGPD da União Europeia e do Reino Unido, a LGPD (Lei 13.709/2018) ou leis estaduais dos EUA
+garantem direitos de acesso, retificação, apagamento e portabilidade dos seus dados pessoais e de oposição ao tratamento. Como a aplicação
+guarda os seus dados apenas no seu computador, exerce esses direitos diretamente aí, e junto de cada plataforma para os dados que ela
+mantém. Para os dados de análise do site, pode retirar o consentimento em Preferências de cookies e pedir acesso ou apagamento através do
+contacto da secção 13; respondemos nos prazos do RGPD (um mês), da LGPD (15 dias) ou da CCPA (45 dias). Pode também apresentar
+reclamação à CNPD (Comissão Nacional de Proteção de Dados), em Portugal, ou à autoridade de proteção de dados do seu país.</p>
+
+<h2>11. Crianças</h2>
+<p>O newsreel não se destina a menores de 13 anos (ou da idade mínima do seu país), e não recolhemos dados deles. As regras de idade de
+cada plataforma aplicam-se às contas que ligar.</p>
+
+<h2>12. Alterações a esta política</h2>
+<p>Se esta política mudar, a nova versão é publicada nesta página com nova data. Todas as versões anteriores ficam no
+<a href="https://github.com/iahojenews/newsreel/commits/main/docs/pt-pt/privacy.html">histórico do repositório</a>. Se uma alteração
+afetar o tratamento de dados, aparece também nas notas de versão da aplicação.</p>
+
+<h2>13. Contacto</h2>
+<p>Para dúvidas sobre esta política ou sobre os seus dados, abra uma issue em
+<a href="https://github.com/iahojenews/newsreel/issues">github.com/iahojenews/newsreel/issues</a>. Para algo que prefira não tornar
+público, use a comunicação privada de vulnerabilidades no
+<a href="https://github.com/iahojenews/newsreel/security">separador Security do repositório</a>.</p>
