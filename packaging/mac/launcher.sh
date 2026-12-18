@@ -23,7 +23,7 @@ if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   fi
   cd "$APP" || exit 1
   [ -x .venv/bin/python ] || "$UV" venv --seed --python 3.12 .venv || fail "Não foi possível criar o ambiente Python."
-  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui]" \
+  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui,api]" \
     || fail "A instalação das dependências falhou."
 fi
 cd "$APP" || exit 1

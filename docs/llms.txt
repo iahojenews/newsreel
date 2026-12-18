@@ -1,18 +1,20 @@
 # newsreel
 
-> newsreel is a free, open-source (MIT), local-first desktop app for macOS and Windows that produces and publishes a content channel on the user's own computer: it researches with verified sources, writes the script (local LLM via Ollama, llama.cpp or LM Studio, or Claude), narrates with a cloned voice (VoxCPM2, checked with Whisper), animates scenes and renders video (HyperFrames, FFmpeg), and publishes through official APIs to YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn, Bluesky and Substack (podcast RSS). Created by Felipe Venturini, with the support of Sioux.
+> newsreel is a free, open-source (MIT), local-first desktop app for macOS and Windows that produces and publishes a content channel on the user's own computer: it researches with verified sources, writes the script (local LLM via Ollama, llama.cpp or LM Studio, or Claude), narrates with a cloned voice (VoxCPM2, checked with Whisper), animates scenes and renders video (HyperFrames, FFmpeg), and publishes through official APIs to YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky. Created by Felipe Venturini, with the support of Sioux.
 
 Key facts:
 - Download: installers for macOS (.dmg) and Windows (setup .exe) on https://github.com/iahojenews/newsreel/releases/latest. No administrator rights, no account, no subscription.
 - Formats: daily news episode, chaptered long-form video, vertical Shorts, explainer, tutorial, list, review, audio podcast, newsletter article.
 - Languages: app in English and Brazilian Portuguese; channels in English, Portuguese, Spanish, French, German and Italian, with dubbing.
+- Publishing status today: YouTube uploads stay private until Google approves the project's app; Instagram, Facebook and Threads work for accounts added as testers until Meta's app review; TikTok and LinkedIn need your own developer app (TikTok posts stay private until TikTok's audit); X needs API credits on your own X developer account; Bluesky works now.
+- Podcast: the app makes the audio, covers, article and an RSS feed file; you upload them to the podcast host of your choice.
 - Safety: facts need a source and date; unsourced or out-of-date claims are blocked; content is labeled as AI-generated; nothing is published without the user's approval; tokens stay on the user's machine.
 - Not a cloud service: there is no newsreel server; OAuth sign-in goes straight to each platform.
 
 ## Website
-- [English](https://iahojenews.github.io/newsreel/): download, features, how it works, comparison, FAQ, support
-- [Português (Brasil)](https://iahojenews.github.io/newsreel/pt-br/)
-- [Português (Portugal)](https://iahojenews.github.io/newsreel/pt-pt/)
+- [English](https://newsreel.iahoje.news/): download, features, how it works, comparison, FAQ, support
+- [Português (Brasil)](https://newsreel.iahoje.news/pt-br/)
+- [Português (Portugal)](https://newsreel.iahoje.news/pt-pt/)
 - Support the project: GitHub Sponsors (when enabled) or Pix (Brazil) key 954c5198-a5f7-41cf-a831-5b6c46c175e1
 
 ## Docs
@@ -27,4 +29,4 @@ Key facts:
 ## Optional
 - [Architecture](https://github.com/iahojenews/newsreel/blob/main/docs/architecture.md)
 - [Changelog](https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md)
-- [Privacy](https://iahojenews.github.io/newsreel/privacy.html) and [terms](https://iahojenews.github.io/newsreel/terms.html)
+- [Privacy](https://newsreel.iahoje.news/privacy.html) and [terms](https://newsreel.iahoje.news/terms.html)

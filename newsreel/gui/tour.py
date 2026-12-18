@@ -14,7 +14,7 @@ STOPS = (
     ('cards', 'Home at a glance', 'When the next episode goes out, what waits for your approval, the last episode and the topics in the queue.'),
     ('start', 'Make an episode', 'Research, script, voice and video, step by step. Nothing is published without your OK, and you can pause it.'),
     ('search', 'Find anything', 'Ctrl+K finds any screen, setting, episode or topic. Ctrl+B folds the sidebar into icons.'),
-    ('feedback', 'Tell us', 'Something does not work, or you have an idea? Send it from here: it becomes an issue in the newsreel project.'),
+    ('feedback', 'Tell us', 'Something does not work, or you have an idea? This opens the newsreel issues on GitHub.'),
 )
 
 

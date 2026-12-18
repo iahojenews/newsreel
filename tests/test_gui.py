@@ -24,6 +24,10 @@ class Gui(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication(['test'])
+        # A window asks GitHub for a new version 4 s after it opens; off the network and with no dialog here, or the
+        # answer lands during a later test and its modal question blocks the run.
+        cls._no_update = mock.patch('newsreel.desktop.check_update', lambda *_a, **_k: {'state': 'current'})
+        cls._no_update.start(); cls.addClassCleanup(cls._no_update.stop)
 
     def setUp(self):
         from newsreel import previews

@@ -112,7 +112,10 @@ class VideoPlayer(QWidget):
         self.bar = QSlider(Qt.Horizontal); self.bar.setRange(0, max(1, int(self.length * 10)))
         self.bar.sliderReleased.connect(self.seek); self.bar.setAccessibleName(t('Position in the video'))
         self.time = QLabel(f'0:00 / {_clock(self.length)}'); self.time.setProperty('muted', True)
-        row.addWidget(self.button); row.addWidget(self.bar, 1); row.addWidget(self.time)
+        self.full = QPushButton(theme.icon('expand'), ''); self.full.setToolTip(t('Full screen'))
+        self.full.setAccessibleName(t('Full screen')); self.full.clicked.connect(self.full_screen)
+        self.screen.mouseDoubleClickEvent = lambda _e: self.full_screen()
+        row.addWidget(self.button); row.addWidget(self.bar, 1); row.addWidget(self.time); row.addWidget(self.full)
         lay.addLayout(row)
         self.timer = QTimer(self); self.timer.setInterval(1000 // FPS); self.timer.timeout.connect(self._tick)
         pix = QPixmap(str(poster)) if poster and Path(poster).exists() else QPixmap()
@@ -121,11 +124,44 @@ class VideoPlayer(QWidget):
             pix = QPixmap.fromImage(img) if img is not None else QPixmap()
         self.poster = pix; self._paint(pix)
 
+    max_height = 0  # 0: a share of the window's height, so the whole frame (16:9 or 9:16) shows with its buttons
+
+    def _box(self) -> tuple[int, int]:
+        """The screen's size: as wide as there is room, never taller than the room left, in the video's own shape."""
+        vw, vh = self.size_ if self.size_ and self.size_[0] and self.size_[1] else (16, 9)
+        win = self.window()
+        top = self.max_height or max(220, int((win.height() if win is not self else 720) * .45))
+        if win is not self and self.isVisible():  # what is left below it in the window, keeping the controls in view
+            left = win.height() - self.screen.mapTo(win, self.screen.rect().topLeft()).y() - 64
+            top = min(top, max(220, left)) if not self.max_height else top
+        w = max(240, self.screen.width())
+        h = min(top, int(w * vh / vw))
+        return w, h
+
     def _paint(self, pix: QPixmap):
         if pix.isNull():
             return
-        w = max(240, self.screen.width())
-        self.screen.setPixmap(pix.scaled(w, int(w * 9 / 16), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        w, h = self._box()
+        if self.screen.height() != h:
+            self.screen.setFixedHeight(h)
+        self.screen.setPixmap(pix.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def full_screen(self):
+        """The same video on the whole screen, from where it is; Esc or a double click comes back."""
+        from PySide6.QtWidgets import QDialog
+        at, was = (time.monotonic() - self.started if self.playing else self.pos), self.playing
+        self.pause()
+        d = QDialog(self.window()); d.setWindowTitle(self.path.stem); d.setStyleSheet('background:#000;')
+        lay = QVBoxLayout(d); lay.setContentsMargins(12, 12, 12, 12)
+        big = VideoPlayer(self.path, None, d); big.max_height = 10_000; big.full.hide(); big.pos = at
+        big.screen.mouseDoubleClickEvent = lambda _e: d.accept()
+        lay.addWidget(big)
+        d.showFullScreen()
+        if was:
+            QTimer.singleShot(200, big.play)
+        d.exec()
+        self.pos = big.pos if not big.playing else time.monotonic() - big.started
+        big.pause(); self._halt(t('Continue') if self.pos > .5 else t('Watch')); self.bar.setValue(int(self.pos * 10))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

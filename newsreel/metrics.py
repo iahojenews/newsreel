@@ -143,8 +143,8 @@ def plan(now: datetime | None = None, platform: str | None = None):
 
 
 # ---------------- YouTube ----------------
-YT_METRICS = 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained'
-YT_KEYS = ('views', 'estimated_minutes_watched', 'average_view_duration_s', 'average_view_percentage', 'likes', 'comments', 'shares', 'subscribers_gained')
+YT_METRICS = 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained,subscribersLost'
+YT_KEYS = ('views', 'estimated_minutes_watched', 'average_view_duration_s', 'average_view_percentage', 'likes', 'comments', 'shares', 'subscribers_gained', 'subscribers_lost')
 
 
 def youtube_client():

@@ -10,6 +10,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QComboBox, QD
 from .common import Page, Result, in_background, t
 
 
+NET = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'facebook': 'Facebook', 'threads': 'Threads',
+       'bluesky': 'Bluesky', 'x': 'X', 'linkedin': 'LinkedIn'}
+
+
 def _n(v, pct=False):
     if v is None:
         return '—'
@@ -21,6 +25,11 @@ def _n(v, pct=False):
 def appcore_lang_pt() -> bool:
     from .. import appcore
     return str(appcore._LANG.get() or '').startswith('pt')
+
+
+def _source(key) -> str:
+    from ..learn import SOURCES
+    return SOURCES.get(key, key)
 
 
 def _dur(s) -> str:
@@ -46,16 +55,113 @@ class ResultsPage(Page):
         self.table.setMinimumHeight(360); self.table.setMinimumWidth(300)
         self.body.addWidget(self.table, 1)
         add, again = QPushButton(t('Add numbers...')), QPushButton(t('Read again'))
-        add.clicked.connect(self.add_numbers); again.clicked.connect(self.refresh)
+        add.clicked.connect(self.add_numbers); again.clicked.connect(self.read_again); self.again = again
         row = QHBoxLayout(); row.addWidget(add); row.addWidget(again); row.addStretch(1); self.body.addLayout(row)
         self.note = Result(); self.body.addWidget(self.note)
+        self._past()
         self.body.addWidget(QLabel(t('Cost is the price list of the model calls (a local model costs nothing). Time is working time; '
                                      'the wait for your review is not counted.')))
         self.rows = []
 
-    def refresh(self):
+    def refresh(self, said=False):
         from .. import results
-        in_background(lambda: (lambda r: (r, results.next_tests(r)))(results.rows()), done=self.show, failed=self.note.bad)
+        self.said = said
+        in_background(lambda: (lambda r: (r, results.next_tests(r)))(results.rows()), done=self.show, failed=self._failed)
+        from .. import learn
+        in_background(learn.past_posts, done=self.show_past, failed=self.past_note.bad)
+
+    def read_again(self):
+        """Reads every connected network again (past posts and their numbers), then this computer's episodes, and says
+        what it found for each network (the button gave no sign before)."""
+        from .. import channel_import
+        nets = channel_import.connected()
+        self.again.setEnabled(False); self.again.setText(t('Reading...'))
+        self.past_note.ok(t('Reading your posts on {nets}...', nets=', '.join(NET.get(p, p) for p in nets)) if nets
+                          else t('No network connected: connect one in Social networks to read its posts.'))
+        if not nets:
+            self.refresh(said=True); return
+        in_background(channel_import.run_all, done=self._imported, failed=lambda e: (self.past_note.bad(str(e)), self.refresh(said=True)))
+
+    def _imported(self, r):
+        from datetime import datetime
+        at = datetime.now().strftime('%H:%M'); lines = []
+        for p, x in (r.get('imports') or {}).items():
+            name = NET.get(p, p)
+            if x.get('ok'):
+                lines.append(t('{net}: {n} posts read', net=name, n=x.get('videos', 0)))
+            else:
+                err = str(x.get('error') or '')
+                why = t('sign in again in Social networks') if any(w in err.lower() for w in ('token', 'scope', 'permission', 'auth', '401', '403')) \
+                    else err[:120]
+                lines.append(t('{net}: could not read ({why})', net=name, why=why))
+        self.read_msg = True
+        msg = t('Read at {at}.', at=at) + ' ' + ' · '.join(lines)
+        (self.past_note.ok if all(x.get('ok') for x in (r.get('imports') or {}).values()) else self.past_note.bad)(msg)
+        self.refresh(said=True)
+
+    def _failed(self, err):
+        self.again.setEnabled(True); self.again.setText(t('Read again')); self.note.bad(str(err))
+
+    def _say(self, rows):
+        from datetime import datetime
+        self.again.setEnabled(True); self.again.setText(t('Read again'))
+        at = datetime.now().strftime('%H:%M')
+        published = [r for r in rows if r.get('video_id')]
+        with_numbers = [r for r in published if (r.get('youtube') or {}).get('views') is not None]
+        if not rows:
+            self.note.bad(t('Read at {at}: no episode yet. The numbers show up here after an episode is published.', at=at))
+        elif not published:
+            self.note.bad(t('Read at {at}: {n} episodes, none published yet, so there are no numbers to read. '
+                            'Publish one from Episodes > Publish.', at=at, n=len(rows)))
+        elif not with_numbers:
+            self.note.bad(t('Read at {at}: {n} published, still without numbers. They come in 48 hours, 7 and 28 days after '
+                            'it goes out, or type them with Add numbers.', at=at, n=len(published)))
+        else:
+            self.note.ok(t('Read at {at}: {n} episodes, {k} with numbers.', at=at, n=len(rows), k=len(with_numbers)))
+
+    def _past(self):
+        """Your past posts: what was imported from the connected accounts (newsreel/channel_import.py), and what the
+        channel learned from it feeds "What to test next", the topic suggestions and the script."""
+        box = QGroupBox(t('Your past posts')); lay = QVBoxLayout(box)
+        lab = QLabel(t('Imported when you connected each account, so the channel learns from what already worked before its first episode.'))
+        lab.setWordWrap(True); lay.addWidget(lab)
+        self.past = QTableWidget(0, 13)
+        self.past.setHorizontalHeaderLabels([t('Network'), t('Date'), t('Post'), t('Views'), t('Reach'), t('Likes'), t('Comments'),
+                                             t('Shares'), t('Saves'), t('Watched'), t('Average watch'), t('Subscribers or followers'),
+                                             t('Main source of views')])
+        self.past.setEditTriggers(QAbstractItemView.NoEditTriggers); self.past.verticalHeader().setVisible(False)
+        h = self.past.horizontalHeader(); h.setSectionResizeMode(QHeaderView.ResizeToContents); h.setSectionResizeMode(2, QHeaderView.Stretch)
+        self.past.setMinimumHeight(220); lay.addWidget(self.past)
+        again = QPushButton(t('Import past posts again')); again.clicked.connect(self.import_again)
+        row = QHBoxLayout(); row.addWidget(again); row.addStretch(1); lay.addLayout(row)
+        self.past_note = Result(); lay.addWidget(self.past_note)
+        self.body.addWidget(box)
+
+    def show_past(self, posts):
+        self.past.setRowCount(len(posts))
+        for i, r in enumerate(posts):
+            c = r['counts']
+            subs = (f"+{_n(c['subscribers_gained'])} / −{_n(c.get('subscribers_lost') or 0)}" if c.get('subscribers_gained') is not None
+                    else f"+{_n(c['follows'])}" if c.get('follows') is not None else '—')
+            src = max((r.get('traffic_sources') or {}).items(), key=lambda kv: kv[1], default=None)
+            cells = [NET.get(r['platform'], r['platform']), r['date'], r['title'], _n(c.get('views')), _n(c.get('reach')), _n(c.get('likes')), _n(c.get('comments')),
+                     _n(c.get('shares')), _n(c.get('saves')), _n(c.get('average_view_percentage'), True),
+                     f"{c['average_view_duration_s']:.0f} s" if isinstance(c.get('average_view_duration_s'), (int, float)) else '—', subs,
+                     f"{t(_source(src[0]))} {round(src[1] * 100)}%" if src else '—']
+            for j, v in enumerate(cells):
+                it = QTableWidgetItem(str(v))
+                if j >= 3:
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.past.setItem(i, j, it)
+        if not posts and not getattr(self, 'read_msg', False):
+            self.past_note.ok(t('No past posts yet: connect an account in Social networks and they come in on their own.'))
+
+    def import_again(self):
+        from .. import channel_import
+        self.past_note.ok(t('Importing your past posts...'))
+        in_background(channel_import.run_all, done=lambda r: (self.refresh(), self.past_note.ok(t('Past posts imported.'))),
+                      failed=self.past_note.bad)
+
 
     def show(self, got):
         rows, tests = got; self.rows = rows
@@ -64,7 +170,7 @@ class ResultsPage(Page):
             if w:
                 w.deleteLater()
         for x in tests:
-            lab = QLabel(f"<b>{t(x['title'])}</b><br>{t(x['why'], **x['kw'])}"); lab.setWordWrap(True); self.next_l.addWidget(lab)
+            lab = QLabel(f"<b>{t(x['title'])}</b><br>{t(x['why'], **{k: t(v) if isinstance(v, str) else v for k, v in x['kw'].items()})}"); lab.setWordWrap(True); self.next_l.addWidget(lab)
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             y = r.get('youtube') or {}
@@ -80,7 +186,10 @@ class ResultsPage(Page):
                 if j >= 2:
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(i, j, it)
-        self.note.clear_msg()
+        if getattr(self, 'said', False):
+            self.said = False; self._say(rows)
+        else:
+            self.note.clear_msg()
 
     def add_numbers(self):
         rows = [r for r in self.rows if r.get('video_id')]

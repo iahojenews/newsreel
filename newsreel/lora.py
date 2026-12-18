@@ -83,7 +83,7 @@ def _example(ep: dict, folder: Path) -> dict:
     legal = str(ep.get('legal_notice', '')).strip()
     turns = [{k: t.get(k) for k in ('id', 'story_ids', 'source_ids', 'text', 'voice_text', 'emotion')}
              for t in ep['script_turns'] if str(t.get('text', '')).strip() != legal]
-    prompt = hybrid._fill(hybrid.prompt('draft'), ep)
+    prompt = hybrid._fill(hybrid.prompt('draft'), ep, history='')  # the dataset must not change with what was learned
     target = json.dumps({'script_turns': turns}, ensure_ascii=False)
     return {'id': folder.name, 'language': ep.get('language'),
             'messages': [{'role': 'user', 'content': prompt}, {'role': 'assistant', 'content': target}],

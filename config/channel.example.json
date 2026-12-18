@@ -16,7 +16,7 @@
   "voice": {
     "engine": "voxcpm",
     "model": "openbmb/VoxCPM2",
-    "reference_wav": "brand/voice/reference.wav",
+    "reference_wav": "",
     "speed": 1.0,
     "cfg": 2.0,
     "steps": 20,
@@ -277,6 +277,11 @@
       "dry_run": true,
       "channels": {}
     }
+  },
+  "learning": {
+    "import_on_connect": true,
+    "include_x": false,
+    "history_scopes": null
   },
   "secrets": {
     "backend": "file",

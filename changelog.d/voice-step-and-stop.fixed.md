@@ -1,0 +1,2 @@
+- Choosing the voice model's own voice now counts as done: a new channel no longer points at a voice recording it never chose, so Home stops asking for "Voice of the presenter".
+- A production stopped at the voice and then finished by "Try again" shows as finished, the stop no longer sticks to later steps, and the message no longer shows empty "()" (the first turn of the script counted as no turn).

@@ -40,7 +40,7 @@ Set-Location $app
 $py = Join-Path $app '.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do newsreel.' } }
 $env:SETUPTOOLS_SCM_PRETEND_VERSION = $version
-& $uv pip install --python $py -e '.[ui,research,desktop,gui]'
+& $uv pip install --python $py -e '.[ui,research,desktop,gui,api]'
 if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
 $pyw = Join-Path $app '.venv\Scripts\pythonw.exe'
 $shell = New-Object -ComObject WScript.Shell

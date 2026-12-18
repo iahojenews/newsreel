@@ -189,9 +189,13 @@ def main(argv=None):
     sub.add_parser('golden-report', help='every evaluated label side by side')
     a = sub.add_parser('golden-locale-report', help='candidate quality per delivery locale (pt-BR, en, es): golden score + speech/voice checks')
     a.add_argument('labels', nargs='+')
-    a = sub.add_parser('channel-import', help='import the past videos of an existing channel as the baseline (nothing invented)')
-    a.add_argument('--platform', choices=['youtube', 'tiktok'], required=True); a.add_argument('--limit', type=int)
+    a = sub.add_parser('channel-import', help='import the past posts of an existing channel as the baseline (nothing invented), then relearn')
+    g = a.add_mutually_exclusive_group(required=True)
+    g.add_argument('--platform', choices=['youtube', 'tiktok', 'instagram', 'facebook', 'threads', 'bluesky', 'x'])
+    g.add_argument('--all', action='store_true', help='every connected account (X only with learning.include_x)'); a.add_argument('--limit', type=int)
     a.add_argument('--from', dest='source', type=Path, help='JSON list in the API shape, instead of calling the API')
+    a = sub.add_parser('learn', help='what the past posts showed works on this channel (data/history/learned.json)')
+    a.add_argument('--rebuild', action='store_true', help='read data/history/ again before showing')
     a = sub.add_parser('queue-add', help='queue a unit for publishing on one platform, optionally not before a time')
     a.add_argument('unit', type=Path); a.add_argument('--platform', choices=list(PUB_PLATFORMS), required=True)
     a.add_argument('--at', help='ISO time; the job waits until then (default: now)'); a.add_argument('--privacy')
@@ -440,9 +444,16 @@ def main(argv=None):
     if c == 'thumbs':
         from . import art; return out(art.thumbs(x.unit))
     if c == 'package':
-        from . import packaging; return out(packaging.make(x.unit.resolve()))
+        from . import packaging; r = packaging.make(x.unit.resolve()); return out(r, not r['problems'])  # a failed drawing is not a pass
     if c == 'cover':
-        from . import art; return out({'cover': str(art.podcast_cover(x.unit) if x.podcast else art.short_cover(x.unit))})
+        from . import art
+        if not x.podcast and not (read(x.unit).get('cover') or {}).get('lines'):
+            from . import packaging
+            try:  # a Short without cover words: the packaging model writes them (the title is the fallback)
+                packaging.cover_plan(x.unit)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                print(f'[cover] no cover words ({e}); the title is used', flush=True)
+        return out({'cover': str(art.podcast_cover(x.unit) if x.podcast else art.short_cover(x.unit))})
     if c == 'description': return out(m.description(x.unit.resolve()))
     if c == 'article':
         from . import article; r = article.build(x.unit); return out(r, r['ok'])
@@ -504,7 +515,17 @@ def main(argv=None):
         if c == 'golden-locale-report':
             from . import llm_research; return out(llm_research.locale_report(x.labels))
     if c == 'channel-import':
-        from . import channel_import; return out(channel_import.run(x.platform, x.limit, source=x.source))
+        from . import channel_import, learn
+        if x.all:
+            return out(channel_import.run_all(limit=x.limit))
+        r = channel_import.run(x.platform, x.limit, source=x.source); r['learned'] = learn.build(); return out(r)
+    if c == 'learn':
+        from . import learn
+        if x.rebuild:
+            learn.build()
+        d = learn.load()
+        return out({'built_at': d.get('built_at'), 'lines': learn.lines(d), 'file': str(learn.learned_file()),
+                    'next': 'Nothing learned yet: connect an account or run channel-import.' if not d.get('platforms') else None})
     if c.startswith('queue-'):
         from . import pubqueue as q
         if c == 'queue-add':

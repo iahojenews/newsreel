@@ -4,7 +4,7 @@ newsreel ships as an app for macOS and Windows. It is the same project as the cl
 
 ## Install
 
-Download the installer from the [website](https://iahojenews.github.io/newsreel/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest):
+Download the installer from the [website](https://newsreel.iahoje.news/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest):
 
 | System | File | Where it installs |
 |---|---|---|
@@ -50,7 +50,7 @@ Publishing › Accounts lists each platform with **Connect**. Connect opens the 
 - **Facebook, Instagram, Threads:** Meta only answers to https addresses, so the answer goes to the project's page [`oauth/callback.html`](oauth/callback.html) on GitHub Pages, which hands it to the same local address. One Meta sign-in fills the Facebook Page and the Instagram professional account linked to it.
 - **Bluesky:** an app password, typed in the app.
 
-Connect is one button: the app carries the project's official apps (public IDs only, in `newsreel/official_apps.json`), and Meta and Threads trade the sign-in code through a small Cloudflare Worker (`broker/`) that keeps the app secret, so no secret ships in the app or the installer. Your own developer app, or a pasted token, are advanced options in the same dialog. Tokens go to the vault on this computer ([secrets.md](secrets.md)). What each permission is for is in the [privacy policy](https://iahojenews.github.io/newsreel/privacy.html). Details per platform: [distribution.md](distribution.md), [youtube.md](youtube.md), [tiktok.md](tiktok.md).
+Connect is one button: the app carries the project's official apps (public IDs only, in `newsreel/official_apps.json`), and Meta and Threads trade the sign-in code through a small Cloudflare Worker (`broker/`) that keeps the app secret, so no secret ships in the app or the installer. Your own developer app, or a pasted token, are advanced options in the same dialog. Tokens go to the vault on this computer ([secrets.md](secrets.md)). What each permission is for is in the [privacy policy](https://newsreel.iahoje.news/privacy.html). Details per platform: [distribution.md](distribution.md), [youtube.md](youtube.md), [tiktok.md](tiktok.md).
 
 Episodes › Schedule publishing queues a finished video on the connected accounts; a task of the computer sends it at its time, even with the app closed (it checks the queue every 15 minutes). Nothing is posted without your approval, and in staging nothing is posted at all ([staging.md](staging.md)).
 

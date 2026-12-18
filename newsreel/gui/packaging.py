@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
                                QPushButton, QRadioButton, QVBoxLayout)
@@ -127,6 +127,9 @@ class PackagingDialog(QDialog):
         (self.result.bad if bad else self.result.ok)(msg)
 
 
+WRITING: dict[str, float] = {}  # article being written: manifest path -> when it started
+
+
 class ArticleDialog(QDialog):
     """The newsletter and blog post of an episode (#20): made on first open, then copied or opened."""
 
@@ -138,6 +141,11 @@ class ArticleDialog(QDialog):
         self.resize(900, 760)
         lay = QVBoxLayout(self)
         self.view = QTextBrowser(); self.view.setOpenExternalLinks(True); lay.addWidget(self.view, 1)
+        from PySide6.QtWidgets import QProgressBar
+        self.busy = QLabel(); self.busy.setWordWrap(True); lay.addWidget(self.busy)
+        self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
+        lay.addWidget(self.bar)
+        self.tick = QTimer(self); self.tick.timeout.connect(self._tick)
         self.result = Result(); lay.addWidget(self.result)
         row = QHBoxLayout()
         self.again = QPushButton(t('Write it again')); self.copy_b = QPushButton(t('Copy for the newsletter'))
@@ -147,8 +155,29 @@ class ArticleDialog(QDialog):
         for b in (self.again, self.copy_b, self.post_b):
             row.addWidget(b)
         row.addStretch(1); row.addWidget(close); lay.addLayout(row)
-        if not self.load():
+        self._idle()
+        if WRITING.get(str(self.unit)):  # still being written from an earlier opening
+            self._working(); self.tick.start(1000)
+        elif not self.load():
             self.write()
+
+    def _idle(self):
+        self.busy.hide(); self.bar.hide(); self.tick.stop()
+
+    def _working(self):
+        self.again.setEnabled(False); self.bar.show(); self.busy.show(); self._tick()
+        if not self.view.toPlainText().strip():
+            self.view.setPlainText(t('The article shows up here when it is ready.'))
+
+    def _tick(self):
+        import time
+        started = WRITING.get(str(self.unit))
+        if not started:
+            self._idle(); self.again.setEnabled(True); self.load(); return
+        secs = int(time.time() - started)
+        self.busy.setText(t('Writing the article from the script and the sources, on this computer ({m} min {s} s so far). '
+                            'With a local model it takes a few minutes; you can close this window and come back.',
+                            m=secs // 60, s=secs % 60))
 
     def _files(self):
         d = read(self.unit); stem = Path(d['outputs']['video']).stem; dl = self.unit.parent / 'deliverables'
@@ -167,11 +196,25 @@ class ArticleDialog(QDialog):
         return ok
 
     def write(self):
+        import time
+
         from .. import make, outputs
-        self.again.setEnabled(False); self.result.ok(t('Writing the article from the script and the sources...'))
-        in_background(lambda: outputs.article(self.unit, make._local_spec()),
-                      done=lambda _r: (self.again.setEnabled(True), self.load()),
-                      failed=lambda m: (self.again.setEnabled(True), self.result.bad(m)))
+        key = str(self.unit)
+        WRITING[key] = time.time(); self.result.clear_msg(); self._working(); self.tick.start(1000)
+
+        def done(_r):
+            WRITING.pop(key, None)
+            if self.isVisible():
+                self._idle(); self.again.setEnabled(True)
+                if not self.load():
+                    self.result.bad(t('The model answered, but no article came out. Try Write it again.'))
+
+        def failed(m):
+            WRITING.pop(key, None)
+            if self.isVisible():
+                self._idle(); self.again.setEnabled(True)
+                self.result.bad(t('The article could not be written: {why}', why=str(m)[:300]))
+        in_background(lambda: outputs.article(self.unit, make._local_spec()), done=done, failed=failed)
 
     def copy(self):
         from PySide6.QtCore import QMimeData
