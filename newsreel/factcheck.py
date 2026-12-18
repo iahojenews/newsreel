@@ -10,6 +10,11 @@ has one so it says only what the sources say (or drops that part), checks again,
 that still has no source after that loses its sentence. Every change goes to script/factcheck-fixes.json and shows
 on the review screen.
 
+A rewrite must also make sense (18/12): a local model "fixed" a turn into "O YouTube Premium agora mostra como
+plataformas sem adaptar para agilizar atenção tempo". Each rewrite is read again by the model as a listener would
+(`incoherent`); one that does not make sense is sent back once with the reason, and a rewrite that still makes no
+sense is refused: the turn keeps its old text, and its unsupported sentence is dropped at the end as before.
+
     newsreel factcheck episodes/<edition>/episode.json
 """
 from __future__ import annotations
@@ -100,6 +105,44 @@ TURNS TO FIX
 
 _SENT = re.compile(r'(?<=[.!?…])\s+')
 
+SENSE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['turns'], 'properties': {'turns': {'type': 'array', 'items': {
+    'type': 'object', 'additionalProperties': False, 'required': ['turn', 'makes_sense', 'problem'],
+    'properties': {'turn': {'type': 'integer'}, 'makes_sense': {'type': 'boolean'}, 'problem': {'type': 'string'}}}}}}
+
+SENSE_PROMPT = """You proofread lines of a news video script in {language} before a voice reads them aloud.
+For each numbered turn, answer makes_sense=false when any sentence in it would confuse a listener: broken grammar,
+words in an order that means nothing, a verb or object missing, a sentence that stops mid-thought, or words strung
+together without meaning. Example of a sentence that does NOT make sense: "O YouTube Premium agora mostra como
+plataformas sem adaptar para agilizar atenção tempo". Do not judge facts, tone or style: only whether every sentence
+reads as a clear, complete thought. When makes_sense is false, say in problem which sentence and why, in {language};
+otherwise leave problem empty. Answer with every turn listed, by its number.
+
+TURNS
+{turns}
+"""
+
+RETRY_NOTE = """
+Your last rewrite of these turns did not make sense to a listener. Write each one again as clear, complete sentences:
+{problems}
+"""
+
+
+def incoherent(texts: dict, language: str, spec, chat) -> dict:
+    """{turn number: problem} for the texts that do not make sense, read by the model as a listener. A model that
+    does not answer judges nothing (the rewrite stands, as before this check)."""
+    if not texts:
+        return {}
+    prompt = SENSE_PROMPT.replace('{language}', language).replace('{turns}', '\n'.join(f'{i}. {t}' for i, t in sorted(texts.items())))
+    try:
+        ans = chat(spec, [{'role': 'user', 'content': prompt}], schema=SENSE_SCHEMA, max_tokens=3000)
+    except Exception:  # noqa: BLE001 - no verdict: nothing is refused
+        return {}
+    out = {}
+    for r in (ans.get('data') or {}).get('turns') or []:
+        if isinstance(r, dict) and r.get('turn') in texts and r.get('makes_sense') is False:
+            out[r['turn']] = (r.get('problem') or '').strip() or 'does not make sense'
+    return out
+
 
 def _words(s: str) -> set:
     return {w for w in re.findall(r'\w+', (s or '').lower()) if len(w) > 2}
@@ -114,6 +157,16 @@ def _drop_sentence(text: str, claim: str) -> tuple[str, str]:
     best = max(range(len(parts)), key=lambda i: len(cw & _words(parts[i])) / (len(cw) or 1))
     gone = parts.pop(best)
     return ' '.join(parts), gone
+
+
+def _rewrites(ans: dict, bad: dict, turns: list) -> dict:
+    """{turn number: new text} of the model's answer, for the turns asked about that it actually changed."""
+    out = {}
+    for r in (ans.get('data') or {}).get('turns') or []:
+        i = r.get('turn'); new = (r.get('text') or '').strip()
+        if i in bad and new and new != turns[i - 1].get('text'):
+            out[i] = new
+    return out
 
 
 def fix(unit: Path, spec=None, chat=None, tries: int = 2) -> dict:
@@ -136,16 +189,33 @@ def fix(unit: Path, spec=None, chat=None, tries: int = 2) -> dict:
             break
         listing = '\n\n'.join(f"{i}. {turns[i - 1].get('text', '')}\n   no source: " + '; '.join(cl) for i, cl in sorted(bad.items()))
         prompt = FIX_PROMPT.replace('{language}', d.get('language') or 'en-US').replace('{sources}', _sources(d, unit)).replace('{turns}', listing)
+        chat_ = chat or llm.chat; lang = d.get('language') or 'en-US'
         try:
-            ans = (chat or llm.chat)(spec, [{'role': 'user', 'content': prompt}], schema=FIX_SCHEMA, max_tokens=6000)
+            ans = chat_(spec, [{'role': 'user', 'content': prompt}], schema=FIX_SCHEMA, max_tokens=6000)
         except Exception as e:  # noqa: BLE001 - the fallback below still removes the sentences
             log.append({'round': n + 1, 'error': str(e)[:200]}); break
-        for r in (ans.get('data') or {}).get('turns') or []:
-            i = r.get('turn'); new = (r.get('text') or '').strip()
-            if i in bad and new and new != turns[i - 1].get('text'):
-                log.append({'round': n + 1, 'turn_id': turns[i - 1].get('id'), 'action': 'rewritten', 'claims': bad[i],
-                            'before': turns[i - 1].get('text'), 'after': new})
-                turns[i - 1]['text'] = new; turns[i - 1]['voice_text'] = new
+        new = _rewrites(ans, bad, turns)
+        odd = incoherent(new, lang, spec, chat_)
+        if odd:  # sent back once with the reason; what still makes no sense is refused
+            again = prompt + RETRY_NOTE.replace('{problems}', '\n'.join(f'{i}. "{new[i]}": {why}' for i, why in sorted(odd.items())))
+            try:
+                retry = _rewrites(chat_(spec, [{'role': 'user', 'content': again}], schema=FIX_SCHEMA, max_tokens=6000),
+                                  {i: bad[i] for i in odd}, turns)
+            except Exception:  # noqa: BLE001 - nothing new: the refused rewrites stay refused
+                retry = {}
+            still = incoherent(retry, lang, spec, chat_)
+            for i, why in odd.items():
+                if i in retry and i not in still:
+                    new[i] = retry[i]
+                else:
+                    # no 'action': the text did not change, so the review lists nothing for it; the log keeps why
+                    log.append({'round': n + 1, 'turn_id': turns[i - 1].get('id'), 'refused': retry.get(i, new[i]),
+                                'claims': bad[i], 'problem': still.get(i, why)})
+                    new.pop(i)
+        for i, text in sorted(new.items()):
+            log.append({'round': n + 1, 'turn_id': turns[i - 1].get('id'), 'action': 'rewritten', 'claims': bad[i],
+                        'before': turns[i - 1].get('text'), 'after': text})
+            turns[i - 1]['text'] = text; turns[i - 1]['voice_text'] = text
         d['script_turns'] = turns; write(unit, d)
         fc = check(unit, spec, chat)
     if not fc['ok']:  # still without a source: the sentence goes, production does not wait for a person

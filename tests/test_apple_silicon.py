@@ -18,7 +18,8 @@ def test_gpu_encode_is_on_with_apple_silicon_only_unless_the_config_says():
 def test_h264_uses_videotoolbox_only_when_it_starts(monkeypatch):
     monkeypatch.setattr(hardware, '_HW', {})
     vt = hardware.h264_args('ffmpeg', '6M', None, 'Darwin', 'arm64', probe=lambda f, e: True)
-    assert vt[:2] == ['-c:v', 'h264_videotoolbox'] and '6M' in vt
+    assert vt[:2] == ['-c:v', 'h264_videotoolbox'] and vt[vt.index('-b:v') + 1] == '12M'  # twice libx264's: it undershoots
+    assert vt[vt.index('-maxrate') + 1] == '18M'
     monkeypatch.setattr(hardware, '_HW', {})
     assert hardware.h264_args('ffmpeg', '6M', None, 'Darwin', 'arm64', probe=lambda f, e: False) == ['-c:v', 'libx264', '-b:v', '6M']
     assert hardware.h264_args('ffmpeg', '8M', None, 'Windows', 'AMD64', probe=lambda f, e: 1 / 0) == ['-c:v', 'libx264', '-b:v', '8M']
@@ -31,11 +32,30 @@ def test_the_render_asks_hyperframes_for_the_gpu_encoder_on_apple_silicon(monkey
     monkeypatch.setattr(scenes, 'hf', lambda project, args, log: seen.append(args))
     monkeypatch.setattr(hardware, 'apple_silicon', lambda *a: True)
     final = ['--quality', 'delivery', '--video-bitrate', '6M', '--max-bitrate', '9M']
-    scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log')
+    scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log', measure=lambda p: 7e6)
     scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')  # the draft got slower and bigger
     monkeypatch.setattr(hardware, 'apple_silicon', lambda *a: False)
     scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log')
     assert '--gpu' in seen[0] and '--gpu' not in seen[1] and '--gpu' not in seen[2]
+    assert seen[0][seen[0].index('--video-bitrate') + 1] == '12M' and seen[0][seen[0].index('--max-bitrate') + 1] == '18M'
+    assert seen[2][seen[2].index('--video-bitrate') + 1] == '6M'
+
+
+def test_a_gpu_render_under_the_libx264_bitrate_is_made_again_with_libx264(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(scenes, 'cfg', lambda k, d=None: d)
+    monkeypatch.setattr(scenes, 'render_workers', lambda p: 4)
+    monkeypatch.setattr(scenes, 'hf', lambda project, args, log: seen.append(args))
+    monkeypatch.setattr(hardware, 'apple_silicon', lambda *a: True)
+    final = ['--quality', 'delivery', '--video-bitrate', '6M', '--max-bitrate', '9M']
+    scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log', measure=lambda p: 2.6e6)  # 39 MB where libx264 gave 91
+    assert len(seen) == 2 and '--gpu' in seen[0] and '--gpu' not in seen[1]
+    assert seen[1][seen[1].index('--video-bitrate') + 1] == '6M'
+
+
+def test_rates_scale_in_ffmpeg_notation():
+    assert hardware.scale_rate('6M', 2) == '12M' and hardware.scale_rate('8M', 3) == '24M' and hardware.scale_rate('500k', 1.5) == '750k'
+    assert hardware.rate_bps('6M') == 6e6 and hardware.rate_bps('750k') == 750e3
 
 
 def test_whisper_runs_on_mlx_on_apple_silicon_and_installs_it_once(monkeypatch):

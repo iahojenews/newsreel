@@ -523,8 +523,13 @@ def test_the_language_model_leaves_memory_before_the_voice():
     from newsreel import llm
     sent = []
     got = llm.unload_local('http://ollama', get=lambda u: {'models': [{'name': 'gemma4:e4b', 'size': 8_000_000_000}]},
-                           post=lambda u, body: sent.append((u, body)))
+                           post=lambda u, body: sent.append((u, body)), wait=0)
     assert got == ['gemma4:e4b'] and sent == [('http://ollama/api/generate', {'model': 'gemma4:e4b', 'keep_alive': 0})]
+    # keep_alive 0 is answered before the memory is free: the voice waits until Ollama no longer lists the model
+    answers = iter([{'models': [{'name': 'gemma4:e4b'}]}, {'models': [{'name': 'gemma4:e4b'}]}, {'models': []}])
+    naps = []
+    assert llm.unload_local('http://ollama', get=lambda u: next(answers), post=lambda u, b: None, sleep=naps.append) == ['gemma4:e4b']
+    assert naps == [0.5]
     assert llm.unload_local('http://none', get=lambda u: (_ for _ in ()).throw(OSError('refused'))) == []
 
 

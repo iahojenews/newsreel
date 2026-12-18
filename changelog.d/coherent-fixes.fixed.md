@@ -1,0 +1,1 @@
+- Fact check: a rewrite the local model makes to fix a claim without a source is read again as a listener would; one that does not make sense is sent back once with the reason, and if it still makes no sense the turn keeps its text and the unsupported sentence is taken out instead.

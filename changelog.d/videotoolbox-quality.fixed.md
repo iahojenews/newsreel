@@ -1,0 +1,1 @@
+- Final render on Apple silicon: VideoToolbox is asked for twice the libx264 bitrate (it undershoots: 39 MB where libx264 made 91 MB), and a render that still comes out under 90% of the libx264 rate is made again with libx264.
