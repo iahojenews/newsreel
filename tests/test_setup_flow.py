@@ -291,3 +291,13 @@ def test_a_token_that_renews_itself_shows_no_short_expiry(monkeypatch):
     st = oauth.state()
     assert st['x']['expires'] is None and st['x']['renews'] and not st['x']['expired']
     assert st['linkedin']['expired']
+
+
+def test_a_scene_text_too_long_is_shortened_not_a_stop():
+    from newsreel import scenes
+    long = 'Lightroom funções de inteligência artificial para retocar fotos sem esforço nenhum hoje'
+    out = scenes.fit(long, 300)
+    assert out.endswith('…') and scenes.textw(out, 26) <= 300 and long.startswith(out[:-1])
+    assert scenes.fit('Lightroom', 300) == 'Lightroom'
+    assert 'font-size:26px' in scenes.txt(long, 300, 46)
+    assert scenes.textw(scenes.fit('Supercalifragilisticexpialidocious' * 3, 120), 26) <= 120

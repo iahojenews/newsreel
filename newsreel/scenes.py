@@ -126,12 +126,29 @@ def gaps(scenes, speech):
 
 # ---------- pieces ----------
 def size(text, avail, base, low=26):
+    """The font size that fits `text` in `avail` px, never below `low` (a text still too long is shortened by fit())."""
     s = base if textw(text, base) <= avail else int(avail / max(textw(text, 1), 1e-6))
-    if s < low: raise SystemExit(f'Text too long for the scene ({s}px < {low}px): {text!r}. Shorten it.')
-    return s
+    return max(s, low)
+
+
+def fit(text, avail, low=26):
+    """`text` as it fits in `avail` px at the smallest size: whole words, then an ellipsis. A scene text a little too
+    long no longer stops the render (it used to raise "Text too long for the scene")."""
+    text = str(text)
+    if textw(text, low) <= avail:
+        return text
+    words = text.split()
+    while len(words) > 1 and textw(' '.join(words) + '…', low) > avail:
+        words.pop()
+    out = ' '.join(words).rstrip(' ,;:.-–—') + '…'
+    while len(out) > 2 and textw(out, low) > avail:  # one long word: cut letters
+        out = out[:-2].rstrip() + '…'
+    print(f'[render] Text shortened to fit the scene: {text!r} -> {out!r}', flush=True)
+    return out
 
 
 def txt(text, avail, base, style='', cls='', id_='', low=26):
+    text = fit(text, avail, low)
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 
 
@@ -351,7 +368,8 @@ def split(p, s, t, e, js):
 def terminal(p, s, t, e, js):
     ls = s['lines']; rows = ''
     for k, l in enumerate(ls):
-        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK); fs = size(l['text'], 660, 46)
+        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK)
+        l = {**l, 'text': fit(l['text'], 660)}; fs = size(l['text'], 660, 46)
         rows += f'<div class="cmd" style="font-size:{fs}px;color:{c}"><span id="{q}">' + ''.join(f'<span class="ch">{escape(ch) if ch != " " else "&nbsp;"}</span>' for ch in l['text']) + '</span></div>'
         js.append(f'tl.fromTo("#{q} .ch",{{opacity:0}},{{opacity:1,duration:.01,stagger:{min(.03, 1.1 / max(len(l["text"]), 1)):.3f}}},{a - .05:.3f});')
     h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}</div>', 'card win')
