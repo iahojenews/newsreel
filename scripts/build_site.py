@@ -382,7 +382,7 @@ def page(code):
     </div>
     <ul class="trust">{trust}</ul>
   </div>
-  <div class="phone"><img src="{up}demo.gif" alt="{e(t["alt_demo"])}" width="270" height="480"></div>
+  <div class="phone"><img src="{up}demo.gif" alt="{e(t["alt_demo"])}" width="300" height="533"></div>
 </div></section>
 
 <section class="platforms"><div class="wrap">
