@@ -79,6 +79,11 @@ TESTS = {
     'tiktok': ('Put the Shorts first on TikTok', 'Shorts average {tt} views on TikTok and {yt} on YouTube.'),
     'cost': ('Lower the cost per episode', 'Each episode costs about US$ {usd} in model calls. A local model for research and checks, '
              'and the main model only for the script, usually halves it.'),
+    'history_good': ('Do more of what already worked', '{platform}: {what} got about {x}x the {metric} of your other posts of the same age '
+                     '({n} of {total} past posts).'),
+    'history_bad': ('Do less of what did not work', '{platform}: {what} got about {pct}% less {metric} than your other posts of the '
+                    'same age ({n} of {total} past posts).'),
+    'history_words': ('Topics that already worked', '{platform}: your posts about {words} did better than the rest ({total} past posts).'),
     'keep': ('Keep the current recipe', 'No number is out of line in the last episodes. Change one thing at a time when you test.'),
 }
 
@@ -88,8 +93,26 @@ def _s(key, based_on, **kw):
     return {'key': key, 'title': title, 'why': why, 'kw': kw, 'based_on': based_on}
 
 
+def _history():
+    """What the channel's past posts already showed (newsreel/learn.py), as suggestions."""
+    from . import learn
+    try:
+        return [_s(x['key'], x['based_on'], **x['kw']) for x in learn.next_tests()]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def next_tests(rs: list[dict]) -> list[dict]:
-    """Suggestions, most useful first: {key, title, why (with {placeholders}), kw, based_on}."""
+    """Suggestions, most useful first: {key, title, why (with {placeholders}), kw, based_on}. Before the channel's own
+    numbers are enough, what its past posts showed comes first, so a channel that already existed starts from them."""
+    past = _history()
+    out = _own(rs)
+    if out[0]['key'] in ('first', 'keep'):
+        return past + out if past and out[0]['key'] == 'first' else out + past
+    return out + past
+
+
+def _own(rs: list[dict]) -> list[dict]:
     out = []
     yt = [r for r in rs if r.get('youtube')]
     if not yt:

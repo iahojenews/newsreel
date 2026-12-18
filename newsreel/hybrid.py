@@ -78,13 +78,22 @@ def _structure(d: dict) -> str:
     return series.brief(series.plan(topic))
 
 
+def _history() -> str:
+    """What the channel's past posts showed (newsreel/learn.py), or nothing."""
+    from . import learn
+    try:
+        return learn.brief()
+    except (OSError, ValueError, KeyError):
+        return ''
+
+
 def _fill(template: str, d: dict, **extra):
     from .checks import EMOTIONS
     vals = {'channel': cfg('channel.name') or '', 'promise': cfg('channel.promise') or '', 'audience': cfg('channel.audience') or '',
             'host_name': cfg('host.name') or 'the narrator', 'host_role': cfg('host.role') or 'narrator',
             'host_tone': cfg('host.tone') or 'clear', 'language': d.get('language') or cfg('channel.language') or 'en-US',
             'format': d.get('format') or 'episode', 'episode_turns': _turns(), 'episode_words': _words_target(), 'window_start': d.get('window_start') or '?',
-            'window_end': d.get('window_end') or '?', 'structure': _structure(d), 'emotions': ', '.join(EMOTIONS), 'sources': _sources(d), 'stories': _stories(d), **extra}
+            'window_end': d.get('window_end') or '?', 'structure': _structure(d), 'emotions': ', '.join(EMOTIONS), 'sources': _sources(d), 'stories': _stories(d), 'history': _history(), **extra}
     out = template
     for k, v in vals.items():
         out = out.replace('{' + k + '}', str(v))

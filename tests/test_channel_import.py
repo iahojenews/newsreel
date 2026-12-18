@@ -113,3 +113,89 @@ class Import(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Social(unittest.TestCase):
+    """Instagram, Facebook, Threads, Bluesky and X through injected HTTP answers."""
+
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); root = Path(self.t.name)
+        for p in (mock.patch.object(ci, 'data_dir', lambda: root / 'data'), mock.patch.object(ci, 'episodes_dir', lambda: root / 'episodes')):
+            p.start(); self.addCleanup(p.stop)
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def test_instagram_without_insights_scope_keeps_counts_and_notes_it(self):
+        calls = []
+
+        def send(method, url, headers, data=None):
+            calls.append(url)
+            if '/insights' in url:
+                return 403, {'error': {'code': 10, 'message': 'needs instagram_manage_insights'}}, {}
+            if 'after=2' in url:
+                return 200, {'data': [{'id': '2', 'caption': 'Segundo', 'timestamp': '2026-11-01T10:00:00+0000', 'like_count': 3,
+                                       'comments_count': 0, 'media_product_type': 'FEED'}]}, {}
+            return 200, {'data': [{'id': '1', 'caption': 'Primeiro post\nmais texto', 'timestamp': '2026-12-01T10:00:00+0000',
+                                   'like_count': 10, 'comments_count': 2, 'media_product_type': 'REELS', 'permalink': 'https://ig/p/1'}],
+                         'paging': {'next': 'https://graph.facebook.com/v27.0/9/media?after=2'}}, {}
+        with mock.patch('newsreel.social.secret', lambda p: {'access_token': 'T', 'ig_user_id': '9'}):
+            r = ci.run('instagram', now=NOW, send=send)
+        self.assertEqual(r['videos'], 2); self.assertEqual(r['notes'][0]['missing_scope'], 'instagram_manage_insights')
+        self.assertEqual(sum('/insights' in u for u in calls), 1)  # stops asking after the first refusal
+        v = {x['id']: x for x in ci.load('instagram')}
+        self.assertEqual(v['1']['title'], 'Primeiro post'); self.assertEqual(v['1']['kind'], 'reels')
+        self.assertEqual(v['1']['counts']['likes'], 10); self.assertIsNone(v['1']['counts']['views'])
+        self.assertEqual(v['1']['published_at'], '2026-12-01T10:00:00+00:00'); self.assertEqual(v['1']['age_days'], 11.1)
+
+    def test_facebook_threads_bluesky_x_shapes(self):
+        now, local = NOW, {}
+        fb = ci.from_facebook([{'id': 'p_1', 'message': 'Olá', 'created_time': '2026-12-01T12:00:00+0000', 'shares': {'count': 4},
+                                'reactions': {'summary': {'total_count': 7}}, 'comments': {'summary': {'total_count': 1}}}], now, local)[0]
+        self.assertEqual(fb['counts'], {'likes': 7, 'comments': 1, 'shares': 4})
+        th = ci.from_threads([{'id': 't1', 'text': 'Oi', 'timestamp': '2026-12-01T12:00:00+0000', 'media_type': 'TEXT_POST',
+                               'insights': {'views': 50, 'likes': 5, 'replies': 1, 'reposts': 2, 'quotes': 1}}], now, local)[0]
+        self.assertEqual(th['counts'], {'views': 50, 'likes': 5, 'comments': 1, 'shares': 3}); self.assertEqual(th['kind'], 'text_post')
+        bs = ci.from_bluesky([{'uri': 'at://did:plc:a/app.bsky.feed.post/xyz', 'author': {'handle': 'a.bsky.social'}, 'likeCount': 4,
+                               'replyCount': 0, 'repostCount': 1, 'quoteCount': 1, 'record': {'text': 'Post', 'createdAt': '2026-12-01T12:00:00Z'}}],
+                             now, local)[0]
+        self.assertEqual(bs['url'], 'https://bsky.app/profile/a.bsky.social/post/xyz'); self.assertEqual(bs['counts']['shares'], 2)
+        xx = ci.from_x([{'id': '5', 'text': 'Tweet', 'created_at': '2026-12-01T12:00:00.000Z',
+                         'public_metrics': {'impression_count': 900, 'like_count': 9, 'reply_count': 0, 'retweet_count': 1, 'quote_count': 0}}],
+                       now, local)[0]
+        self.assertEqual(xx['counts']['views'], 900)
+
+    def test_bluesky_pages_with_cursor_and_drops_reposts(self):
+        def send(method, url, headers, data=None):
+            if 'cursor=c2' in url:
+                return 200, {'feed': [{'post': {'uri': 'at://x/app.bsky.feed.post/2', 'author': {'handle': 'me.bsky.social'}, 'record': {}}}]}, {}
+            return 200, {'cursor': 'c2', 'feed': [{'post': {'uri': 'at://x/app.bsky.feed.post/1', 'author': {'handle': 'me.bsky.social'}, 'record': {}}},
+                                                  {'reason': {'$type': 'repost'}, 'post': {'uri': 'at://y/p/9', 'author': {'handle': 'other'}}}]}, {}
+        got = ci.bluesky_posts(send, {'handle': 'me.bsky.social'})
+        self.assertEqual([p['uri'][-1] for p in got], ['1', '2'])
+
+    def test_youtube_watch_numbers_join_the_counts(self):
+        items = [{'id': 'v1', 'snippet': {'title': 'A', 'publishedAt': '2026-11-02T02:00:00Z'}, 'contentDetails': {'duration': 'PT50S'},
+                  'statistics': {'viewCount': '100'}}]
+        ci.run('youtube', now=NOW, fetch=lambda: items, watch=lambda: {'v1': {'average_view_percentage': 71.5, 'shares': 3}})
+        self.assertEqual(ci.load('youtube')[0]['counts']['average_view_percentage'], 71.5)
+
+    def test_linkedin_is_refused(self):
+        with self.assertRaises(SystemExit):
+            ci.run('linkedin', now=NOW, fetch=lambda: [])
+
+
+class AfterConnect(unittest.TestCase):
+    def test_off_in_tests_and_by_config(self):
+        self.assertFalse(ci.after_connect('youtube', start=lambda job: self.fail('must not run')))
+        with mock.patch.dict('os.environ', {'NEWSREEL_IMPORT_ON_CONNECT': '1'}), \
+                mock.patch('newsreel.util.cfg', lambda k, d=None: False if k == 'learning.import_on_connect' else d):
+            self.assertFalse(ci.after_connect('youtube', start=lambda job: self.fail('must not run')))
+
+    def test_runs_the_import_and_records_the_state(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(ci, 'data_dir', lambda: Path(t)), \
+                mock.patch.dict('os.environ', {'NEWSREEL_IMPORT_ON_CONNECT': '1'}), \
+                mock.patch.object(ci, 'run_all', lambda ps: {'imports': {ps[0]: {'ok': True, 'videos': 12}}}):
+            self.assertFalse(ci.after_connect('linkedin', start=lambda job: job()))  # nothing to read there
+            ci.after_connect('bluesky', start=lambda job: job())
+            self.assertEqual(ci.status()['bluesky']['state'], 'done'); self.assertEqual(ci.status()['bluesky']['videos'], 12)

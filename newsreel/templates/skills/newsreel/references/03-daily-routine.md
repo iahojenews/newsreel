@@ -19,8 +19,9 @@ Everything the audience sees or hears is written in the delivery language (`chan
 2. `nr thumbs-pending`: record the published thumbnail or the A/B winner of earlier editions ([publish-youtube.md](publish-youtube.md) §After the episode upload).
 3. `nr related`: for each published Short without "Related video", link it to the episode in Studio ([publish-youtube.md](publish-youtube.md)) and record `shorts[].related_video`.
 4. `nr metrics-collect` (open windows, once each), then what only Studio shows with `nr metrics-manual`, and monetization progress, as in [metrics.md](metrics.md). Read each metric only in its window (`nr windows`, single-read rule). Pick **1 or 2 changes** for this edition from the open hypotheses and record them in `performance_changes`; a change tested on purpose is a preregistered experiment, and this edition is stamped with its variant (`nr experiment-assign`, [metrics.md](metrics.md) §Experiments). Without enough data, say so and draw no conclusion.
-5. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
-6. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
+5. `nr learn`: what the channel's past posts showed (imported when each account was connected, [metrics.md](metrics.md) §Importing an existing channel). Lean on it for the title, the hook and the order of the stories; it never adds a fact, and the channel's own experiments still decide. `nr channel-import --all` refreshes it (weekly is enough).
+6. If yesterday's episode went to the podcast, `nr podcast-check episodes/<yesterday>/episode.json` and fix what it reports ([publish-substack.md](publish-substack.md)).
+7. Read, log and handle new comments ([comments.md](comments.md)). A reported error has top priority.
 
 ## Step 1 — Research
 

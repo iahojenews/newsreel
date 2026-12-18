@@ -64,7 +64,7 @@ class ResultsPage(Page):
             if w:
                 w.deleteLater()
         for x in tests:
-            lab = QLabel(f"<b>{t(x['title'])}</b><br>{t(x['why'], **x['kw'])}"); lab.setWordWrap(True); self.next_l.addWidget(lab)
+            lab = QLabel(f"<b>{t(x['title'])}</b><br>{t(x['why'], **{k: t(v) if isinstance(v, str) else v for k, v in x['kw'].items()})}"); lab.setWordWrap(True); self.next_l.addWidget(lab)
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             y = r.get('youtube') or {}
