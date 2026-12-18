@@ -150,11 +150,15 @@ def _last_file():
     return data_dir() / 'topic-suggestions.json'
 
 
-def score(c: dict, mine: set[str], now: float) -> float:
-    common = len(_words(c['title']) & mine)
+def score(c: dict, mine: set[str], now: float, past: dict | None = None) -> float:
+    """past: {word: +1 / -1} from the channel's own past posts (learn.word_weights): words of titles that did better
+    lift a candidate, words of titles that did worse lower it."""
+    words = _words(c['title'])
+    common = len(words & mine)
     age_h = (now - c['ts']) / 3600 if c.get('ts') else 48
     fresh = max(0.0, 1 - age_h / 72)
-    return common * 2 + fresh + (0.5 if c['origin'].startswith('News') else 0) + min((c.get('score') or 0) / 500, 1)
+    learned = sum((past or {}).get(w, 0) for w in words)
+    return common * 2 + fresh + (0.5 if c['origin'].startswith('News') else 0) + min((c.get('score') or 0) / 500, 1) + learned
 
 
 def suggest(limit: int = 20, collectors=None) -> list[dict]:
@@ -167,12 +171,15 @@ def suggest(limit: int = 20, collectors=None) -> list[dict]:
         except Exception:  # noqa: BLE001
             pass
     mine, now, seen, out, titles = channel_words(), time.time(), _seen(), [], set()
-    for c in sorted(cands, key=lambda c: score(c, mine, now), reverse=True):
+    from . import learn
+    past = learn.word_weights()
+    mine |= {w for w, v in past.items() if v > 0}  # what the audience already liked is part of the channel's subject
+    for c in sorted(cands, key=lambda c: score(c, mine, now, past), reverse=True):
         key = re.sub(r'\W+', ' ', c['title'].casefold()).strip()
         if key in titles or c['title'].casefold() in seen or not (_words(c['title']) & mine):
             continue
         titles.add(key)
-        out.append({**c, 'score': round(score(c, mine, now), 2), 'matches': sorted(_words(c['title']) & mine)})
+        out.append({**c, 'score': round(score(c, mine, now, past), 2), 'matches': sorted(_words(c['title']) & mine)})
         if len(out) >= limit:
             break
     write(_last_file(), {'at': now, 'items': out})

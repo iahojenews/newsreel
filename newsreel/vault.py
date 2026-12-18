@@ -139,7 +139,10 @@ def connect(name, form: dict):
         raise SystemExit(f'{name}: missing {", ".join(required)}')
     if form.get('expires_in_days', '').strip().isdigit():
         value['expires_at'] = (_now() + timedelta(days=int(form['expires_in_days']))).isoformat(timespec='seconds')
-    return save(name, value)
+    saved = save(name, value)
+    from .oauth import _learn
+    _learn(name)  # import the account's past posts in the background (channel_import.after_connect)
+    return saved
 
 
 def _when(v):

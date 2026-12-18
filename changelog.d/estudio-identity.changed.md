@@ -1,0 +1,1 @@
+- The app now wears the "Estúdio" identity of the website: the new "n" icon on Windows and macOS (every size, so the taskbar and Dock show it), Klein blue and peach on cream paper in light mode and on deep ink in dark mode, Bricolage Grotesque in the titles and a new opening screen.

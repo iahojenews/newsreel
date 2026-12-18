@@ -1,0 +1,30 @@
+<h1>Delete your data and remove access</h1>
+<p class="meta">Data deletion instructions for newsreel. Last updated: December 18, 2026.</p>
+<div class="summary">newsreel runs on your own computer. When you connect an account, its token stays on that computer only. The newsreel
+project keeps no data about you (its sign-in broker only passes sign-ins through and stores nothing), so there is nothing to request from us: everything is deleted on your side.</div>
+
+<h2>1. Disconnect in the app</h2>
+<p>Open <b>Social networks &gt; Accounts</b> and press <b>Disconnect</b> next to each account. This deletes that account's token from your
+computer (from the system credential store or from <code>~/.newsreel/</code>).</p>
+
+<h2>2. Revoke the app on the platform</h2>
+<ul>
+  <li><b>Facebook</b>: Settings &amp; privacy &gt; Settings &gt; Business integrations (or Apps and websites) &gt; remove the app.</li>
+  <li><b>Instagram</b>: Settings &gt; Website permissions &gt; Apps and websites &gt; remove the app.</li>
+  <li><b>Threads</b>: Settings &gt; Account &gt; Website permissions &gt; remove the app.</li>
+  <li><b>YouTube / Google</b>: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> &gt; remove access.</li>
+  <li><b>TikTok</b>: Settings and privacy &gt; Security &gt; Apps and services &gt; remove access.</li>
+  <li><b>X</b>: Settings &gt; Security and account access &gt; Apps and sessions &gt; Connected apps &gt; revoke.</li>
+  <li><b>LinkedIn</b>: Settings &gt; Data privacy &gt; Permitted services &gt; remove.</li>
+  <li><b>Bluesky</b>: Settings &gt; Privacy and security &gt; App passwords &gt; delete the password you created.</li>
+</ul>
+<p>When you remove the app on Facebook, Instagram or Threads, Meta stops the app's access at once. As the project holds no data about
+you, no further deletion is needed and no confirmation code is issued.</p>
+
+<h2>3. Delete everything else</h2>
+<p>Uninstall the app and delete its folders: your channel folder and <code>~/.newsreel/</code>. That removes all settings, media and
+tokens it kept. Content you already published stays on each platform until you delete it there.</p>
+
+<h2>Questions</h2>
+<p>See the <a href="{P}">privacy policy</a> or open an issue at
+<a href="https://github.com/iahojenews/newsreel/issues">github.com/iahojenews/newsreel/issues</a>.</p>

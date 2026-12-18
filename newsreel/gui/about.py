@@ -32,7 +32,7 @@ class AboutDialog(QDialog):
         self.setWindowTitle(t('About newsreel'))
         self.setMinimumWidth(520)
         lay = QVBoxLayout(self)
-        head = QLabel('newsreel'); f = head.font(); f.setPointSizeF(f.pointSizeF() * 1.8); f.setBold(True); head.setFont(f)
+        head = QLabel('newsreel'); from .theme import head_font; head.setFont(head_font(head.font(), 1.8))
         lay.addWidget(head)
         sub = QLabel(t('Posts, videos and podcasts made on your own computer, with no paid AI licence required.'))
         sub.setWordWrap(True); lay.addWidget(sub)

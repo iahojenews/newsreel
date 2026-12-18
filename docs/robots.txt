@@ -1,6 +1,5 @@
-# Served at https://iahojenews.github.io/newsreel/robots.txt. Crawlers read robots.txt only at a host's root,
-# so this file documents intent; the sitemap is also submitted in each search engine's console.
+# newsreel website, served at https://newsreel.iahoje.news/ (GitHub Pages with a custom domain).
 User-agent: *
 Allow: /
 
-Sitemap: https://iahojenews.github.io/newsreel/sitemap.xml
+Sitemap: https://newsreel.iahoje.news/sitemap.xml

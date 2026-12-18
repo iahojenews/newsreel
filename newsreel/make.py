@@ -42,9 +42,14 @@ def progress_file() -> Path:
     return data_dir() / 'production.json'
 
 
+_ONE_STEP = ('stop', 'fail', 'ok', 'done', 'pending', 'waiting')
+
+
 def progress(stage: str, step: str, **more):
     """Writes where the production is, for the dashboard; prints the step for the log."""
     f = progress_file(); old = read(f) if f.exists() else {}
+    for k in _ONE_STEP:  # how a step ended belongs to that step: a later step that goes on clears it
+        old.pop(k, None)
     state = {**old, 'stage': stage, 'step': step, 'detail': '', 'count': None, 'total': None, 'eta': None,  # a new step counts anew
              'updated': time.time(), 'pid': __import__('os').getpid(), **more}
     from . import ledger
@@ -1323,7 +1328,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         if not v['pass_']:
             bad = list(v.get('failed') or [])[:8]
             progress('voice', 'Stopped: some turns did not sound right', ok=False, stop='voice', unit=str(unit),
-                     detail=', '.join(str(b) for b in bad if b))
+                     detail=', '.join(str(b) for b in bad if b not in (None, '')))  # turn 0 is a turn too
             return {'ok': False, 'unit': str(unit), 'stop': 'voice check', 'voice': v}
     if not st['captions'] or not st['voice']:
         progress('voice', 'Aligning the captions')
