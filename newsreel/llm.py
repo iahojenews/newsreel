@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -188,6 +189,9 @@ def chat(s: Spec, messages: list[dict], system: str = '', schema: dict | None = 
     r.update(provider=s.provider, seconds=round(time.monotonic() - t0, 2))
     r.setdefault('model', s.model)
     r.setdefault('usage', {})
+    u = r['usage']; out = u.get('output_tokens') or 0
+    print(f"[llm] {r['model']}: {r['seconds']} s, {u.get('input_tokens') or 0} tokens in, {out} out"
+          + (f", {out / r['seconds']:.1f} tokens/s" if out and r['seconds'] else ''), file=sys.stderr, flush=True)  # where the time goes
     if 'usd' not in r:
         r['usd'] = _usd(r['model'], r['usage']) if s.provider not in ('openai-compatible', 'codex-cli') else (None if s.options.get('key_name') else 0.0)
     try:

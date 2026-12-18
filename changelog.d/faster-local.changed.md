@@ -1,0 +1,1 @@
+- A local model writes much less to make the same script: the accent pass names only the words to fix, a draft that is short gets only the missing turns, and every model call logs its time and speed.
