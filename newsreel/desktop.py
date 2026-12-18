@@ -273,11 +273,15 @@ def mac_bundle_refresh(platform=sys.platform) -> list[str]:
         return []
     from . import delta
     try:
-        bundle = delta.mac_bundle()
-        if bundle is None or not os.access(bundle, os.W_OK):
+        # only the copy that the bundle's own launcher opened: a clone or a staging folder on the same Mac must never
+        # write its files into the installed app
+        given = os.environ.get('NEWSREEL_BUNDLE_APP')
+        if not given or (ROOT / '.git').exists() or not (ROOT / 'VERSION').is_file():
             return []
-        ver = (ROOT / 'VERSION').read_text(encoding='utf-8').strip() if (ROOT / 'VERSION').is_file() else ''
-        return delta.mac_refresh(ROOT, bundle, ver or version())
+        bundle = Path(given)
+        if not (bundle / 'VERSION').is_file() or not os.access(bundle, os.W_OK):
+            return []
+        return delta.mac_refresh(ROOT, bundle, (ROOT / 'VERSION').read_text(encoding='utf-8').strip() or version())
     except Exception:  # noqa: BLE001 - only the icon and the name in Finder are at stake
         return []
 
