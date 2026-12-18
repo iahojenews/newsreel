@@ -21,8 +21,8 @@ Each rule there once caused a real problem (a garbled word, a missing source lin
 **Can it publish without my browser open?**
 Yes, with the APIs: `nr publish-youtube` and `nr publish-tiktok --send`. The A/B test, end screen, pinned comment and "Related video" still need the browser, because the YouTube API does not offer them.
 
-**Why Substack for the podcast?**
-One post publishes the article and generates the RSS feed that Apple Podcasts, Spotify and Amazon Music read. See [substack.md](substack.md).
+**How does the podcast reach Spotify and Apple Podcasts?**
+Substack has no publishing API, so the app does not post there. It makes the podcast files (audio, covers, article and `feed.xml`); upload them to the podcast host you use. If you run newsreel with an agent, it can post to Substack in your own signed-in browser, as described in [substack.md](substack.md).
 
 **Why are Shorts 61–90 seconds?**
 TikTok's rewards program pays only videos over one minute; the same Short goes to YouTube and TikTok.

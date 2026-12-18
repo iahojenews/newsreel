@@ -7,13 +7,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn, Bluesky and Substack. No subscription, no cloud of ours, no paid AI licence required.**
+**newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky (some still waiting on each platform's app review: see [publishing status](#publishing-status)). No subscription, no cloud of ours, no paid AI licence required.**
 
 **[Download for macOS or Windows](https://github.com/iahojenews/newsreel/releases/latest)** · [Website](https://iahojenews.github.io/newsreel/) · [Documentation](docs/README.md) · [FAQ](#faq) · [Em português](#em-português)
 
 <img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
 
-You describe a channel — what it covers, in which language, with which voice and brand, how often it publishes, and where — and newsreel runs the production line on your computer: research with verified sources, a script, narration in your voice, animated scenes, a 16:9 episode or a chaptered long-form video, vertical Shorts, thumbnails for A/B testing, an article and podcast feed, and publication through the platforms' official APIs (YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X, LinkedIn, Substack). A daily news channel is one configuration of it, not the product: the setup wizard also starts long-form video and audio-podcast channels, and existing channels can import their history so learning does not start from zero.
+You describe a channel — what it covers, in which language, with which voice and brand, how often it publishes, and where — and newsreel runs the production line on your computer: research with verified sources, a script, narration in your voice, animated scenes, a 16:9 episode or a chaptered long-form video, vertical Shorts, thumbnails for A/B testing, an article and podcast feed, and publication through the platforms' official APIs (YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X, LinkedIn). A daily news channel is one configuration of it, not the product: the setup wizard also starts long-form video and audio-podcast channels, and existing channels can import their history so learning does not start from zero.
 
 The `newsreel` package does the mechanical work and **blocks** what usually goes wrong: a fact outside its date, a word the synthetic voice garbled, a scene that sits still, text outside its frame, a link without a source. An agent does the editorial work today (Claude Code, following the bundled skill); the writing itself can run on a local model instead, and `newsreel local-first-check` audits, step by step, exactly which parts of your configuration still assume a paid licence and which are already free ([docs/local-first.md](docs/local-first.md)).
 
@@ -39,7 +39,7 @@ Download the installer for your system from the [website](https://iahojenews.git
 - **Welcome wizard.** The first start asks what the channel makes, its name and language, who writes (a local model, Claude, or both), the look and the schedule, and installs the missing parts (voice, render engine, fonts, a local model that fits your hardware) with a button and a progress bar each.
 - **Ready examples.** The Episodes screen opens finished example videos at once, so you see what newsreel makes before producing anything.
 - **Production in the app.** Home starts and follows production; the script is reviewed before the voice, turn by turn, with the fact check of each claim against its sources; titles, thumbnails, Shorts, SEO and a podcast feed come out of each episode.
-- **Publishing accounts.** Publishing › Accounts › **Connect** signs in on the platform's own page (OAuth): YouTube, TikTok, X and LinkedIn answer straight to the app on 127.0.0.1; Facebook, Instagram and Threads go through the project's https page, and one Meta sign-in fills the Page and its linked Instagram. Bluesky uses an app password. It is one button: the app carries the project's official apps (public IDs only), and your own developer app is an advanced option. Tokens stay on your computer, and nothing is posted without your approval.
+- **Publishing accounts.** Publishing › Accounts › **Connect** signs in on the platform's own page (OAuth): YouTube, TikTok, X and LinkedIn answer straight to the app on 127.0.0.1; Facebook, Instagram and Threads go through the project's https page, and one Meta sign-in fills the Page and its linked Instagram. Bluesky uses an app password. It is one button: the app carries the project's official apps (public IDs only), and your own developer app is an advanced option. Not every platform has finished its app review yet: see [publishing status](#publishing-status). Tokens stay on your computer, and nothing is posted without your approval.
 - **Updates.** The app checks for a new release once a day and only asks; your channel's data is kept on an update.
 
 More in [docs/desktop-app.md](docs/desktop-app.md).
@@ -57,7 +57,7 @@ More in [docs/desktop-app.md](docs/desktop-app.md).
 - **Animated scenes and video render** (HyperFrames, GSAP, FFmpeg): a 16:9 episode, a chaptered long-form video, vertical Shorts for YouTube Shorts, TikTok and Reels, captions, A/B thumbnails and a −14 LUFS audio master.
 - **Publishing automation through official APIs**, one-click Connect per platform, per-channel times and a publishing queue. Nothing goes out without your approval.
 - **Local LLM or Claude, your pick**: Ollama, llama.cpp or LM Studio for a fully local, private and free pipeline, Claude for the best quality, or a hybrid; the app recommends a model for your hardware.
-- **Podcast and newsletter** from the same script: an article with every source, an RSS feed through Substack, or a ready podcast folder.
+- **Podcast and newsletter** from the same script: an article with every source and a ready podcast folder (audio, covers, `feed.xml`) to upload to the podcast host of your choice.
 - **Learns from your own metrics**: experiments, A/B thumbnail tests and a Thompson Sampling bandit, gated by off-policy evaluation.
 - **Several channels, any niche**: daily news, explainers, tutorials, lists, reviews, long-form, faceless or with your own voice.
 
@@ -105,13 +105,20 @@ Then open the folder in Claude Code and ask **"set up my channel"**, **"produce 
 
 **Delivery language.** The repository, the skill and the code are in English; what the channel delivers (script, captions, on-screen labels, description, article) is in the language set in `config/channel.json → channel.language`. English (`en-US`), Brazilian Portuguese (`pt-BR`), Spanish (`es`), French, German and Italian ship today, and an episode can be dubbed into another of them with the same voice; adding one is a locale file ([languages guide](.claude/skills/newsreel/references/languages.md)).
 
-## Why Substack
+## Publishing status
 
-The episode is published as a podcast on **Substack**: one post carries the video file and the full article with every source. Substack turns that post into the show's **RSS feed**, and Apple Podcasts, Spotify, Amazon Music and the other apps read the feed and list the episode on their own. Publish once, appear everywhere; `newsreel podcast-check` confirms it the next morning. Details in [docs/substack.md](docs/substack.md).
+What works today with the one-button Connect in the app:
 
-```
-newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · Spotify · Amazon Music · ...
-```
+| Platform | Status |
+|---|---|
+| YouTube and YouTube Shorts | works; uploads stay **private** until Google approves the project's app |
+| Instagram, Facebook, Threads | works for accounts added as **testers** until Meta's app review |
+| TikTok | needs your own TikTok developer app; posts stay **private** until TikTok's audit |
+| LinkedIn | needs your own LinkedIn developer app |
+| X | needs API credits on your own X developer account (pay per use) |
+| Bluesky | works (app password) |
+
+There is no podcast-host API: the app makes the podcast files (audio, covers, article, `feed.xml`) and you upload them to the host you use.
 
 ## What it makes
 
@@ -120,7 +127,7 @@ newsreel ──► Substack post ──► RSS feed ──► Apple Podcasts · 
 | Daily news episode + Shorts | `content.type: news-episode` |
 | Long-form video | `content.type: long-form` — chaptered script, retention structure, its own thumbnails ([docs/long-form.md](docs/long-form.md)) |
 | Explainer, tutorial, list, story, review, curiosities | each kind with its own script structure; series give a channel recurring formats with their own days, length and playlist |
-| Audio podcast | `content.type: podcast` — episode, article and RSS feed through Substack, or a ready podcast folder (audio, covers, `feed.xml`) |
+| Audio podcast | `content.type: podcast` — episode, article and a ready podcast folder (audio, covers, `feed.xml`) |
 | Newsletter and blog post | the article with its sources, from the same script |
 | Social posts | each Short on Threads, Instagram, Facebook, Bluesky, X and LinkedIn, per-channel platforms and times ([docs/distribution.md](docs/distribution.md)); an optional third-party scheduler (Buffer/Metricool) can act as MVP/fallback ([docs/scheduler-decision.md](docs/scheduler-decision.md)) |
 
@@ -176,7 +183,7 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 ## Documentation
 
-[Website](https://iahojenews.github.io/newsreel/) · [Desktop app](docs/desktop-app.md) · [Quickstart](docs/quickstart.md) · [Setup wizard](docs/setup-wizard.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Substack](docs/substack.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
+[Website](https://iahojenews.github.io/newsreel/) · [Desktop app](docs/desktop-app.md) · [Quickstart](docs/quickstart.md) · [Setup wizard](docs/setup-wizard.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
 
 ## FAQ
 
@@ -194,7 +201,7 @@ More answers in [docs/faq.md](docs/faq.md).
 
 ## Em português
 
-O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn, Bluesky e Substack pelas APIs oficiais. Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://iahojenews.github.io/newsreel/).
+O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais (algumas ainda aguardam a análise de cada plataforma; veja o [status de publicação](#publishing-status)). Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://iahojenews.github.io/newsreel/).
 
 ## Responsibility
 

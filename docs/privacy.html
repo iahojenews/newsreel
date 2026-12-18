@@ -47,8 +47,8 @@
 computer or that data.</p>
 
 <h2 id="collect">2. What the project collects</h2>
-<p>From the app, nothing. We run no server that the app talks to, we do not offer accounts, and the app sends no telemetry, crash reports, usage
-statistics or identifiers to us. We never receive your platform tokens, your passwords, your videos, your posts or your metrics. The only data the project receives is the website's usage statistics, and only with your consent (section 7).</p>
+<p>From the app, nothing is kept. Apart from the sign-in broker described in section 5, which passes sign-ins through without storing them, we run no server that the app talks to, we do not offer accounts, and the app sends no telemetry, crash reports, usage
+statistics or identifiers to us. We never store your platform tokens and never receive your passwords, your videos, your posts or your metrics. The only data the project receives is the website's usage statistics, and only with your consent (section 7).</p>
 
 <h2 id="local">3. What the app keeps on your computer</h2>
 <p>To do its job the app stores, in folders on your own computer:</p>
@@ -95,10 +95,10 @@ requirements. The app uses YouTube API Services; by connecting YouTube you also 
 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
 
 <h2 id="sharing">5. When data leaves your computer</h2>
-<p>Only in these cases, and always directly from your computer, never through us:</p>
+<p>Only in these cases, directly from your computer, with the one exception of the sign-in broker below:</p>
 <ul>
   <li><b>When you publish</b>, the app sends your video, text, images and related fields to the platform you chose, under that platform's terms and privacy policy.</li>
-  <li><b>When you sign in or renew a connection</b>, the app talks to that platform's sign-in and token endpoints.</li>
+  <li><b>When you sign in or renew a connection</b>, the app talks to that platform's sign-in and token endpoints. YouTube, Facebook, Instagram and Threads require the app's secret to trade the one-time sign-in code for a token, and a secret cannot be kept safely inside a desktop app. For these, when you use the project's app (the default), your computer sends the one-time code, or the renewal token for YouTube, to the project's <b>sign-in broker</b>, a small Cloudflare Worker at <code>newsreel-auth.fel-venturini.workers.dev</code> whose <a href="https://github.com/iahojenews/newsreel/tree/main/broker">code is public</a>. It adds the secret, makes the trade with the platform and returns the token to your computer, storing and logging no code or token. Cloudflare, which runs it, may keep technical logs such as IP addresses under the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>. If you connect with your own developer app (advanced option), the broker is not used.</li>
   <li><b>When you configure online services</b> for research or writing (for example a hosted language model, a search service or news feeds), the app sends them what those steps need, under their own terms. With a local model, the writing never leaves your computer.</li>
 </ul>
 <p>The privacy policies of the platforms are at:
@@ -154,7 +154,7 @@ access on the platform or the token expires. To delete your data:</p>
   <li>Revoke the app on the platform: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Settings and privacy &gt; Security &gt; Apps and services), Facebook (Settings &gt; Apps and websites, or Business integrations), Instagram (Settings &gt; Website permissions &gt; Apps and websites), Threads (Settings &gt; Account &gt; Website permissions), X (Settings &gt; Security and account access &gt; Apps and sessions), LinkedIn (Settings &gt; Data privacy &gt; Permitted services).</li>
   <li>Uninstall the app and delete its folders (the channel folder and <code>~/.newsreel/</code>) to remove everything it kept.</li>
 </ul>
-<p>Because the project never receives your data, there is nothing for us to delete on our side. Step-by-step instructions are on the
+<p>Because the project keeps none of your data, there is nothing for us to delete on our side. Step-by-step instructions are on the
 <a href="oauth/deauthorize.html">data deletion page</a>.</p>
 
 <h2 id="security">9. Security</h2>
@@ -209,8 +209,8 @@ public, use GitHub's private vulnerability reporting in the
 a esses dados.</p>
 
 <h2>2. O que o projeto coleta</h2>
-<p>Do app, nada. Não mantemos servidor com o qual o app converse, não oferecemos contas, e o app não envia para nós telemetria, relatórios de
-erro, estatísticas de uso nem identificadores. Nunca recebemos seus tokens, suas senhas, seus vídeos, seus posts ou suas métricas. O único dado que o projeto recebe são as estatísticas de uso do site, e só com o seu consentimento (seção 7).</p>
+<p>Do app, nada fica conosco. Fora o intermediário de login descrito na seção 5, que repassa os logins sem guardá-los, não mantemos servidor com o qual o app converse, não oferecemos contas, e o app não envia para nós telemetria, relatórios de
+erro, estatísticas de uso nem identificadores. Nunca guardamos seus tokens e nunca recebemos suas senhas, seus vídeos, seus posts ou suas métricas. O único dado que o projeto recebe são as estatísticas de uso do site, e só com o seu consentimento (seção 7).</p>
 
 <h2>3. O que o app guarda no seu computador</h2>
 <p>Para funcionar, o app guarda, em pastas do seu próprio computador:</p>
@@ -256,10 +256,10 @@ incluindo os requisitos de Uso Limitado. O app usa os Serviços de API do YouTub
 em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
 
 <h2>5. Quando dados saem do seu computador</h2>
-<p>Só nestes casos, e sempre direto do seu computador, nunca por nós:</p>
+<p>Só nestes casos, direto do seu computador, com a única exceção do intermediário de login abaixo:</p>
 <ul>
   <li><b>Ao publicar</b>, o app envia seu vídeo, texto, imagens e campos relacionados para a plataforma escolhida, sob os termos e a política de privacidade dela.</li>
-  <li><b>Ao entrar ou renovar uma conexão</b>, o app fala com os endereços de login e de token da plataforma.</li>
+  <li><b>Ao entrar ou renovar uma conexão</b>, o app fala com os endereços de login e de token da plataforma. YouTube, Facebook, Instagram e Threads exigem o segredo do app para trocar o código de login de uso único por um token, e um segredo não fica protegido dentro de um app desktop. Nesses casos, quando você usa o app do projeto (o padrão), o seu computador envia o código de uso único, ou o token de renovação no caso do YouTube, ao <b>intermediário de login</b> do projeto, um pequeno Cloudflare Worker em <code>newsreel-auth.fel-venturini.workers.dev</code> com <a href="https://github.com/iahojenews/newsreel/tree/main/broker">código público</a>. Ele acrescenta o segredo, faz a troca com a plataforma e devolve o token ao seu computador, sem guardar nem registrar código ou token. A Cloudflare, que o executa, pode manter registros técnicos como endereços IP, conforme a <a href="https://www.cloudflare.com/privacypolicy/">Política de Privacidade da Cloudflare</a>. Se você conectar com o seu próprio app de desenvolvedor (opção avançada), o intermediário não é usado.</li>
   <li><b>Quando você configura serviços online</b> para pesquisa ou redação (por exemplo um modelo de linguagem hospedado, um serviço de busca ou feeds de notícias), o app envia a eles o que essas etapas precisam, sob os termos de cada um. Com um modelo local, a redação nunca sai do seu computador.</li>
 </ul>
 <p>As políticas de privacidade das plataformas estão em:
@@ -318,7 +318,7 @@ plataforma ou o token expirar. Para apagar os seus dados:</p>
   <li>Revogue o app na plataforma: <a href="https://myaccount.google.com/permissions">Google</a>, TikTok (Configurações e privacidade &gt; Segurança &gt; Apps e serviços), Facebook (Configurações &gt; Apps e sites, ou Integrações comerciais), Instagram (Configurações &gt; Permissões do site &gt; Apps e sites), Threads (Configurações &gt; Conta &gt; Permissões do site), X (Configurações &gt; Segurança e acesso à conta &gt; Apps e sessões), LinkedIn (Configurações &gt; Privacidade de dados &gt; Serviços permitidos).</li>
   <li>Desinstale o app e apague as pastas dele (a pasta do canal e <code>~/.newsreel/</code>) para remover tudo o que ele guardou.</li>
 </ul>
-<p>Como o projeto nunca recebe os seus dados, não há nada para apagarmos do nosso lado. O passo a passo está na
+<p>Como o projeto não guarda nenhum dado seu, não há nada para apagarmos do nosso lado. O passo a passo está na
 <a href="oauth/deauthorize.html">página de exclusão de dados</a>.</p>
 
 <h2>9. Segurança</h2>
