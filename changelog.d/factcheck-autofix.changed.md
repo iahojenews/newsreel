@@ -1,0 +1,1 @@
+- The fact check no longer stops production: the AI rewrites the sentences without a source from the sources, checks again, and takes out what still has no source; the review screen lists each change.
