@@ -1,0 +1,1 @@
+- A draft whose voice text came out mangled (letters and spaces lost) is read from its text instead; the accent pass no longer takes "typo fixes" that drop letters; the speech checks fail on garbled text.

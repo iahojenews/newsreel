@@ -128,7 +128,9 @@
       "words": "de/da/do"
     },
     "adverb_suffix": "mente",
-    "enclitic": "\\b\\w+-(se|lo|la|los|las|lhe|lhes)\\b"
+    "enclitic": "\\b\\w+-(se|lo|la|los|las|lhe|lhes)\\b",
+    "or_word": "ou",
+    "per_word": "por"
   },
   "voice": {
     "fillers": [

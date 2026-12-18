@@ -105,7 +105,9 @@
       ]
     },
     "adverb_suffix": "erweise",
-    "enclitic": "(?!)"
+    "enclitic": "(?!)",
+    "or_word": "oder",
+    "per_word": "pro"
   },
   "voice": {
     "fillers": [
