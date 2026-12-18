@@ -1,0 +1,1 @@
+- Website, README and llms.txt no longer list Substack as an official-API destination (Substack has no publishing API), say what each platform needs today (app reviews, testers, own developer app, X API credits), and the privacy policy now describes the sign-in broker that trades sign-in codes for tokens for YouTube, Facebook, Instagram and Threads.
