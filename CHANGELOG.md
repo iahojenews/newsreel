@@ -6,6 +6,12 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+## [0.3.6] — 2026-12-18
+
+### Changed
+- The fact check no longer stops production: the AI rewrites the sentences without a source from the sources, checks again, and takes out what still has no source; the review screen lists each change.
+- GitHub release notes come from CHANGELOG.md, grouped into New features, Changes, Bug fixes and Security (`scripts/release_notes.py`); a tag whose version has no section in CHANGELOG.md fails instead of publishing empty notes, and the "Release notes" workflow rewrites the notes of releases already published.
+
 ## [0.3.5] — 2026-12-18
 
 ### Added

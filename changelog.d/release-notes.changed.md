@@ -1,1 +1,0 @@
-- GitHub release notes come from CHANGELOG.md, grouped into New features, Changes, Bug fixes and Security (`scripts/release_notes.py`); a tag whose version has no section in CHANGELOG.md fails instead of publishing empty notes, and the "Release notes" workflow rewrites the notes of releases already published.
