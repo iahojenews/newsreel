@@ -12,7 +12,8 @@ from .. import appcore
 from ..util import ROOT, read, write
 from .common import Result, in_background, t
 
-VERDICT = {'supported': ('✓', 'With a source'), 'partial': ('≈', 'Partly in the source'), 'unsupported': ('✗', 'No source says it')}
+VERDICT = {'supported': ('✓', 'With a source'), 'partial': ('≈', 'Partly in the source'), 'unsupported': ('✗', 'No source says it'),
+           'removed': ('−', 'No source said it: the AI took the sentence out')}
 
 
 class ReviewDialog(QDialog):
@@ -79,6 +80,12 @@ class ReviewDialog(QDialog):
         if fc:
             self.sub.setText(t('{n} turns · {c} claims checked: {u} without a source, {p} only partly in it.', n=len(self.turns),
                                c=len(fc.get('claims') or []), u=fc.get('unsupported', 0), p=fc.get('partial', 0)))
+            fixes = [x for x in fc.get('fixes') or [] if x.get('action')]
+            if fixes:
+                self.sub.setText(self.sub.text() + '\n' + t('The AI fixed {k} passages so they say only what the sources say: '
+                                                             '{r} rewritten, {g} taken out. They are listed under Fact check.',
+                                                             k=len(fixes), r=sum(x['action'] == 'rewritten' for x in fixes),
+                                                             g=sum(x['action'] != 'rewritten' for x in fixes)))
         else:
             self.sub.setText(t('{n} turns · the facts were not checked yet.', n=len(self.turns)))
         self.table.setRowCount(len(self.turns))
@@ -110,7 +117,7 @@ class ReviewDialog(QDialog):
         self.claims.clear()
         claims = [c for c in self.fc.get('claims') or [] if n is None or c.get('turn') == n]
         self.claims_title.setText(t('Fact check of turn {n}', n=n) if n else t('Fact check'))
-        for c in sorted(claims, key=lambda c: ('unsupported', 'partial', 'supported').index(c['verdict'])):
+        for c in sorted(claims, key=lambda c: ('unsupported', 'removed', 'partial', 'supported').index(c['verdict']) if c['verdict'] in VERDICT else 9):
             m, label = VERDICT[c['verdict']]
             src = self.src.get(c.get('source_id') or '', {})
             it = QListWidgetItem(f"{m} {t('Turn')} {c.get('turn')}: {c['claim']}" + (f"\n     {c['note']}" if c.get('note') else '')
@@ -119,6 +126,14 @@ class ReviewDialog(QDialog):
             if c['verdict'] != 'supported':
                 it.setForeground(QBrush(QColor('#e5484d' if c['verdict'] == 'unsupported' else '#f5a524')))
             self.claims.addItem(it)
+        if n is None:
+            for x in self.fc.get('fixes') or []:
+                if not x.get('action'):
+                    continue
+                head = t('Rewritten by the AI') if x['action'] == 'rewritten' else t('Taken out by the AI')
+                it = QListWidgetItem(f"✎ {head}: {'; '.join(x.get('claims') or [])}\n     {t('Before')}: {x.get('before', '')}"
+                                     + (f"\n     {t('After')}: {x['after']}" if x.get('after') else ''))
+                it.setForeground(QBrush(QColor('#4f7cff'))); self.claims.addItem(it)
         if not claims:
             self.claims.addItem(t('Nothing checked here yet.') if self.fc else t('The facts were not checked yet.'))
 

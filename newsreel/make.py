@@ -1283,9 +1283,23 @@ def resume(unit: Path, preview: bool = False) -> dict:
         try:
             fc = factcheck.check(unit, _spec('factcheck'))
             progress('script', 'Fact check done', detail=f"{len(fc['claims'])} claims, {fc['unsupported']} without a source")
+            if not fc['ok'] and cfg('review.fact_fix', True):
+                progress('script', 'Fixing the sentences without a source', detail=str(fc['unsupported']))
+                fc = factcheck.fix(unit, _spec('factcheck'))
+                fixed = sum(1 for x in fc.get('fixes', []) if x.get('action'))
+                progress('script', 'Facts fixed', detail=f"{fixed} changes, {fc['unsupported']} still without a source")
         except (llm.LLMError, SystemExit) as e:
             progress('script', 'Fact check could not run', detail=str(e)[:200])
     st = state(unit)
+    if st['factcheck'] and not st['factcheck_ok'] and not st['approved'] and cfg('review.fact_fix', True):
+        from . import factcheck
+        if 'fixes' not in (factcheck.load(unit) or {}):
+            progress('script', 'Fixing the sentences without a source')
+            try:
+                factcheck.fix(unit, _spec('factcheck'))
+            except (llm.LLMError, SystemExit) as e:
+                progress('script', 'The facts could not be fixed', detail=str(e)[:200])
+            st = state(unit)
     if not preview and not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
             'Waiting for your review: some claims have no source'

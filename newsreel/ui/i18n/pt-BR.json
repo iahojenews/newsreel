@@ -1617,5 +1617,14 @@
   "The quick update did not finish. Download the full installer instead?": "A atualização rápida não terminou. Baixar o instalador completo?",
   "Stopped before the voice: {n} sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: {n} frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
   "Stopped before the voice: some sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: algumas frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
-  "Check the sentences without a source": "Revisar frases sem fonte"
+  "Check the sentences without a source": "Revisar frases sem fonte",
+  "No source said it: the AI took the sentence out": "Nenhuma fonte dizia isso: a IA tirou a frase",
+  "The AI fixed {k} passages so they say only what the sources say: {r} rewritten, {g} taken out. They are listed under Fact check.": "A IA corrigiu {k} trechos para dizerem só o que as fontes dizem: {r} reescritos, {g} retirados. Eles estão listados em Checagem de fatos.",
+  "Rewritten by the AI": "Reescrito pela IA",
+  "Taken out by the AI": "Retirado pela IA",
+  "Before": "Antes",
+  "After": "Depois",
+  "Fixing the sentences without a source": "Corrigindo as frases sem fonte",
+  "Facts fixed": "Fatos corrigidos",
+  "The facts could not be fixed": "Não deu para corrigir os fatos"
 }
