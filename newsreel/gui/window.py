@@ -25,7 +25,7 @@ class Card(QFrame):
         top = QHBoxLayout(); ic = QLabel(); ic.setPixmap(theme.pixmap(icon, 18, self.palette().color(self.palette().ColorRole.Link)))
         head = QLabel(t(title)); head.setProperty('muted', True)
         top.addWidget(ic); top.addWidget(head, 1); lay.addLayout(top)
-        self.value = QLabel(); f = self.value.font(); f.setPointSizeF(f.pointSizeF() * 1.5); f.setBold(True); self.value.setFont(f)
+        self.value = QLabel(); from .theme import head_font; self.value.setFont(head_font(self.value.font(), 1.5))
         self.value.setWordWrap(True)
         self.line = QLabel(); self.line.setWordWrap(True); self.line.setProperty('muted', True)
         self.action = QPushButton(); self.action.setFlat(True); self.action.setCursor(Qt.PointingHandCursor)

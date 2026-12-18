@@ -25,13 +25,15 @@ def splash(app):
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
     from PySide6.QtWidgets import QSplashScreen
-    pix = QPixmap(420, 240); pix.fill(QColor('#0b0e14'))
+    from .theme import BRAND, head_font
+    pix = QPixmap(420, 240); pix.fill(QColor(BRAND['ink']))
     p = QPainter(pix); p.setRenderHint(QPainter.Antialiasing)
     ico = app.windowIcon().pixmap(72, 72)
     p.drawPixmap(174, 44, ico)
-    p.setPen(QColor('#f8f9fa')); f = QFont(app.font()); f.setPointSize(20); f.setBold(True); p.setFont(f)
+    f = QFont(app.font()); f.setPointSize(20); f = head_font(f)
+    p.setPen(QColor(BRAND['cream'])); p.setFont(f)
     p.drawText(pix.rect().adjusted(0, 120, 0, -60), Qt.AlignHCenter | Qt.AlignTop, 'newsreel')
-    f.setPointSize(10); f.setBold(False); p.setFont(f); p.setPen(QColor('#b8c4cc'))
+    f = QFont(app.font()); f.setPointSize(10); p.setFont(f); p.setPen(QColor(BRAND['peach']))
     p.drawText(pix.rect().adjusted(0, 168, 0, -20), Qt.AlignHCenter | Qt.AlignTop, appcore.t('Opening...'))
     p.end()
     s = QSplashScreen(pix, Qt.WindowStaysOnTopHint)
