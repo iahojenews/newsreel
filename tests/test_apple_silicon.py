@@ -30,10 +30,12 @@ def test_the_render_asks_hyperframes_for_the_gpu_encoder_on_apple_silicon(monkey
     monkeypatch.setattr(scenes, 'render_workers', lambda p: 4)
     monkeypatch.setattr(scenes, 'hf', lambda project, args, log: seen.append(args))
     monkeypatch.setattr(hardware, 'apple_silicon', lambda *a: True)
-    scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')
+    final = ['--quality', 'delivery', '--video-bitrate', '6M', '--max-bitrate', '9M']
+    scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log')
+    scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')  # the draft got slower and bigger
     monkeypatch.setattr(hardware, 'apple_silicon', lambda *a: False)
-    scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')
-    assert '--gpu' in seen[0] and '--gpu' not in seen[1]
+    scenes._render(tmp_path, final, tmp_path / 'v.mp4', 'render.log')
+    assert '--gpu' in seen[0] and '--gpu' not in seen[1] and '--gpu' not in seen[2]
 
 
 def test_whisper_runs_on_mlx_on_apple_silicon_and_installs_it_once(monkeypatch):
@@ -77,12 +79,63 @@ def test_the_mlx_model_downloads_once_and_takes_openai_whisper_arguments(monkeyp
     assert 'fp16' not in calls[0][1] and calls[0][1]['language'] == 'pt' and calls[0][1]['path_or_hf_repo'].endswith('small')
 
 
-def test_only_an_out_of_memory_error_moves_the_voice_to_the_processor():
-    assert tts.out_of_memory(RuntimeError('MPS backend out of memory (MPS allocated: 9 GB)'))
-    assert not tts.out_of_memory(RuntimeError('shape mismatch'))
-    assert not tts.out_of_memory(ValueError('out of memory'))
+def test_the_voice_leaves_no_mps_memory_setting_that_breaks_torch():
+    # PYTORCH_MPS_HIGH_WATERMARK_RATIO=1.0 alone made torch refuse MPS ("invalid low watermark ratio 1.4")
+    assert 'WATERMARK' not in Path(tts.__file__).read_text(encoding='utf-8')
 
 
-@pytest.mark.parametrize('ram,want', [(8, 'cpu'), (16, 'mps'), (64, 'mps')])
-def test_apple_gpu_for_the_voice_from_16_gb(ram, want):
+class _Torch:
+    def __init__(self):
+        self.mps = SimpleNamespace(empty_cache=lambda: None)
+
+    def manual_seed(self, s):
+        pass
+
+    def inference_mode(self):
+        import contextlib
+        return contextlib.nullcontext()
+
+
+class _Model:
+    def __init__(self, dev, fail):
+        self.dev, self.fail = dev, fail
+
+    def generate(self, **kw):
+        if self.fail:
+            raise RuntimeError(self.fail)
+        return [0.1, 0.2]
+
+
+def _voice(fails):
+    """fails: device -> error raised by generate there ('load' in the message fails the load instead)."""
+    loads = []
+
+    def load(dev):
+        loads.append(dev)
+        if 'load' in (fails.get(dev) or ''):
+            raise RuntimeError(fails[dev])
+        return _Model(dev, fails.get(dev))
+    return tts.Voice(_Torch(), load, device='mps'), loads
+
+
+@pytest.mark.parametrize('where', ['generate', 'load'])
+def test_a_failing_apple_gpu_moves_the_voice_to_the_processor_and_keeps_it_there(where):
+    v, loads = _voice({'mps': f'invalid low watermark ratio 1.4 ({where})'})
+    assert list(v.say({}, 1)) == pytest.approx([0.1, 0.2]) and v.device == 'cpu'
+    v.say({}, 2)
+    assert loads == ['mps', 'cpu']  # the later turns stay on the processor, no second try on the GPU
+
+
+def test_a_failure_on_the_processor_is_raised():
+    v, _ = _voice({'mps': 'MPS backend out of memory', 'cpu': 'shape mismatch'})
+    with pytest.raises(RuntimeError, match='shape mismatch'):
+        v.say({}, 1)
+    v, _ = _voice({'cpu': 'shape mismatch'})
+    v.device = 'cpu'
+    with pytest.raises(RuntimeError, match='shape mismatch'):
+        v.say({}, 1)
+
+
+@pytest.mark.parametrize('ram,want', [(16, 'cpu'), (24, 'cpu'), (32, 'mps'), (64, 'mps')])
+def test_apple_gpu_for_the_voice_from_32_gb(ram, want):
     assert hardware.accelerator([{'vendor': 'apple'}], ram * hardware.GB, 'Darwin', 'arm64') == want

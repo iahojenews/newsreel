@@ -71,11 +71,10 @@ def gpus(run=_run):
 TORCH_INDEX = {'cuda': 'https://download.pytorch.org/whl/cu126',     # NVIDIA, drivers from 560 on; the longest run of torch builds
                'rocm': 'https://download.pytorch.org/whl/rocm6.4',   # AMD on Linux (PyTorch has no ROCm build for Windows)
                'mps': None, 'cpu': None}                             # PyPI's build: Apple's GPU on a Mac, else the processor
-# The voice (VoxCPM2) runs in float32 on Apple's GPU: half precision there glitches its audio (voxcpm's own note).
-# 32 GB came from a test with the language model still loaded beside it; the language model now leaves memory before
-# the voice (llm.unload_local), and tts.py caps Apple's GPU at its own memory (no swap) and finishes on the processor
-# if it runs out.
-MPS_MIN_RAM = 16 * GB
+# The voice (VoxCPM2) runs in float32 on Apple's GPU (half precision glitches its audio there, voxcpm's own note).
+# Measured on an M1 Pro with 16 GB and the language model out of memory: it swapped, ~90 s a step against 3-25 s on
+# the processor. 32 GB stays the floor.
+MPS_MIN_RAM = 32 * GB
 
 
 def accelerator(g=None, ram=None, system=None, machine=None, run=_run) -> str:
