@@ -611,3 +611,14 @@ def test_short_script_check_skips_sources_in_another_language():
     d = {'stories': [{'title': 'Instagram launches AI video editing'}], 'sources': []}
     turns = [{'id': '', 'text': 'O Instagram lançou ferramentas novas de edição de vídeos para criadores.'}] * 5
     assert len(shorts_local._trim(turns, d, {'min_seconds': 60, 'max_seconds': 90, 'cta': ''})) == 5
+
+
+def test_a_long_short_title_gets_smaller_type_instead_of_failing():
+    import pytest
+
+    from newsreel import scenes
+    html = scenes.headline('h', 'Pocket prepara agente para automação de tarefas no trabalho')
+    px = int(html.split('font-size:')[1].split('px')[0])
+    assert 50 <= px < 72
+    with pytest.raises(SystemExit):
+        scenes.headline('h', 'Uma frase muito longa ' * 8)

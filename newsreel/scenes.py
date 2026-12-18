@@ -620,7 +620,11 @@ def headline(hid, text, width=900, lines=2, base=72, style=''):
                 out = out[:-8] + f'{escape(w)}</span> '; continue
             out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
     plain = text.replace('*', '')
-    if textw(plain, base) > lines * width: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
+    wide = textw(plain, base)
+    if wide > lines * width:  # a long title gets smaller type (down to 70%) before it fails
+        px = int(base * lines * width / wide * .95)
+        if px < base * .7: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
+        style = f'{style};font-size:{px}px'.lstrip(';')
     st = f' style="{style}"' if style else ''
     return f'<div class="hd" id="{hid}"{st}>{out}</div>'
 

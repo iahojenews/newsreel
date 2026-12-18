@@ -12,7 +12,7 @@ No text slides: each turn shows an object that does what the sentence says, and 
 - `at`: word where the scene enters (default: start of the turn). `on`: words, in order, that trigger each action. `beats`: up to 2 words with a camera accent.
 - A word that is not spoken (according to the transcript) fails the build. Use words the transcript spells the same way as the script.
 - A turn without `scenes` keeps the previous scene. The first turn needs a scene.
-- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode).
+- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode). A title a little longer gets smaller type, down to 70% of the base size; past that the build fails with "Scene title too long".
 - The turn's `source_ids` become the on-screen credit (the locale's "Source: ..." label) until the source changes. Every turn about an important story has a source.
 - Numbers in `to`, `value` and `pct` use the delivery language's separators (`1,300` and `$8.90` in English; `1.300` and `R$ 8,90` in pt-BR).
 
