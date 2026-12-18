@@ -40,6 +40,10 @@ feature/<issue>-<slug> ──PR (code owner approves, squash)──► release-b
 7. **Urgent fixes** take the same road: a `fix:` PR into `release-beta`, then merge the release PR right away.
 8. **Production updates only from a tag** (or from `main`, which is the same commit), never from `release-beta` or a feature branch.
 
+### CI runs once
+
+Each change is tested once, on its pull request. CI and the security checks do not run again on the push that merges it into `release-beta`, nor when `main` moves to a tag: that code was just tested. A new push to a PR cancels the run of the push before it. On the release PR, which changes only `CHANGELOG.md`, `version.txt` and `.release-please-manifest.json`, the test job only checks that it changes nothing else (and fails if it does), and the other required checks are skipped, which counts as passed. The security checks also run weekly, and any workflow can be run by hand from **Actions**.
+
 release-please runs on every push to `release-beta`; to open or refresh the release PR without a push, run **Actions → release-please → Run workflow** on `release-beta`. To rebuild the installers of a release that exists, run **Actions → Release → Run workflow** with its tag.
 
 ## Repository settings (once, by an admin)

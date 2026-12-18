@@ -1,9 +1,21 @@
 name: CI
 
+# CI runs once per change, on its pull request. Not again on the push after the merge (the code was
+# just tested on the PR), and only a quick file check on the release PR, which changes nothing but
+# the changelog and the version (docs/branching.md, "CI runs once").
 on:
-  push:
-    branches: [main, release-beta]
   pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels the run of the push before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The release PR that release-please keeps on its own branch of this repository (a fork's branch of
+  # the same name does not count).
+  RELEASE_PR: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository }}
 
 # CI only reads the code: the GITHUB_TOKEN gets nothing else.
 permissions:
@@ -18,35 +30,62 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12"]
     steps:
+      - name: The release PR changes only the changelog and the version
+        if: env.RELEASE_PR == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          echo "$files"
+          other=$(printf '%s\n' "$files" | grep -vxE 'CHANGELOG\.md|version\.txt|\.release-please-manifest\.json' || true)
+          if [ -n "$other" ]; then
+            echo "::error::The release PR changes more than the changelog and the version: $other"
+            exit 1
+          fi
+          echo "Tested already on the PRs it lists; skipping the test steps."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.RELEASE_PR != 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        if: env.RELEASE_PR != 'true'
         with:
           python-version: ${{ matrix.python }}
       - name: Install
+        if: env.RELEASE_PR != 'true'
         run: python -m pip install -e ".[dev,ui]"
       - name: FFmpeg (for the real-clip tests)
-        if: runner.os == 'Linux'
+        if: env.RELEASE_PR != 'true' && runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Lint
+        if: env.RELEASE_PR != 'true'
         run: ruff check newsreel tests scripts
       - name: Tests
+        if: env.RELEASE_PR != 'true'
         run: python -m pytest tests -v
       - name: Examples are valid
+        if: env.RELEASE_PR != 'true'
         run: |
           python -m newsreel validate examples/demo/episode.json
           python -m newsreel validate examples/demo/shorts/demo/short.json
           python -m newsreel validate examples/openui/episode.json
           python -m newsreel validate examples/openui/shorts/github/short.json
       - name: No tokens in the repository
+        if: env.RELEASE_PR != 'true'
         run: python -m newsreel secrets-scan
       - name: Locales load
+        if: env.RELEASE_PR != 'true'
         run: python -m newsreel locales
       - name: Locales are complete
+        if: env.RELEASE_PR != 'true'
         run: python -m newsreel locales --check
 
   docker:
+    # Skipped (which counts as passed) on the release PR; the test job checks what it changes.
+    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -63,6 +102,8 @@ jobs:
             -v error -show_entries stream=codec_name,width,height -of csv=p=0 /app/episodes/demo-openui/shorts/github/openui-short.mp4
 
   devcontainer:
+    # Skipped (which counts as passed) on the release PR; the test job checks what it changes.
+    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

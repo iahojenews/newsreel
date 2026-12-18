@@ -5,19 +5,25 @@ name: Security
 # - pip-audit: the installed Python packages against the PyPI/OSV advisories (also weekly, for
 #   advisories published after the merge);
 # - zizmor: the workflows themselves (excess permissions, untrusted text in shell, unpinned actions).
+# Once per change, on its PR (not again on the push after the merge), and weekly. The release PR only
+# changes the changelog and the version, so these jobs are skipped there (a skipped check counts as
+# passed); CI's test job checks that it changes nothing else.
 on:
   pull_request:
-  push:
-    branches: [release-beta, main]
+  workflow_dispatch:
   schedule:
     - cron: '23 6 * * 1'
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dependency-review:
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -28,6 +34,7 @@ jobs:
           fail-on-severity: high
 
   pip-audit:
+    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -42,6 +49,7 @@ jobs:
         run: pip-audit --skip-editable
 
   zizmor:
+    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

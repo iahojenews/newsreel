@@ -71,6 +71,16 @@ class WorkflowPermissions(unittest.TestCase):
         block = text.split('permissions:', 1)[1].split('\njobs:', 1)[0]
         self.assertEqual([line.strip() for line in block.strip().splitlines()], ['contents: read'])
 
+    def test_ci_runs_once_per_change(self):
+        # docs/branching.md, "CI runs once": PRs only (no rerun on the push after the merge), a new
+        # push cancels the run before it, and the release PR skips the tests.
+        for name in ('ci.yml', 'security.yml'):
+            text = (ROOT / '.github/workflows' / name).read_text(encoding='utf-8')
+            triggers = text.split('\non:', 1)[1].split('\n\n', 1)[0]
+            self.assertNotIn('push:', triggers, name)
+            self.assertIn('cancel-in-progress: true', text, name)
+            self.assertIn("release-please--", text, name)
+
 
 class ActionVersions(unittest.TestCase):
     """GitHub is removing Node.js 20 from Actions: every action runs on a Node 24 major (issue #14)."""
