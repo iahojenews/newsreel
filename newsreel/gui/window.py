@@ -312,7 +312,7 @@ class MainWindow(QMainWindow):
         else:
             self.roomy()  # first opening (and once after this change): most of the screen, centered
             self.settings.setValue('roomy', 1)
-            QTimer.singleShot(1500, lambda: self.settings.setValue('geometry', self.saveGeometry()))  # kept even if the app is not closed
+            self.settings.setValue('geometry', self.saveGeometry())  # kept even if the app is not closed
         first = self.settings.value(f'page/{util.CHANNEL or "default"}') or self.settings.value('page') or 'home'
         from .simple import CHANNEL_STEPS, SIMPLE_NAV, is_advanced
         self.go(first if is_advanced() or first in SIMPLE_NAV + CHANNEL_STEPS else 'home')
