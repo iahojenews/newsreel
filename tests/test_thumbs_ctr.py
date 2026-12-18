@@ -107,8 +107,9 @@ def test_all_pairs_sell_the_main_story():
     assert 'SAME main story' in packaging.PROMPT
 
 
-def test_short_cover_words_come_from_the_writer(tmp_path):
+def test_short_cover_words_come_from_the_writer(tmp_path, monkeypatch):
     from newsreel.util import read, write
+    monkeypatch.setattr(art, 'icon_ok', lambda n: n == 'lucide:smartphone')  # CI has no icon sets installed
     short = tmp_path / 'short.json'
     write(short, {'format': 'short', 'language': 'pt-BR', 'title': 'Instagram vai limitar uso diário de adolescentes'})
     reply = {'data': {'thumb_words': 'instagram só 2h', 'highlight': '2h', 'icon': 'lucide:smartphone'}}
