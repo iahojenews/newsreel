@@ -1,0 +1,1 @@
+- YouTube can use the project's app too: sign-in with PKCE on the app's loopback, the token trade and every renewal through the auth broker, which keeps the Google client secret. Also asks for YouTube Analytics (read only).

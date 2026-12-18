@@ -154,3 +154,22 @@ def test_requests_carry_our_own_user_agent(monkeypatch):
     monkeypatch.setattr(urllib.request, 'urlopen', urlopen)
     oauth._post('https://broker.example/token/meta', {'code': 'c'}); oauth._get('https://graph.example/me', {'a': 1})
     assert len(seen) == 2 and all(ua.startswith('newsreel/') for ua in seen)
+
+
+def test_youtube_through_the_broker_keeps_no_secret_and_renews(store, tmp_path, monkeypatch):
+    import json
+    from datetime import datetime, timezone
+    data = json.loads(oauth.OFFICIAL_FILE.read_text(encoding='utf-8'))
+    data['apps']['youtube'] = {'client_id': 'g.apps', 'via_broker': True}; data['broker'] = 'https://auth.example'
+    f = tmp_path / 'apps.json'; f.write_text(json.dumps(data)); monkeypatch.setattr(oauth, 'OFFICIAL_FILE', f)
+    assert oauth.ready('youtube')
+    seen = {}
+    now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+    v = oauth.exchange('youtube', oauth.app_of('youtube'), 'c', 'ver', now=now,
+                       post=lambda url, body, h: (seen.update(url=url, body=body), {'access_token': 'a', 'refresh_token': 'r', 'expires_in': 3600})[1])
+    assert seen['url'] == 'https://auth.example/token/youtube' and seen['body']['code_verifier'] == 'ver'
+    assert v['broker'] == 'https://auth.example' and 'client_secret' not in v
+    later = datetime(2026, 12, 18, 12, 55, tzinfo=timezone.utc)
+    new = oauth.google_fresh(v, now=later, post=lambda url, body, h: (seen.update(url=url, body=body), {'access_token': 'b', 'expires_in': 3600})[1])
+    assert seen['url'] == 'https://auth.example/refresh/youtube' and seen['body']['refresh_token'] == 'r' and new['token'] == 'b'
+    assert oauth.google_fresh(new, now=later, post=None)['token'] == 'b'  # still good: no call

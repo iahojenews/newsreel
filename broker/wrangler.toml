@@ -1,5 +1,5 @@
 # newsreel auth broker (see worker.js). Deploy: npx wrangler deploy (from this folder).
-# Secrets, once:  npx wrangler secret put META_APP_SECRET   and   npx wrangler secret put THREADS_APP_SECRET
+# Secrets, once:  npx wrangler secret put META_APP_SECRET, THREADS_APP_SECRET and GOOGLE_CLIENT_SECRET
 name = "newsreel-auth"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -9,6 +9,8 @@ workers_dev = true
 META_APP_ID = "4818628655019917"
 THREADS_APP_ID = "1193719709850931"
 REDIRECT_URI = "https://iahojenews.github.io/newsreel/oauth/callback.html"
+GOOGLE_CLIENT_ID = ""  # the project's Desktop OAuth client; its secret: wrangler secret put GOOGLE_CLIENT_SECRET
+GOOGLE_REDIRECT_URI = "http://127.0.0.1:8765/callback"
 
 [observability]
 enabled = false  # no request logs: nothing about a sign-in is kept

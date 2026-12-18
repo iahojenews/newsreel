@@ -5,9 +5,14 @@
 //
 // POST /token/meta     form: code, redirect_uri, client_id   -> {access_token, expires_in}
 // POST /token/threads  form: code, redirect_uri, client_id   -> {access_token, expires_in, user_id}
+// POST /token/youtube  form: code, code_verifier, redirect_uri, client_id -> Google's answer (access_token,
+//                      expires_in, refresh_token, scope). Also at /token/google.
+// POST /refresh/youtube form: refresh_token, client_id      -> {access_token, expires_in, scope}. Also /refresh/google.
 // GET  /               -> {ok: true}
 //
-// Secrets (wrangler secret put ...): META_APP_SECRET, THREADS_APP_SECRET. Public values are in wrangler.toml.
+// Secrets (wrangler secret put ...): META_APP_SECRET, THREADS_APP_SECRET, GOOGLE_CLIENT_SECRET.
+// Public values (wrangler.toml [vars] or the dashboard): META_APP_ID, THREADS_APP_ID, REDIRECT_URI, GOOGLE_CLIENT_ID,
+// and optionally GOOGLE_REDIRECT_URI (default http://127.0.0.1:8765/callback, the app's own loopback).
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 
@@ -55,22 +60,64 @@ async function threads(form, env) {
   return json({ access_token: tok.access_token, expires_in: tok.expires_in || 3600, user_id: String(short.user_id || '') });
 }
 
+const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
+const LOOPBACK = 'http://127.0.0.1:8765/callback';
+
+function googleError(r) {
+  return json({ error: r.error_description || r.error || 'google_refused' }, 400);
+}
+
+async function google(form, env) {
+  const r = await call(GOOGLE_TOKEN, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code', code: form.get('code'), code_verifier: form.get('code_verifier') || '',
+      redirect_uri: form.get('redirect_uri'), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+    }),
+  });
+  if (!r.access_token) return googleError(r);
+  return json({ access_token: r.access_token, expires_in: r.expires_in, refresh_token: r.refresh_token, scope: r.scope });
+}
+
+async function googleRefresh(form, env) {
+  const r = await call(GOOGLE_TOKEN, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token', refresh_token: form.get('refresh_token'),
+      client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+    }),
+  });
+  if (!r.access_token) return googleError(r);
+  return json({ access_token: r.access_token, expires_in: r.expires_in, scope: r.scope });
+}
+
+const googleRoute = { handler: google, id: (env) => env.GOOGLE_CLIENT_ID, redirect: (env) => env.GOOGLE_REDIRECT_URI || LOOPBACK };
 const ROUTES = {
-  meta: { handler: meta, id: (env) => env.META_APP_ID },
-  threads: { handler: threads, id: (env) => env.THREADS_APP_ID },
+  meta: { handler: meta, id: (env) => env.META_APP_ID, redirect: (env) => env.REDIRECT_URI },
+  threads: { handler: threads, id: (env) => env.THREADS_APP_ID, redirect: (env) => env.REDIRECT_URI },
+  youtube: googleRoute,
+  google: googleRoute,
 };
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'newsreel auth broker' });
-    const m = url.pathname.match(/^\/token\/(meta|threads)$/);
-    if (!m || request.method !== 'POST') return json({ error: 'not_found' }, 404);
-    const route = ROUTES[m[1]];
+    if (request.method !== 'POST') return json({ error: 'not_found' }, 404);
+    const refresh = url.pathname.match(/^\/refresh\/(youtube|google)$/);
+    const m = url.pathname.match(/^\/token\/(meta|threads|youtube|google)$/);
+    if (!m && !refresh) return json({ error: 'not_found' }, 404);
     const form = await request.formData().catch(() => null);
-    if (!form || !form.get('code')) return json({ error: 'missing_code' }, 400);
+    if (!form) return json({ error: 'bad_form' }, 400);
+    if (refresh) {
+      if (!form.get('refresh_token')) return json({ error: 'missing_refresh_token' }, 400);
+      if (form.get('client_id') && form.get('client_id') !== env.GOOGLE_CLIENT_ID) return json({ error: 'client_id_not_allowed' }, 400);
+      return googleRefresh(form, env);
+    }
+    const route = ROUTES[m[1]];
+    if (!form.get('code')) return json({ error: 'missing_code' }, 400);
     // Only the project's own app and its own answer page: this Worker is no general-purpose secret oracle.
-    if (form.get('redirect_uri') !== env.REDIRECT_URI) return json({ error: 'redirect_uri_not_allowed' }, 400);
+    if (form.get('redirect_uri') !== route.redirect(env)) return json({ error: 'redirect_uri_not_allowed' }, 400);
     if (form.get('client_id') && form.get('client_id') !== route.id(env)) return json({ error: 'client_id_not_allowed' }, 400);
     return route.handler(form, env);
   },
