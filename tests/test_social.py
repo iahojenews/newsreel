@@ -21,17 +21,17 @@ class Text(unittest.TestCase):
 
     def test_link_has_platform_utm(self):
         url = social.link(self.unit, self.ep, 'threads')
-        self.assertIn('utm_source=threads', url); self.assertIn('utm_medium=social', url)
+        self.assertIn('utm_medium=threads', url); self.assertIn('utm_source=', url)
 
     def test_episode_link_wins_when_published(self):
         ep = {**self.ep, 'youtube': {'url': 'https://youtu.be/abc?utm_source=old'}}
         url = social.link(self.unit, ep, 'bluesky')
-        self.assertTrue(url.startswith('https://youtu.be/abc?')); self.assertIn('utm_source=bluesky', url); self.assertNotIn('old', url)
+        self.assertTrue(url.startswith('https://youtu.be/abc?')); self.assertIn('utm_medium=bluesky', url); self.assertNotIn('old', url)
 
     def test_long_caption_is_cut_but_link_kept(self):
         unit = {**self.unit, 'caption': 'word ' * 200}
         text = social.compose(unit, self.ep, 'bluesky', 300, count=social.graphemes)
-        self.assertLessEqual(social.graphemes(text), 300); self.assertIn('utm_source=bluesky', text); self.assertIn('…', text)
+        self.assertLessEqual(social.graphemes(text), 300); self.assertIn('utm_medium=bluesky', text); self.assertIn('…', text)
 
     def test_own_text_too_long_is_refused(self):
         unit = {**self.unit, 'threads': {'text': 'x' * 501}}
@@ -192,7 +192,7 @@ class Flow(unittest.TestCase):
         self.assertTrue(r['ok'], r)
         posts = [json.loads(c[3]) for c in fake.calls if c[1].endswith('/2/tweets')]
         self.assertNotIn('http', posts[0]['text']); self.assertEqual(posts[0]['media']['media_ids'], ['m1'])
-        self.assertIn('utm_source=x', posts[1]['text']); self.assertEqual(posts[1]['reply']['in_reply_to_tweet_id'], r['post_id'])
+        self.assertIn('utm_medium=x', posts[1]['text']); self.assertEqual(posts[1]['reply']['in_reply_to_tweet_id'], r['post_id'])
         self.assertEqual(self.saved('x')['write_calls'], 5)
 
     def test_x_reply_failure_keeps_the_post(self):
@@ -223,7 +223,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(fin['finalizeUploadRequest']['uploadedPartIds'], ['e1', 'e1'])
         post = json.loads(fake.calls[-1][3])
         self.assertEqual(post['author'], 'urn:li:person:me'); self.assertEqual(post['lifecycleState'], 'PUBLISHED')
-        self.assertIn('utm_source=linkedin', post['commentary'])
+        self.assertIn('utm_medium=linkedin', post['commentary'])
         self.assertTrue(all(c[2].get('LinkedIn-Version') for c in fake.calls if urllib.parse.urlparse(c[1]).hostname == 'api.linkedin.com'))
 
     def test_connect_reports_the_account_and_posts_nothing(self):
@@ -273,3 +273,13 @@ class Plan(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UtmSource(unittest.TestCase):
+    def test_source_is_newsreel_and_platform_is_the_medium(self):
+        from unittest import mock
+
+        from newsreel import manifest
+        with mock.patch.object(manifest, 'cfg', return_value=None):
+            url = social.utm('https://example.com/a?utm_source=threads&x=1', 'tiktok')
+        self.assertIn('utm_source=newsreel.iahoje.news', url); self.assertIn('utm_medium=tiktok', url); self.assertIn('x=1', url)

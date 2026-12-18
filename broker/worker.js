@@ -138,6 +138,7 @@ export default {
     if (!form) return json({ error: 'bad_form' }, 400);
     if (refresh) {
       if (!form.get('refresh_token')) return json({ error: 'missing_refresh_token' }, 400);
+      if (!(refresh[1] === 'tiktok' ? env.TIKTOK_CLIENT_KEY : env.GOOGLE_CLIENT_ID)) return json({ error: 'not_configured' }, 503);
       if (refresh[1] === 'tiktok') {
         if (form.get('client_key') && form.get('client_key') !== env.TIKTOK_CLIENT_KEY) return json({ error: 'client_key_not_allowed' }, 400);
         return tiktokRefresh(form, env);
@@ -146,6 +147,7 @@ export default {
       return googleRefresh(form, env);
     }
     const route = ROUTES[m[1]];
+    if (!route.id(env)) return json({ error: 'not_configured' }, 503);  // never send an empty app id with the secret
     if (!form.get('code')) return json({ error: 'missing_code' }, 400);
     // Only the project's own app and its own answer page: this Worker is no general-purpose secret oracle.
     if (form.get('redirect_uri') !== route.redirect(env)) return json({ error: 'redirect_uri_not_allowed' }, 400);

@@ -12,6 +12,7 @@ environment with uv (no administrator rights) and opens the window; the setup sc
 """
 from __future__ import annotations
 
+import json
 import os
 import plistlib
 import shutil
@@ -66,7 +67,26 @@ def snapshot(dest: Path, ver: str) -> int:
         (dest / n).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / n, dest / n)
     (dest / 'VERSION').write_text(ver + '\n', encoding='utf-8')
+    write_file_list(dest, names, ver)
     return len(names)
+
+
+def write_file_list(dest: Path, names: list[str], ver: str) -> Path:
+    """FILES.json in the app and dist/newsreel-<version>-files.json for the release: what lets the installed app
+    update itself by downloading only the files that changed (newsreel/delta.py)."""
+    sys.path.insert(0, str(ROOT))
+    from newsreel.delta import FILES, build_manifest
+    git = lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True).stdout  # noqa: E731
+    commit = git('rev-parse', 'HEAD').strip()
+    changed = set(git('diff', '--name-only', 'HEAD').split())  # edited since the commit: not fetchable from it
+    tracked = set(git('ls-files').splitlines()) - changed
+    m = build_manifest(dest, names, ver, 'iahojenews/newsreel', commit, tracked)
+    text = json.dumps(m, indent=0, sort_keys=True)
+    (dest / FILES).write_text(text, encoding='utf-8')
+    out = DIST / f'newsreel-{ver}-files.json'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding='utf-8')
+    return out
 
 
 def mac(ver: str) -> Path:

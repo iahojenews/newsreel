@@ -109,8 +109,15 @@ def load_unit(path: Path):
 URL_RE = re.compile(r'https?://[^\s)\]>"]+')
 
 
+UTM_SOURCE = 'newsreel.iahoje.news'  # every link the app writes says it came from newsreel, unless the channel sets its own
+
+
+def utm_source() -> str:
+    return cfg('links.utm_source') or UTM_SOURCE
+
+
 def with_utm(url):
-    src = cfg('links.utm_source')
+    src = utm_source()
     if not src:
         return url
     parts = urlsplit(url)
@@ -124,7 +131,7 @@ def is_short(url):
 
 
 def link_problems(text):
-    src = cfg('links.utm_source'); bad = []
+    src = utm_source(); bad = []
     for url in URL_RE.findall(text):
         url = url.rstrip('.,;:')
         if is_short(url):

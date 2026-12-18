@@ -11,7 +11,7 @@ Download the installer from the [website](https://newsreel.iahoje.news/) or the 
 | macOS | `newsreel-<version>-mac.dmg`: drag newsreel to Applications | `~/Library/Application Support/Newsreel` |
 | Windows | `newsreel-<version>-windows-setup.exe` | `%LOCALAPPDATA%\Newsreel`, with shortcuts in the Start menu and on the desktop |
 
-Both install in your own user folder, with no administrator rights. The first start (and the first start after an update) copies the app there, keeps the channel's data, and builds its Python environment with [uv](https://docs.astral.sh/uv/); it takes a few minutes once. The macOS log is `~/Library/Application Support/Newsreel/launcher.log`; on Windows, `data/desktop.log` in the app folder.
+Both install in your own user folder, with no administrator rights. The first start (and the first start after an update) copies the app there, keeps the channel's data, and builds its Python environment with [uv](https://docs.astral.sh/uv/); it takes a few minutes once. When uv is missing, the installer downloads one fixed version of it from uv's GitHub release (`UV_VERSION` in `packaging/mac/launcher.sh`, `$UvVersion` in `packaging/windows/install.ps1`; keep both equal). The macOS log is `~/Library/Application Support/Newsreel/launcher.log`; on Windows, `data/desktop.log` in the app folder.
 
 The installers are built with `python packaging/build_installers.py [mac|windows]` (the `.dmg` needs macOS; the Windows setup `.exe` needs NSIS's `makensis`). They carry a snapshot of the repository, never a channel's data (`.gitignore` and `packaging/keep.txt`).
 
@@ -56,7 +56,9 @@ Episodes › Schedule publishing queues a finished video on the connected accoun
 
 ## Updates
 
-Each `vX.Y.Z` tag on `main` builds the Windows setup `.exe` and the Mac `.dmg` in CI and attaches them to its GitHub release; that is where the app looks. Once a day the app looks for a newer release on GitHub and only asks. Help › Check for updates downloads and runs the new installer; a beta build also follows the pre-releases. Your channel's configuration, episodes and data are kept.
+Each `vX.Y.Z` tag on `main` builds the Windows setup `.exe` and the Mac `.dmg` in CI and attaches them to its GitHub release, with `newsreel-<version>-files.json` (every file of the app with its size and SHA-256, and the commit it came from); that is where the app looks. Once a day the app looks for a newer release on GitHub and only asks. Your channel's configuration, episodes and data are kept.
+
+When you say yes, the app downloads **only the files that changed** (`newsreel/delta.py`): it hashes its own files, fetches the ones that differ from that commit on `raw.githubusercontent.com`, checks each against the list, removes the files the new version no longer has, reinstalls the Python packages only when `pyproject.toml` changed, and opens again. A typical update is a few hundred kilobytes. Nothing in the app folder changes until every file has arrived and passed its check. On a Mac it also updates the copy inside `newsreel.app`, so the launcher does not copy the old version back. When this cannot be done safely (a release without the file list, a clone of the repository, a changed file that is not in Git, a hash that does not match, no `uv` or `pip` for new packages, an app bundle it cannot write), the app downloads and runs the full installer as before.
 
 ## The web interface
 

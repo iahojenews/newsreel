@@ -1,0 +1,6 @@
+- The writing agent (Claude Code) can no longer read the token folder, `~/.ssh`, `~/.aws` or `.env` files, nor edit `config/channel.json`, even if a web page it reads tells it to.
+- In-place updates only download from this repository at the commit hash of the release's file list.
+- A topic that starts with "-" is passed to `newsreel make` as the topic, never as another option.
+- The auth broker answers "not configured" instead of calling Meta, Threads, Google or TikTok with an empty app id.
+- Workflows: third-party actions pinned to a commit, checkouts without a persisted token, and no OIDC permission in the Docker workflow.
+- The installers download a fixed uv version (0.14.0) from its GitHub release instead of the "latest" install script.

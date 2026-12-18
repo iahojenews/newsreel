@@ -2,6 +2,7 @@
 # installs its Python environment with uv and adds newsreel to the Start menu and the desktop. No administrator rights.
 param([switch]$NoLaunch)  # -NoLaunch: the setup .exe opens the app itself, from its own window
 $ErrorActionPreference = 'Stop'
+$UvVersion = '0.14.0'  # the uv installer comes from that GitHub release, never from a "latest" script (same in launcher.sh)
 # Run from the built installer (an app\ folder beside this script) or from the repository itself
 # (GitHub's "Download ZIP" of a branch: packaging\windows\ inside it).
 $src = Join-Path $PSScriptRoot 'app'
@@ -33,7 +34,7 @@ $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uv) {
   Write-Host 'Baixando o instalador de componentes (uv)...'
   $env:UV_NO_MODIFY_PATH = '1'
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-installer.ps1 | iex"
   $uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
 }
 Set-Location $app

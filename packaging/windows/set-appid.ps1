@@ -1,6 +1,6 @@
 # Writes newsreel's AppUserModelID into its shortcuts (Start menu and Desktop). The app declares the same ID
 # (desktop.APP_ID); with it on the shortcut, the taskbar button takes the shortcut's icon and pinning pins newsreel,
-# not pythonw.exe. Safe to run again: a shortcut that already has the ID is left as it is.
+# not pythonw.exe. It also points them at the current icon. Safe to run again.
 param([string]$AppId = 'newsreel.desktop')
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -32,7 +32,32 @@ public static class NewsreelLnk {
   }
 }
 '@
+# The icon: Windows caches a shortcut's icon by its file path, so a new icon under the same name keeps showing the
+# old one on the taskbar and Start menu. The shortcuts point at a copy named after the icon's content instead
+# (data\icons\newsreel-<hash>.ico): a new icon is a new path, and Windows reads it again.
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$src = Join-Path $PSScriptRoot 'newsreel.ico'
+$icon = $null
+if (Test-Path $src) {
+  $hash = (Get-FileHash $src -Algorithm SHA256).Hash.Substring(0, 10).ToLower()
+  $dir = Join-Path $root 'data\icons'; New-Item -ItemType Directory -Force $dir | Out-Null
+  $icon = Join-Path $dir "newsreel-$hash.ico"
+  if (-not (Test-Path $icon)) {
+    Copy-Item $src $icon
+    Get-ChildItem $dir -Filter 'newsreel-*.ico' | Where-Object FullName -ne $icon | Remove-Item -ErrorAction SilentlyContinue
+  }
+}
+$shell = New-Object -ComObject WScript.Shell
+$changed = $false
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
   $lnk = Join-Path $dir 'newsreel.lnk'
-  if (Test-Path $lnk) { [NewsreelLnk]::SetAppId($lnk, $AppId) }
+  if (-not (Test-Path $lnk)) { continue }
+  if ($icon) {
+    $s = $shell.CreateShortcut($lnk)
+    if ($s.IconLocation -ne "$icon,0") { $s.IconLocation = "$icon,0"; $s.Save(); $changed = $true }
+  }
+  [NewsreelLnk]::SetAppId($lnk, $AppId)
+}
+if ($changed) {
+  try { & "$env:SystemRoot\System32\ie4uinit.exe" -show } catch { }  # the shell reads icons again
 }

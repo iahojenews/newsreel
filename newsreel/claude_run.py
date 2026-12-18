@@ -31,6 +31,22 @@ ALLOWED = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Sk
            'Bash(python -m newsreel *)', 'Bash(ls *)', 'Bash(dir *)', 'Bash(mkdir *)', 'Bash(date *)']
 DENIED = ['Bash(*publish*)', 'Bash(*split-upload*)', 'Bash(*queue-run*)', 'Bash(git push*)', 'Bash(curl *)',
           'Bash(*newsreel produce*)', 'Bash(*newsreel tts*)', 'Bash(*newsreel render*)', 'Bash(*newsreel build*)']
+# The agent reads web pages, and a page can carry instructions: it never reads the tokens or the owner's other keys,
+# and never edits the channel's settings (the STOP text asks the same; these rules make it so).
+SECRET_DIRS = ('~/.newsreel', '~/.newsreel-staging', '~/.ssh', '~/.aws', '~/.config/gcloud', '~/.claude', '~/.codex')
+
+
+def secret_denials(home: Path | None = None) -> list[str]:
+    """Read/Edit rules that keep the agent out of token folders and config/channel.json."""
+    if home is None:
+        from . import env
+        home = env.home()
+    dirs = list(SECRET_DIRS)
+    real = Path(home).expanduser().resolve().as_posix()
+    if real.startswith('/'):  # NEWSREEL_HOME elsewhere: Claude Code writes an absolute path as //path
+        dirs.append('/' + real)
+    rules = [f'{tool}({d}/**)' for d in dirs for tool in ('Read', 'Edit')]
+    return rules + ['Read(**/.env)', 'Edit(config/channel.json)']
 # Research and text checks are short; the limit is generous so a slow page or check is never cut.
 CLAUDE_ENV = {'BASH_DEFAULT_TIMEOUT_MS': '600000', 'BASH_MAX_TIMEOUT_MS': '1800000'}
 
@@ -93,7 +109,7 @@ def agent_cmd(agent: str, exe: str, task: str, last: str) -> list[str]:
         return [exe, 'exec', '--skip-git-repo-check', '--json', '--sandbox', 'workspace-write',
                 '-c', 'sandbox_workspace_write.network_access=true', '-c', 'tools.web_search=true', '-o', last, task]
     return [exe, '-p', task, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'dontAsk',
-            '--allowedTools', *ALLOWED, '--disallowedTools', *DENIED]
+            '--allowedTools', *ALLOWED, '--disallowedTools', *DENIED, *secret_denials()]
 
 
 def find_unit(said: str, since: float) -> Path | None:
