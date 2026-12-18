@@ -92,15 +92,15 @@ python -m newsreel learn                                  # what the past posts 
 
 It writes `data/history/<platform>.json` and `data/history/<platform>-baseline.csv` (id, publish time, title or first line, duration, thumbnail, lifetime counts, how old the post was), then `data/history/learned.json`. What each platform gives:
 
-| Platform | Counts | Needs |
-|---|---|---|
-| YouTube | views, likes, comments; share watched, watch time, shares, subscribers from Analytics | the publishing sign-in (`yt-analytics.readonly` is already asked) |
-| TikTok | views, likes, comments, shares | `video.list` (Display API) |
-| Instagram | likes, comments; views, reach, saves, shares | `instagram_basic`; the rest with `instagram_manage_insights` |
-| Facebook | reactions, comments, shares of the Page's posts | `pages_read_engagement` (already asked) |
-| Threads | views, likes, replies, reposts | `threads_manage_insights` (without it the posts come with no counts) |
-| Bluesky | likes, replies, reposts | nothing: the public API |
-| X | impressions, likes, replies, reposts | billed per post read under pay-per-use: only with `learning.include_x: true` or `--platform x` (100 posts) |
+| Platform | Per post | Needs | Not available through the API |
+|---|---|---|---|
+| YouTube | views, likes, comments (Data API); share watched, average watch time, minutes watched, shares, subscribers gained and lost (Analytics, every video); for the 50 newest videos also the retention curve (still watching at 3 s, 30 s, 25/50/75 %) and where the views came from (Shorts feed, search, suggested, subscribers, external...) | the publishing sign-in (`yt-analytics.readonly` is already asked) | impressions and click rate of the thumbnail (Studio only: `nr metrics-manual`) |
+| TikTok | views, likes, comments, shares | `video.list` (Display API) | watch time, retention, followers gained, traffic sources (TikTok Studio only) |
+| Instagram | likes, comments; views, reach, saves, shares; Reels: average watch time; feed posts: follows and profile visits | `instagram_basic`; the rest with `instagram_manage_insights` | retention curve |
+| Facebook | reactions, comments, shares of the Page's posts | `pages_read_engagement` (already asked) | reach, video views and watch time (`read_insights`, not asked yet) |
+| Threads | views, likes, replies, reposts, quotes | `threads_manage_insights` (without it the posts come with no counts) | followers gained per post |
+| Bluesky | likes, replies, reposts | nothing: the public API | views |
+| X | impressions, likes, replies, reposts | billed per post read under pay-per-use: only with `learning.include_x: true` or `--platform x` (100 posts) | — |
 
 LinkedIn does not let an app read a member's posts. The extra read scopes (`oauth.HISTORY_SCOPES`: TikTok `video.list`, Instagram `instagram_manage_insights`, Threads `threads_manage_insights`) are asked when signing in with the project's apps, which have them turned on; with your own developer app only after you turn them on there and set `learning.history_scopes: true` (a platform refuses a sign-in that asks for a scope its app does not have; `false` never asks). An account connected before these scopes existed must be connected again to get them. A missing scope does not stop the import: the file lists it under `notes`. The imported posts and their numbers show in the app under **Results > Your past posts** (with **Import past posts again**); what was learned shows in **Results > What to test next**.
 
@@ -110,7 +110,7 @@ LinkedIn does not let an app read a member's posts. The extra read scopes (`oaut
 
 ### What the past posts teach (`nr learn`, newsreel/learn.py)
 
-Per platform, each post's reach number (views, else reach, else interactions) is compared with the channel's other posts **of the same age**: log(1 + views) is fitted against log(1 + age in days) and each post's gap to that line is what counts. A trait (Short or long video, duration, weekday, time of day in the channel's time zone, a number or a question in the title, title length, kind of post) speaks only with at least 5 posts with it and 5 without, a median gap of at least 1.25x, and most posts with it on the same side of the median; words of the titles need 3 posts and 1.5x. Below 8 measured posts a platform says nothing. On YouTube the share watched is also compared by format and duration (8 points or more). Each finding says how many posts it used.
+Per platform, each post's reach number (views, else reach, else interactions) is compared with the channel's other posts **of the same age**: log(1 + views) is fitted against log(1 + age in days) and each post's gap to that line is what counts. A trait (Short or long video, duration, weekday, time of day in the channel's time zone, a number or a question in the title, title length, kind of post) speaks only with at least 5 posts with it and 5 without, a median gap of at least 1.25x, and most posts with it on the same side of the median; words of the titles need 3 posts and 1.5x. Below 8 measured posts a platform says nothing. Besides reach, each post's **outcomes** are compared the same way across format, duration, title shape, time of day and kind of post, without the age fit (they are rates that settle in the first days): share watched and still watching at 30 s (8 points or more), average watch time, net new subscribers and new followers per 1,000 views, and shares, saves and comments per 1,000 views (1.25x or more; rates only on posts with 100 views or more). `typical` keeps the channel's median of each, and `traffic` the median share of a YouTube video's views from each source. Each finding says how many posts it used.
 
 It is a hint, never a cause and never a fact for the script: the script and title prompts get it inside `<channel_history>` (option A of the titles leans on it, B and C still test new ideas), topic suggestions get a lift for words of titles that did better, and the Results screen shows it first while the channel's own readings are fewer than 3. The channel's own experiments still decide.
 

@@ -213,9 +213,10 @@ def from_tiktok(items, now, local):
     return rows
 
 
-YT_ANALYTICS = 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,shares,subscribersGained'
+YT_ANALYTICS = 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,shares,subscribersGained,subscribersLost'
 YT_ANALYTICS_KEYS = ('views', 'estimated_minutes_watched', 'average_view_duration_s', 'average_view_percentage', 'likes', 'shares',
-                     'subscribers_gained')
+                     'subscribers_gained', 'subscribers_lost')
+YT_DETAILS = 50  # newest videos that also get their audience retention curve and traffic sources (two calls each)
 
 
 def youtube_watch(client, end: str, start: str = '2005-04-23'):
@@ -233,6 +234,25 @@ def youtube_watch(client, end: str, start: str = '2005-04-23'):
     return out
 
 
+def youtube_details(client, video: str, end: str, seconds=None, start: str = '2005-04-23'):
+    """One video's audience retention (share of the audience still watching at 25/50/75% of the video and at 3 s and
+    30 s) and where its views came from ({source: share of views}, YouTube's insightTrafficSourceType)."""
+    out = {}
+    curve = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics='audienceWatchRatio',
+                                   dimensions='elapsedVideoTimeRatio', filters=f'video=={video}').execute().get('rows') or []
+    if curve:
+        at = lambda x: round(min(curve, key=lambda r: abs(r[0] - x))[1], 3)  # noqa: E731
+        out.update(retention_25=at(.25), retention_50=at(.5), retention_75=at(.75))
+        if seconds:
+            out.update(retention_3s=at(min(1.0, 3 / seconds)), retention_30s=at(min(1.0, 30 / seconds)))
+    src = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics='views', dimensions='insightTrafficSourceType',
+                                 filters=f'video=={video}', sort='-views').execute().get('rows') or []
+    total = sum(r[1] for r in src)
+    if total:
+        out['traffic_sources'] = {r[0]: round(r[1] / total, 3) for r in src if r[1]}
+    return out
+
+
 def _youtube_analytics():
     from googleapiclient.discovery import build
 
@@ -240,14 +260,28 @@ def _youtube_analytics():
     return build('youtubeAnalytics', 'v2', credentials=youtube_api.credentials(), cache_discovery=False)
 
 
-def with_watch(rows, watch):
-    """Adds the Analytics numbers to the imported rows (watch time and share watched; the counts stay the Data API's)."""
+WATCH_KEYS = ('average_view_percentage', 'average_view_duration_s', 'estimated_minutes_watched', 'shares', 'subscribers_gained',
+              'subscribers_lost', 'retention_3s', 'retention_30s', 'retention_25', 'retention_50', 'retention_75')
+
+
+def with_watch(rows, watch, details=None):
+    """Adds the Analytics numbers to the imported rows (watch time, share watched, subscribers gained and lost,
+    retention, traffic sources); the view, like and comment counts stay the Data API's."""
     for r in rows:
-        w = watch.get(r['id'])
+        w = {**(watch.get(r['id']) or {}), **((details or {}).get(r['id']) or {})}
         if w:
-            r['counts'].update({k: w.get(k) for k in ('average_view_percentage', 'average_view_duration_s', 'estimated_minutes_watched',
-                                                      'shares', 'subscribers_gained')})
+            r['counts'].update({k: w[k] for k in WATCH_KEYS if k in w})
+            if w.get('traffic_sources'):
+                r['traffic_sources'] = w['traffic_sources']
     return rows
+
+
+def youtube_all_details(client, rows, end, most=YT_DETAILS):
+    """youtube_details for the newest videos; stops at the first refusal (a missing scope or the daily quota)."""
+    out = {}
+    for r in sorted(rows, key=lambda r: r.get('published_at') or '', reverse=True)[:most]:
+        out[r['id']] = youtube_details(client, r['id'], end, r.get('duration_s'))
+    return out
 
 
 # ---------------- Meta (Instagram, Facebook, Threads), Bluesky and X ----------------
@@ -270,13 +304,19 @@ def _graph_url(base, path, tok, **params):
     return f'{base}/{path}?' + urllib.parse.urlencode({**params, 'access_token': tok})
 
 
-def _insights(send, base, ids, tok, metrics, on_missing):
+def _insights(send, base, ids, tok, metrics, on_missing, fallback=None):
     """{post id: {metric: value}}, one call per post. Stops at the first permission error (the scope is missing)
-    and reports it once with on_missing(); any other error leaves that post without insights."""
+    and reports it once with on_missing(); any other error leaves that post without insights. metrics is a string or
+    a function of the post id (each kind of post has its own list); when the platform refuses a metric for one post
+    (code 100), fallback is tried for it."""
     out = {}
     for pid in ids:
-        status, body, _ = send('GET', _graph_url(base, f'{pid}/insights', tok, metric=metrics), {})
+        want = metrics(pid) if callable(metrics) else metrics
+        status, body, _ = send('GET', _graph_url(base, f'{pid}/insights', tok, metric=want), {})
         err = body.get('error') or {}
+        if err.get('code') == 100 and fallback and want != fallback:
+            status, body, _ = send('GET', _graph_url(base, f'{pid}/insights', tok, metric=fallback), {})
+            err = body.get('error') or {}
         if err.get('code') in (10, 200, 190) or (status in (401, 403)):
             on_missing(err.get('message') or f'HTTP {status}'); break
         if status >= 400 or err:
@@ -288,14 +328,18 @@ def _insights(send, base, ids, tok, metrics, on_missing):
 
 IG_FIELDS = 'id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,like_count,comments_count'
 IG_INSIGHTS = 'reach,views,saved,shares,total_interactions'
+IG_REELS = IG_INSIGHTS + ',ig_reels_avg_watch_time,ig_reels_video_view_total_time'  # milliseconds
+IG_FEED = IG_INSIGHTS + ',follows,profile_visits'
 
 
 def instagram_posts(send, s, limit=None, notes=None):
     from .social import instagram
     base = instagram.base(); tok = s['access_token']
     items = _pages(send, _graph_url(base, f'{s["ig_user_id"]}/media', tok, fields=IG_FIELDS, limit=50), limit)
-    ins = _insights(send, base, [i['id'] for i in items], tok, IG_INSIGHTS,
-                    lambda m: (notes if notes is not None else []).append({'platform': 'instagram', 'missing_scope': 'instagram_manage_insights', 'message': m}))
+    kind = {i['id']: (i.get('media_product_type') or '').upper() for i in items}
+    ins = _insights(send, base, [i['id'] for i in items], tok, lambda pid: IG_REELS if kind[pid] == 'REELS' else IG_FEED,
+                    lambda m: (notes if notes is not None else []).append({'platform': 'instagram', 'missing_scope': 'instagram_manage_insights', 'message': m}),
+                    fallback=IG_INSIGHTS)
     return [{**i, 'insights': ins.get(i['id']) or {}} for i in items]
 
 
@@ -305,7 +349,11 @@ def from_instagram(items, now, local):
         i = v.get('insights') or {}
         rows.append(entry('instagram', str(v['id']), _first_line(v.get('caption')), v.get('timestamp'), None, v.get('thumbnail_url'),
                           v.get('caption'), {'views': _int(i.get('views')), 'reach': _int(i.get('reach')), 'likes': _int(v.get('like_count')),
-                                             'comments': _int(v.get('comments_count')), 'shares': _int(i.get('shares')), 'saves': _int(i.get('saved'))},
+                                             'comments': _int(v.get('comments_count')), 'shares': _int(i.get('shares')), 'saves': _int(i.get('saved')),
+                                             **({'average_view_duration_s': round(i['ig_reels_avg_watch_time'] / 1000, 1)}
+                                                if isinstance(i.get('ig_reels_avg_watch_time'), (int, float)) else {}),
+                                             **({'follows': _int(i['follows'])} if i.get('follows') is not None else {}),
+                                             **({'profile_visits': _int(i['profile_visits'])} if i.get('profile_visits') is not None else {})},
                           now, local, kind=(v.get('media_product_type') or v.get('media_type') or '').lower() or None, url=v.get('permalink')))
     return rows
 
@@ -415,7 +463,7 @@ def save(platform, rows, now, notes=None):
     write(f, {'platform': platform, 'imported_at': now.isoformat(), 'videos': rows, 'notes': notes or [],
               'note': 'Lifetime totals on the import day: a baseline, not comparable with the measurement windows.'})
     cols = ['id', 'published_at', 'title', 'duration_s', 'age_days', 'views', 'reach', 'likes', 'comments', 'shares', 'saves',
-            'average_view_percentage',
+            'average_view_percentage', 'average_view_duration_s', 'retention_30s', 'subscribers_gained', 'subscribers_lost', 'follows',
             'experiment', 'variant', 'references_status', 'references_count', 'thumbnail_url', 'manifest']
     c = d / f'{platform}-baseline.csv'
     with c.open('w', newline='', encoding='utf-8') as fh:
@@ -432,7 +480,7 @@ def summary(rows):
             'variant_known': sum(r['variant'] != UNKNOWN for r in rows), 'linked_to_manifest': sum(bool(r['manifest']) for r in rows)}
 
 
-def run(platform, limit=None, now=None, fetch=None, source: Path | None = None, send=None, watch=None):
+def run(platform, limit=None, now=None, fetch=None, source: Path | None = None, send=None, watch=None, details=None):
     """source: a JSON list in the API's own shape (videos.list items, TikTok videos, Graph API posts...), for an offline
     import. fetch / send / watch are injectable for tests."""
     now = now or _now(); local = local_manifests(); notes = []
@@ -445,11 +493,14 @@ def run(platform, limit=None, now=None, fetch=None, source: Path | None = None, 
             fetch = lambda: youtube_videos(youtube_api.client(), limit)  # noqa: E731
         rows = from_youtube(fetch(), now, local)
         if watch or live:
+            got, det = {}, {}
             try:
-                got = watch() if watch else youtube_watch(_youtube_analytics(), now.date().isoformat())
+                client = None if watch else _youtube_analytics()
+                got = watch() if watch else youtube_watch(client, now.date().isoformat())
+                det = details() if details else youtube_all_details(client, rows, now.date().isoformat()) if client else {}
             except (Exception, SystemExit) as e:  # noqa: BLE001 - the watch numbers are a bonus; the counts stand without them
-                got = {}; notes.append({'platform': 'youtube', 'missing_scope': 'yt-analytics.readonly', 'message': str(e)[:300]})
-            with_watch(rows, got)
+                notes.append({'platform': 'youtube', 'missing_scope': 'yt-analytics.readonly', 'message': str(e)[:300]})
+            with_watch(rows, got, det)
     elif platform == 'tiktok':
         if fetch is None:
             from . import tiktok_api

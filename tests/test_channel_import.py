@@ -180,6 +180,48 @@ class Social(unittest.TestCase):
         ci.run('youtube', now=NOW, fetch=lambda: items, watch=lambda: {'v1': {'average_view_percentage': 71.5, 'shares': 3}})
         self.assertEqual(ci.load('youtube')[0]['counts']['average_view_percentage'], 71.5)
 
+    def test_youtube_details_retention_and_sources(self):
+        class Q:
+            def __init__(self, rows): self.rows = rows
+            def execute(self): return {'rows': self.rows}
+
+        class Reports:
+            def query(self, **kw):
+                if kw.get('dimensions') == 'elapsedVideoTimeRatio':
+                    return Q([[x / 100, 1 - x / 200] for x in range(1, 101)])
+                return Q([['SHORTS', 600], ['YT_SEARCH', 300], ['EXT_URL', 100]])
+
+        client = type('C', (), {'reports': lambda self: Reports()})()
+        d = ci.youtube_details(client, 'v1', '2026-12-18', seconds=60)
+        self.assertEqual(d['traffic_sources'], {'SHORTS': .6, 'YT_SEARCH': .3, 'EXT_URL': .1})
+        self.assertEqual(d['retention_50'], .75); self.assertEqual(d['retention_30s'], .75); self.assertAlmostEqual(d['retention_3s'], .975)
+        items = [{'id': 'v1', 'snippet': {'title': 'A', 'publishedAt': '2026-11-02T02:00:00Z'}, 'contentDetails': {'duration': 'PT60S'},
+                  'statistics': {'viewCount': '100'}}]
+        ci.run('youtube', now=NOW, fetch=lambda: items, watch=lambda: {'v1': {'subscribers_gained': 4, 'subscribers_lost': 1}},
+               details=lambda: {'v1': d})
+        v = ci.load('youtube')[0]
+        self.assertEqual((v['counts']['subscribers_gained'], v['counts']['subscribers_lost'], v['counts']['retention_30s']), (4, 1, .75))
+        self.assertEqual(v['traffic_sources']['SHORTS'], .6)
+
+    def test_instagram_asks_reels_and_feed_metrics_and_falls_back(self):
+        asked = []
+
+        def send(method, url, headers, data=None):
+            if '/insights' in url:
+                asked.append(url)
+                if 'ig_reels_avg_watch_time' in url:
+                    return 200, {'data': [{'name': 'views', 'values': [{'value': 900}]}, {'name': 'ig_reels_avg_watch_time', 'values': [{'value': 7300}]}]}, {}
+                if 'follows' in url:
+                    return 400, {'error': {'code': 100, 'message': 'metric not supported'}}, {}
+                return 200, {'data': [{'name': 'reach', 'values': [{'value': 300}]}]}, {}
+            return 200, {'data': [{'id': 'r', 'media_product_type': 'REELS', 'timestamp': '2026-12-01T10:00:00+0000'},
+                                  {'id': 'f', 'media_product_type': 'FEED', 'timestamp': '2026-12-01T10:00:00+0000'}]}, {}
+        with mock.patch('newsreel.social.secret', lambda p: {'access_token': 'T', 'ig_user_id': '9'}):
+            ci.run('instagram', now=NOW, send=send)
+        v = {x['id']: x for x in ci.load('instagram')}
+        self.assertEqual(v['r']['counts']['average_view_duration_s'], 7.3); self.assertEqual(v['f']['counts']['reach'], 300)
+        self.assertEqual(len(asked), 3)  # reels, feed refused one metric, feed again without it
+
     def test_linkedin_is_refused(self):
         with self.assertRaises(SystemExit):
             ci.run('linkedin', now=NOW, fetch=lambda: [])

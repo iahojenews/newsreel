@@ -51,6 +51,10 @@ LABELS = {
     ('kind', 'reels'): 'Reels', ('kind', 'feed'): 'feed posts', ('kind', 'carousel_album'): 'carousels', ('kind', 'image'): 'image posts',
     ('kind', 'video'): 'video posts', ('kind', 'text_post'): 'text posts', ('kind', 'story'): 'stories',
 }
+SOURCES = {'SHORTS': 'Shorts feed', 'YT_SEARCH': 'YouTube search', 'SUBSCRIBER': 'subscribers', 'RELATED_VIDEO': 'suggested videos',
+           'YT_OTHER_PAGE': 'other YouTube pages', 'YT_CHANNEL': 'channel pages', 'EXT_URL': 'external sites', 'NO_LINK_OTHER': 'direct or unknown',
+           'PLAYLIST': 'playlists', 'NOTIFICATION': 'notifications', 'END_SCREEN': 'end screens', 'ANNOTATION': 'cards', 'HASHTAGS': 'hashtags',
+           'SOUND_PAGE': 'sound pages', 'YT_PLAYLIST_PAGE': 'playlist pages', 'CAMPAIGN_CARD': 'campaigns', 'ADVERTISING': 'ads'}
 METRIC_LABELS = {'views': 'views', 'reach': 'reach', 'interactions': 'interactions'}
 PLATFORM_LABELS = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'facebook': 'Facebook', 'threads': 'Threads',
                    'bluesky': 'Bluesky', 'x': 'X'}
@@ -163,26 +167,87 @@ def compare(scored, key_of, min_group=MIN_GROUP, min_lift=MIN_LIFT):
     return sorted(out, key=lambda x: (x['lift'] < 1, -abs(math.log(x['lift']))))
 
 
-def watch_findings(rows):
-    """YouTube: share of the video watched by format and duration (no age fit: it barely moves after the first days)."""
-    pts = [(r, r['counts']['average_view_percentage']) for r in rows
-           if isinstance((r.get('counts') or {}).get('average_view_percentage'), (int, float))]
-    if len(pts) < MIN_POSTS:
-        return []
+# What a post did besides reach, per post: each is compared across traits like reach is, without the age fit (these are
+# rates and averages, which settle in the first days). unit: 'pct' (a share, compared in points), 'per1k' (per 1,000
+# views or reach), 's' (seconds).
+OUTCOMES = {
+    'average_view_percentage': ('pct', 'share watched'),
+    'retention_30s': ('pct', 'still watching at 30 s'),
+    'average_view_duration_s': ('s', 'average watch time'),
+    'subs_per_1k': ('per1k', 'net new subscribers per 1,000 views'),
+    'follows_per_1k': ('per1k', 'new followers per 1,000 reached'),
+    'shares_per_1k': ('per1k', 'shares per 1,000 views'),
+    'saves_per_1k': ('per1k', 'saves per 1,000 views'),
+    'comments_per_1k': ('per1k', 'comments per 1,000 views'),
+}
+QUALITY_FEATURES = ('format', 'duration', 'title_length', 'title_question', 'title_number', 'daypart', 'kind')
+MIN_POINTS = 8  # percentage points between two groups before a share speaks
+
+
+def outcomes(r) -> dict:
+    """The per-post numbers of OUTCOMES that this post has."""
+    c = r.get('counts') or {}
+    base = next((c[k] for k in ('views', 'reach') if isinstance(c.get(k), (int, float)) and c[k] > 0), None)
+    out = {}
+    if isinstance(c.get('average_view_percentage'), (int, float)):
+        out['average_view_percentage'] = float(c['average_view_percentage'])
+    if isinstance(c.get('retention_30s'), (int, float)):
+        out['retention_30s'] = round(c['retention_30s'] * 100, 1)
+    if isinstance(c.get('average_view_duration_s'), (int, float)):
+        out['average_view_duration_s'] = float(c['average_view_duration_s'])
+    if base and base >= 100:  # a rate on fewer views is mostly noise
+        if isinstance(c.get('subscribers_gained'), (int, float)):
+            out['subs_per_1k'] = round((c['subscribers_gained'] - (c.get('subscribers_lost') or 0)) / base * 1000, 2)
+        if isinstance(c.get('follows'), (int, float)):
+            out['follows_per_1k'] = round(c['follows'] / base * 1000, 2)
+        for k, name in (('shares', 'shares_per_1k'), ('saves', 'saves_per_1k'), ('comments', 'comments_per_1k')):
+            if isinstance(c.get(k), (int, float)):
+                out[name] = round(c[k] / base * 1000, 2)
+    return out
+
+
+def quality_findings(rows, tz=None):
+    """[{outcome, feature, value, a, b, n}]: traits whose posts did clearly better (or worse) on an outcome than the rest."""
     out = []
-    for k in ('format', 'duration', 'title_length'):
-        vals = {}
-        for r, p in pts:
-            v = features(r).get(k)
-            if v:
-                vals.setdefault(v, []).append(p)
-        for v, ps in vals.items():
-            rest = [p for r, p in pts if features(r).get(k) not in (None, v)]
-            if len(ps) >= MIN_GROUP and len(rest) >= MIN_GROUP:
-                a, b = statistics.median(ps), statistics.median(rest)
-                if abs(a - b) >= 8 and (k not in BINARY or a > b):  # percentage points; one side of a two-sided trait
-                    out.append({'feature': k, 'value': v, 'watched': round(a, 1), 'rest': round(b, 1), 'n': len(ps)})
-    return sorted(out, key=lambda x: -abs(x['watched'] - x['rest']))
+    for name, (unit, _) in OUTCOMES.items():
+        pts = [(r, o[name]) for r in rows if name in (o := outcomes(r))]
+        if len(pts) < MIN_POSTS:
+            continue
+        med = statistics.median(v for _, v in pts)
+        feats = [(features(r, tz), v) for r, v in pts]
+        for k in QUALITY_FEATURES:
+            for val in {f[k] for f, _ in feats if k in f}:
+                vs = [v for f, v in feats if f.get(k) == val]
+                rest = [v for f, v in feats if k in f and f[k] != val]
+                if len(vs) < MIN_GROUP or len(rest) < MIN_GROUP:
+                    continue
+                a, b = statistics.median(vs), statistics.median(rest)
+                big = abs(a - b) >= MIN_POINTS if unit == 'pct' else (b > 0 and (a / b >= MIN_LIFT or a / b <= 1 / MIN_LIFT)) or (b == 0 and a > 0)
+                side = sum(v > med for v in vs) / len(vs)
+                if big and ((a > b and side >= .6) or (a < b and side <= .4)) and (k not in BINARY or a > b):
+                    out.append({'outcome': name, 'feature': k, 'value': val, 'a': round(a, 1 if unit != 'per1k' else 2),
+                                'b': round(b, 1 if unit != 'per1k' else 2), 'n': len(vs)})
+    return sorted(out, key=lambda x: (x['a'] < x['b'], -abs(x['a'] - x['b']) / (abs(x['b']) or 1)))
+
+
+def traffic(rows) -> dict:
+    """{source: median share of a video's views} over the videos that have their traffic sources (YouTube)."""
+    srcs = [r['traffic_sources'] for r in rows if r.get('traffic_sources')]
+    if len(srcs) < 3:
+        return {}
+    keys = {k for s in srcs for k in s}
+    med = {k: round(statistics.median(s.get(k, 0) for s in srcs), 3) for k in keys}
+    return dict(sorted(((k, v) for k, v in med.items() if v >= .05), key=lambda x: -x[1]))
+
+
+def totals(rows) -> dict:
+    """The channel's typical post on each outcome (medians), the baseline the findings are read against."""
+    out = {}
+    for name in OUTCOMES:
+        vs = [o[name] for r in rows if name in (o := outcomes(r))]
+        if len(vs) >= MIN_POSTS:
+            out[name] = round(statistics.median(vs), 2)
+    return out
 
 
 def _example(r, gap, metric):
@@ -202,7 +267,7 @@ def platform(rows, tz=None) -> dict | None:
     by = sorted(scored, key=lambda x: -x[1])
     return {'posts': len(rows), 'measured': len(scored), 'metric': metric,
             'findings': compare(scored, lambda r: feats[id(r)])[:8],
-            'watch': watch_findings(rows) if rows and rows[0].get('platform') == 'youtube' else [],
+            'quality': quality_findings(rows, tz)[:10], 'typical': totals(rows), 'traffic': traffic(rows),
             'words_up': [w['feature'] for w in ws if w['lift'] > 1][:10],
             'words_down': [w['feature'] for w in ws if w['lift'] < 1][:6],
             'best': [_example(r, g, metric) for r, g in by[:5]],
@@ -221,7 +286,7 @@ def build(now=None, platforms=None) -> dict:
     write(f, {'built_at': now.isoformat(timespec='seconds'), 'timezone': str(tz), 'platforms': out,
               'note': 'What went with more reach on this channel, against its other posts of the same age. Not a cause: '
                       'try it first, then let the experiments decide.'})
-    return {'file': str(f), 'platforms': {p: {'posts': v['posts'], 'findings': len(v['findings']) + len(v['watch'])} for p, v in out.items()}}
+    return {'file': str(f), 'platforms': {p: {'posts': v['posts'], 'findings': len(v['findings']) + len(v['quality'])} for p, v in out.items()}}
 
 
 # ---------------------------------------------------------------- uses
@@ -239,9 +304,14 @@ def lines(data=None) -> list[str]:
             what = LABELS.get((x['feature'], x['value']), f'{x["feature"]} {x["value"]}')
             more = (f'about {_times(x["lift"])}x the {metric} of' if x['lift'] > 1 else f'about {round((1 - x["lift"]) * 100)}% less {metric} than')
             out.append(f'{name}: {what} got {more} posts of the same age ({x["n"]} of {d["measured"]} posts).')
-        for x in d.get('watch', [])[:2]:
+        for x in d.get('quality', [])[:4]:
             what = LABELS.get((x['feature'], x['value']), x['value'])
-            out.append(f'{name}: in {what} people watched {x["watched"]}% on average, against {x["rest"]}% in the others ({x["n"]} videos).')
+            unit, label = OUTCOMES[x['outcome']]
+            u = '%' if unit == 'pct' else ' s' if unit == 's' else ''
+            out.append(f'{name}: {what}: {label} {x["a"]}{u}, against {x["b"]}{u} in the others ({x["n"]} posts).')
+        if d.get('traffic'):
+            out.append(f'{name}: where views come from (median share per video): '
+                       + ', '.join(f'{SOURCES.get(k, k)} {round(v * 100)}%' for k, v in list(d['traffic'].items())[:4]) + '.')
         if d.get('words_up'):
             out.append(f'{name}: titles about {", ".join(d["words_up"][:6])} did better than the rest.')
         if d.get('best'):
@@ -287,6 +357,10 @@ def next_tests(data=None) -> list[dict]:
             else:
                 out.append(('history_bad', x['n'], dict(platform=name, what=what, pct=round((1 - x['lift']) * 100), metric=metric, n=x['n'],
                                                         total=d['measured'])))
+        for x in d.get('quality', [])[:2]:
+            what = LABELS.get((x['feature'], x['value']))
+            if what and x['a'] > x['b']:
+                out.append((f'history_q_{x["outcome"]}', x['n'], dict(platform=name, what=what, a=x['a'], b=x['b'], n=x['n'])))
         if d.get('words_up'):
             out.append(('history_words', d['measured'], dict(platform=name, words=', '.join(d['words_up'][:5]), total=d['measured'])))
     return [{'key': k, 'based_on': n, 'kw': kw} for k, n, kw in out]
@@ -299,5 +373,5 @@ def past_posts(limit: int = 200) -> list[dict]:
     for p in channel_import.PLATFORMS:
         for r in channel_import.load(p):
             out.append({'platform': PLATFORM_LABELS.get(p, p), 'date': str(r.get('published_at') or '')[:10], 'title': r.get('title') or '',
-                        'counts': r.get('counts') or {}, 'url': r.get('url')})
+                        'counts': r.get('counts') or {}, 'url': r.get('url'), 'traffic_sources': r.get('traffic_sources') or {}})
     return sorted(out, key=lambda r: r['date'], reverse=True)[:limit]

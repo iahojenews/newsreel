@@ -83,6 +83,22 @@ TESTS = {
                      '({n} of {total} past posts).'),
     'history_bad': ('Do less of what did not work', '{platform}: {what} got about {pct}% less {metric} than your other posts of the '
                     'same age ({n} of {total} past posts).'),
+    'history_q_average_view_percentage': ('Hold attention like your best videos', '{platform}: in {what} people watched {a}% of the '
+                                          'video, against {b}% in the others ({n} posts).'),
+    'history_q_retention_30s': ('Hold attention like your best videos', '{platform}: in {what} {a}% were still watching at 30 seconds, '
+                                'against {b}% in the others ({n} posts).'),
+    'history_q_average_view_duration_s': ('Hold attention like your best videos', '{platform}: in {what} people watched {a} s on average, '
+                                          'against {b} s in the others ({n} posts).'),
+    'history_q_subs_per_1k': ('What brings new subscribers', '{platform}: {what} brought {a} net new subscribers per 1,000 views, against '
+                              '{b} in the others ({n} posts).'),
+    'history_q_follows_per_1k': ('What brings new followers', '{platform}: {what} brought {a} new followers per 1,000 people reached, '
+                                 'against {b} in the others ({n} posts).'),
+    'history_q_shares_per_1k': ('What gets shared', '{platform}: {what} were shared {a} times per 1,000 views, against {b} in the others '
+                                '({n} posts).'),
+    'history_q_saves_per_1k': ('What gets saved', '{platform}: {what} were saved {a} times per 1,000 views, against {b} in the others '
+                               '({n} posts).'),
+    'history_q_comments_per_1k': ('What gets comments', '{platform}: {what} got {a} comments per 1,000 views, against {b} in the others '
+                                  '({n} posts).'),
     'history_words': ('Topics that already worked', '{platform}: your posts about {words} did better than the rest ({total} past posts).'),
     'keep': ('Keep the current recipe', 'No number is out of line in the last episodes. Change one thing at a time when you test.'),
 }
