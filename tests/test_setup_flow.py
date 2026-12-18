@@ -311,3 +311,27 @@ def test_an_unknown_icon_gets_a_neutral_one(monkeypatch):
     fake = {'icons': {'sparkles': {'body': '<path d="M0 0"/>'}}, 'width': 24, 'height': 24}
     monkeypatch.setattr(scenes, '_iconset', lambda prefix: fake)
     assert '<path d="M0 0"/>' in scenes.icon('lucide:hand-off')
+
+
+def test_long_sentences_of_a_short_are_cut_before_the_speech_check():
+    from newsreel import checks, shorts_local
+    t = ('A Adobe lançou hoje uma versão do Lightroom que remove objetos das fotos automaticamente, usando inteligência '
+         'artificial treinada com milhões de imagens licenciadas, e promete que o recurso chega a todos os assinantes '
+         'ainda este mês sem custo extra.')
+    out = checks.split_long(t)
+    assert all(len(checks.words(s)) <= checks.LONG_HARD for s in checks.sentences(out))
+    assert checks.words(out) == checks.words(t.replace(', e promete', '. E promete'))
+    turns = shorts_local._short_sentences([{'id': 't1', 'text': t, 'voice_text': t}, {'id': 't2', 'text': 'Curta.'}], 'pt-BR')
+    assert turns[0]['text'] == turns[0]['voice_text'] == out and turns[1] == {'id': 't2', 'text': 'Curta.'}
+
+
+def test_a_voice_crash_is_tried_once_more(monkeypatch):
+    import subprocess
+
+    from newsreel import audio
+    assert audio.crashed(3221225477) and audio.crashed(-11) and not audio.crashed(1)
+    calls = []
+    monkeypatch.setattr(audio, 'venv_python', lambda name: 'py')
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (calls.append(1), subprocess.CompletedProcess(a[0], 3221225477 if len(calls) == 1 else 0))[1])
+    audio.run_tts('episodes/x/short.json')
+    assert len(calls) == 2
