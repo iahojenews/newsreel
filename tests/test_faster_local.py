@@ -35,3 +35,11 @@ def test_spread_times_each_word_inside_the_turn():
     from newsreel import audio
     w = audio.spread('um dois três', 10.0, 13.0)
     assert [x['text'] for x in w] == ['um', 'dois', 'três'] and w[0]['start'] == 10.0 and abs(w[-1]['end'] - 13.0) < 1e-9
+
+
+def test_scene_word_the_turn_no_longer_says_is_left_out():
+    from newsreel import scenes
+    turn = {'id': 't1', 'start': 0.0, 'scenes': [{'type': 'flow', 'on': ['agora', 'está']}]}
+    aligned = [{'turn_id': 't1', 'words': [{'text': 'Ouça', 'start': 0.0}, {'text': 'agora.', 'start': 0.5}]}]
+    got = scenes.resolve({'lines': [turn]}, [turn], aligned, zero_first=False)
+    assert got[0]['marks'] == [0.5]
