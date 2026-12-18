@@ -1,10 +1,10 @@
 # Sets up a staging (homologation) copy of newsreel on this Windows machine, apart from production.
 #
 # Usage (PowerShell 5.1 or 7):
-#   powershell -ExecutionPolicy Bypass -File setup-staging.ps1 [-Dest <folder>] [-Branch beta] [-ProductionFolder <folder>] [-WithTts]
+#   powershell -ExecutionPolicy Bypass -File setup-staging.ps1 [-Dest <folder>] [-Branch release-beta] [-ProductionFolder <folder>] [-WithTts]
 #
 # What it does:
-#   1. clones (or updates) the repository at -Branch (default: beta) into -Dest (default: ~\newsreel-beta);
+#   1. clones (or updates) the repository at -Branch (default: release-beta) into -Dest (default: ~\newsreel-beta);
 #   2. creates its own .venv and installs newsreel from that checkout;
 #   3. writes config\channel.json with "environment": "staging" (from -ProductionFolder's config when given,
 #      with paths.episodes and paths.data reset to folders inside the staging copy);
@@ -16,7 +16,7 @@
 # newsreel refuses every real send when NEWSREEL_ENV=staging (docs/staging.md).
 param(
   [string]$Dest = (Join-Path $HOME 'newsreel-beta'),
-  [string]$Branch = 'beta',
+  [string]$Branch = 'release-beta',
   [string]$Repo = 'https://github.com/iahojenews/newsreel.git',
   [string]$ProductionFolder = '',
   [switch]$WithTts

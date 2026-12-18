@@ -1,0 +1,56 @@
+name: Security
+
+# Free checks for a public repository, on every pull request:
+# - dependency review: fails when the PR adds a dependency with a known vulnerability (high or worse);
+# - pip-audit: the installed Python packages against the PyPI/OSV advisories (also weekly, for
+#   advisories published after the merge);
+# - zizmor: the workflows themselves (excess permissions, untrusted text in shell, unpinned actions).
+on:
+  pull_request:
+  push:
+    branches: [release-beta, main]
+  schedule:
+    - cron: '23 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install -e ".[dev,ui]" pip-audit
+      - name: Audit the installed packages
+        run: pip-audit --skip-editable
+
+  zizmor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Audit the workflows
+        run: |
+          python -m pip install zizmor==1.33.1
+          zizmor --offline --min-severity low .github/workflows

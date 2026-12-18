@@ -90,15 +90,15 @@ class ActionVersions(unittest.TestCase):
                 major = int(re.match(r'v(\d+)', tag or ref).group(1))  # a commit pin says its version in a comment
                 self.assertGreaterEqual(major, self.NODE24_MAJORS[name], f'{wf.name}: {name}@{ref} still runs on Node 20')
 
-    def test_third_party_actions_are_pinned_to_a_commit(self):
-        """A tag can be moved to other code; a commit cannot. GitHub's own actions/* may stay on a major tag."""
+    def test_every_action_is_pinned_to_a_commit(self):
+        """A tag can be moved to other code; a commit cannot. GitHub's own actions/* too (zizmor, Scorecard)."""
         import re
         for wf in sorted((ROOT / '.github/workflows').glob('*.yml')):
             text = wf.read_text(encoding='utf-8')
-            for name, ref in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)@(\S+)', text):
-                if not name.startswith('actions/'):
-                    self.assertRegex(ref, r'^[0-9a-f]{40}$', f'{wf.name}: pin {name} to a commit (with "# vN" after it)')
-            self.assertNotIn('id-token: write', text, f'{wf.name}: no workflow signs with OIDC')
+            for name, ref in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)(?:/[\w./-]+)?@(\S+)', text):
+                self.assertRegex(ref, r'^[0-9a-f]{40}$', f'{wf.name}: pin {name} to a commit (with "# vN" after it)')
+            if wf.name != 'scorecard.yml':  # Scorecard signs its published result with OIDC; nothing else may
+                self.assertNotIn('id-token: write', text, f'{wf.name}: no workflow signs with OIDC')
 
 
 class UvPinned(unittest.TestCase):

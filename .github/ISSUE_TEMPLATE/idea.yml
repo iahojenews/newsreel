@@ -1,0 +1,21 @@
+name: Idea or improvement
+description: A new check, scene, publisher or delivery language
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Ideally with a real case
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How you picture the solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

@@ -1,0 +1,34 @@
+name: Scorecard
+
+# OpenSSF Scorecard: grades the repository's security practices (branch protection, code review,
+# pinned actions, token permissions, dependency updates, SAST...) and publishes the result, which
+# the badge in the README shows. Findings also appear under Security -> Code scanning.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 5 * * 1'
+  branch_protection_rule:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write  # upload the SARIF to code scanning
+      id-token: write  # Scorecard signs the published result with the workflow's OIDC identity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: results.sarif

@@ -1,0 +1,28 @@
+name: PR title
+
+# The pull request title becomes the squash commit on release-beta, and release-please builds the
+# changelog and the next version from those commits (docs/branching.md). So the title must follow
+# Conventional Commits: "<type>: <what changes for the user>" or "<type>(<scope>): ...", with "!"
+# after the type (or the scope) for a breaking change.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|security|deps|docs|refactor|test|ci|build|chore|revert'
+          if printf '%s' "$TITLE" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: [^ ].{2,}$"; then
+            echo "OK: $TITLE"
+          else
+            echo "::error::The PR title must look like 'feat: ...', 'fix(shorts): ...' or 'feat!: ...' (types: ${types//|/, }). Got: $TITLE"
+            exit 1
+          fi

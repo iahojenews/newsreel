@@ -1,0 +1,9 @@
+# Who must approve a pull request before it can be merged into release-beta or main
+# (the rulesets require a review from a code owner). docs/branching.md explains the flow.
+#
+# For now only the maintainer. When there are moderators, create a GitHub team
+# (for example @iahojenews/maintainers), give it write access and add it to the line below:
+#   * @felipe-venturini @iahojenews/maintainers
+# A more specific path further down wins over this line, e.g.:
+#   /newsreel/locales/ @someone-who-owns-translations
+* @felipe-venturini

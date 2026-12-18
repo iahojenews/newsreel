@@ -1,0 +1,32 @@
+# Version updates, once a month, in a few grouped PRs. Security updates (Dependabot alerts) are on
+# in the repository settings and arrive as soon as an advisory is published, outside this schedule.
+# The cooldown waits a week after a release before proposing it, so a package that is compromised
+# and pulled within days never reaches a PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+    open-pull-requests-limit: 3
