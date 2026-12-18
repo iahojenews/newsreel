@@ -405,6 +405,7 @@ def test_sound_effects_only_where_something_moves(monkeypatch, tmp_path):
     from newsreel import scenes
     monkeypatch.setattr(scenes, 'cfg', lambda k, d=None: .2 if k == 'brand.sfx_gain' else d)
     monkeypatch.setattr(scenes.subprocess, 'run', lambda *a, **k: None)
+    monkeypatch.setattr(scenes, 'tool', lambda name: name)  # the mix command is not run: no ffmpeg needed
     (tmp_path / 'assets').mkdir()
     scenes.USED.clear()
     sc = [{'type': 'flow', 't': 0.0, 'marks': [1.0, 3.0, 5.0, 7.0]}]
