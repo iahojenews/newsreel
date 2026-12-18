@@ -557,17 +557,44 @@ def _same_word(x: str, y: str) -> bool:
     return _lev(fx, fy) <= (2 if len(fx) >= 6 else 1 if len(fx) >= 4 else 0)
 
 
-def respell(old: str, new: str) -> str:
-    """Takes from `new` only the respelled words (accents, small typos: tambeem -> também, regas -> regras), word by
-    word in order, and keeps `old` everywhere else: never another word, a changed number or a reordered sentence."""
+def respell(old: str, new: str, known: set | None = None) -> str:
+    """Takes from `new` only the respelled words, word by word in order, and keeps `old` everywhere else: never another
+    word, a changed number or a reordered sentence. An accent change is always taken; any other small change (a typo:
+    regas -> regras) only when the new word is one the sources write (`known`, folded) and the old one is not. A local
+    model returned "agor", "Ghub" and "mdelo" as "fixes" on 18/12, and two passes left whole turns unreadable."""
     a, b = list(re.finditer(r"[^\W\d_]+", old)), re.findall(r"[^\W\d_]+", new)
     if len(a) != len(b):
         return old
     out, last = [], 0
     for m, y in zip(a, b):
         out.append(old[last:m.start()]); last = m.end()
-        out.append(y if y != m.group() and _same_word(m.group(), y) else m.group())
+        w = m.group()
+        take = y != w and (_fold(y) == _fold(w) or (known is not None and _fold(y) in known and _fold(w) not in known
+                                                     and _same_word(w, y)))
+        out.append(y if take else w)
     return ''.join(out) + old[last:]
+
+
+def known_words(unit: Path) -> set:
+    """Every word (folded) of the sources read and of the first draft: what a script of this edition may say."""
+    seen = set()
+    for f in (unit.parent / 'research').glob('*.txt'):
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", f.read_text(encoding='utf-8', errors='replace')))
+    d = read(unit)
+    for t in (d.get('script_draft') or {}).get('script_turns') or []:
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", t.get('text') or ''))
+    for x in d.get('stories') or []:
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", json.dumps(x, ensure_ascii=False)))
+    return seen
+
+
+def garbled(text: str, known: set) -> list:
+    """Words of a turn that no source and no draft has: many of them mean the text was mangled (letters or spaces lost)."""
+    ws = [w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 3]
+    odd = [w for w in ws if _fold(w) not in known]
+    if any(len(w) > 24 for w in odd):  # words run together
+        return odd
+    return odd if len(odd) >= 2 and len(odd) / max(1, len(ws)) >= 0.2 else []
 
 
 def fix_accents(unit: Path, s) -> int:
@@ -576,7 +603,7 @@ def fix_accents(unit: Path, s) -> int:
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     if not lang.lower().startswith('pt'):
         return 0
-    vocab = _vocab(unit); changed = 0
+    vocab = _vocab(unit); changed = 0; known = known_words(unit)
     for t in d['script_turns']:
         new = accent(t['text'], vocab, lang)
         if new != t['text']:
@@ -594,7 +621,7 @@ def fix_accents(unit: Path, s) -> int:
         by = {t['id']: t for t in part}
         for o in out.get('turns') or []:
             t = by.get(o.get('id')); txt = (o.get('text') or '').strip()
-            new = respell(t['text'], txt) if t else None
+            new = respell(t['text'], txt, known) if t else None
             if t and new != t['text']:
                 t['text'] = t['voice_text'] = new; changed += 1
     for key in ('title',):
@@ -1069,6 +1096,12 @@ def _problems(unit: Path) -> tuple[dict, list]:
     for r in vt.get('turns') or []:
         per.setdefault(r['id'], []).extend(map(str, r.get('errors') or []))
     general += list(map(str, vt.get('general') or []))
+    known = known_words(unit)
+    if len(known) > 200:  # only with the sources at hand: a bare test edition has no vocabulary to compare with
+        for t in read(unit).get('script_turns') or []:
+            odd = garbled(t.get('text') or '', known)
+            if odd:
+                per.setdefault(t['id'], []).append('garbled text, words no source has: ' + ', '.join(odd[:8]))
     return {k: v for k, v in per.items() if v}, general
 
 
@@ -1188,16 +1221,33 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
     return not per and not general
 
 
-def script(unit: Path) -> dict:
+def spoken_text(t: dict, known: set) -> str:
+    """The text a draft turn is read with: its voice_text, unless the model mangled it (letters and spaces lost, as
+    a local model did on 18/12 while `text` was fine); then the text itself."""
+    v, x = (t.get('voice_text') or '').strip(), (t.get('text') or '').strip()
+    if not v:
+        return x
+    mine = known | {_fold(w) for w in re.findall(r"[^\W\d_]+", x)}
+    return x if x and garbled(v, mine) else v
+
+
+def script(unit: Path, reuse_draft: bool = False) -> dict:
+    """reuse_draft: the draft is kept and only what follows it runs again (an edition whose turns were thrown away)."""
     chosen = llm.stage_choice('script')
     s = _spec('script')
-    progress('script', 'Writing the script' + (f' ({s.label})' if chosen else ''))
-    r = hybrid.draft(unit, role=_role(), use=s) if chosen else hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
-    lengthen(unit, s)
-    d = read(unit)
+    if reuse_draft and (read(unit).get('script_draft') or {}).get('script_turns'):
+        progress('script', 'Writing the script again from the draft')
+        r = {'by': read(unit)['script_draft'].get('by')}
+    else:
+        progress('script', 'Writing the script' + (f' ({s.label})' if chosen else ''))
+        r = hybrid.draft(unit, role=_role(), use=s) if chosen else hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
+        lengthen(unit, s)
+    d = read(unit); known = known_words(unit)
     # One text for caption and voice: the voice check compares them, and a local draft rewrites them apart.
-    turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']}
-             for t in d['script_draft']['script_turns']]
+    turns = []
+    for t in d['script_draft']['script_turns']:
+        said = spoken_text(t, known)
+        turns.append({**t, 'voice_text': said, 'text': said})
     d['script_turns'] = auto_scenes(turns, d.get('title') or '', need=min_kinds(d.get('format'))); d['status'] = 'scripted'
     write(unit, d)
     ok = revise(unit, s)
@@ -1313,7 +1363,7 @@ def resume(unit: Path, preview: bool = False) -> dict:
         else:
             research(unit, (topic or {}).get('subject'))
     if not st['script']:
-        script(unit)
+        script(unit, reuse_draft=bool((read(unit).get('script_draft') or {}).get('script_turns')))
     if not st['factcheck'] and cfg('review.fact_check', True) and read(unit).get('sources'):
         from . import factcheck
         progress('script', 'Checking each fact against the sources')

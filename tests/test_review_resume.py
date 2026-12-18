@@ -126,3 +126,17 @@ def test_speakable_and_split_without_joiners(monkeypatch):
         'O Muse, agente de inteligência artificial, IA, da Meta. Chega hoje.'
     long = ' '.join(f'palavra{i}' for i in range(28)) + '.'
     assert all(len(p.split()) <= 20 for p in make.split_long(long, 20).split('. '))
+
+
+def test_mangled_voice_text_falls_back_to_the_text():
+    known = {make._fold(w) for w in 'o github copilot agora escolhe sozinho qual modelo usar para escrever código'.split()}
+    t = {'text': 'O GitHub Copilot agora escolhe sozinho qual modelo de IA usar para escrever o código.',
+         'voice_text': 'O Ghub Copilot agor escolho sozinh qual mdelo de IA usa par escrevrr o códo'}
+    assert make.spoken_text(t, known) == t['text']
+    assert make.garbled('Aindapodenosfalssobreuferramentnovacucria aplicativos', known)
+    assert not make.garbled(t['text'], known)
+
+
+def test_respell_takes_accents_but_not_lost_letters():
+    old = 'O GitHub Copilot agora escolhe o modelo e a noticia.'
+    assert make.respell(old, 'O Ghub Copilot agor escolhe o mdelo e a notícia.') == 'O GitHub Copilot agora escolhe o modelo e a notícia.'
