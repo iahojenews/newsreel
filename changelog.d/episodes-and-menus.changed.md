@@ -1,0 +1,5 @@
+- Episodes, redone: each episode is one entry with its long video and its Shorts, chosen in a row above the player; the video shows whole in its own shape (16:9 or 9:16), with a full-screen button; the main actions sit in one row and the rest in "More".
+- "Channel settings" in the File and Go menus and an "Edit the channel" button on Home take you to My channel.
+- In Social networks, a network can only be turned on after its account is connected.
+- The window opens on most of the screen; the sidebar shows newsreel's mark and name, with the open channel under it.
+- Feedback opens the newsreel issue forms on GitHub; the app no longer sends or lists feedback itself.

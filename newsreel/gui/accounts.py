@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QVBoxLayout, QWidget)
@@ -30,6 +30,7 @@ class AccountsBox(QWidget):
     comes from the account connected (oauth.remember_handle)."""
 
     AT = oauth.AT
+    changed = Signal()  # an account was connected or disconnected
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -68,12 +69,12 @@ class AccountsBox(QWidget):
             self.grid.addWidget(label, r, 0); self.grid.addWidget(state, r, 1); self.grid.addWidget(go, r, 2)
             if s['connected']:
                 off = QPushButton(t('Disconnect')); off.setProperty('flat', True)
-                off.clicked.connect(lambda _c=False, k=key: (oauth.disconnect(k), self.refresh()))
+                off.clicked.connect(lambda _c=False, k=key: (oauth.disconnect(k), self.refresh(), self.changed.emit()))
                 self.grid.addWidget(off, r, 3)
 
     def connect(self, key):
         ConnectDialog(key, self.window()).exec()
-        self.refresh()
+        self.refresh(); self.changed.emit()
 
 
 class ConnectDialog(QDialog):

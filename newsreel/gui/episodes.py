@@ -54,74 +54,129 @@ class ScriptDialog(QDialog):
         box = QDialogButtonBox(QDialogButtonBox.Close); box.rejected.connect(self.reject); lay.addWidget(box)
 
 
+def group(rows: list[dict]) -> list[dict]:
+    """Each episode with the Shorts made from it (its shorts/ folder) inside it; a Short of no episode stays on its own."""
+    eps = {str((ROOT / u['unit']).parent): u for u in rows if u['kind'] == 'episode'}
+    out = []
+    for u in rows:
+        u['shorts'] = [] if u['kind'] == 'episode' else u.get('shorts', [])
+    for u in rows:
+        if u['kind'] == 'short':
+            home = eps.get(str((ROOT / u['unit']).parent.parent.parent))
+            if home is not None:
+                home['shorts'].append(u); continue
+        out.append(u)
+    for u in out:
+        u['shorts'].sort(key=lambda x: x['unit'])
+    return out
+
+
+class ShortTile(QPushButton):
+    """A Short of the episode: its cover standing up, its title under it."""
+
+    def __init__(self, u: dict, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True); self.setCursor(Qt.PointingHandCursor); self.setFixedSize(QSize(96, 150))
+        self.setToolTip(u.get('title') or '')
+        lay = QVBoxLayout(self); lay.setContentsMargins(6, 6, 6, 6); lay.setSpacing(4)
+        pic = QLabel(); pic.setAlignment(Qt.AlignCenter); pic.setAttribute(Qt.WA_TransparentForMouseEvents)
+        thumb = path(u.get('thumb')); pix = QPixmap(str(thumb)) if thumb and thumb.exists() else QPixmap()
+        if not pix.isNull():
+            pic.setPixmap(pix.scaled(QSize(150, 92), Qt.KeepAspectRatio, Qt.SmoothTransformation) if pix.width() > pix.height()
+                          else pix.scaled(QSize(84, 92), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        name = QLabel(u.get('title') or t('Untitled')); name.setWordWrap(True); name.setAttribute(Qt.WA_TransparentForMouseEvents)
+        f = name.font(); f.setPointSizeF(f.pointSizeF() * .85); name.setFont(f); name.setMaximumHeight(36)
+        lay.addWidget(pic, 1); lay.addWidget(name)
+        self.setStyleSheet('QPushButton{border:1px solid transparent; border-radius:10px; padding:0;}'
+                           'QPushButton:hover{border-color: rgba(127,127,127,90);}'
+                           'QPushButton:checked{border:2px solid palette(highlight);}')
+
+
 class Detail(QWidget):
+    """The chosen episode: the whole video (never cut, full screen a click away), what to do with it in one row and a
+    menu, and its Shorts beside it, each one a click away in the same player."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.lay = QVBoxLayout(self); self.lay.setContentsMargins(12, 0, 0, 0)
-        self.preview = QLabel(); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumHeight(200)
+        from PySide6.QtWidgets import QScrollArea
+        self.lay = QVBoxLayout(self); self.lay.setContentsMargins(12, 0, 0, 0); self.lay.setSpacing(10)
+        self.preview = QLabel(); self.preview.setAlignment(Qt.AlignCenter)
         self.video = None
         self.on_deleted = None
-        self.meta = QLabel(); self.meta.setEnabled(False)
+        self.episode = None  # the episode whose Shorts are shown
+        self.meta = QLabel(); self.meta.setProperty('muted', True)
         self.title = QLabel(); self.title.setWordWrap(True)
-        f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.2); self.title.setFont(f)
-        self.summary = QLabel(); self.summary.setWordWrap(True)
-        self.buttons = QVBoxLayout()
-        self.extra = QLabel(); self.extra.setWordWrap(True)
+        from .theme import head_font
+        self.title.setFont(head_font(self.title.font(), 1.3))
+        self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setProperty('muted', True)
+        self.buttons = QHBoxLayout(); self.buttons.setSpacing(8)
+        self.extra = QLabel(); self.extra.setWordWrap(True); self.extra.setProperty('muted', True)
         self.video_slot = QVBoxLayout()
-        self.lay.addLayout(self.video_slot)
-        for w in (self.preview, self.meta, self.title, self.summary):
+        self.shorts_head = QLabel(); self.shorts_head.setProperty('muted', True)
+        self.lay.addWidget(self.shorts_head)
+        self.strip_box = QWidget(); self.strip = QHBoxLayout(self.strip_box); self.strip.setContentsMargins(0, 0, 0, 0); self.strip.setSpacing(8)
+        self.strip_area = QScrollArea(); self.strip_area.setWidget(self.strip_box); self.strip_area.setWidgetResizable(True)
+        self.strip_area.setFrameShape(QScrollArea.NoFrame); self.strip_area.setFixedHeight(160)
+        self.strip_area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.lay.addWidget(self.strip_area)
+        self.lay.addLayout(self.video_slot); self.lay.addWidget(self.preview)
+        for w in (self.meta, self.title, self.summary):
             self.lay.addWidget(w)
-        self.lay.addLayout(self.buttons); self.lay.addWidget(self.extra); self.lay.addStretch(1)
+        self.lay.addLayout(self.buttons)
+        self.lay.addWidget(self.extra); self.lay.addStretch(1)
         self.show_unit(None)
 
-    def show_unit(self, u: dict | None):
+    def show_unit(self, u: dict | None, keep_strip: bool = False):
         while self.buttons.count():
             w = self.buttons.takeAt(0).widget()
             if w:
-                w.deleteLater()
+                w.hide(); w.deleteLater()  # gone now, not at the next turn of the event loop
         if self.video is not None:
             self.video.pause(); self.video.setParent(None); self.video.deleteLater(); self.video = None
+        if not keep_strip:
+            self.episode = u if u and u.get('shorts') else None
+            self._fill_strip(u)
         if not u:
-            self.preview.clear(); self.meta.clear(); self.summary.clear(); self.extra.clear()
+            self.preview.clear(); self.preview.hide(); self.meta.clear(); self.summary.clear(); self.extra.clear()
             self.title.setText(t('Choose an episode on the left.'))
             return
         thumb = path(u.get('thumb'))
         pix = QPixmap(str(thumb)) if thumb and thumb.exists() else QPixmap()
-        self.preview.setPixmap(pix.scaled(QSize(420, 236), Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pix.isNull() else QPixmap())
+        self.preview.setPixmap(pix.scaled(QSize(480, 270), Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pix.isNull() else QPixmap())
         self.preview.setVisible(not pix.isNull())
         kind = t('Short') if u['kind'] == 'short' else t('Episode')
         stories = f" · {t('{n} stories', n=u['stories'])}" if u.get('stories') else ''
         self.meta.setText(f"{kind} · {u.get('date') or ''}{stories} · {t(u.get('state') or 'Draft')}")
         self.title.setText(u.get('title') or t('Untitled'))
-        self.summary.setText(u.get('summary') or '')
+        self.summary.setText(u.get('summary') or ''); self.summary.setVisible(bool(u.get('summary')))
+        from PySide6.QtWidgets import QMenu
+        from . import theme
+        more = QMenu(self)
 
-        def add(label, fn, primary=False):
-            b = QPushButton(label); b.clicked.connect(fn); b.setDefault(primary); self.buttons.addWidget(b)
+        def add(label, fn, primary=False, icon=None):
+            b = QPushButton(theme.icon(icon), label) if icon else QPushButton(label)
+            b.clicked.connect(fn); b.setProperty('primary', primary); self.buttons.addWidget(b)
+
+        def menu(label, fn):
+            more.addAction(label).triggered.connect(lambda _c=False: fn())
         clip = path(u.get('video')) if u.get('video') else None
         quick = (ROOT / u['unit']).parent / 'video' / 'preview.mp4'
         clip = clip if clip and clip.exists() else (quick if quick.exists() else None)
-        if clip is not None:  # watched right here, with the thumbnail as its poster
+        if clip is not None:  # watched right here, whole, with the thumbnail as its poster
             from .video import VideoPlayer
             self.video = VideoPlayer(clip, thumb if thumb and thumb.exists() else None)
             self.video_slot.addWidget(self.video); self.preview.hide()
-        if u.get('audio'):
+        if u.get('audio') and clip is None:
             from .player import Player
             self.buttons.addWidget(Player(path(u['audio'])))
-        if u.get('has_script'):
-            add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec())
-        if u.get('has_script') and u['kind'] == 'episode' and not u.get('published'):
+        if u.get('has_script') and u['kind'] == 'episode' and not u.get('published') and not u.get('video'):
             from .review import ReviewDialog
-            add(t('Review and approve') if not u.get('video') else t('Review the script'),
-                lambda: ReviewDialog(u['unit'], self.window()).exec(), not u.get('video'))
+            add(t('Review and approve'), lambda: ReviewDialog(u['unit'], self.window()).exec(), True)
         if u.get('video') and not u.get('published') and not u.get('example'):
             from .accounts import ScheduleDialog
-            add(t('Schedule publishing...'), lambda _c=False, u=u: ScheduleDialog(u['unit'], u['kind'], self.window()).exec())
-        if u['kind'] == 'episode' and u.get('video'):
-            from .packaging import PackagingDialog
-            add(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())
-            from .packaging import ArticleDialog
-            add(t('Newsletter and blog post'), lambda: ArticleDialog(u['unit'], self.window()).exec())
-            add(t('Dub into another language...'), lambda: self.dub(u))
+            add(t('Schedule publishing...'), lambda _c=False, u=u: ScheduleDialog(u['unit'], u['kind'], self.window()).exec(), True, 'calendar')
+        if u.get('has_script'):
+            add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec(), icon='episodes')
         if u.get('state') in ('Stopped', 'Cancelled', 'Draft') and u['kind'] == 'episode' and not u.get('video'):
             def go_on(_c=False, unit=u['unit']):
                 try:
@@ -130,19 +185,53 @@ class Detail(QWidget):
                     self.extra.setText(str(e)); return
                 if self.on_deleted:
                     self.on_deleted()  # the list and this panel show it in production now
-            add(t('Go on from where it stopped'), go_on)
-        for k, p in (u.get('outputs') or {}).items():
-            if k not in ('video', 'thumbnail', 'cover'):
-                add(t(OUTPUT_NAMES.get(k, k)), lambda _c=False, p=p: open_file(p))
-        add(t('Open the folder'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str((ROOT / u['unit']).parent))))
+            add(t('Go on from where it stopped'), go_on, True)
+        if u.get('has_script') and u['kind'] == 'episode' and not u.get('published') and u.get('video'):
+            from .review import ReviewDialog
+            menu(t('Review the script'), lambda: ReviewDialog(u['unit'], self.window()).exec())
+        if u['kind'] == 'episode' and u.get('video'):
+            from .packaging import ArticleDialog, PackagingDialog
+            menu(t('Titles and thumbnails'), lambda: PackagingDialog(u['unit'], self.window()).exec())
+            menu(t('Newsletter and blog post'), lambda: ArticleDialog(u['unit'], self.window()).exec())
+            menu(t('Dub into another language...'), lambda: self.dub(u))
+        if u.get('audio') and clip is not None:
+            menu(t('Audio only'), lambda: open_file(u['audio']))
+        outs = [(k, p) for k, p in (u.get('outputs') or {}).items() if k not in ('video', 'thumbnail', 'cover')]
+        if outs:
+            more.addSeparator()
+            for k, p in outs:
+                menu(t(OUTPUT_NAMES.get(k, k)), lambda p=p: open_file(p))
+        more.addSeparator()
+        menu(t('Open the folder'), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str((ROOT / u['unit']).parent))))
         if not u.get('published') and not u.get('example') and u.get('state') != 'In production':
-            add(t('Delete this episode...') if u['kind'] == 'episode' else t('Delete this Short...'), lambda _c=False, u=u: self.delete(u))
+            menu(t('Delete this episode...') if u['kind'] == 'episode' else t('Delete this Short...'), lambda u=u: self.delete(u))
+        more_b = QPushButton(theme.icon('chevron'), t('More')); more_b.setMenu(more); self.buttons.addWidget(more_b)
+        self.buttons.addStretch(1)
         notes = []
         if u.get('youtube'):
             notes.append(f"YouTube · {u['youtube']}")
         if u.get('pending'):
             notes.append(t('{n} pending', n=u['pending']))
-        self.extra.setText('\n'.join(notes))
+        self.extra.setText('\n'.join(notes)); self.extra.setVisible(bool(notes))
+        for b in self.strip_box.findChildren(QPushButton):
+            b.setChecked(b.property('unit') == u['unit'])
+
+    def _fill_strip(self, u):
+        while self.strip.count():
+            w = self.strip.takeAt(0).widget()
+            if w:
+                w.hide(); w.deleteLater()  # gone now, not at the next turn of the event loop
+        ep = self.episode
+        self.shorts_head.setVisible(bool(ep)); self.strip_area.setVisible(bool(ep))
+        if not ep:
+            return
+        self.shorts_head.setText(t('This episode: the long video and {n} Shorts. Choose one to watch.', n=len(ep['shorts'])))
+        main = ShortTile({**ep, 'title': t('Long video')}); main.setFixedSize(QSize(170, 150)); main.setProperty('unit', ep['unit'])
+        main.clicked.connect(lambda _c=False: self.show_unit(ep, keep_strip=True)); self.strip.addWidget(main)
+        for s in ep['shorts']:
+            tile = ShortTile(s); tile.setProperty('unit', s['unit'])
+            tile.clicked.connect(lambda _c=False, s=s: self.show_unit(s, keep_strip=True)); self.strip.addWidget(tile)
+        self.strip.addStretch(1)
 
     def delete(self, u):
         what = u.get('title') or t('Untitled')
@@ -183,15 +272,15 @@ class Detail(QWidget):
 class EpisodesPage(Page):
     title = 'Episodes'
     about = 'Everything made on this computer: episodes, Shorts, thumbnails, scripts and audio. Nothing here is published until you say so.'
-    max_width = 1400
+    max_width = 1600
 
     def build(self):
         self.production = Production(); self.body.addWidget(self.production)
         self.production.finished.connect(self.refresh)
         split = QSplitter(Qt.Horizontal)
-        self.list = QListWidget(); self.list.setViewMode(QListWidget.IconMode); self.list.setIconSize(QSize(192, 108))
-        self.list.setResizeMode(QListWidget.Adjust); self.list.setMovement(QListWidget.Static); self.list.setSpacing(8)
-        self.list.setWordWrap(True); self.list.setGridSize(QSize(216, 170)); self.list.setMinimumHeight(420)
+        self.list = QListWidget(); self.list.setIconSize(QSize(128, 72)); self.list.setSpacing(2)
+        self.list.setWordWrap(True); self.list.setMinimumHeight(420); self.list.setMinimumWidth(300)
+        self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         from PySide6.QtWidgets import QComboBox, QLineEdit
         from . import theme
         from .common import EmptyState
@@ -208,7 +297,9 @@ class EpisodesPage(Page):
         left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 0, 0); ll.addLayout(bar)
         ll.addWidget(self.empty, 1); ll.addWidget(self.list, 1)
         self.detail = Detail(); self.detail.on_deleted = self.refresh
-        split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
+        self.holder = self.detail
+        split.addWidget(left); split.addWidget(self.detail); split.setStretchFactor(0, 2); split.setStretchFactor(1, 5)
+        split.setSizes([360, 900]); split.setChildrenCollapsible(False)
         self.body.addWidget(split, 1)
         self.list.currentItemChanged.connect(lambda cur, _p: self.detail.show_unit(cur.data(Qt.UserRole) if cur else None))
         row = QHBoxLayout(); self.examples = QPushButton(t('Show the ready-made examples')); self.examples.setCheckable(True)
@@ -233,12 +324,16 @@ class EpisodesPage(Page):
                 'draft': lambda u: u['state'] in ('Draft', 'Stopped', 'Cancelled')}[f]
         q = self.search.text()
         show = [u for u in show if keep(u) and (not q.strip() or matches(q, f"{u.get('title') or ''} {u.get('date') or ''} {t(u['state'])}"))]
+        if f != 'short':
+            show = group(show)  # the long video and its Shorts are one episode
         current = self.list.currentItem().data(Qt.UserRole)['unit'] if self.list.currentItem() else None
         self.list.clear()
         for u in show:
             thumb = path(u.get('thumb'))
             icon = QIcon(str(thumb)) if thumb and thumb.exists() else QIcon()
-            label = f"{u.get('title') or t('Untitled')}\n{t(u['state'])}"
+            n = len(u.get('shorts') or [])
+            label = (f"{u.get('title') or t('Untitled')}\n{u.get('date') or ''} · {t(u['state'])}"
+                     + (f" · {t('{n} Shorts', n=n)}" if n else ''))
             it = QListWidgetItem(icon, label); it.setData(Qt.UserRole, u); it.setToolTip(u.get('title') or '')
             self.list.addItem(it)
             if u['unit'] == current:
@@ -252,7 +347,7 @@ class EpisodesPage(Page):
             self.empty.button.setVisible(not running)
         elif not show:
             self.empty.say(t('Nothing matches'), t('Try another word or show everything.')); self.empty.button.hide()
-        self.empty.setVisible(not show); self.list.setVisible(bool(show)); self.detail.setVisible(bool(show))
+        self.empty.setVisible(not show); self.list.setVisible(bool(show)); self.holder.setVisible(bool(show))
         if self.list.currentRow() < 0 and self.list.count():
             self.list.setCurrentRow(0)
         self.detail.show_unit(self.list.currentItem().data(Qt.UserRole) if self.list.currentItem() else None)

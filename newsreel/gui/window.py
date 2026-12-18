@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QKeySequence
+from PySide6.QtGui import QAction, QDesktopServices, QFont, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QFrame, QGroupBox, QMessageBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
                                QProgressBar, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -56,7 +56,11 @@ class HomePage(Page):
         from .production import Parts, Production
         self.name = QLabel(); f = self.name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); self.name.setFont(f)
         self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setProperty('muted', True)
-        self.body.addWidget(self.name); self.body.addWidget(self.summary)
+        hello = QHBoxLayout(); hello.addWidget(self.name, 1)
+        edit = QPushButton(theme_icon('edit'), t('Edit the channel')); edit.setCursor(Qt.PointingHandCursor)
+        edit.setToolTip(t('Name, logo and colors, voice, schedule and news sources'))
+        edit.clicked.connect(lambda: self.go('mychannel')); hello.addWidget(edit, 0, Qt.AlignVCenter)
+        self.body.addLayout(hello); self.body.addWidget(self.summary)
         self.summary.hide()  # the Next episode card says it
         self.hero = QFrame(); self.hero.setObjectName('card'); hl = QHBoxLayout(self.hero); hl.setContentsMargins(22, 20, 22, 20)
         hc = QVBoxLayout(); hc.setSpacing(4)
@@ -191,6 +195,16 @@ class ToolsPage(Page):
         self.body.addWidget(self.jobs, 1)
 
 
+def _roomy(win):
+    scr = win.screen() or QGuiApplication.primaryScreen()
+    if scr is None:
+        return
+    a = scr.availableGeometry()
+    w, h = max(win.minimumWidth(), int(a.width() * .88)), max(win.minimumHeight(), int(a.height() * .88))
+    win.resize(min(w, a.width()), min(h, a.height()))
+    win.move(a.x() + (a.width() - win.width()) // 2, a.y() + (a.height() - win.height()) // 2)
+
+
 def theme_icon(key):
     from . import theme
     return theme.icon(key)
@@ -272,7 +286,7 @@ class MainWindow(QMainWindow):
         sl.addWidget(self._side_head())
         sl.addSpacing(4); sl.addWidget(self._side_search()); sl.addSpacing(4)
         sl.addWidget(self.nav, 1)
-        fbk = self.feedback_button = self._side_row('chat', t('Feedback'), self.show_feedback, t('Report a problem or suggest an improvement'))
+        fbk = self.feedback_button = self._side_row('chat', t('Feedback'), self.show_feedback, t('Opens the newsreel issues on GitHub, to report a problem or suggest an improvement'))
         prefs = self.prefs_button = self._side_row('settings', t('Preferences'), self.show_preferences)
         about = self.version_button = self._side_row('info', t('About'), self.show_about, t('About newsreel'))
         for b in (fbk, prefs, about):
@@ -293,8 +307,11 @@ class MainWindow(QMainWindow):
         self.apply_mode()
         self.settings = QSettings('newsreel', 'newsreel')
         geo = self.settings.value('geometry')
-        if geo:
-            self.restoreGeometry(geo)
+        if geo and self.settings.value('roomy'):
+            self.restoreGeometry(geo)  # the size and place the person left it in
+        else:
+            self.roomy()  # first opening (and once after this change): most of the screen, centered
+            self.settings.setValue('roomy', 1)
         first = self.settings.value(f'page/{util.CHANNEL or "default"}') or self.settings.value('page') or 'home'
         from .simple import CHANNEL_STEPS, SIMPLE_NAV, is_advanced
         self.go(first if is_advanced() or first in SIMPLE_NAV + CHANNEL_STEPS else 'home')
@@ -333,7 +350,7 @@ class MainWindow(QMainWindow):
         box = QWidget(); row = QHBoxLayout(box); row.setContentsMargins(6, 0, 0, 0); row.setSpacing(10)
         self.side_logo = QLabel(); self.side_logo.setFixedSize(30, 30); self.side_logo.setAlignment(Qt.AlignCenter)
         col = QVBoxLayout(); col.setSpacing(0)
-        self.side_name = QLabel(); f = self.side_name.font(); f.setPointSizeF(f.pointSizeF() * 1.25); f.setBold(True); self.side_name.setFont(f)
+        self.side_name = QLabel(); f = self.side_name.font(); f.setPointSizeF(f.pointSizeF() * 1.3); self.side_name.setFont(f)
         self.side_hello = QLabel(); self.side_hello.setProperty('muted', True)
         f = self.side_hello.font(); f.setPointSizeF(f.pointSizeF() * .9); self.side_hello.setFont(f)
         col.addWidget(self.side_name); col.addWidget(self.side_hello)
@@ -347,27 +364,17 @@ class MainWindow(QMainWindow):
         return box
 
     def fill_side_head(self):
-        import getpass
-        from PySide6.QtGui import QPixmap
-        from . import theme
-        name = cfg('channel.name') or 'newsreel'
-        self.side_name.setText(name)
-        who = (cfg('owner.name') or '').split(' ')[0] or _first_name() or getpass.getuser().split('.')[0].capitalize()
-        from .simple import friendly_name
-        who = friendly_name(who)
-        self.side_hello.setText(t('Hi, {name}', name=who) if who else (cfg('channel.handle') or ''))
-        logo = None
-        for ext in ('png', 'svg', 'jpg'):
-            f = util.ROOT / 'brand' / f'logo.{ext}'
-            if f.exists():
-                logo = QPixmap(str(f)); break
-        if logo is not None and not logo.isNull() and logo.width() <= logo.height() * 1.4:  # a wide logo would be unreadable here
-            self.side_logo.setPixmap(logo.scaled(30, 30, Qt.KeepAspectRatio, Qt.SmoothTransformation)); self.side_logo.setStyleSheet('')
-        else:
-            col = (cfg('brand.colors') or {}).get('primary') or self.palette().color(self.palette().ColorRole.Highlight).name()
-            self.side_logo.setText(name[:1].upper())
-            self.side_logo.setStyleSheet(f'background:{col}; color:{theme.readable(QColor("#ffffff"), QColor(col)).name()}; '
-                                         'border-radius:8px; font-weight:700;')
+        """newsreel's own mark and name on top; under it, the channel that is open."""
+        from .app import icon_path
+        from .theme import head_font
+        from PySide6.QtGui import QIcon
+        self.side_name.setText('newsreel'); self.side_name.setFont(head_font(self.side_name.font(), 1.0, QFont.ExtraBold))
+        self.side_hello.setText(cfg('channel.name') or t('No channel yet'))
+        self.side_hello.setToolTip(t('The channel open now. To change it: File > Channel.'))
+        ico = icon_path()
+        pix = QIcon(str(ico)).pixmap(30, 30) if ico else None
+        if pix is not None and not pix.isNull():
+            self.side_logo.setPixmap(pix); self.side_logo.setStyleSheet('')
 
     def _side_search(self):
         from . import theme
@@ -508,9 +515,11 @@ class MainWindow(QMainWindow):
                 b.click(); return
         self.statusBar().showMessage(t('Nothing to save on this screen.'), 3000)
 
+    FEEDBACK_URL = 'https://github.com/iahojenews/newsreel/issues/new/choose'
+
     def show_feedback(self):
-        from .feedback import FeedbackDialog
-        FeedbackDialog(self).exec()
+        """Feedback lives on GitHub: the issue forms open in the browser, nothing is sent from the app."""
+        QDesktopServices.openUrl(QUrl(self.FEEDBACK_URL))
 
     def show_shortcuts(self):
         rows = [('Ctrl+K', 'Search newsreel'), ('Ctrl+S', 'Save the screen'), ('Ctrl+N', 'Start production'),
@@ -546,9 +555,15 @@ class MainWindow(QMainWindow):
                 install_update(self, u)
         in_background(desktop.check_update, done=show)
 
+    def roomy(self):
+        _roomy(self)
+
     def _menus(self):
         bar = self.menuBar()
         app_menu = bar.addMenu(t('File'))
+        settings_ = QAction(theme_icon('mychannel'), t('Channel settings...'), self)
+        settings_.setShortcut(QKeySequence(Qt.CTRL | Qt.SHIFT | Qt.Key_E)); settings_.triggered.connect(lambda: self.go('mychannel'))
+        app_menu.addAction(settings_); app_menu.addSeparator()
         open_data = QAction(t('Open the channel folder'), self)
         open_data.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(util.data_dir()))))
         app_menu.addAction(open_data)
@@ -571,6 +586,7 @@ class MainWindow(QMainWindow):
         quit_ = QAction(t('Quit'), self); quit_.setShortcut(QKeySequence.Quit); quit_.setMenuRole(QAction.QuitRole)
         quit_.triggered.connect(self.close); app_menu.addAction(quit_)
         go = bar.addMenu(t('Go'))
+        go.addAction(settings_); go.addSeparator()
         find = QAction(t('Search newsreel'), self); find.setShortcuts([QKeySequence('Ctrl+K'), QKeySequence.Find])
         find.triggered.connect(self.open_palette); go.addAction(find)
         save = QAction(t('Save the screen'), self); save.setShortcut(QKeySequence.Save); save.triggered.connect(self.save_current)
@@ -599,7 +615,7 @@ class MainWindow(QMainWindow):
         upd.triggered.connect(lambda: check_for_updates(self))
         wiz = QAction(t('Welcome wizard...'), self); wiz.triggered.connect(self.show_welcome)
         keys = QAction(t('Keyboard shortcuts'), self); keys.triggered.connect(self.show_shortcuts)
-        fb_ = QAction(t('Send feedback...'), self); fb_.triggered.connect(self.show_feedback)
+        fb_ = QAction(t('Feedback on GitHub'), self); fb_.triggered.connect(self.show_feedback)
         tour = QAction(t('Quick tour'), self); tour.triggered.connect(self.show_tour)
         from .support import Invite
         star_ = QAction(t('Star newsreel on GitHub...'), self); star_.triggered.connect(lambda: Invite('star', self).exec())

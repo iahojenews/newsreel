@@ -1463,5 +1463,22 @@
   "Open the script, fix them and approve it to go on.": "Abra o roteiro, corrija e aprove para continuar.",
   "Production stopped: some turns did not sound right after three tries ({turns}).": "A produção parou: alguns trechos não soaram bem depois de três tentativas ({turns}).",
   "Production stopped: some turns did not sound right after three tries.": "A produção parou: alguns trechos não soaram bem depois de três tentativas.",
-  "Try again (the voice is made again with other settings), or open the script and rewrite them.": "Tente de novo (a voz é refeita com outros ajustes) ou abra o roteiro e reescreva esses trechos."
+  "Try again (the voice is made again with other settings), or open the script and rewrite them.": "Tente de novo (a voz é refeita com outros ajustes) ou abra o roteiro e reescreva esses trechos.",
+  "Edit the channel": "Editar canal",
+  "Name, logo and colors, voice, schedule and news sources": "Nome, logo e cores, voz, horários e fontes de notícias",
+  "Channel settings...": "Ajustes do canal...",
+  "Connect the account first, in Accounts below.": "Conecte a conta primeiro, em Contas, logo abaixo.",
+  "connect the account first": "conecte a conta primeiro",
+  "More": "Mais",
+  "This episode": "Este episódio",
+  "{n} Shorts": "{n} Shorts",
+  "Long video": "Vídeo longo",
+  "Audio only": "Só o áudio",
+  "Full screen": "Tela cheia",
+  "This episode: the long video and {n} Shorts. Choose one to watch.": "Este episódio: o vídeo longo e {n} Shorts. Escolha qual assistir.",
+  "No channel yet": "Nenhum canal ainda",
+  "The channel open now. To change it: File > Channel.": "O canal aberto agora. Para trocar: Arquivo > Canal.",
+  "Opens the newsreel issues on GitHub, to report a problem or suggest an improvement": "Abre as issues do newsreel no GitHub, para relatar um problema ou sugerir uma melhoria",
+  "Feedback on GitHub": "Feedback no GitHub",
+  "Something does not work, or you have an idea? This opens the newsreel issues on GitHub.": "Algo não funciona ou tem uma ideia? Isto abre as issues do newsreel no GitHub."
 }

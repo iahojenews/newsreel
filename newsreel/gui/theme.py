@@ -63,6 +63,7 @@ ICONS = {
     'keyboard': '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     'chat': '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    'expand': '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     'chevron': '<path d="M6 9l6 6 6-6"/>',
     'chevronup': '<path d="M6 15l6-6 6 6"/>',
     'chevronright': '<path d="M9 6l6 6-6 6"/>',
@@ -323,7 +324,7 @@ QTabBar::tab:selected {{ background: {hi}; color: {hit}; }}
 QTabBar::tab:hover:!selected {{ background: {k['hover']}; }}
 QProgressBar {{ background: {k['raised']}; border: none; border-radius: 4px; }}
 QProgressBar::chunk {{ background: {hi}; border-radius: 4px; }}
-QSlider::groove:horizontal {{ height: 4px; background: {k['raised']}; border-radius: 2px; }}
+QSlider::groove:horizontal {{ height: 4px; background: {k['active']}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {hi}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {k['text']}; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
