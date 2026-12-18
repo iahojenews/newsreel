@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QVBoxLayout, QWidget)
@@ -26,33 +26,19 @@ def _muted(text):
 
 
 class AccountsBox(QWidget):
-    """The rows: platform, state, Connect / Disconnect."""
+    """The rows: platform, state with the connected account's @, Connect / Disconnect. The @ is not typed here: it
+    comes from the account connected (oauth.remember_handle)."""
 
-    AT = ('youtube', 'tiktok', 'instagram', 'threads', 'x', 'bluesky')  # networks with a public @name
+    AT = oauth.AT
 
     def __init__(self, parent=None):
         super().__init__(parent)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(_muted(t('The @ of the channel on each network: each one may be different. It goes in the descriptions and posts.')))
-        holder = QWidget(); self.grid = QGridLayout(holder); self.grid.setContentsMargins(0, 0, 0, 0); self.grid.setColumnStretch(2, 1)
+        outer.addWidget(_muted(t('The @ of each network comes from the account you connect. It goes in the descriptions and posts.')))
+        holder = QWidget(); self.grid = QGridLayout(holder); self.grid.setContentsMargins(0, 0, 0, 0); self.grid.setColumnStretch(1, 1)
         outer.addWidget(holder)
-        save = QPushButton(t('Save the @s')); save.clicked.connect(self.save_handles); self.note = Result()
-        row = QHBoxLayout(); row.addWidget(save, 0); row.addWidget(self.note, 1); outer.addLayout(row)
-        from PySide6.QtWidgets import QSizePolicy
-        save.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self.asked = set()  # networks whose @ was already asked for in this session
         self.refresh()
-
-    def save_handles(self):
-        from .. import config_model as cm
-        from ..util import cfg
-        handles = {}
-        for k, e in self.ats.items():
-            h = e.text().strip().replace(' ', '')
-            if h:
-                handles[k] = h if h.startswith('@') else '@' + h
-        main = handles.get('youtube') or next(iter(handles.values()), '')
-        channel = {**(cfg('channel') or {}), 'handles': handles, 'handle': main}
-        self.note.show_save(cm.save({'channel': channel}, replace=('channel',)))  # whole section, so a cleared @ goes away
 
     def refresh(self):
         while self.grid.count():
@@ -60,26 +46,30 @@ class AccountsBox(QWidget):
             if w:
                 w.deleteLater()
         from ..util import cfg
-        st = oauth.state(); handles = cfg('channel.handles') or {}; self.ats = {}
+        st = oauth.state(); handles = cfg('channel.handles') or {}
         for r, (key, name) in enumerate(NAMES.items()):
             s = st[key]
             label = QLabel(f'<b>{name}</b>')
-            if key in self.AT:
-                at = QLineEdit(handles.get(key) or (cfg('channel.handle') if key == 'youtube' and not handles else '') or '')
-                at.setPlaceholderText('@'); at.setMaximumWidth(170); self.ats[key] = at; self.grid.addWidget(at, r, 1)
             if s['connected']:
+                who = handles.get(key) if key in self.AT else s.get('name')
                 when = (s.get('expires') or '')[:10]
-                text = t('Connected') + (f'  ·  {t("until {d}", d=when)}' if when else '')
+                text = t('Connected') + (f'  ·  {who}' if who else '') + (f'  ·  {t("until {d}", d=when)}' if when else '')
+                if key in self.AT and not handles.get(key) and key not in self.asked:
+                    self.asked.add(key)  # once: the platform is asked in the background, then the row shows it
+                    in_background(oauth.remember_handle, key, done=lambda at: at and self.refresh())
             else:
                 text = t('Not connected')
-            state = QLabel(('✓ ' if s['connected'] else '○ ') + text)
+            if s.get('expired'):
+                text = t('Expired: reconnect')
+            state = QLabel(('⚠ ' if s.get('expired') else '✓ ' if s['connected'] else '○ ') + text)
+            state.setTextInteractionFlags(Qt.TextSelectableByMouse)
             go = QPushButton(t('Reconnect') if s['connected'] else t('Connect'))
             go.clicked.connect(lambda _c=False, k=key: self.connect(k))
-            self.grid.addWidget(label, r, 0); self.grid.addWidget(state, r, 2); self.grid.addWidget(go, r, 3)
+            self.grid.addWidget(label, r, 0); self.grid.addWidget(state, r, 1); self.grid.addWidget(go, r, 2)
             if s['connected']:
                 off = QPushButton(t('Disconnect')); off.setProperty('flat', True)
                 off.clicked.connect(lambda _c=False, k=key: (oauth.disconnect(k), self.refresh()))
-                self.grid.addWidget(off, r, 4)
+                self.grid.addWidget(off, r, 3)
 
     def connect(self, key):
         ConnectDialog(key, self.window()).exec()

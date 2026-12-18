@@ -1247,13 +1247,11 @@
   "Publish YouTube and TikTok from the app, through the accounts connected below": "Publicar no YouTube e no TikTok pelo app, com as contas conectadas abaixo",
   "Reconnect": "Reconectar",
   "Redirect address": "Endereço de retorno",
-  "Save the @s": "Salvar os @",
   "Save the app": "Salvar o app",
   "Saved. Checking the account...": "Salvo. Conferindo a conta...",
   "Schedule publishing": "Agendar publicação",
   "Schedule publishing...": "Agendar publicação...",
   "Sign in with {name}": "Entrar com {name}",
-  "The @ of the channel on each network: each one may be different. It goes in the descriptions and posts.": "O @ do canal em cada rede: cada um pode ser diferente. Ele vai nas descrições e nos posts.",
   "Threads user ID": "ID de usuário do Threads",
   "Waiting for you to approve in the browser...": "Esperando você aprovar no navegador...",
   "When": "Quando",
@@ -1397,5 +1395,7 @@
   "This voice is mine, or I have the written consent of the person whose voice it is to use it in AI-generated content. The videos will be labeled as made with AI.": "Esta voz é minha, ou tenho o consentimento por escrito da pessoa dona da voz para usá-la em conteúdo gerado por IA. Os vídeos serão marcados como feitos com IA.",
   "No microphone was found on this computer.": "Nenhum microfone foi encontrado neste computador.",
   "The recording came out empty. Check the microphone and try again.": "A gravação saiu vazia. Confira o microfone e tente de novo.",
-  "Confirm the consent for this voice first.": "Confirme primeiro o consentimento para esta voz."
+  "Confirm the consent for this voice first.": "Confirme primeiro o consentimento para esta voz.",
+  "The @ of each network comes from the account you connect. It goes in the descriptions and posts.": "O @ de cada rede vem da conta que você conectar. Ele vai nas descrições e nos posts.",
+  "Expired: reconnect": "Expirou: reconecte"
 }

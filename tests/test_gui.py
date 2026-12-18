@@ -194,7 +194,7 @@ class Gui(unittest.TestCase):
                 mock.patch.object(oauth, 'ready', lambda p: p == 'x'), mock.patch.object(oauth, 'own_app', lambda p: {}):
             page = PublishingPage(); page.resize(980, 640)
             box = page.findChild(accounts.AccountsBox); self.assertIsNotNone(box)
-            self.assertEqual(set(box.ats), set(accounts.AccountsBox.AT))
+            self.assertFalse(box.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLineEdit"]).QLineEdit))  # the @ comes from the connected account, never typed here
             for key in ('youtube', 'facebook', 'bluesky'):
                 d = accounts.ConnectDialog(key)
                 if key == 'bluesky':

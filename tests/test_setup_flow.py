@@ -259,3 +259,35 @@ def test_hardware_line_says_where_the_voice_runs():
     assert 'NVIDIA card' in setup_checks.hardware_line(rec('cuda'))
     assert 'processor' in setup_checks.hardware_line(rec('cpu'))
     assert setup_checks.hardware_line(rec(None)).endswith('GB to download).')
+
+
+def test_the_at_comes_from_the_connected_account(monkeypatch):
+    from newsreel import config_model as cm
+    from newsreel import oauth, vault
+    saved = {}
+    conf = {'channel': {'name': 'IA Hoje', 'handles': {'youtube': '@typed'}, 'handle': '@typed'}}
+    monkeypatch.setattr('newsreel.util.cfg', lambda k, d=None: (conf['channel'].get(k.split('.')[1], d) if k.startswith('channel.')
+                                                                 else conf.get(k, d)))
+    monkeypatch.setattr(cm, 'save', lambda patch, replace=(): (saved.update(patch), conf.update(patch), {'ok': True})[-1])
+    store = {'instagram': {'access_token': 'x', 'username': 'iahojenews'}, 'youtube': {'token': 'y'}}
+    monkeypatch.setattr(vault, 'load', lambda name: (store.get(name), 'file'))
+    assert oauth.remember_handle('instagram') == '@iahojenews'
+    assert conf['channel']['handles']['instagram'] == '@iahojenews'
+    assert oauth.remember_handle('youtube', lookup=lambda p, v: '@IAHojeNews') == '@IAHojeNews'
+    assert conf['channel']['handle'] == '@IAHojeNews'
+    assert oauth.remember_handle('youtube', lookup=lambda p, v: (_ for _ in ()).throw(OSError('offline'))) == ''
+    monkeypatch.setattr(vault, 'path_of', lambda name: __import__('pathlib').Path('/nonexistent/x'))
+    monkeypatch.setattr(vault, 'backend', lambda: 'file')
+    oauth.disconnect('instagram')
+    assert 'instagram' not in conf['channel']['handles']
+    assert oauth.state()['instagram']['name'] == 'iahojenews'
+
+
+def test_a_token_that_renews_itself_shows_no_short_expiry(monkeypatch):
+    from newsreel import oauth, vault
+    store = {'x': {'access_token': 'a', 'refresh_token': 'r', 'expires_at': '2020-01-01T00:00:00+00:00'},
+             'linkedin': {'access_token': 'a', 'expires_at': '2020-01-01T00:00:00+00:00'}}
+    monkeypatch.setattr(vault, 'load', lambda name: (store.get(name), 'file'))
+    st = oauth.state()
+    assert st['x']['expires'] is None and st['x']['renews'] and not st['x']['expired']
+    assert st['linkedin']['expired']
