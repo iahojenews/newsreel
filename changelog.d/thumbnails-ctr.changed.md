@@ -5,3 +5,4 @@
 - The three title and thumbnail pairs all sell the episode's main story; a number or the two sides of a "versus" are not repeated in the words, and long sides are cut to one word.
 - Words that would overflow their box are shrunk by measuring them in the browser; a Short's cover gets 2 to 4 words written by the packaging model (no longer the title cut at 24 characters) and the icon of its own scenes.
 - `newsreel package` and `newsreel cover` use the model chosen for "Titles, thumbnails and description" in the app.
+- Thumbnail and cover words must come from the story's own text, and a made-up icon is replaced by one from the scenes.

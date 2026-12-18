@@ -129,3 +129,32 @@ def test_cover_lines_never_cut_a_word():
 def test_words_shrink_to_fit_in_the_browser():
     assert 'scrollWidth' in art.FIT_JS and 'document.fonts.ready' in art.FIT_JS
     assert art.FIT_JS in art._page(100, 100, '')
+
+
+def test_words_not_in_the_story_are_refused():
+    known = packaging.known_words('Pocket prepara agente para automação de tarefas no trabalho')
+    assert packaging.grounded(['AGENTE', 'NO', 'TRABALHO'], known)
+    assert not packaging.grounded(['AGENTE', 'NO', 'CARTOL'], known)
+    t = packaging.thumb_spec(_opt(thumb_words='ia vs diretas', title='Pocket prepara agente'), 0, 3, known=known)
+    assert t['lines'] == ['POCKET', 'PREPARA AGENTE']  # the title's own words instead
+    v = packaging.thumb_spec(_opt(concept='versus', versus='IA|DIRETAS'), 2, 3, known=known)
+    assert v['archetype']['archetype'] == 'subject_hero'
+
+
+def test_a_made_up_icon_is_replaced(monkeypatch):
+    monkeypatch.setattr(art, 'icon_ok', lambda n: n == 'lucide:clock')
+    assert packaging.thumb_spec(_opt(icon='lucide:cpu-off'), 0, 3, icon='lucide:clock')['icon'] == 'lucide:clock'
+    assert art.scene_icon({'script_turns': [{'scenes': [{'icon': 'lucide:nope'}, {'icon': 'lucide:clock'}]}]}) == 'lucide:clock'
+
+
+def test_cover_words_not_in_the_short_fall_back_to_the_title(tmp_path):
+    import pytest
+
+    from newsreel.util import write
+    short = tmp_path / 'short.json'
+    write(short, {'format': 'short', 'title': 'Pocket prepara agente para automação de tarefas'})
+
+    class Spec:
+        label = 't'
+    with pytest.raises(SystemExit):
+        packaging.cover_plan(short, Spec(), chat=lambda *a, **k: {'data': {'thumb_words': 'agente no cartol', 'highlight': '', 'icon': ''}})

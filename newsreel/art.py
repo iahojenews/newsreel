@@ -204,7 +204,7 @@ def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: s
 THUMB_CSS = """.bgx,.rays{position:absolute;inset:0}.rays{background:repeating-conic-gradient(from 0deg at 78% 45%,rgba(255,255,255,.07) 0 6deg,transparent 6deg 18deg)}
 .glow{display:none}.blob{position:absolute;width:1100px;height:1100px;border-radius:50%}
 .tw2{position:absolute;top:70px;height:820px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.tl{font:900 200px/.98 DISP;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap;
+.tl{font:900 200px/1.06 DISP;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap;
 -webkit-text-stroke:14px var(--st);paint-order:stroke fill;filter:drop-shadow(0 14px 0 rgba(0,0,0,.35))}
 .hl{display:inline-block;padding:0 .14em;margin:0 -.02em;border-radius:.08em;-webkit-text-stroke:0;transform:rotate(-2deg)}
 .sup{align-self:flex-start;margin-top:26px;padding:12px 28px;border-radius:16px;font:800 54px/1.1 BODY;text-transform:uppercase}
@@ -285,6 +285,23 @@ def thumbs(episode: Path):
     return rows
 
 
+def icon_ok(name) -> bool:
+    """An Iconify name that exists in the installed sets (a made-up one would fall back to a generic star)."""
+    if not isinstance(name, str) or name.count(':') != 1:
+        return False
+    prefix, key = name.split(':')
+    try:
+        s = sc._iconset(prefix)
+    except (SystemExit, OSError, ValueError):
+        return False
+    return key in s.get('icons', {}) or key in s.get('aliases', {})
+
+
+def scene_icon(d: dict):
+    """The first existing icon of the unit's scenes."""
+    return next((x['icon'] for t in d.get('script_turns') or [] for x in t.get('scenes') or [] if icon_ok(x.get('icon'))), None)
+
+
 def cover_lines(lines, most=4, width=11):
     """A cover's words in at most `most` balanced lines of about `width` characters, never cut inside a word
     (a title cut at 24 characters left "DOBE PERMITE DESATIVA" on the cover)."""
@@ -313,8 +330,7 @@ def short_cover(short: Path):
     y=1440, inside the profile grid's 3:4 crop and away from the platforms' buttons, captions and top bar."""
     short = short.resolve(); d = read(short); c = d.get('cover') or {}
     lines = cover_lines(c.get('lines') or [d.get('title', '')])
-    icon = c.get('icon') or next((sc_.get('icon') for t in d.get('script_turns') or [] for sc_ in t.get('scenes') or []
-                                  if str(sc_.get('icon') or '').count(':') == 1), None) or 'lucide:sparkles'
+    icon = next((x for x in (c.get('icon'), scene_icon(d)) if icon_ok(x)), 'lucide:sparkles')
     arch = archetypes.normalize({'archetype': 'subject_hero', 'colour': c.get('colour') or 'brand_primary'}, config())
     pal = archetypes.palette(arch)
     words, _ = _words_html(lines, 900, pal, 170 if len(lines) <= 3 else 140, 70)

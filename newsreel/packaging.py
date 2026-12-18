@@ -118,6 +118,31 @@ def _clean_tags(tags: list[str], most: int = 500) -> list[str]:
 THUMB_KEYS = ('lines', 'support', 'icon', 'archetype')
 
 
+def known_words(*texts) -> set:
+    """The first 5 letters (accents folded) of every word in the texts: what a thumbnail word must come from."""
+    from .make import _fold
+    return {_fold(w)[:5] for t in texts for w in re.findall(r"[^\W\d_]+", t or '')}
+
+
+def grounded(words: list[str], known: set | None) -> bool:
+    """Every content word (5+ letters) is in the story's own text: a small model wrote "NO CARTOL" and "DIRETAS",
+    words that are in no source; those are refused instead of drawn."""
+    if not known:
+        return True
+    from .make import _fold
+    return all(_fold(w)[:5] in known for x in words for w in re.findall(r"[^\W\d_]+", x) if len(w) >= 5)
+
+
+def _from_title(title: str, maxw: int, known: set | None) -> list[str]:
+    """Fallback words: the first words of the title that are in the story, never ending on "de" or "para"."""
+    from .make import DANGLING
+    ws = [w for w in re.findall(r"[^\s]+", title.upper())
+          if (len(w.strip('.,:;!?')) >= 2 or w[:1].isdigit()) and grounded([w], known)][:maxw]
+    while len(ws) > 1 and ws[-1].lower().strip('.,:;!?') in DANGLING:
+        ws.pop()
+    return [w.strip('.,:;') for w in ws] or ['?']
+
+
 def _lines(words: list[str], highlight: str) -> list[str]:
     """Up to 2 balanced lines; the highlighted word goes between *asterisks* (the coloured box)."""
     key = re.sub(r'\W', '', highlight.upper())
@@ -131,14 +156,17 @@ def _lines(words: list[str], highlight: str) -> list[str]:
     return [' '.join(marked[:cut]), ' '.join(marked[cut:])]
 
 
-def thumb_spec(o: dict, k: int, maxw: int, photo=None) -> dict:
+def thumb_spec(o: dict, k: int, maxw: int, photo=None, known: set | None = None, icon: str | None = None) -> dict:
     """The thumbnail of option `k` from the writer's answer: words, icon and an archetype for its concept.
 
     Option A is always the subject (with the episode's official photo when there is one); each option gets its
     own palette, so A, B and C differ at a glance. A concept whose data is missing (a number without a digit,
     a "versus" without two sides) falls back to the subject, never to a made-up number."""
     from . import archetypes as ar
-    words = (o.get('thumb_words') or '').upper().split()[:maxw] or ['?']
+    from . import art
+    words = (o.get('thumb_words') or '').upper().split()[:maxw]
+    if not words or not grounded(words, known):
+        words = _from_title(o.get('title') or '', maxw, known)
     concept = 'subject' if k == 0 else (o.get('concept') or 'subject')
     number = (o.get('number') or '').strip().upper()
     versus = [x.split() for x in re.split(r'\||\s+(?:VS\.?|X|VERSUS|CONTRA)\s+', (o.get('versus') or '').strip().upper())]
@@ -147,7 +175,7 @@ def thumb_spec(o: dict, k: int, maxw: int, photo=None) -> dict:
         versus = [versus[0], versus[-1]]
     if concept == 'number' and not re.search(r'\d', number):
         concept = 'subject'
-    if concept == 'versus' and (len(versus) != 2 or not all(versus)):
+    if concept == 'versus' and (len(versus) != 2 or not all(versus) or not grounded(versus, known)):
         concept = 'subject'
     digits = re.sub(r'\D', '', number)
     if concept == 'number' and digits:  # the number is drawn on its own: not again in the words
@@ -167,7 +195,7 @@ def thumb_spec(o: dict, k: int, maxw: int, photo=None) -> dict:
     elif concept == 'subject' and photo:
         arch.update(archetype='official_photo_hero', photo_file=photo[0], credit=photo[1])
     return {'lines': _lines(words, o.get('highlight') or '') if words else [], 'support': (o.get('support') or '').strip().upper()[:28],
-            'icon': o.get('icon') or 'lucide:sparkles', 'archetype': arch}
+            'icon': o.get('icon') if art.icon_ok(o.get('icon')) else (icon or 'lucide:sparkles'), 'archetype': arch}
 
 
 def plan(unit: Path, spec=None, chat=None) -> dict:
@@ -190,8 +218,10 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
     data = ans.get('data') or {}
     from . import art
     photo = art.official_photo(d)
+    known = known_words(d.get('title'), _summary(d), ' '.join(t.get('text', '') for t in d.get('script_turns') or []),
+                        *(o.get('title') for o in (data.get('options') or [])[:3]))
     opts = [{'id': 'ABC'[k], 'title': o['title'].strip()[:100], 'hypothesis': o['hypothesis'].strip(),
-             'thumb': thumb_spec(o, k, maxw, photo)} for k, o in enumerate((data.get('options') or [])[:3])]
+             'thumb': thumb_spec(o, k, maxw, photo, known, art.scene_icon(d))} for k, o in enumerate((data.get('options') or [])[:3])]
     if not opts:
         raise SystemExit('The writer did not return title options.')
     d['title_options'] = [{k: v for k, v in o.items() if k != 'thumb'} for o in opts]
@@ -233,13 +263,21 @@ def cover_plan(short: Path, spec=None, chat=None) -> dict:
         spec = _spec('packaging')
     prompt = COVER_PROMPT.format(language=d.get('language') or cfg('channel.language') or 'en-US', title=d.get('title') or '',
                                  summary=(d.get('caption') or '')[:600], max_words=maxw)
-    ans = (chat or llm.chat)(spec, [{'role': 'user', 'content': prompt}], schema=COVER_SCHEMA, max_tokens=400)
-    o = ans.get('data') or {}
-    words = (o.get('thumb_words') or '').upper().split()[:maxw]
-    if not words:
-        raise SystemExit('The writer did not return the cover words.')
+    known = known_words(d.get('title'), d.get('caption'), ' '.join(t.get('text', '') for t in d.get('script_turns') or []))
+    words, o = [], {}
+    for attempt in range(2):  # once more when a word is not in the Short: small models invent ("NO CARTOL")
+        ask = prompt if not attempt else prompt.replace('---\n', f'Your last answer {" ".join(words)!r} used words that are not in '
+                                                                    'the title or what it says. Use only their words.\n---\n')
+        ans = (chat or llm.chat)(spec, [{'role': 'user', 'content': ask}], schema=COVER_SCHEMA, max_tokens=400)
+        o = ans.get('data') or {}
+        words = (o.get('thumb_words') or '').upper().split()[:maxw]
+        if words and grounded(words, known):
+            break
+    else:  # the caller then wraps the title instead
+        raise SystemExit(f'The cover words {" ".join(words)!r} are not in the Short; the title is used.')
     d['cover'] = {**(d.get('cover') or {}), 'lines': _lines(words, o.get('highlight') or '')}
-    if str(o.get('icon') or '').count(':') == 1:  # without one, the cover takes the first icon of the Short's scenes
+    from . import art
+    if art.icon_ok(o.get('icon')):  # without one, the cover takes the first icon of the Short's scenes
         d['cover']['icon'] = o['icon']
     write(short, d)
     return d['cover']

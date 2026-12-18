@@ -21,7 +21,7 @@ REPLY = {'data': {'options': [
 def _ep(tmp: Path) -> Path:
     unit = tmp / 'ep' / 'episode.json'; unit.parent.mkdir(parents=True)
     write(unit, {'title': 'x', 'language': 'pt-BR', 'outputs': {'video': 'v.mp4'}, 'duration_seconds': 120,
-                 'stories': [{'id': 'st1', 'title': 'Gemini em casa', 'included': True, 'important': True},
+                 'stories': [{'id': 'st1', 'title': 'Gemini em casa: as mudanças', 'included': True, 'important': True},
                              {'id': 'st2', 'title': 'Preço', 'included': True}],
                  'script_turns': [{'id': 't1', 'start': 0, 'text': 'a'}, {'id': 't2', 'start': 15, 'story_id': 'st1', 'text': 'b'},
                                   {'id': 't3', 'start': 70, 'story_id': 'st2', 'text': 'c'}]})
