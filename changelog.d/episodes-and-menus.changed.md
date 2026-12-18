@@ -5,3 +5,4 @@
 - Feedback opens the newsreel issue forms on GitHub; the app no longer sends or lists feedback itself.
 - Each episode says which day's news it covers, when it was made and when it is planned to go out.
 - "Publish..." replaces "Schedule publishing...": publish now (asked once more) or at a time, on the accounts connected now, and the episode's Shorts can go with it.
+- Results: "Read again" shows that it is reading and says what it found, with the time.

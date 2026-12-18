@@ -1500,5 +1500,10 @@
   "published": "publicado",
   "planned for {d} at {h}": "publicação prevista para {d} às {h}",
   "planned for {d}": "publicação prevista para {d}",
-  "was planned for {d}, not published yet": "estava prevista para {d} e ainda não foi publicado"
+  "was planned for {d}, not published yet": "estava prevista para {d} e ainda não foi publicado",
+  "Reading...": "Lendo...",
+  "Read at {at}: no episode yet. The numbers show up here after an episode is published.": "Lido às {at}: nenhum episódio ainda. Os números aparecem aqui depois que um episódio é publicado.",
+  "Read at {at}: {n} episodes, none published yet, so there are no numbers to read. Publish one from Episodes > Publish.": "Lido às {at}: {n} episódios, nenhum publicado ainda, então não há números para ler. Publique um em Episódios > Publicar.",
+  "Read at {at}: {n} published, still without numbers. They come in 48 hours, 7 and 28 days after it goes out, or type them with Add numbers.": "Lido às {at}: {n} publicados, ainda sem números. Eles chegam 48 horas, 7 e 28 dias depois de sair, ou digite em Adicionar números.",
+  "Read at {at}: {n} episodes, {k} with numbers.": "Lido às {at}: {n} episódios, {k} com números."
 }

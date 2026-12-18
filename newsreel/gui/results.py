@@ -46,16 +46,42 @@ class ResultsPage(Page):
         self.table.setMinimumHeight(360); self.table.setMinimumWidth(300)
         self.body.addWidget(self.table, 1)
         add, again = QPushButton(t('Add numbers...')), QPushButton(t('Read again'))
-        add.clicked.connect(self.add_numbers); again.clicked.connect(self.refresh)
+        add.clicked.connect(self.add_numbers); again.clicked.connect(self.read_again); self.again = again
         row = QHBoxLayout(); row.addWidget(add); row.addWidget(again); row.addStretch(1); self.body.addLayout(row)
         self.note = Result(); self.body.addWidget(self.note)
         self.body.addWidget(QLabel(t('Cost is the price list of the model calls (a local model costs nothing). Time is working time; '
                                      'the wait for your review is not counted.')))
         self.rows = []
 
-    def refresh(self):
+    def refresh(self, said=False):
         from .. import results
-        in_background(lambda: (lambda r: (r, results.next_tests(r)))(results.rows()), done=self.show, failed=self.note.bad)
+        self.said = said
+        in_background(lambda: (lambda r: (r, results.next_tests(r)))(results.rows()), done=self.show, failed=self._failed)
+
+    def read_again(self):
+        """Reads the numbers saved on this computer again and says what it found (the button gave no sign before)."""
+        self.again.setEnabled(False); self.again.setText(t('Reading...'))
+        self.refresh(said=True)
+
+    def _failed(self, err):
+        self.again.setEnabled(True); self.again.setText(t('Read again')); self.note.bad(str(err))
+
+    def _say(self, rows):
+        from datetime import datetime
+        self.again.setEnabled(True); self.again.setText(t('Read again'))
+        at = datetime.now().strftime('%H:%M')
+        published = [r for r in rows if r.get('video_id')]
+        with_numbers = [r for r in published if (r.get('youtube') or {}).get('views') is not None]
+        if not rows:
+            self.note.bad(t('Read at {at}: no episode yet. The numbers show up here after an episode is published.', at=at))
+        elif not published:
+            self.note.bad(t('Read at {at}: {n} episodes, none published yet, so there are no numbers to read. '
+                            'Publish one from Episodes > Publish.', at=at, n=len(rows)))
+        elif not with_numbers:
+            self.note.bad(t('Read at {at}: {n} published, still without numbers. They come in 48 hours, 7 and 28 days after '
+                            'it goes out, or type them with Add numbers.', at=at, n=len(published)))
+        else:
+            self.note.ok(t('Read at {at}: {n} episodes, {k} with numbers.', at=at, n=len(rows), k=len(with_numbers)))
 
     def show(self, got):
         rows, tests = got; self.rows = rows
@@ -80,7 +106,10 @@ class ResultsPage(Page):
                 if j >= 2:
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(i, j, it)
-        self.note.clear_msg()
+        if getattr(self, 'said', False):
+            self.said = False; self._say(rows)
+        else:
+            self.note.clear_msg()
 
     def add_numbers(self):
         rows = [r for r in self.rows if r.get('video_id')]
