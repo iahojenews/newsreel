@@ -368,3 +368,13 @@ def test_render_uses_one_process_when_the_disk_is_short(monkeypatch, tmp_path):
     monkeypatch.setattr(scenes, 'hf', hf)
     scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')
     assert calls == ['4', '1']
+
+
+def test_a_video_without_sound_stops_the_master(monkeypatch, tmp_path):
+    import pytest
+
+    from newsreel import audio
+    mp4 = tmp_path / 'v.mp4'; mp4.write_bytes(b'x')
+    monkeypatch.setattr(audio, 'loud', lambda p: (float('-inf'), float('-inf')))
+    with pytest.raises(SystemExit, match='no sound'):
+        audio.master(mp4, tmp_path / 'm.json')

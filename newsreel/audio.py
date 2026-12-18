@@ -192,11 +192,17 @@ def loud(path):
     return float(j['input_i']), float(j['input_tp'])
 
 
+SILENT_LUFS = -50.0  # quieter than this, a whole episode is silence (speech sits near -20)
+
+
 def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
     raw = mp4.with_suffix('.raw.mp4')
     if not raw.exists() or raw.stat().st_mtime < mp4.stat().st_mtime - 1:
         raw.unlink(missing_ok=True); mp4.replace(raw)
-    i0, tp0 = loud(raw); gain = target - i0; tmp = mp4.with_suffix('.tmp.mp4')
+    i0, tp0 = loud(raw)
+    if i0 < SILENT_LUFS:  # a video without its voice never goes on as if it were done
+        raise SystemExit(f'The rendered video has no sound ({i0:.1f} LUFS). See {raw}.')
+    gain = target - i0; tmp = mp4.with_suffix('.tmp.mp4')
     for lim_db in (-1.6, -2.0, -2.5, -3.0):
         subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(raw), '-map', '0:v', '-map', '0:a', '-c:v', 'copy',
                         '-af', f'volume={gain:.2f}dB,alimiter=limit={10 ** (lim_db / 20):.4f}:attack=5:release=60:level=false:latency=true',
