@@ -1,5 +1,5 @@
 // newsreel home pages: download buttons for this visitor's system, the newest installer from GitHub, and the
-// Pix "copy" button. No cookies, no storage, no analytics.
+// Pix "copy" button. Analytics and consent live in analytics.js.
 (function () {
   var ua = navigator.userAgent || '', plat = navigator.platform || '';
   var os = /Mac|iPhone|iPad/i.test(plat + ua) ? 'mac' : /Win/i.test(plat + ua) ? 'win' : '';

@@ -109,7 +109,7 @@ T['en'] = dict(
          ('Is my data safe?', 'There is no newsreel server. Account tokens stay in your system keychain and every post goes straight from your computer to the platform. See the privacy policy.')],
     final_title='Your next video can be ready tonight', final_text='Download newsreel, describe your channel and let it make the first episode.',
     footer_tag='Free, open-source AI video generator. MIT licence.',
-    footer=[('privacy.html', 'Privacy policy'), ('terms.html', 'Terms of use'), ('oauth/deauthorize.html', 'Delete your data'), (REPO + '/issues', 'Contact'), (REPO, 'GitHub')],
+    footer=[('privacy.html', 'Privacy policy'), ('terms.html', 'Terms of use'), ('oauth/deauthorize.html', 'Delete your data'), ('#cookies', 'Cookie settings'), (REPO + '/issues', 'Contact'), (REPO, 'GitHub')],
     alt_demo='A vertical Short made with newsreel',
 )
 
@@ -187,7 +187,7 @@ T['pt-br'] = dict(
          ('Meus dados ficam seguros?', 'Não existe servidor do newsreel. Os acessos às suas contas ficam no chaveiro do sistema e cada post vai direto do seu computador para a plataforma. Veja a política de privacidade.')],
     final_title='Seu próximo vídeo pode ficar pronto hoje', final_text='Baixe o newsreel, descreva o seu canal e deixe ele fazer o primeiro episódio.',
     footer_tag='Gerador de vídeos com IA, grátis e de código aberto. Licença MIT.',
-    footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de uso'), ('oauth/deauthorize.html', 'Excluir seus dados'), (REPO + '/issues', 'Contato'), (REPO, 'GitHub')],
+    footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de uso'), ('oauth/deauthorize.html', 'Excluir seus dados'), ('#cookies', 'Preferências de cookies'), (REPO + '/issues', 'Contato'), (REPO, 'GitHub')],
     alt_demo='Um Short vertical feito com o newsreel',
 )
 
@@ -265,7 +265,7 @@ T['pt-pt'] = dict(
          ('Os meus dados estão seguros?', 'Não existe servidor do newsreel. Os acessos às suas contas ficam no porta-chaves do sistema e cada publicação vai diretamente do seu computador para a plataforma. Consulte a política de privacidade.')],
     final_title='O seu próximo vídeo pode ficar pronto hoje', final_text='Descarregue o newsreel, descreva o seu canal e deixe-o fazer o primeiro episódio.',
     footer_tag='Gerador de vídeos com IA, gratuito e de código aberto. Licença MIT.',
-    footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de utilização'), ('oauth/deauthorize.html', 'Eliminar os seus dados'), (REPO + '/issues', 'Contacto'), (REPO, 'GitHub')],
+    footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de utilização'), ('oauth/deauthorize.html', 'Eliminar os seus dados'), ('#cookies', 'Preferências de cookies'), (REPO + '/issues', 'Contacto'), (REPO, 'GitHub')],
     alt_demo='Um Short vertical feito com o newsreel',
 )
 
@@ -321,7 +321,8 @@ def page(code):
     cols = t['compare_cols']
     comp = ''.join(f'<tr><th scope="row">{e(a)}</th><td class="us">{e(b)}</td><td>{e(c)}</td></tr>' for a, b, c in t['compare'])
     faq = ''.join(f'<details><summary><h3>{e(q)}</h3></summary><p>{e(a)}</p></details>' for q, a in t['faq'])
-    foot = ''.join(f'<li><a href="{h if h.startswith("http") else up + h}">{e(x)}</a></li>' for h, x in t['footer'])
+    foot = ''.join(f'<li><a href="#cookies" data-consent-open>{e(x)}</a></li>' if h == '#cookies'
+                   else f'<li><a href="{h if h.startswith("http") else up + h}">{e(x)}</a></li>' for h, x in t['footer'])
     sponsors = (f'<div class="card support-card"><h3>{e(t["sponsors_title"])}</h3><p>{e(t["sponsors_text"])}</p>'
                 f'<a class="btn primary" href="{SPONSORS}">♥ {e(t["sponsors_btn"])}</a></div>') if SPONSORS else ''
     return f'''<!doctype html>
@@ -351,6 +352,7 @@ def page(code):
 <meta name="twitter:title" content="{e(t["og_title"])}">
 <meta name="twitter:description" content="{e(t["description"])}">
 <meta name="twitter:image" content="{BASE}img/og-{code}.png">
+<script src="{up}assets/analytics.js"></script>
 <link rel="icon" href="{up}assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}assets/logo-512.png">
 <link rel="preload" href="{up}assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>

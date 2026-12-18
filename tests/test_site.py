@@ -94,3 +94,25 @@ class Languages(unittest.TestCase):
             ld = json.loads(re.search(r'application/ld\+json">(.*?)</script>', text, re.S).group(1))
             assert {'SoftwareApplication', 'FAQPage', 'WebSite'} <= {g['@type'] for g in ld['@graph']}, page
             assert (DOCS / re.search(r'property="og:image" content="([^"]+)"', text).group(1)[len(SITE):]).is_file()
+
+
+class Analytics(unittest.TestCase):
+    """Google Analytics loads only through assets/analytics.js (consent first), never on the OAuth pages, and the
+    privacy policy explains it."""
+
+    def test_analytics_on_public_pages_and_never_on_oauth_pages(self):
+        for page in ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'privacy.html', 'terms.html']:
+            text = (DOCS / page).read_text(encoding='utf-8')
+            assert 'assets/analytics.js"></script>' in text, page  # in <head>, not async: consent defaults come first
+            assert 'data-consent-open' in text, page  # a way to change the choice later
+            assert 'googletagmanager.com' not in text, page  # GTM is loaded only by analytics.js
+        for page in ['oauth/callback.html', 'oauth/deauthorize.html']:
+            assert 'analytics' not in (DOCS / page).read_text(encoding='utf-8'), page
+        js = (DOCS / 'assets' / 'analytics.js').read_text(encoding='utf-8')
+        assert "analytics_storage: choice === 'granted' ? 'granted' : 'denied'" in js
+        assert 'globalPrivacyControl' in js
+
+    def test_privacy_policy_explains_analytics(self):
+        text = (DOCS / 'privacy.html').read_text(encoding='utf-8')
+        for needle in ('Google Analytics', '_ga_JC18WKM399', 'Global Privacy Control', 'LGPD', 'GDPR', 'CCPA', 'id="site"'):
+            assert needle in text, needle
