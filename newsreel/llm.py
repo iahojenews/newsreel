@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -188,6 +189,9 @@ def chat(s: Spec, messages: list[dict], system: str = '', schema: dict | None = 
     r.update(provider=s.provider, seconds=round(time.monotonic() - t0, 2))
     r.setdefault('model', s.model)
     r.setdefault('usage', {})
+    u = r['usage']; out = u.get('output_tokens') or 0
+    print(f"[llm] {r['model']}: {r['seconds']} s, {u.get('input_tokens') or 0} tokens in, {out} out"
+          + (f", {out / r['seconds']:.1f} tokens/s" if out and r['seconds'] else ''), file=sys.stderr, flush=True)  # where the time goes
     if 'usd' not in r:
         r['usd'] = _usd(r['model'], r['usage']) if s.provider not in ('openai-compatible', 'codex-cli') else (None if s.options.get('key_name') else 0.0)
     try:
@@ -398,21 +402,30 @@ def memory(s: Spec, get=None):
     return None
 
 
-def unload_local(root: str | None = None, get=None, post=None) -> list[str]:
+UNLOAD_WAIT = 20  # seconds to wait for Ollama to say the model left memory
+
+
+def unload_local(root: str | None = None, get=None, post=None, wait: float = UNLOAD_WAIT, sleep=time.sleep) -> list[str]:
     """Frees the memory of every model Ollama holds loaded (keep_alive 0), before the voice model loads: an 8 GB
-    language model kept in memory beside the voice made the voice crash (Windows 0xC0000005, "not enough memory").
+    language model kept in memory beside the voice made the voice crash (Windows 0xC0000005, "not enough memory"),
+    and on a PC short of disk (a small page file) it took the Shorts' voice down. Ollama answers keep_alive 0 before
+    the memory is free, so this waits until /api/ps no longer lists them (up to `wait` seconds) before the voice starts.
     Returns the names unloaded; a computer without Ollama answers nothing and loses nothing."""
     from .onboard import ollama_base
     root = (root or ollama_base()).rstrip('/')
     get = get or (lambda u: json.loads(urllib.request.urlopen(u, timeout=5).read()))
     post = post or (lambda u, body: urllib.request.urlopen(urllib.request.Request(
         u, json.dumps(body).encode(), {'Content-Type': 'application/json'}), timeout=30).read())
+
+    def loaded():
+        return [m.get('name') or m.get('model') for m in get(root + '/api/ps').get('models', []) if m.get('name') or m.get('model')]
     out = []
     try:
-        for m in get(root + '/api/ps').get('models', []):
-            name = m.get('name') or m.get('model')
-            if name:
-                post(root + '/api/generate', {'model': name, 'keep_alive': 0}); out.append(name)
+        for name in loaded():
+            post(root + '/api/generate', {'model': name, 'keep_alive': 0}); out.append(name)
+        end = time.monotonic() + wait
+        while out and time.monotonic() < end and set(loaded()) & set(out):
+            sleep(0.5)
     except Exception:  # noqa: BLE001 - no Ollama here, or it stopped: nothing to free
         pass
     return out

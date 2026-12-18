@@ -1,0 +1,1 @@
+- The language model in Ollama leaves memory before the voice loads, and the app now waits until Ollama confirms it left (it used to start the voice right after asking); the voice preview does the same.

@@ -193,3 +193,33 @@ def test_tiktok_through_the_broker(store, tmp_path, monkeypatch):
     vault.tiktok_refresh(now=now, post=lambda url, body: (seen.update(url=url, body=urllib.parse.parse_qs(body.decode())), {'access_token': 'b', 'expires_in': 86400})[1])
     assert seen['url'] == 'https://auth.example/refresh/tiktok' and seen['body']['refresh_token'] == ['r'] and 'client_secret' not in seen['body']
     assert vault.load('tiktok')[0]['access_token'] == 'b'
+
+
+def test_threads_refusing_this_computer_is_said_before_the_browser_opens(monkeypatch):
+    import io
+    import urllib.error
+
+    import pytest
+
+    from newsreel import oauth
+
+    def refuse(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 429, 'Too Many Requests', {}, io.BytesIO(b''))
+    assert oauth.threads_refused(refuse)
+    assert not oauth.threads_refused(lambda req, timeout=0: io.BytesIO(b'ok'))
+    assert not oauth.threads_refused(lambda req, timeout=0: (_ for _ in ()).throw(OSError('offline')))
+    monkeypatch.setattr(oauth, 'app_of', lambda p: {'client_id': '1', 'broker': 'https://b'})
+    opened = []
+    with pytest.raises(SystemExit) as e:
+        oauth.connect('threads', open_url=opened.append, refused=lambda: True)
+    assert str(e.value) == oauth.THREADS_BLOCKED and not opened
+
+
+def test_the_threads_block_reads_as_a_next_step_in_the_app():
+    from newsreel import oauth
+    try:
+        from newsreel.gui import forms
+    except ImportError:  # Qt, or its system libraries, not on this machine
+        pytest.skip('no Qt here')
+    what, todo = forms.explain(oauth.THREADS_BLOCKED)
+    assert '429' in what and 'another' in todo

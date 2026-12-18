@@ -942,12 +942,50 @@ def render_workers(project: Path) -> int:
     return 4 if free >= ROOMY_GB * 1024 ** 3 else 1
 
 
-def _render(project: Path, args: list, out: Path, log: str):
-    from .hardware import gpu_encode
+def _video_bps(mp4: Path) -> float:
+    """The video stream's real bitrate in bits per second (the file's size over its length when the stream has none)."""
+    out = subprocess.run([tool('ffprobe'), '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                          'stream=bit_rate:format=duration,size', '-of', 'json', str(mp4)], capture_output=True, text=True)
+    try:
+        data = json.loads(out.stdout or '{}')
+        rate = (data.get('streams') or [{}])[0].get('bit_rate')
+        if rate and str(rate).isdigit():
+            return float(rate)
+        f = data.get('format') or {}
+        return float(f['size']) * 8 / float(f['duration'])
+    except (ValueError, KeyError, ZeroDivisionError, TypeError):
+        return 0.0
+
+
+def _gpu_args(args: list) -> list:
+    """The final render's arguments for VideoToolbox: --gpu, and the bitrates raised by VT_BOOST (it undershoots)."""
+    from .hardware import VT_BOOST, scale_rate
+    out = list(args)
+    for flag in ('--video-bitrate', '--max-bitrate'):
+        if flag in out:
+            i = out.index(flag) + 1
+            out[i] = scale_rate(out[i], VT_BOOST)
+    return [*out, '--gpu']
+
+
+def _render(project: Path, args: list, out: Path, log: str, measure=None):
+    from .hardware import VT_FLOOR, gpu_encode, rate_bps
     # VideoToolbox on Apple silicon, final render only: an M1 Pro encoded the delivery render in 25 s instead of 46 s,
     # but the draft (no bitrate) came out slower and 3.5x bigger. HyperFrames uses libx264 when no GPU encoder works.
-    if '--video-bitrate' in args and gpu_encode(cfg('video.gpu_encode')):
-        args = [*args, '--gpu']
+    # VideoToolbox undershoots the bitrate it is asked for (39 MB where libx264 gave 91 MB), so it is asked for more,
+    # and a file that still comes out below VT_FLOOR of libx264's rate is rendered again with libx264.
+    gpu = '--video-bitrate' in args and gpu_encode(cfg('video.gpu_encode'))
+    _render_once(project, _gpu_args(args) if gpu else args, out, log)
+    if gpu:
+        want = rate_bps(args[args.index('--video-bitrate') + 1])
+        got = (measure or _video_bps)(out)
+        if got < want * VT_FLOOR:
+            print(f'[render] The graphics chip encoded at {got / 1e6:.1f} Mb/s, under the {want / 1e6:g} Mb/s libx264 '
+                  'gives: rendering again with libx264 to keep the quality', flush=True)
+            _render_once(project, args, out, log)
+
+
+def _render_once(project: Path, args: list, out: Path, log: str):
     n = render_workers(project)
     if n == 1:
         print('[render] Little free disk: rendering with 1 process (slower, frames not kept on disk)', flush=True)

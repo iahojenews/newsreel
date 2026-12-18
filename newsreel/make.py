@@ -528,6 +528,10 @@ def unaccented(text: str, lang: str) -> list[str]:
     return sorted({w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 4 and any(re.search(p, w.lower()) for p, _ in SUFFIXES)})
 
 
+ACCENT_FIXES = {'type': 'object', 'additionalProperties': False, 'required': ['fixes'],
+                'properties': {'fixes': {'type': 'array', 'items': {
+                    'type': 'object', 'additionalProperties': False, 'required': ['id', 'word', 'fixed'],
+                    'properties': {'id': {'type': 'string'}, 'word': {'type': 'string'}, 'fixed': {'type': 'string'}}}}}}
 ACCENTS = {'type': 'object', 'additionalProperties': False, 'required': ['turns'],
            'properties': {'turns': {'type': 'array', 'items': {
                'type': 'object', 'additionalProperties': False, 'required': ['id', 'text'],
@@ -606,27 +610,30 @@ def fix_accents(unit: Path, s) -> int:
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     if not lang.lower().startswith('pt'):
         return 0
-    vocab = _vocab(unit); changed = 0; known = known_words(unit, draft=False)
+    vocab = _vocab(unit); changed = 0
     for t in d['script_turns']:
         new = accent(t['text'], vocab, lang)
         if new != t['text']:
             t['text'] = t['voice_text'] = new; changed += 1
-    for k in range(0, len(d['script_turns']), 8):
-        part = d['script_turns'][k:k + 8]
+    for k in range(0, len(d['script_turns']), 16):  # the model names only the words to fix: a short reply, not the script again
+        part = d['script_turns'][k:k + 16]
         try:
-            out = _ask(s, f'Fix only the spelling and the accents of these {lang} sentences (for example noticias -> notícias, '
-                          'inteligencia -> inteligência, pos-graduacao -> pós-graduação, tambeem -> também, bancario -> bancário, '
-                          'reforcam -> reforçam). Every word without its accent must get it. Do not change, add, remove or reorder any '
-                          'word. Return every turn, same ids.\n' + json.dumps([{'id': t['id'], 'text': t['text']} for t in part],
-                                                                               ensure_ascii=False), ACCENTS, 4000)
+            out = _ask(s, f'These {lang} sentences may have words written without their accent (for example noticias -> notícias, '
+                          'inteligencia -> inteligência, voce -> você, nao -> não, tambem -> também, reforcam -> reforçam). List '
+                          'only those words: the turn id, the word as written and the same word with its accents. Do not list a '
+                          'word that is already right; an empty list when nothing is missing.\n'
+                          + json.dumps([{'id': t['id'], 'text': t['text']} for t in part], ensure_ascii=False), ACCENT_FIXES, 2000)
         except llm.LLMError as e:
             print(f'  accents skipped: {e}', flush=True); continue
         by = {t['id']: t for t in part}
-        for o in out.get('turns') or []:
-            t = by.get(o.get('id')); txt = (o.get('text') or '').strip()
-            new = respell(t['text'], txt, known) if t else None
-            if t and new != t['text']:
-                t['text'] = t['voice_text'] = new; changed += 1
+        for o in out.get('fixes') or []:
+            t = by.get(o.get('id')); old = (o.get('word') or '').strip(); new = (o.get('fixed') or '').strip()
+            if not t or not old or old == new or _fold(old).lower() != _fold(new).lower() or _fold(old).lower() != old.lower():
+                continue  # only an accent put back on a word written without one
+            new = new[:1].upper() + new[1:] if old[:1].isupper() else new
+            txt = re.sub(rf'(?<![^\W\d_]){re.escape(old)}(?![^\W\d_])', new, t['text'])
+            if txt != t['text']:
+                t['text'] = t['voice_text'] = txt; changed += 1
     for key in ('title',):
         if d.get(key):
             d[key] = accent(d[key], vocab, lang)
@@ -751,6 +758,8 @@ def lengthen(unit: Path, s, tries: int = 2) -> int:
         if have >= .8 * want:
             return have
         progress('script', 'Making the script longer', detail=f'{have}/{want}')
+        if have >= .5 * want and _add_turns(unit, s, want - have):  # only the missing words, not the whole script again
+            continue
         note = (f'\n\nYour previous draft had only {have} words; the channel owner chose about {want}. Write the whole script again '
                 f'with about {want} words: more turns per story, with its context, what changes, who is affected and what to '
                 'watch next, always from the sources.')
@@ -765,6 +774,38 @@ def lengthen(unit: Path, s, tries: int = 2) -> int:
             d['script_draft']['script_turns'] = new; write(unit, d)
     d = read(unit)
     return sum(len((t.get('voice_text') or t['text']).split()) for t in d['script_draft']['script_turns'])
+
+
+ADD_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['turns'],
+              'properties': {'turns': {'type': 'array', 'items': {**hybrid.TURN, 'required': [*hybrid.TURN['required'], 'after'],
+                                                                  'properties': {**hybrid.TURN['properties'], 'after': {'type': 'string'}}}}}}
+
+
+def _add_turns(unit: Path, s, missing: int) -> bool:
+    """Asks for about `missing` more words as new turns, each placed after the turn it follows: a reply of a few
+    hundred words instead of the whole script written again. True when turns were added."""
+    d = read(unit); turns = d['script_draft']['script_turns']
+    note = (f'\n\nThe script below is about {missing} words short of the length the channel owner chose. Write only NEW turns '
+            f'that add about {missing} words: more context, what changes, who is affected and what to watch next, always from '
+            'the sources. Give each new turn a new id and, in "after", the id of the turn it goes after. Do not repeat or '
+            'rewrite any turn.\n' + json.dumps([{'id': t.get('id'), 'text': t.get('text')} for t in turns], ensure_ascii=False))
+    try:
+        r = llm.chat(s, [{'role': 'user', 'content': hybrid._fill(hybrid.prompt('draft'), d) + note}], schema=ADD_SCHEMA)
+    except llm.LLMError as e:
+        print(f'  more turns skipped: {e}', flush=True); return False
+    ids = {t.get('id') for t in turns}; added = 0
+    for n in (r.get('data') or {}).get('turns') or []:
+        after = n.pop('after', None)
+        if after not in ids or not (n.get('text') or '').strip():
+            continue
+        n.setdefault('pause_after_ms', 0)
+        i = next(k for k, t in enumerate(turns) if t.get('id') == after)
+        while i + 1 < len(turns) and str(turns[i + 1].get('id', '')).startswith(f'{after}+'):
+            i += 1  # after the turns already added there, in order
+        n['id'] = f'{after}+{added}'; turns.insert(i + 1, n); added += 1
+    if added:
+        d['script_draft']['script_turns'] = turns; write(unit, d)
+    return bool(added)
 
 
 # ------------------------------------------------------------------ script: draft + automatic scenes
