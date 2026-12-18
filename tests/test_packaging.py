@@ -80,6 +80,8 @@ class WorkflowPermissions(unittest.TestCase):
             self.assertNotIn('push:', triggers, name)
             self.assertIn('cancel-in-progress: true', text, name)
             self.assertIn("release-please--", text, name)
+        ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        self.assertIn('previous_filename', ci)  # a rename from outside the allowed files fails
 
 
 class ActionVersions(unittest.TestCase):
