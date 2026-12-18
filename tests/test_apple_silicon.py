@@ -84,6 +84,58 @@ def test_the_voice_leaves_no_mps_memory_setting_that_breaks_torch():
     assert 'WATERMARK' not in Path(tts.__file__).read_text(encoding='utf-8')
 
 
+class _Torch:
+    def __init__(self):
+        self.mps = SimpleNamespace(empty_cache=lambda: None)
+
+    def manual_seed(self, s):
+        pass
+
+    def inference_mode(self):
+        import contextlib
+        return contextlib.nullcontext()
+
+
+class _Model:
+    def __init__(self, dev, fail):
+        self.dev, self.fail = dev, fail
+
+    def generate(self, **kw):
+        if self.fail:
+            raise RuntimeError(self.fail)
+        return [0.1, 0.2]
+
+
+def _voice(fails):
+    """fails: device -> error raised by generate there ('load' in the message fails the load instead)."""
+    loads = []
+
+    def load(dev):
+        loads.append(dev)
+        if 'load' in (fails.get(dev) or ''):
+            raise RuntimeError(fails[dev])
+        return _Model(dev, fails.get(dev))
+    return tts.Voice(_Torch(), load, device='mps'), loads
+
+
+@pytest.mark.parametrize('where', ['generate', 'load'])
+def test_a_failing_apple_gpu_moves_the_voice_to_the_processor_and_keeps_it_there(where):
+    v, loads = _voice({'mps': f'invalid low watermark ratio 1.4 ({where})'})
+    assert list(v.say({}, 1)) == pytest.approx([0.1, 0.2]) and v.device == 'cpu'
+    v.say({}, 2)
+    assert loads == ['mps', 'cpu']  # the later turns stay on the processor, no second try on the GPU
+
+
+def test_a_failure_on_the_processor_is_raised():
+    v, _ = _voice({'mps': 'MPS backend out of memory', 'cpu': 'shape mismatch'})
+    with pytest.raises(RuntimeError, match='shape mismatch'):
+        v.say({}, 1)
+    v, _ = _voice({'cpu': 'shape mismatch'})
+    v.device = 'cpu'
+    with pytest.raises(RuntimeError, match='shape mismatch'):
+        v.say({}, 1)
+
+
 @pytest.mark.parametrize('ram,want', [(16, 'cpu'), (24, 'cpu'), (32, 'mps'), (64, 'mps')])
 def test_apple_gpu_for_the_voice_from_32_gb(ram, want):
     assert hardware.accelerator([{'vendor': 'apple'}], ram * hardware.GB, 'Darwin', 'arm64') == want
