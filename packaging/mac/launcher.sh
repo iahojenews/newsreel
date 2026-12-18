@@ -1,5 +1,5 @@
 #!/bin/bash
-# newsreel for macOS: the app bundle runs this. The first run (and the first run after an update) copies the app
+# Newsreel for macOS: the app bundle runs this. The first run (and the first run after an update) copies the app
 # into ~/Library/Application Support/Newsreel, keeping the channel's data, and installs its Python environment with
 # uv; then it opens the app (newsreel app). Everything stays in the user's folder: no administrator rights.
 set -u
@@ -9,17 +9,18 @@ APP="$HOME/Library/Application Support/Newsreel"
 mkdir -p "$APP"
 exec >>"$APP/launcher.log" 2>&1
 echo "--- $(date)"
-say() { osascript -e "display notification \"$1\" with title \"newsreel\"" >/dev/null 2>&1 || true; }
-fail() { osascript -e "display alert \"newsreel\" message \"$1 O registro está em ~/Library/Application Support/Newsreel/launcher.log\"" >/dev/null 2>&1; exit 1; }
+say() { osascript -e "display notification \"$1\" with title \"Newsreel\"" >/dev/null 2>&1 || true; }
+fail() { osascript -e "display alert \"Newsreel\" message \"$1 O registro está em ~/Library/Application Support/Newsreel/launcher.log\"" >/dev/null 2>&1; exit 1; }
 NEW="$(cat "$RES/app/VERSION")"
 OLD="$(cat "$APP/VERSION" 2>/dev/null || echo none)"
 if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
-  say "Preparando o newsreel $NEW (só na primeira vez, alguns minutos)…"
+  say "Preparando o Newsreel $NEW (só na primeira vez, alguns minutos)…"
   rsync -a --delete --exclude-from="$RES/keep.txt" "$RES/app/" "$APP/" || fail "Não foi possível copiar o app."
   # a new icon under the same bundle: Finder and the Dock keep the old one until the bundle is touched and registered again
   BUNDLE="$(cd "$RES/../.." && pwd)"
   touch "$BUNDLE" 2>/dev/null || true
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$BUNDLE" >/dev/null 2>&1 || true
+  killall Dock >/dev/null 2>&1 || true  # the Dock caches the icon; an in-place update does the same (newsreel/delta.py mac_refresh)
   UV="$RES/uv"
   "$UV" --version >/dev/null 2>&1 || UV="$(command -v uv || true)"
   if [ -z "$UV" ]; then

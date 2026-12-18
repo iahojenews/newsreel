@@ -1,14 +1,14 @@
 # Third-party scheduler as MVP/fallback: Buffer / Metricool (D-11, #72)
 
-**Decision: keep newsreel's own publishers as the default; ship an opt-in adapter for a
+**Decision: keep Newsreel's own publishers as the default; ship an opt-in adapter for a
 third-party scheduler as an MVP/fallback.** The adapter is `newsreel/scheduler.py`, off by
 default, dry-run by default, and it creates no account and stores no credential.
 
 ## Why consider one at all
 
-newsreel publishes through each platform's official API with a developer app that belongs to the
+Newsreel publishes through each platform's official API with a developer app that belongs to the
 channel ([distribution.md](distribution.md)). That is free within quota and keeps the AI label,
-the UTM link and the result record under newsreel's control — but it costs engineering and
+the UTM link and the result record under Newsreel's control — but it costs engineering and
 waiting: app creation and review per platform, token expiry per platform, and a new publisher to
 write and maintain for every network. A scheduler (Buffer, Metricool and similar) sells exactly
 that away: connect the accounts once in their UI, hand them a post and a time, they publish.
@@ -27,8 +27,8 @@ the cost, which is what the decision turns on:
 |---|---|---|
 | Money | no per-channel fee; X bills per API use, the rest are free within quota | a recurring subscription, typically priced **per connected channel** — confirm the current plan, channel count and billing period when contracting |
 | Engineering | one publisher per platform, maintained against API changes; app review and token refresh per platform | one adapter; the provider absorbs API changes and app reviews |
-| AI-generated label | set per platform field by newsreel (#73) | **verify before relying on it**: whether the scheduler forwards an AI label to each platform's own field is the provider's behaviour, and it can differ per network |
-| Links, UTM, metadata | composed and checked by newsreel (#74) | text is handed over as-is; per-platform limits and link handling are the provider's |
+| AI-generated label | set per platform field by Newsreel (#73) | **verify before relying on it**: whether the scheduler forwards an AI label to each platform's own field is the provider's behaviour, and it can differ per network |
+| Links, UTM, metadata | composed and checked by Newsreel (#74) | text is handed over as-is; per-platform limits and link handling are the provider's |
 | Result record | post id and URL written to the unit's manifest; the queue never posts twice | the scheduler's id is returned; reconciling "did it really post?" is a manual check in their UI |
 | Metrics | read back through the platform APIs into the measurement windows | the provider's analytics, in their definitions — not the channel's windows |
 | Lock-in | none: tokens and data stay on this machine | queue, history and account connections live in the provider; leaving means reconnecting every channel |

@@ -1,5 +1,5 @@
 <!doctype html><html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}{{ t('newsreel') }}{% endblock %} · newsreel</title>
+<title>{% block title %}{{ t('Newsreel') }}{% endblock %} · Newsreel</title>
 <link rel="stylesheet" href="/static/app.css?v={{ asset_v }}"><script src="/static/htmx.min.js?v={{ asset_v }}" defer></script><script src="/static/app.js?v={{ asset_v }}" defer></script></head>
 <body>
 {% set e = env.environment or 'production' %}
@@ -19,11 +19,11 @@
 <noscript><button>OK</button></noscript></form>
 </header>
 <div class="layout">
-<nav class="sidebar" aria-label="newsreel">
+<nav class="sidebar" aria-label="Newsreel">
 {% for group, items in groups %}<h4>{{ t(group) }}</h4>
 {% for href, label, icon in items %}<a href="{{ href }}"{% if path == href %} class="on" aria-current="page"{% endif %}><span class="ico" aria-hidden="true">{{ icon }}</span>{{ t(label) }}</a>{% endfor %}
 {% endfor %}
-<a class="about" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>{{ t('About') }} · newsreel {{ app_version }}</a>
+<a class="about" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>{{ t('About') }} · Newsreel {{ app_version }}</a>
 </nav>
 <main>
 {% if e == 'staging' %}<div class="banner">{{ t('Staging: publishing is blocked (dry run only).') }} {{ env.episodes }} · {{ env.data }}</div>{% endif %}

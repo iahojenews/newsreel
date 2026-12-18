@@ -127,3 +127,25 @@ def test_shortcut_app_id_only_on_windows_and_matches_the_script():
     script = (ROOT / 'packaging' / 'windows' / 'set-appid.ps1').read_text(encoding='utf-8')
     assert f"$AppId = '{desktop.APP_ID}'" in script
     assert 'set-appid.ps1' in (ROOT / 'packaging' / 'windows' / 'install.ps1').read_text(encoding='utf-8')
+
+
+def test_mac_bundle_refresh_runs_at_start_on_a_mac_only(monkeypatch, tmp_path):
+    """The update to a version is run by the version before it, so each start finishes the bundle (icon, name),
+    but only for the copy the bundle's launcher opened: a clone or staging folder never touches the installed app."""
+    from newsreel import delta
+    seen = []
+    monkeypatch.setattr(delta, 'mac_refresh', lambda root, bundle, v: seen.append((root, bundle, v)) or ['newsreel.icns'])
+    app, bundle = tmp_path / 'app', tmp_path / 'Newsreel.app' / 'Contents' / 'Resources' / 'app'
+    for d in (app, bundle):
+        d.mkdir(parents=True); (d / 'VERSION').write_text('0.4.0\n')
+    monkeypatch.setattr(desktop, 'ROOT', app)
+    assert desktop.mac_bundle_refresh('win32') == []
+    monkeypatch.delenv('NEWSREEL_BUNDLE_APP', raising=False)
+    assert desktop.mac_bundle_refresh('darwin') == [] and seen == []  # not opened by the bundle
+    monkeypatch.setenv('NEWSREEL_BUNDLE_APP', str(bundle))
+    (app / '.git').mkdir()
+    assert desktop.mac_bundle_refresh('darwin') == [] and seen == []  # a clone
+    (app / '.git').rmdir()
+    assert desktop.mac_bundle_refresh('darwin') == ['newsreel.icns'] and seen == [(app, bundle, '0.4.0')]
+    from newsreel.util import ROOT
+    assert 'desktop.mac_bundle_refresh' in (ROOT / 'newsreel' / 'gui' / 'app.py').read_text(encoding='utf-8')

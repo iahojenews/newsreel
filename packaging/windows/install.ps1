@@ -1,5 +1,5 @@
-﻿# newsreel for Windows: copies the app into %LOCALAPPDATA%\Newsreel (keeping the channel's data on an update),
-# installs its Python environment with uv and adds newsreel to the Start menu and the desktop. No administrator rights.
+﻿# Newsreel for Windows: copies the app into %LOCALAPPDATA%\Newsreel (keeping the channel's data on an update),
+# installs its Python environment with uv and adds Newsreel to the Start menu and the desktop. No administrator rights.
 param([switch]$NoLaunch)  # -NoLaunch: the setup .exe opens the app itself, from its own window
 $ErrorActionPreference = 'Stop'
 $UvVersion = '0.14.0'  # the uv installer comes from that GitHub release, never from a "latest" script (same in launcher.sh)
@@ -14,12 +14,12 @@ if (-not (Test-Path $src)) {
 $app = Join-Path $env:LOCALAPPDATA 'Newsreel'
 $vf = Join-Path $src 'VERSION'
 $version = if (Test-Path $vf) { (Get-Content $vf).Trim() } else { '0.2.1.dev0' }
-Write-Host "Instalando o newsreel $version em $app"
+Write-Host "Instalando o Newsreel $version em $app"
 New-Item -ItemType Directory -Force -Path $app | Out-Null
-# An open newsreel holds files of its environment: close it before updating (its data is saved as it goes)
+# An open Newsreel holds files of its environment: close it before updating (its data is saved as it goes)
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*-m newsreel*' } |
-  ForEach-Object { Write-Host 'Fechando o newsreel aberto para atualizar...'; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  ForEach-Object { Write-Host 'Fechando o Newsreel aberto para atualizar...'; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # keep.txt: a line ending in / is a folder, any other line a file (both stay untouched on an update)
 $xd = @(); $xf = @()
 foreach ($line in Get-Content $keepFile) {
@@ -39,21 +39,23 @@ if (-not $uv) {
 }
 Set-Location $app
 $py = Join-Path $app '.venv\Scripts\python.exe'
-if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do newsreel.' } }
+if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do Newsreel.' } }
 $env:SETUPTOOLS_SCM_PRETEND_VERSION = $version
 & $uv pip install --python $py -e '.[ui,research,desktop,gui,api]'
 if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
 $pyw = Join-Path $app '.venv\Scripts\pythonw.exe'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = $shell.CreateShortcut((Join-Path $dir 'newsreel.lnk'))
+  $old = Join-Path $dir 'newsreel.lnk'  # the name before 0.4: the Start menu shows the file name
+  if ((Get-ChildItem $dir -Filter 'newsreel.lnk').Name -ceq 'newsreel.lnk') { Remove-Item $old -Force }
+  $lnk = $shell.CreateShortcut((Join-Path $dir 'Newsreel.lnk'))
   $lnk.TargetPath = $pyw; $lnk.Arguments = '-m newsreel app'; $lnk.WorkingDirectory = $app
   $ico = Join-Path $app 'packaging\windows\newsreel.ico'; if (Test-Path $ico) { $lnk.IconLocation = $ico }
   $lnk.Save()
 }
-# the shortcuts carry the app's own ID, so the taskbar shows newsreel's icon and pins newsreel, not pythonw.exe
+# the shortcuts carry the app's own ID, so the taskbar shows Newsreel's icon and pins Newsreel, not pythonw.exe
 try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'packaging\windows\set-appid.ps1') } catch { Write-Host 'Atalhos sem o ID do app (o ícone da barra de tarefas pode sair genérico).' }
 if (-not $NoLaunch) {
-  Write-Host 'Pronto. Abrindo o newsreel...'
+  Write-Host 'Pronto. Abrindo o Newsreel...'
   Start-Process $pyw -ArgumentList '-m newsreel app' -WorkingDirectory $app
 } else { Write-Host 'Pronto.' }

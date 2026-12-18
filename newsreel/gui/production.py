@@ -280,7 +280,7 @@ class Production(QWidget):
         writer = cfg('llm.mode') or 'claude'
         if running:
             self.title.setText(t('Producing an episode now'))
-            self.about.setText(t('You can close this window: production keeps going and shows up here when you open newsreel again. Nothing is published.'))
+            self.about.setText(t('You can close this window: production keeps going and shows up here when you open Newsreel again. Nothing is published.'))
         else:
             self.title.setText(t('Make the next episode now?') if news else t('What is the next episode about?'))
             self.about.setText(t('Claude Code researches, writes and produces the episode here, step by step. Nothing is published without your OK.')

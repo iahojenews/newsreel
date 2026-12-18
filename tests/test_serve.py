@@ -526,7 +526,7 @@ class Library(Serve):
         r = self.c.get('/episodes')
         self.assertEqual(r.status_code, 200)
         self.assertIn('Real one', r.text); self.assertIn('Draft', r.text); self.assertIn('Script', r.text)
-        self.assertIn('Examples that come with newsreel', r.text)  # behind developer mode
+        self.assertIn('Examples that come with Newsreel', r.text)  # behind developer mode
         r = self.c.get('/episodes/script?unit=episodes/2026-12-15/episode.json')
         self.assertEqual(r.status_code, 200); self.assertIn('Oi', r.text)
         self.assertEqual(self.c.get('/episodes/script?unit=config/channel.json').status_code, 404)

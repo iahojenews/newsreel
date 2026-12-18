@@ -18,8 +18,8 @@ Substack is the **central place where each episode is published as a podcast**. 
                                                      (in the feed? listed on Apple? manual checks for the rest)
 ```
 
-1. **newsreel prepares** the same MP4 that goes to YouTube, the article with every source (`nr article`) and a square 1500x1500 cover (`nr cover --podcast`), with season = year and episode = day of the year.
-2. **Substack publishes** one post with the file, the article and the episode metadata, scheduled for the same time as YouTube. The agent does this in your signed-in browser: Substack has no public API for creating posts. newsreel never logs in or stores a password.
+1. **Newsreel prepares** the same MP4 that goes to YouTube, the article with every source (`nr article`) and a square 1500x1500 cover (`nr cover --podcast`), with season = year and episode = day of the year.
+2. **Substack publishes** one post with the file, the article and the episode metadata, scheduled for the same time as YouTube. The agent does this in your signed-in browser: Substack has no public API for creating posts. Newsreel never logs in or stores a password.
 3. **The RSS feed** gets a new item with the file as its enclosure, the date, season, episode and cover.
 4. **The apps** fetch the feed on their own schedule — usually minutes, sometimes a few hours.
 5. **`nr podcast-check`** confirms it the next morning: the item is in the feed with a file, a date and the right numbers; Apple's public lookup lists it; and Spotify and Amazon Music, which have no public lookup, are listed as manual checks with your show's link.

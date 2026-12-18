@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use newsreel, please cite it as below."
-title: "newsreel: open-source, local-first AI video and podcast generator"
+message: "If you use Newsreel, please cite it as below."
+title: "Newsreel: open-source, local-first AI video and podcast generator"
 type: software
 authors:
   - family-names: Venturini

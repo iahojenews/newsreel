@@ -12,7 +12,7 @@ The Content Posting API needs a developer app with the `video.publish` scope, an
 ## Every post
 
 - Video: the Short's MP4 (61–90 s; TikTok's rewards program pays only videos over 1 minute).
-- Caption: 2–4 sentences + the main source link (with `utm_source`) + 3–5 hashtags, at most 2,200 characters. Write it in `short.json → tiktok.caption`, or let newsreel build it from `caption`, the first source and `platforms.tiktok.hashtags` + `tiktok.hashtags`.
+- Caption: 2–4 sentences + the main source link (with `utm_source`) + 3–5 hashtags, at most 2,200 characters. Write it in `short.json → tiktok.caption`, or let Newsreel build it from `caption`, the first source and `platforms.tiktok.hashtags` + `tiktok.hashtags`.
 - Do not name another platform in the caption.
 - The **AI-generated content** label on (the API sends `is_aigc: true`).
 - Cover: the `nr cover` image (browser); the API uses a frame of the video (`api.cover_ms`).
@@ -24,7 +24,7 @@ Start with `platforms.tiktok.slots_weekday` / `slots_weekend` — the example co
 ## API setup (experimental)
 
 1. On TikTok for Developers, create an app, add **Content Posting API** and the `video.publish` scope.
-2. Authorize your account with TikTok's OAuth (Login Kit) and save the **user access token outside the repository**: `export NEWSREEL_TIKTOK_TOKEN=...`, or `~/.newsreel/tiktok-token.json` containing `{"access_token": "...", "refresh_token": "...", "expires_at": "...", "refresh_expires_at": "..."}`. With the refresh token and the app's `client_key`/`client_secret` (`NEWSREEL_TIKTOK_CLIENT_KEY`/`NEWSREEL_TIKTOK_CLIENT_SECRET` or `~/.newsreel/tiktok-app.json`), newsreel renews the 24-hour access token by itself and alerts 7 days before the refresh token (365 days) runs out ([secrets.md](secrets.md)). It never asks for a password.
+2. Authorize your account with TikTok's OAuth (Login Kit) and save the **user access token outside the repository**: `export NEWSREEL_TIKTOK_TOKEN=...`, or `~/.newsreel/tiktok-token.json` containing `{"access_token": "...", "refresh_token": "...", "expires_at": "...", "refresh_expires_at": "..."}`. With the refresh token and the app's `client_key`/`client_secret` (`NEWSREEL_TIKTOK_CLIENT_KEY`/`NEWSREEL_TIKTOK_CLIENT_SECRET` or `~/.newsreel/tiktok-app.json`), Newsreel renews the 24-hour access token by itself and alerts 7 days before the refresh token (365 days) runs out ([secrets.md](secrets.md)). It never asks for a password.
 3. Until the app is audited: set the TikTok account to private and keep `platforms.tiktok.api.privacy: SELF_ONLY`.
 
 ```bash

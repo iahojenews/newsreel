@@ -376,7 +376,7 @@ def main(argv=None):
     if c == 'approvals':
         from . import notify; return out({'approved': notify.poll()})
     if c == 'notify-test':
-        from . import notify; return out(notify.send('newsreel test', 'It works: notices from newsreel arrive here.'))
+        from . import notify; return out(notify.send('Newsreel test', 'It works: notices from Newsreel arrive here.'))
     if c == 'results':
         from . import results; r = results.rows(); return out({'editions': r, 'next': results.next_tests(r)})
     if c == 'channels': return out({'current': util.CHANNEL, 'channels': util.list_channels()})

@@ -28,7 +28,7 @@ newsreel lora-compare poc-qwen3-8b lora-qwen3-8b   # before/after on the golden 
   The base-model digest starts empty: pin it (`llm.local.digest`, #61) and record it before training.
   Inference fit is not training fit — on 6 GB VRAM expect CPU offload, a smaller context, or a
   bigger GPU, and never train while the voice model is loaded (LLM and VoxCPM2 run sequentially).
-  newsreel ships no trainer and no paid dependency; the owner picks one that supports the base model
+  Newsreel ships no trainer and no paid dependency; the owner picks one that supports the base model
   and records its name and version.
 - **Before/after**: serve the adapter locally, measure it exactly like any candidate
   (`golden-draft`/`golden-eval`, `golden-locale-report`, `golden-blind`), then `lora-compare`.

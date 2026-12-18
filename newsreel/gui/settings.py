@@ -158,7 +158,7 @@ class ScheduleForm(QWidget):
             grid.addWidget(rb, i * 2, 0); grid.addWidget(extra, i * 2, 1); grid.addWidget(note, i * 2 + 1, 0, 1, 3)
             note.setContentsMargins(24, 0, 0, 6)
             rb.toggled.connect(lambda on, w=extra: w.setEnabled(on))
-        self.auto = QCheckBox(t('Make it on its own at this time, even with newsreel closed'))
+        self.auto = QCheckBox(t('Make it on its own at this time, even with Newsreel closed'))
         self.auto.setToolTip(t('Creates a task of the computer that makes the episode when one is due and sends what you scheduled. '
                                'Nothing is published without your approval.'))
         grid.addWidget(self.auto, len(options) * 2, 0, 1, 3)

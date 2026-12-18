@@ -1,6 +1,6 @@
 # Distribution: Threads, Instagram, Facebook, Bluesky, X and LinkedIn
 
-Besides YouTube and TikTok, newsreel posts each Short on six more platforms, always through the platform's **official API** with a developer app that belongs to the channel (`newsreel/social/`). No browser automation and no account passwords.
+Besides YouTube and TikTok, Newsreel posts each Short on six more platforms, always through the platform's **official API** with a developer app that belongs to the channel (`newsreel/social/`). No browser automation and no account passwords.
 
 | Platform | What goes out | Text | Link | AI label | Needs |
 |---|---|---|---|---|---|
@@ -41,7 +41,7 @@ Each channel (each `config/channel.json`) chooses its own platforms and times:
 
 In the app, **Social networks › Accounts › Connect** signs in on the platform's own page with OAuth: X and LinkedIn (like YouTube and TikTok) answer straight to the app on `http://127.0.0.1:8765/callback`; Threads, Instagram and Facebook answer to the project's https page (`docs/oauth/callback.html` on GitHub Pages), which hands the answer to the same local address, and one Meta sign-in fills the Facebook Page and the Instagram account linked to it. Bluesky takes an app password. Connect uses the project's official apps (public IDs in `newsreel/official_apps.json`; Meta and Threads trade the code through the `broker/` Cloudflare Worker, so no secret ships in the app); your own developer app or a pasted token are advanced options. The token lands in the vault. The permissions each sign-in asks for are explained in the [privacy policy](https://newsreel.iahoje.news/privacy.html); the app's guide is [desktop-app.md](desktop-app.md).
 
-The manual path still works, for servers and the web wizard: in the setup wizard, step **Publishing accounts**, paste the token and press **Connect**. newsreel saves it in the vault (environment variable, system keyring or `~/.newsreel/<platform>-token.json`, never in the repository), asks the platform who it belongs to and turns the platform on for the channel. Nothing is posted. From the command line: `newsreel social-check <platform>`.
+The manual path still works, for servers and the web wizard: in the setup wizard, step **Publishing accounts**, paste the token and press **Connect**. Newsreel saves it in the vault (environment variable, system keyring or `~/.newsreel/<platform>-token.json`, never in the repository), asks the platform who it belongs to and turns the platform on for the channel. Nothing is posted. From the command line: `newsreel social-check <platform>`.
 
 Tokens can also come from `NEWSREEL_<PLATFORM>_TOKEN` (the JSON below, or just the access token).
 
@@ -66,7 +66,7 @@ Tokens can also come from `NEWSREEL_<PLATFORM>_TOKEN` (the JSON below, or just t
 
 ### bluesky
 
-1. In Bluesky: Settings → Privacy and security → **App passwords** → add one. Never use the account password (newsreel refuses anything that is not `xxxx-xxxx-xxxx-xxxx`).
+1. In Bluesky: Settings → Privacy and security → **App passwords** → add one. Never use the account password (Newsreel refuses anything that is not `xxxx-xxxx-xxxx-xxxx`).
 2. Secret: `{"handle": "channel.bsky.social", "app_password": "xxxx-xxxx-xxxx-xxxx"}` (`"pds"` only for a self-hosted server).
 3. Video needs a verified email on the account.
 
