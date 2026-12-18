@@ -10,6 +10,7 @@ scenes and render as the episode, vertical. A Short that fails is reported and t
 """
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 from .util import cfg, read, write
@@ -45,19 +46,67 @@ def _draft_input(ep: dict, short: dict, story: dict) -> dict:
 
 def write_script(short_path: Path, story: dict, spec, transport=None) -> int:
     from . import hybrid
-    from .make import auto_scenes
+    from .make import auto_scenes, min_kinds
     short = read(short_path); ep = read((short_path.parent / short['parent']).resolve())
     d = _draft_input(ep, short, story)
     turns, _r = hybrid.draft_turns(d, spec, transport)
     turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']} for t in turns]
     turns = _short_sentences(turns, ep.get('language'))
+    turns = _trim(turns, d, settings())
+    if len(turns) < 3:
+        raise SystemExit('The Short script came out too short once its invented or cut lines were taken out; run it again.')
     from .make import unique_ids
     unique_ids(turns)
     short.update(title=(story.get('headline') or story.get('title') or '')[:90], caption=story.get('summary', '')[:300],
                  source_ids=list(story.get('source_ids') or []), legal_notice=ep.get('legal_notice', ''),
-                 script_turns=auto_scenes(turns, story.get('title') or ''), status='scripted')
+                 script_turns=auto_scenes(turns, story.get('title') or '', need=min_kinds('short')), status='scripted')
     write(short_path, short)
     return len(turns)
+
+
+def _source_text(d: dict) -> str:
+    def strings(x):
+        if isinstance(x, str):
+            yield x
+        elif isinstance(x, dict):
+            for v in x.values():
+                yield from strings(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from strings(v)
+    return ' '.join(strings([d.get('stories'), d.get('sources')]))
+
+
+def _trim(turns: list[dict], d: dict, s: dict) -> list[dict]:
+    """The writer's turns held to the Short: a line cut mid-word, or one whose words are mostly not in the story and
+    its sources (invented), is dropped, and the script stops at 1.25x the words the length allows (the closing line
+    with the call to action stays)."""
+    import re
+
+    from .make import _fold
+    known = {_fold(w)[:5] for w in re.findall(r"[^\W\d_]+", _source_text(d))}
+    cta = _fold(s.get('cta') or '')
+    most = round((s['min_seconds'] + s['max_seconds']) / 2 * 2.3 * 1.25)
+    def grounded(text):
+        content = [w for w in re.findall(r"[^\W\d_]+", text) if len(w) >= 5]
+        return sum(_fold(w)[:5] in known for w in content) / len(content) if len(content) >= 4 else 1.0
+    rates = sorted(grounded(t.get('voice_text') or t['text']) for t in turns) or [1.0]
+    check = rates[len(rates) // 2] >= .35  # most lines match the sources: they share the language, so the check holds
+    out, n, close, full = [], 0, None, False
+    for k, t in enumerate(turns):
+        text = (t.get('voice_text') or t['text']).strip()
+        if (cta and cta in _fold(text)) or (not cta and k == len(turns) - 1 and k and re.search(r'[.!?…]["”»)]?$', text)):
+            close = t; continue
+        ws = text.split()
+        if not ws or (len(ws) < 4 and not re.search(r'[.!?…]["”»)]?$', text)):
+            continue  # a fragment ("Segu"): the writer stopped mid-word
+        if check and grounded(text) < .35:
+            continue  # mostly words the story never says
+        if n + len(ws) > most:
+            full = True; continue
+        if not full:
+            out.append(t); n += len(ws)
+    return out + ([close] if close else [])
 
 
 def _short_sentences(turns: list[dict], lang) -> list[dict]:
@@ -83,7 +132,8 @@ def make_all(episode: Path, spec, progress=print) -> list[dict]:
                 progress(f'Short {k + 1}: writing the script')
                 write_script(path, story, spec)
             else:  # written by an earlier run: its long sentences are cut too
-                sh = read(path); fixed = _short_sentences(sh['script_turns'], sh.get('language'))
+                from .make import min_kinds, vary
+                sh = read(path); fixed = vary(copy.deepcopy(_short_sentences(sh['script_turns'], sh.get('language'))), min_kinds('short'))
                 if fixed != sh['script_turns']:
                     sh['script_turns'] = fixed; write(path, sh)
             progress(f'Short {k + 1}: voice and video')
