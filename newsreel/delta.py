@@ -117,7 +117,7 @@ def mac_refresh(root: Path, bundle: Path, version: str, run=subprocess.run) -> l
         tmp.write_bytes(plistlib.dumps(new)); os.replace(tmp, info)
         changed.append('Info.plist')
     app = contents.parent
-    if app.name == 'newsreel.app':
+    if app.name.lower() == 'newsreel.app' and 'newsreel.app' in os.listdir(app.parent):  # the name on disk, not as spelled
         target = app.with_name('Newsreel.app')
         # only on a case-insensitive disk (the default on macOS), where the old path still finds the renamed bundle,
         # so NEWSREEL_BUNDLE_APP and the Dock keep working until the next start

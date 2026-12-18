@@ -174,6 +174,9 @@ def test_mac_update_also_replaces_the_bundle_icon_and_name(installed, tmp_path):
     assert info['CFBundleName'] == info['CFBundleDisplayName'] == 'Newsreel' and info['CFBundleVersion'] == '0.4.0'
     assert info['Other'] == 1  # keys the app did not write are kept
     assert any(c[0].endswith('lsregister') and c[1] == '-f' for c in calls) and ['killall', 'Dock'] in calls
+    import os
+    insensitive = (tmp_path / 'NEWSREEL.APP').exists()  # macOS and Windows disks: renamed; Linux: left as it was
+    assert ('Newsreel.app' in os.listdir(tmp_path)) == insensitive
     calls.clear()
     assert delta.mac_refresh(app, bundle, '0.4.0', run=lambda cmd, **_k: calls.append(cmd)) == [] and calls == []
 
