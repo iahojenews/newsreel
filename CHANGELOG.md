@@ -6,6 +6,17 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+## [0.3.4] — 2026-12-18
+
+### Changed
+- Threads sign-in opens www.threads.com directly (the address in Meta's docs), without the threads.net redirect.
+- YouTube can use the project's app too: sign-in with PKCE on the app's loopback, the token trade and every renewal through the auth broker, which keeps the Google client secret. Also asks for YouTube Analytics (read only).
+
+### Fixed
+- Shorts: a repeated scene type is swapped for one not used yet until the Short has the minimum of different types, so it no longer stops at *Use at least 5 different scene types*.
+- Shorts: the script drops lines cut in the middle or off the story and stops at 1.25 times the words that fit the duration, keeping the closing line.
+- Shorts: a long title on the opening scene gets smaller letters (down to 70%) before it fails with *Scene title too long*.
+
 ## [0.3.3] — 2026-12-18
 
 ### Fixed
