@@ -1,25 +1,48 @@
-"""The voice environment uses the NVIDIA card when there is one: PyPI's torch for Windows is CPU only (~13x slower)."""
-from newsreel import onboard
+"""The local voice runs where this machine runs it best: CUDA on NVIDIA, ROCm on AMD under Linux, Apple's GPU on a
+Mac with room for it, else the processor. PyPI's torch for Windows is CPU only, about 13x slower on an RTX 4050."""
+from types import SimpleNamespace
+
+from newsreel import hardware, onboard
+
+GB = hardware.GB
 
 
-def _calls(monkeypatch, nvidia, torch):
+def _calls(accel, torch):
     ran = []
-    monkeypatch.setattr(onboard, 'has_nvidia', lambda gpus=None: nvidia)
-    onboard.install_voice(run=lambda cmd, **k: ran.append([str(c) for c in cmd]), torch_of=lambda py: torch)
+    onboard.install_voice(run=lambda cmd, **k: ran.append([str(c) for c in cmd]), torch_of=lambda py: torch, accel=accel)
     return ran
 
 
-def test_nvidia_gets_the_cuda_build_of_the_same_torch(monkeypatch):
-    ran = _calls(monkeypatch, True, ('2.15.0+cpu', '2.15.0+cpu', False))
-    cuda = [c for c in ran if onboard.CUDA_INDEX in c]
-    assert len(cuda) == 1 and 'torch==2.15.0' in cuda[0] and 'torchaudio==2.15.0' in cuda[0] and '--force-reinstall' in cuda[0]
-    assert ran.index(cuda[0]) > next(i for i, c in enumerate(ran) if 'requirements-tts.txt' in ' '.join(c))  # after voxcpm chose torch
+def test_nvidia_gets_the_cuda_build_of_the_same_torch_after_voxcpm_chose_it():
+    ran = _calls('cuda', ('2.15.0+cpu', '2.15.0+cpu', 'cpu'))
+    fix = [c for c in ran if hardware.TORCH_INDEX['cuda'] in c]
+    assert len(fix) == 1 and {'torch==2.15.0', 'torchaudio==2.15.0', '--force-reinstall'} <= set(fix[0])
+    assert ran.index(fix[0]) > next(i for i, c in enumerate(ran) if 'requirements-tts.txt' in ' '.join(c))
 
 
-def test_no_card_or_cuda_already_working_installs_nothing_more(monkeypatch):
-    for nvidia, torch in ((False, ('2.15.0+cpu', '2.15.0+cpu', False)), (True, ('2.15.0+cu128', '2.15.0+cu128', True))):
-        assert not [c for c in _calls(monkeypatch, nvidia, torch) if onboard.CUDA_INDEX in c]
+def test_amd_on_linux_gets_rocm_and_the_rest_keeps_pypi():
+    assert [c for c in _calls('rocm', ('2.15.0', '2.15.0', 'cpu')) if hardware.TORCH_INDEX['rocm'] in c]
+    for accel, torch in (('cpu', ('2.15.0+cpu', '2.15.0+cpu', 'cpu')), ('mps', ('2.15.0', '2.15.0', 'cpu')),
+                         ('cuda', ('2.15.0+cu128', '2.15.0+cu128', 'cuda'))):
+        assert not [c for c in _calls(accel, torch) if '--index-url' in c]
 
 
-def test_nvidia_smi_is_read_as_an_nvidia_card():
-    assert onboard.has_nvidia([{'vendor': 'nvidia', 'name': 'RTX 4050'}]) and not onboard.has_nvidia([{'vendor': 'apple'}])
+def test_the_machine_picks_its_accelerator():
+    nv = [{'vendor': 'nvidia', 'name': 'RTX 4050'}]
+    assert hardware.accelerator(nv, 16 * GB, 'Windows', 'AMD64') == 'cuda'
+    assert hardware.accelerator([], 16 * GB, 'Windows', 'AMD64') == 'cpu'
+    assert hardware.accelerator([{'vendor': 'apple'}], 64 * GB, 'Darwin', 'arm64') == 'mps'
+    assert hardware.accelerator([{'vendor': 'apple'}], 16 * GB, 'Darwin', 'arm64') == 'cpu'  # it swapped with an LLM loaded
+
+
+def test_the_device_follows_what_torch_can_use(monkeypatch):
+    monkeypatch.delenv('NEWSREEL_TTS_DEVICE', raising=False)
+
+    def torch(cuda, mps):
+        return SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: cuda),
+                               backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: mps)))
+    assert hardware.torch_device(torch(True, False)) == 'cuda'
+    assert hardware.torch_device(torch(False, True), 'mps') == 'mps'
+    assert hardware.torch_device(torch(False, True), 'cpu') == 'cpu'
+    monkeypatch.setenv('NEWSREEL_TTS_DEVICE', 'cpu')
+    assert hardware.torch_device(torch(True, False)) == 'cpu'

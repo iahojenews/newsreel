@@ -47,6 +47,7 @@ def whisper_model(size):
     os.environ['PATH'] = str(Path(tool('ffmpeg')).parent) + os.pathsep + os.environ['PATH']
     import torch
     import whisper
+    # CUDA when there is one (NVIDIA, or AMD through ROCm); Whisper's sparse word timings do not run on Apple's GPU
     return whisper.load_model(size, download_root=str(MODELS / 'whisper'), device='cuda' if torch.cuda.is_available() else 'cpu')
 
 

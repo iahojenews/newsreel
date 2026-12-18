@@ -43,14 +43,10 @@ def model_dir():
 
 
 def runtime_device(torch) -> str:
-    """CUDA, else the CPU. NEWSREEL_TTS_DEVICE overrides it (e.g. mps): on a Mac with 16 GB and a language model
-    loaded, Apple's GPU swapped for minutes on one sentence, so it is opt-in."""
-    forced = os.environ.get('NEWSREEL_TTS_DEVICE')
-    if forced:
-        return forced
-    if torch.cuda.is_available():
-        return 'cuda'
-    return 'cpu'
+    """The best device this machine has for the voice (hardware.torch_device): CUDA (NVIDIA, AMD through ROCm), Apple's
+    GPU on a Mac with room for it, else the processor. NEWSREEL_TTS_DEVICE overrides it."""
+    from .hardware import torch_device
+    return torch_device(torch)
 
 
 def synthesize(unit: Path):
