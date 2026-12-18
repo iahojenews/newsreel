@@ -361,6 +361,8 @@ class Gui(unittest.TestCase):
             self.assertFalse(any(w.nav.item(i).isHidden() for i in range(w.nav.count())))
             w.go('voice'); self.assertTrue(w.crumb.isHidden())
             w.close()
+        self.assertEqual(simple.no_paths('HyperFrames render failed; see C:\\Users\\a\\AppData\\render.log'), 'HyperFrames render failed')
+        self.assertEqual(simple.no_paths('Could not read /home/ana/x.json.'), 'Could not read.')
         self.assertEqual(simple.friendly_name('root'), ''); self.assertEqual(simple.friendly_name('Ana'), 'Ana')
 
     def test_every_screen_and_about_open(self):

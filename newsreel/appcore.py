@@ -283,7 +283,16 @@ def pick_installed_model(rec):
     return max((m for m in rec['models'] if m['tag'] in installed), key=lambda m: m['size_gb'])['tag']
 
 
+_LOADED_AT = [0.0]
+
+
 def _jobs():
+    if time.time() - _LOADED_AT[0] > 5:  # a run started elsewhere (the scheduled task, the CLI) shows up too
+        _LOADED_AT[0] = time.time()
+        try:
+            load_jobs()
+        except OSError:
+            pass
     return [{**j, 'output': clean_output(j['output'])}
             for j in all_jobs()]
 

@@ -3,6 +3,8 @@ words instead of tool names, and progress instead of raw logs. Advanced mode (Pr
 setting as before. Simple mode is the default."""
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -66,6 +68,17 @@ def simple_only(*widgets):
         if is_advanced():
             w.setVisible(False)
     return widgets
+
+
+_PATH = re.compile(r'''(?:[A-Za-z]:\\|\\\\|~[\\/]|/(?:home|Users|tmp|var|mnt|opt)/)[^\s"'<>|]*[^\s"'<>|.,;:)]''')
+
+
+def no_paths(text: str) -> str:
+    """A message for a person never shows a folder path (it stays in the technical report)."""
+    out = _PATH.sub('', text or '')
+    out = re.sub(r'[;:,]?\s*(?:see|veja|ver|em|in)\s*(?=[.;,)]|$)', '', out, flags=re.I)
+    out = re.sub(r'\s+([.;,)])', r'\1', re.sub(r'\s{2,}', ' ', out))
+    return out.strip(' ;:,')
 
 
 def friendly_name(who: str) -> str:

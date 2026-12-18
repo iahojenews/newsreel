@@ -305,7 +305,8 @@ class Production(QWidget):
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
-                from .simple import is_advanced
+                from .simple import is_advanced, no_paths
+                what = what if is_advanced() else no_paths(what)
                 self.step.setText(t('Production stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else
                                   '\n' + (t('Open "Show details" to see where it stopped, then try again.') if is_advanced() else
                                           t('Try again. If it stops at the same place, copy the technical report and send it to whoever helps you.'))))

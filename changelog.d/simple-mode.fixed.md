@@ -1,0 +1,1 @@
+- The app picks up runs started outside it (the scheduled task, the command line) within a few seconds, so Home no longer keeps showing an old failed run after a newer one finished; messages for a person never show folder paths.

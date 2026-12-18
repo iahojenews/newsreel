@@ -39,7 +39,9 @@ def plain_status(j: dict | None) -> str:
     if j['state'] == 'cancelled':
         return t('Stopped.')
     from .forms import explain
+    from .simple import no_paths
     what, todo = explain(((j.get('output') or '').strip().split('\n', 1)[0])[:300])
+    what = no_paths(what)
     return t('It stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else '')
 
 
