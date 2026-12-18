@@ -508,8 +508,9 @@ class LocalMake(unittest.TestCase):
 
     def test_only_spelling_is_taken_from_the_accent_pass(self):
         from newsreel import make
-        self.assertEqual(make.respell('As noticias reforcam regas claras, doze vezes.', 'As notícias reforçam regras claras, onze vezes.'),
+        self.assertEqual(make.respell('As noticias reforcam regas claras, doze vezes.', 'As notícias reforçam regras claras, onze vezes.', {'regras'}),
                          'As notícias reforçam regras claras, doze vezes.')  # a number word never changes
+        self.assertEqual(make.respell('As regas claras.', 'As regras claras.'), 'As regas claras.')  # a typo fix needs the sources' word
         self.assertEqual(make.accent('a pos-graduacao e as informacoes', {'pos': 'pós'}, 'pt-BR'), 'a pós-graduação e as informações')
         self.assertEqual(make.unaccented('a graduacao e as decisoes', 'pt-BR'), ['decisoes', 'graduacao'])
         self.assertEqual(make.unaccented('a graduacao', 'en-US'), [])

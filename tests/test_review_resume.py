@@ -1,3 +1,4 @@
+import json
 """Review before the voice, fact check, own material and going on from where an edition stopped."""
 from pathlib import Path
 
@@ -110,3 +111,44 @@ def test_unsupported_claim_is_fixed_by_the_ai_and_goes_on(tmp_path, monkeypatch)
     monkeypatch.setattr(factcheck, 'fix', fix)
     monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
     assert make.resume(unit)['went_on']
+
+
+def test_no_script_review_when_the_owner_does_not_approve_episodes(monkeypatch):
+    conf = {'review.before_voice': True, 'schedule.approve_before_publishing': False}
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: conf.get(k, d))
+    assert not make.needs_review()
+    conf['schedule.approve_before_publishing'] = True
+    assert make.needs_review()
+
+
+def test_speakable_and_split_without_joiners(monkeypatch):
+    assert make.speakable('O Muse, agente de inteligência artificial (IA) da Meta; chega hoje.', 'pt-BR') == \
+        'O Muse, agente de inteligência artificial, IA, da Meta. Chega hoje.'
+    assert make.speakable('Vai a 60 km/h, sim/não, em 1/2 hora.', 'pt-BR') == 'Vai a 60 km por h, sim ou não, em 1/2 hora.'
+    assert make.speakable('yes/no', 'es') == 'yes o no'
+    long = ' '.join(f'palavra{i}' for i in range(28)) + '.'
+    assert all(len(p.split()) <= 20 for p in make.split_long(long, 20).split('. '))
+
+
+def test_mangled_voice_text_falls_back_to_the_text():
+    known = {make._fold(w) for w in 'o github copilot agora escolhe sozinho qual modelo usar para escrever código'.split()}
+    t = {'text': 'O GitHub Copilot agora escolhe sozinho qual modelo de IA usar para escrever o código.',
+         'voice_text': 'O Ghub Copilot agor escolho sozinh qual mdelo de IA usa par escrevrr o códo'}
+    assert make.spoken_text(t, known) == t['text']
+    assert make.garbled('Aindapodenosfalssobreuferramentnovacucria aplicativos', known)
+    assert not make.garbled(t['text'], known)
+
+
+def test_respell_takes_accents_but_not_lost_letters():
+    old = 'O GitHub Copilot agora escolhe o modelo e a noticia.'
+    assert make.respell(old, 'O Ghub Copilot agor escolhe o mdelo e a notícia.') == 'O GitHub Copilot agora escolhe o modelo e a notícia.'
+
+
+def test_owner_edited_turn_is_not_called_garbled(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)
+    d = json.loads(unit.read_text(encoding='utf-8'))
+    d['script_turns'] = [{'id': 't1', 'text': 'Meu texto revisado traz termos novíssimos inéditos', 'voice_text': 'x', 'edited': True}]
+    unit.write_text(json.dumps(d), encoding='utf-8')
+    monkeypatch.setattr(make, 'known_words', lambda u, draft=True: {str(i) for i in range(300)})
+    per, _ = make._problems(unit)
+    assert not any('garbled' in p for p in per.get('t1', []))

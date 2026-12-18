@@ -557,17 +557,47 @@ def _same_word(x: str, y: str) -> bool:
     return _lev(fx, fy) <= (2 if len(fx) >= 6 else 1 if len(fx) >= 4 else 0)
 
 
-def respell(old: str, new: str) -> str:
-    """Takes from `new` only the respelled words (accents, small typos: tambeem -> também, regas -> regras), word by
-    word in order, and keeps `old` everywhere else: never another word, a changed number or a reordered sentence."""
+def respell(old: str, new: str, known: set | None = None) -> str:
+    """Takes from `new` only the respelled words, word by word in order, and keeps `old` everywhere else: never another
+    word, a changed number or a reordered sentence. An accent change is always taken; any other small change (a typo:
+    regas -> regras) only when the new word is one the sources write (`known`, folded) and the old one is not. A local
+    model returned "agor", "Ghub" and "mdelo" as "fixes" on 18/12, and two passes left whole turns unreadable."""
     a, b = list(re.finditer(r"[^\W\d_]+", old)), re.findall(r"[^\W\d_]+", new)
     if len(a) != len(b):
         return old
     out, last = [], 0
     for m, y in zip(a, b):
         out.append(old[last:m.start()]); last = m.end()
-        out.append(y if y != m.group() and _same_word(m.group(), y) else m.group())
+        w = m.group()
+        take = y != w and (_fold(y) == _fold(w) or (known is not None and _fold(y) in known and _fold(w) not in known
+                                                     and _same_word(w, y)))
+        out.append(y if take else w)
     return ''.join(out) + old[last:]
+
+
+def known_words(unit: Path, draft: bool = True) -> set:
+    """Every word (folded) of the sources read and, with draft, of the first draft and the stories: what a script of
+    this edition may say. Spelling fixes use the sources alone (a draft's typo must not vouch for itself)."""
+    seen = set()
+    for f in (unit.parent / 'research').glob('*.txt'):
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", f.read_text(encoding='utf-8', errors='replace')))
+    if not draft:
+        return seen
+    d = read(unit)
+    for t in (d.get('script_draft') or {}).get('script_turns') or []:
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", t.get('text') or ''))
+    for x in d.get('stories') or []:
+        seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", json.dumps(x, ensure_ascii=False)))
+    return seen
+
+
+def garbled(text: str, known: set) -> list:
+    """Words of a turn that no source and no draft has: many of them mean the text was mangled (letters or spaces lost)."""
+    ws = [w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 3]
+    odd = [w for w in ws if _fold(w) not in known]
+    if any(len(w) > 24 for w in odd):  # words run together
+        return odd
+    return odd if len(odd) >= 2 and len(odd) / max(1, len(ws)) >= 0.2 else []
 
 
 def fix_accents(unit: Path, s) -> int:
@@ -576,7 +606,7 @@ def fix_accents(unit: Path, s) -> int:
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     if not lang.lower().startswith('pt'):
         return 0
-    vocab = _vocab(unit); changed = 0
+    vocab = _vocab(unit); changed = 0; known = known_words(unit, draft=False)
     for t in d['script_turns']:
         new = accent(t['text'], vocab, lang)
         if new != t['text']:
@@ -594,7 +624,7 @@ def fix_accents(unit: Path, s) -> int:
         by = {t['id']: t for t in part}
         for o in out.get('turns') or []:
             t = by.get(o.get('id')); txt = (o.get('text') or '').strip()
-            new = respell(t['text'], txt) if t else None
+            new = respell(t['text'], txt, known) if t else None
             if t and new != t['text']:
                 t['text'] = t['voice_text'] = new; changed += 1
     for key in ('title',):
@@ -1069,6 +1099,14 @@ def _problems(unit: Path) -> tuple[dict, list]:
     for r in vt.get('turns') or []:
         per.setdefault(r['id'], []).extend(map(str, r.get('errors') or []))
     general += list(map(str, vt.get('general') or []))
+    known = known_words(unit); d = read(unit)
+    if len(known) > 200 and not (d.get('review') or {}).get('approved'):  # the owner's approved words are theirs
+        for t in d.get('script_turns') or []:
+            if t.get('edited'):  # a turn the owner rewrote in the review: their words need no source
+                continue
+            odd = garbled(t.get('text') or '', known)
+            if odd:
+                per.setdefault(t['id'], []).append('garbled text, words no source has: ' + ', '.join(odd[:8]))
     return {k: v for k, v in per.items() if v}, general
 
 
@@ -1089,8 +1127,10 @@ def split_long(text: str, limit: int = 16) -> str:
                 cuts = [(abs(m.start() - mid), m) for j in tier for m in re.finditer(re.escape(j), p) if 0.2 < m.start() / len(p) < 0.8]
                 if cuts:
                     break
-            if not cuts:
-                break
+            if not cuts:  # no comma or conjunction: cut at the space nearest the middle
+                cuts = [(abs(m.start() - mid), m) for m in re.finditer(' ', p) if 0.3 < m.start() / len(p) < 0.7]
+                if not cuts:
+                    break
             m = min(cuts, key=lambda c: c[0])[1]
             a = p[:m.start()].rstrip(' ,;'); b = p[m.end():].strip() if m.group() in (',', ';') else p[m.start():].strip()
             if b.split()[0].lower() in ('e', 'and', 'y'):
@@ -1115,6 +1155,45 @@ def faithful(orig: str, new: str) -> str | None:
     return re.sub(r"[\w'-]+", lambda m: spelled.get(_fold(m.group()), m.group())
                   if m.group()[:1].islower() == spelled.get(_fold(m.group()), m.group())[:1].islower() else
                   (spelled[_fold(m.group())][:1].upper() + spelled[_fold(m.group())][1:]), new)
+
+
+def speakable(text: str, lang: str = '') -> str:
+    """Takes out what the voice does not say (parentheses, brackets, semicolons, a/b, etc., vs.) without changing a
+    fact, in the edition's language (locales: speech.or_word, speech.per_word). A unit after a number (60 km/h) reads
+    "per"; two words (sim/não) read "or"; a fraction or date (1/2, 12/03) is left for the checks to report."""
+    from . import i18n
+    sp = i18n.load(lang or cfg('channel.language') or 'en').get('speech') or {}
+    or_w, per_w = sp.get('or_word', 'or'), sp.get('per_word', 'per')
+    t = re.sub(r'\s*[(\[]\s*', ', ', text); t = re.sub(r'\s*[)\]]', ',', t)
+    t = re.sub(r'\s*;\s*', '. ', t)
+    t = re.sub(r'(\d\s*)([^\W\d_]{1,3})/([^\W\d_]{1,3})\b', lambda m: f'{m.group(1)}{m.group(2)} {per_w} {m.group(3)}', t)
+    t = re.sub(r'\b([^\W\d_]+)/([^\W\d_]+)\b', lambda m: f'{m.group(1)} {or_w} {m.group(2)}', t)
+    t = re.sub(r',?\s*\betc\b\.?', '.', t, flags=re.I); t = re.sub(r'\bvs\.?\s', 'versus ', t, flags=re.I)
+    t = re.sub(r',\s*([.,!?])', r'\1', t); t = re.sub(r'\.\s*\.', '.', t); t = re.sub(r'\s{2,}', ' ', t).strip()
+    return re.sub(r'(?<=[.!?] )(\w)', lambda m: m.group(1).upper(), t)
+
+
+def mend_speech(unit: Path, s=None) -> tuple[dict, list]:
+    """Fixes the turns the speech checks flag without a person (18/12): the model rewrites them (revise), then
+    whatever is left is mended by rule (symbols out, long sentences split at the middle). Returns the problems left."""
+    per, general = _problems(unit)
+    if not per and not general:
+        return per, general
+    if s is not None:
+        try:
+            revise(unit, s, rounds=2)
+        except Exception as e:  # noqa: BLE001 - the rule-based pass below still runs
+            print(f'  rewrite skipped: {e}', flush=True)
+        per, general = _problems(unit)
+    if per:
+        d = read(unit)
+        for t in d['script_turns']:
+            if t.get('id') in per:
+                new = split_long(speakable(t.get('text') or '', d.get('language') or ''), 20)
+                t['text'] = t['voice_text'] = new
+        write(unit, d)
+        per, general = _problems(unit)
+    return per, general
 
 
 def revise(unit: Path, s, rounds: int = 3) -> bool:
@@ -1153,16 +1232,33 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
     return not per and not general
 
 
-def script(unit: Path) -> dict:
+def spoken_text(t: dict, known: set) -> str:
+    """The text a draft turn is read with: its voice_text, unless the model mangled it (letters and spaces lost, as
+    a local model did on 18/12 while `text` was fine); then the text itself."""
+    v, x = (t.get('voice_text') or '').strip(), (t.get('text') or '').strip()
+    if not v:
+        return x
+    mine = known | {_fold(w) for w in re.findall(r"[^\W\d_]+", x)}
+    return x if x and garbled(v, mine) else v
+
+
+def script(unit: Path, reuse_draft: bool = False) -> dict:
+    """reuse_draft: the draft is kept and only what follows it runs again (an edition whose turns were thrown away)."""
     chosen = llm.stage_choice('script')
     s = _spec('script')
-    progress('script', 'Writing the script' + (f' ({s.label})' if chosen else ''))
-    r = hybrid.draft(unit, role=_role(), use=s) if chosen else hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
-    lengthen(unit, s)
-    d = read(unit)
+    if reuse_draft and (read(unit).get('script_draft') or {}).get('script_turns'):
+        progress('script', 'Writing the script again from the draft')
+        r = {'by': read(unit)['script_draft'].get('by')}
+    else:
+        progress('script', 'Writing the script' + (f' ({s.label})' if chosen else ''))
+        r = hybrid.draft(unit, role=_role(), use=s) if chosen else hybrid.draft(unit, role=_role(), **(FAST if _role() == 'local' else {}))
+        lengthen(unit, s)
+    d = read(unit); known = known_words(unit)
     # One text for caption and voice: the voice check compares them, and a local draft rewrites them apart.
-    turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']}
-             for t in d['script_draft']['script_turns']]
+    turns = []
+    for t in d['script_draft']['script_turns']:
+        said = spoken_text(t, known)
+        turns.append({**t, 'voice_text': said, 'text': said})
     d['script_turns'] = auto_scenes(turns, d.get('title') or '', need=min_kinds(d.get('format'))); d['status'] = 'scripted'
     write(unit, d)
     ok = revise(unit, s)
@@ -1246,7 +1342,9 @@ def state(unit: Path) -> dict:
 
 
 def needs_review() -> bool:
-    return bool(cfg('review.before_voice'))
+    """A person reads the script before the voice only when they asked for it AND they approve each episode: unticking
+    "I approve each episode before it is published" means the edition goes on its own until publishing (18/12)."""
+    return bool(cfg('review.before_voice')) and cfg('schedule.approve_before_publishing') is not False
 
 
 def approve(unit: Path, note: str = '') -> dict:
@@ -1276,7 +1374,12 @@ def resume(unit: Path, preview: bool = False) -> dict:
         else:
             research(unit, (topic or {}).get('subject'))
     if not st['script']:
-        script(unit)
+        script(unit, reuse_draft=bool((read(unit).get('script_draft') or {}).get('script_turns')))
+    if st['script'] and not st['factcheck'] and not st['voice']:
+        per, general = _problems(unit)  # the speech is mended before the facts are checked: the check sees the final text
+        if per or general:
+            progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
+            mend_speech(unit, _spec('script'))
     if not st['factcheck'] and cfg('review.fact_check', True) and read(unit).get('sources'):
         from . import factcheck
         progress('script', 'Checking each fact against the sources')
@@ -1333,6 +1436,24 @@ def finish(unit: Path, preview: bool = False) -> dict:
     util.reload_config()
     tidy_turns(unit); st = state(unit)  # an edition written before this fix goes on too (turns given ids again: voice again)
     per, general = _problems(unit)
+    if (per or general) and not st['voice']:
+        progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
+        before = [t.get('text') for t in read(unit).get('script_turns') or []]
+        per, general = mend_speech(unit, _spec('script'))
+        if before != [t.get('text') for t in read(unit).get('script_turns') or []] and cfg('review.fact_check', True) \
+                and read(unit).get('sources'):  # a rewrite may change a claim: the facts are checked again
+            from . import factcheck
+            progress('script', 'Checking each fact against the sources')
+            try:
+                fc = factcheck.check(unit, _spec('factcheck'))
+                if not fc['ok'] and cfg('review.fact_fix', True):
+                    factcheck.fix(unit, _spec('factcheck'))
+            except (llm.LLMError, SystemExit) as e:
+                progress('script', 'Fact check could not run', detail=str(e)[:200])
+            if not (factcheck.load(unit) or {}).get('ok'):
+                progress('script', 'Stopped: the rewritten script has claims without a source', ok=False, stop='facts', unit=str(unit))
+                return {'ok': False, 'unit': str(unit), 'stop': 'facts'}
+            per, general = _problems(unit)
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     bare = unaccented(' '.join(t['voice_text'] for t in d['script_turns']), lang)
     if bare:  # the voice reads a word as written: "graduacao" is not "graduação"

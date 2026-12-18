@@ -1627,5 +1627,8 @@
   "Fixing the sentences without a source": "Corrigindo as frases sem fonte",
   "Facts fixed": "Fatos corrigidos",
   "The facts could not be fixed": "Não deu para corrigir os fatos",
-  "Newsreel (*.zip)": "Newsreel (*.zip)"
+  "Newsreel (*.zip)": "Newsreel (*.zip)",
+  "Fixing the sentences the voice would not say well": "Corrigindo as frases que a voz não falaria bem",
+  "Writing the script again from the draft": "Refazendo o roteiro a partir do rascunho",
+  "Stopped: the rewritten script has claims without a source": "Parou: o roteiro reescrito tem frases sem fonte"
 }
