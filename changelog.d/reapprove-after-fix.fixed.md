@@ -1,0 +1,1 @@
+- When the speech repair changes a script the owner approved, the approval is withdrawn and the edition waits for their review again.

@@ -152,3 +152,21 @@ def test_owner_edited_turn_is_not_called_garbled(tmp_path, monkeypatch):
     monkeypatch.setattr(make, 'known_words', lambda u, draft=True: {str(i) for i in range(300)})
     per, _ = make._problems(unit)
     assert not any('garbled' in p for p in per.get('t1', []))
+
+
+def test_speech_fix_after_approval_asks_again(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)
+    make.approve(unit)
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: True)
+    monkeypatch.setattr(make, 'tidy_turns', lambda u: None)
+    calls = iter([({'t1': ['x']}, []), ({}, [])])
+    monkeypatch.setattr(make, '_problems', lambda u: next(calls, ({}, [])))
+    monkeypatch.setattr(make, '_spec', lambda stage: None)
+
+    def mend(u, s=None):
+        d = json.loads(u.read_text(encoding='utf-8')); d['script_turns'][0]['text'] = 'Outro texto.'
+        u.write_text(json.dumps(d), encoding='utf-8'); return {}, []
+    monkeypatch.setattr(make, 'mend_speech', mend)
+    assert make.finish(unit)['stop'] == 'review'
+    assert not json.loads(unit.read_text(encoding='utf-8'))['review']['approved']

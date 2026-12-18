@@ -1440,7 +1440,13 @@ def finish(unit: Path, preview: bool = False) -> dict:
         progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
         before = [t.get('text') for t in read(unit).get('script_turns') or []]
         per, general = mend_speech(unit, _spec('script'))
-        if before != [t.get('text') for t in read(unit).get('script_turns') or []] and cfg('review.fact_check', True) \
+        changed = before != [t.get('text') for t in read(unit).get('script_turns') or []]
+        if changed and st['approved'] and needs_review():  # the owner approved other words: they read the new ones first
+            d = read(unit); d['review'] = {**(d.get('review') or {}), 'approved': False}; d['status'] = 'awaiting-review'; write(unit, d)
+            why = 'Waiting for your review: the script changed after your approval'
+            progress('review', why, ok=True, waiting=True, unit=str(unit))
+            return {'ok': True, 'unit': str(unit), 'stop': 'review'}
+        if changed and cfg('review.fact_check', True) \
                 and read(unit).get('sources'):  # a rewrite may change a claim: the facts are checked again
             from . import factcheck
             progress('script', 'Checking each fact against the sources')
