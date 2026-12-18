@@ -290,3 +290,14 @@ def next_tests(data=None) -> list[dict]:
         if d.get('words_up'):
             out.append(('history_words', d['measured'], dict(platform=name, words=', '.join(d['words_up'][:5]), total=d['measured'])))
     return [{'key': k, 'based_on': n, 'kw': kw} for k, n, kw in out]
+
+
+def past_posts(limit: int = 200) -> list[dict]:
+    """The imported posts of every platform, newest first, for the Results screen: {platform, date, title, counts, url}."""
+    from . import channel_import
+    out = []
+    for p in channel_import.PLATFORMS:
+        for r in channel_import.load(p):
+            out.append({'platform': PLATFORM_LABELS.get(p, p), 'date': str(r.get('published_at') or '')[:10], 'title': r.get('title') or '',
+                        'counts': r.get('counts') or {}, 'url': r.get('url')})
+    return sorted(out, key=lambda r: r['date'], reverse=True)[:limit]

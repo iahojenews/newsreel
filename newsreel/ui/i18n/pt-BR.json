@@ -1498,5 +1498,18 @@
   "image posts": "os posts com imagem",
   "video posts": "os posts com vídeo",
   "text posts": "os posts só de texto",
-  "stories": "os stories"
+  "stories": "os stories",
+  "Your past posts": "Seus posts anteriores",
+  "Imported when you connected each account, so the channel learns from what already worked before its first episode.": "Importados quando você conectou cada conta, para o canal aprender com o que já deu certo antes do primeiro episódio.",
+  "Network": "Rede",
+  "Post": "Post",
+  "Reach": "Alcance",
+  "Likes": "Curtidas",
+  "Comments": "Comentários",
+  "Shares": "Compartilhamentos",
+  "Saves": "Salvamentos",
+  "Import past posts again": "Importar os posts anteriores de novo",
+  "No past posts yet: connect an account in Social networks and they come in on their own.": "Ainda não há posts anteriores: conecte uma conta em Redes sociais e eles chegam sozinhos.",
+  "Importing your past posts...": "Importando seus posts anteriores...",
+  "Past posts imported.": "Posts anteriores importados."
 }

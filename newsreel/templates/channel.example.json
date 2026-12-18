@@ -281,7 +281,7 @@
   "learning": {
     "import_on_connect": true,
     "include_x": false,
-    "history_scopes": false
+    "history_scopes": null
   },
   "secrets": {
     "backend": "file",

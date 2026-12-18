@@ -27,6 +27,7 @@ class Site(unittest.TestCase):
     def test_privacy_policy_discloses_every_requested_permission(self):
         text = (DOCS / 'privacy.html').read_text(encoding='utf-8')
         scopes = {s for p in oauth.PROVIDERS.values() for s in p['scopes']} | set(youtube_api.SCOPES)
+        scopes |= {s for ss in oauth.HISTORY_SCOPES.values() for s in ss}  # asked with the project's apps (learn from past posts)
         scopes |= set(re.findall(r"googleapis\.com/auth/([\w.-]+)", Path(metrics.__file__).read_text(encoding='utf-8')))
         missing = sorted(s for s in scopes if f'<code>{s.rsplit("/", 1)[-1]}</code>' not in text)
         assert not missing, f'add these permissions to docs/privacy.html (section 4): {missing}'
