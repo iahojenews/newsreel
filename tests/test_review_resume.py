@@ -77,6 +77,8 @@ def test_unsupported_claim_stops_even_without_review(tmp_path, monkeypatch):
     write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})
     monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
     monkeypatch.setattr(make, 'needs_review', lambda: False)
+    real = make.cfg
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: False if k == 'review.fact_fix' else real(k, d))  # the AI fix is off
     assert make.resume(unit)['stop'] == 'review'
     make.approve(unit)
     monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
@@ -92,3 +94,19 @@ def test_material_reads_text_subtitles_and_word(tmp_path):
     src, texts = materials.sources_for({'files': [str(tmp_path / x) for x in ('a.txt', 'b.srt', 'c.docx')]}, tmp_path / 'research')
     assert [s['kind'] for s in src] == ['own'] * 3
     assert texts['m2'] == 'Olá turma' and 'Relatório' in texts['m3'] and (tmp_path / 'research' / 'm1.txt').exists()
+
+
+def test_unsupported_claim_is_fixed_by_the_ai_and_goes_on(tmp_path, monkeypatch):
+    from newsreel import factcheck
+    unit = _edition(tmp_path)
+    write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: False)
+    monkeypatch.setattr(make, '_spec', lambda stage: None)
+
+    def fix(u, spec=None):
+        out = {'ok': True, 'unsupported': 0, 'claims': [], 'fixes': [{'action': 'removed'}]}
+        write(unit.parent / 'script' / 'factcheck.json', out); return out
+    monkeypatch.setattr(factcheck, 'fix', fix)
+    monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
+    assert make.resume(unit)['went_on']
