@@ -139,3 +139,13 @@ def test_check_update_finds_the_file_list_and_update_in_place(installed, tmp_pat
     assert r and r['version'] == '0.4.0' and (app / 'VERSION').read_text() == '0.4.0\n'
     assert desktop.update_in_place({**u, 'files_url': None}) is None
     assert desktop.update_in_place({**u, 'tag': '0.5.0'}, opener=op, log=lambda _m: None, root=app) is None  # list of another version
+
+
+def test_a_file_list_from_another_repository_or_ref_is_refused():
+    def op(m):
+        return lambda req, timeout=30: io.BytesIO(json.dumps(m).encode())
+    good = {'version': '0.4.0', 'repo': 'iahojenews/newsreel', 'commit': 'abc123', 'files': {}}
+    assert delta.fetch_manifest('https://x/files.json', op(good))['commit'] == 'abc123'
+    for bad in ({**good, 'repo': 'someone/else'}, {**good, 'commit': 'main'}, {**good, 'commit': '../../x/y/main'}):
+        with pytest.raises(ValueError):
+            delta.fetch_manifest('https://x/files.json', op(bad))

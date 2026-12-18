@@ -11,7 +11,7 @@ Download the installer from the [website](https://newsreel.iahoje.news/) or the 
 | macOS | `newsreel-<version>-mac.dmg`: drag newsreel to Applications | `~/Library/Application Support/Newsreel` |
 | Windows | `newsreel-<version>-windows-setup.exe` | `%LOCALAPPDATA%\Newsreel`, with shortcuts in the Start menu and on the desktop |
 
-Both install in your own user folder, with no administrator rights. The first start (and the first start after an update) copies the app there, keeps the channel's data, and builds its Python environment with [uv](https://docs.astral.sh/uv/); it takes a few minutes once. The macOS log is `~/Library/Application Support/Newsreel/launcher.log`; on Windows, `data/desktop.log` in the app folder.
+Both install in your own user folder, with no administrator rights. The first start (and the first start after an update) copies the app there, keeps the channel's data, and builds its Python environment with [uv](https://docs.astral.sh/uv/); it takes a few minutes once. When uv is missing, the installer downloads one fixed version of it from uv's GitHub release (`UV_VERSION` in `packaging/mac/launcher.sh`, `$UvVersion` in `packaging/windows/install.ps1`; keep both equal). The macOS log is `~/Library/Application Support/Newsreel/launcher.log`; on Windows, `data/desktop.log` in the app folder.
 
 The installers are built with `python packaging/build_installers.py [mac|windows]` (the `.dmg` needs macOS; the Windows setup `.exe` needs NSIS's `makensis`). They carry a snapshot of the repository, never a channel's data (`.gitignore` and `packaging/keep.txt`).
 

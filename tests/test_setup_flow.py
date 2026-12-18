@@ -180,6 +180,11 @@ class ClaudeReady(unittest.TestCase):
             self.assertFalse(no['ok']); self.assertIn('not signed in', no['error'])
             old = util.claude_ready(lambda cmd: SimpleNamespace(returncode=1, stdout='', stderr="error: unknown command 'auth'"))
             self.assertTrue(old['ok']); self.assertIsNone(old['signed_in'])
+
+            def boom(cmd):
+                raise OSError('secret path C:\\Users\\x\\claude.exe')
+            broken = util.claude_ready(boom)  # an exception's text never reaches the browser
+            self.assertTrue(broken['ok']); self.assertIsNone(broken['error'])
         with mock.patch.object(util, 'claude_exe', lambda: None):
             self.assertFalse(util.claude_ready()['installed'])
 

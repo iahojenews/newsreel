@@ -548,7 +548,7 @@ def main(argv=None):
         from . import hardware; return out(hardware.recommend())
     if c == 'make':
         from . import make
-        return make.main((['--topic', x.topic] if x.topic else []) + (['--today', x.today] if x.today else [])
+        return make.main(([f'--topic={x.topic}'] if x.topic else []) + (['--today', x.today] if x.today else [])
                          + (['--resume', x.resume] if x.resume else []) + (['--approve'] if x.approve else [])
                          + (['--preview'] if x.preview else []))
     if c == 'dub':
