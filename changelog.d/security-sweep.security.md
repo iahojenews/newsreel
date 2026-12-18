@@ -3,3 +3,4 @@
 - A topic that starts with "-" is passed to `newsreel make` as the topic, never as another option.
 - The auth broker answers "not configured" instead of calling Meta, Threads, Google or TikTok with an empty app id.
 - Workflows: third-party actions pinned to a commit, checkouts without a persisted token, and no OIDC permission in the Docker workflow.
+- The installers download a fixed uv version (0.14.0) from its GitHub release instead of the "latest" install script.

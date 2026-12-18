@@ -101,6 +101,17 @@ class ActionVersions(unittest.TestCase):
             self.assertNotIn('id-token: write', text, f'{wf.name}: no workflow signs with OIDC')
 
 
+class UvPinned(unittest.TestCase):
+    def test_installers_fetch_one_uv_version_from_its_release(self):
+        import re
+        sh = (ROOT / 'packaging/mac/launcher.sh').read_text(encoding='utf-8')
+        ps = (ROOT / 'packaging/windows/install.ps1').read_text(encoding='utf-8-sig')
+        for text in (sh, ps):
+            self.assertNotIn('astral.sh/uv/install', text)
+            self.assertIn('github.com/astral-sh/uv/releases/download/', text)
+        self.assertEqual(re.search(r'UV_VERSION=([\d.]+)', sh).group(1), re.search(r"\$UvVersion = '([\d.]+)'", ps).group(1))
+
+
 class Devcontainer(unittest.TestCase):
     """Issue #13: Codespaces / VS Code get Python 3.12, Node 22.19+, FFmpeg and the deps."""
 

@@ -3,6 +3,7 @@
 # into ~/Library/Application Support/Newsreel, keeping the channel's data, and installs its Python environment with
 # uv; then it opens the app (newsreel app). Everything stays in the user's folder: no administrator rights.
 set -u
+UV_VERSION=0.14.0  # the uv installer comes from that GitHub release, never from a "latest" script (same in install.ps1)
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 APP="$HOME/Library/Application Support/Newsreel"
 mkdir -p "$APP"
@@ -18,7 +19,7 @@ if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   UV="$RES/uv"
   "$UV" --version >/dev/null 2>&1 || UV="$(command -v uv || true)"
   if [ -z "$UV" ]; then
-    curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh || fail "Não foi possível instalar o uv."
+    curl -LsSf "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh" | env UV_NO_MODIFY_PATH=1 sh || fail "Não foi possível instalar o uv."
     UV="$HOME/.local/bin/uv"
   fi
   cd "$APP" || exit 1
