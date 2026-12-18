@@ -38,13 +38,14 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          # At most the three allowed files, so one page of the file list is the whole of it.
+          # At most the three allowed files, so one page of the file list is the whole of it. A renamed
+          # file counts by its old path too, so renaming a script to version.txt does not pass.
           count=$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')
           if [ "$count" -gt 3 ]; then
             echo "::error::The release PR changes $count files; it may change only the changelog and the version."
             exit 1
           fi
-          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
           echo "$files"
           other=$(printf '%s\n' "$files" | grep -vxE 'CHANGELOG\.md|version\.txt|\.release-please-manifest\.json' || true)
           if [ -n "$other" ]; then
