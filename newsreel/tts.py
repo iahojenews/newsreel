@@ -17,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from .checks import style_prefix
@@ -47,6 +48,20 @@ def runtime_device(torch) -> str:
     GPU on a Mac with room for it, else the processor. NEWSREEL_TTS_DEVICE overrides it."""
     from .hardware import torch_device
     return torch_device(torch)
+
+
+def _count(done: int, total: int, eta: float | None):
+    """How far the voice is, in data/production.json (the app shows the percent and the time left). Only while a
+    production waits on this voice: a preview or a lone `newsreel tts` writes nothing."""
+    from .util import data_dir
+    f = data_dir() / 'production.json'
+    try:
+        p = read(f) if f.exists() else {}
+        if p.get('stage') != 'voice' or p.get('done') or p.get('ok') is False:
+            return
+        write(f, {**p, 'count': done, 'total': total, 'eta': round(eta) if eta is not None else None, 'updated': time.time()})
+    except (OSError, ValueError):
+        pass  # the count is a nicety: the voice goes on
 
 
 def synthesize(unit: Path):
@@ -84,6 +99,7 @@ def synthesize(unit: Path):
     pron = {} if d.get('dub_of') else (cfg('voice.pronunciations') or {})
     ovp = out / 'seed-overrides.json'; overrides = read(ovp) if ovp.exists() else {}
     model, sr, clips = None, 48000, []
+    made, began = 0, time.time()  # turns synthesized here (not from the cache), for the time left
     for i, t in enumerate(turns):
         seed = int(overrides.get(t['id'], t.get('seed', 1000 + i))); t['seed'] = seed
         v = voice(t.get('speaker')); ref, prompt, pt, speed = v['ref'], v['prompt'], v['pt'], v['speed']
@@ -108,12 +124,15 @@ def synthesize(unit: Path):
                 audio = np.asarray(model.generate(**kw), dtype=np.float32)
             assert len(audio) and np.isfinite(audio).all(), f'Invalid audio in {t["id"]}'
             sf.write(raw, audio, sr); write(out / f'{key}.json', params)
+            made += 1
         audio, rate = sf.read(raw, dtype='float32'); sr = rate
         trimmed = out / f'{key}-trim.wav'; sf.write(trimmed, trim(audio, rate), rate)
         mix = out / f'{key}-mix{"" if speed == 1.0 else f"-{speed:g}"}.wav'
         subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', str(trimmed), '-af',
                         f'highpass=f=70,atempo={speed},loudnorm=I=-19:TP=-2:LRA=11', '-ar', '48000', '-ac', '1', str(mix)], check=True)
         clips.append((t, key, mix)); print(json.dumps({'turn': t['id'], 'cache': key}), flush=True)
+        left = len(turns) - i - 1  # the turns still to say, at the pace of the ones made here
+        _count(i + 1, len(turns), (time.time() - began) / made * left if made else None)
     if model is not None:
         del model; gc.collect()
         torch.cuda.is_available() and torch.cuda.empty_cache()

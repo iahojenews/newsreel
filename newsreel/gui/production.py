@@ -259,9 +259,18 @@ class Production(QWidget):
                 detail = f" · {prod['detail']}" if prod.get('detail') else ''
                 mins = prod['elapsed'] // 60
                 left = ''
-                if prod.get('typical'):
-                    rest = prod['typical'] - mins
-                    left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
+                if prod.get('total'):  # this step counts its parts (the voice: turn by turn): percent and time left
+                    pct = int(100 * prod['count'] / prod['total'])
+                    self.bar.setRange(0, 100); self.bar.setValue(pct)
+                    detail = ' · ' + t('{n} of {total} turns', n=prod['count'], total=prod['total']) + f' · {pct}%'
+                    if prod.get('eta') is not None:
+                        rest = round(prod['eta'] / 60)
+                        left = ' · ' + (t('about {n} min left in this step', n=rest) if rest > 1 else t('this step is almost done'))
+                else:
+                    self.bar.setRange(0, 0)
+                    if prod.get('typical'):
+                        rest = prod['typical'] - mins
+                        left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
                 self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
@@ -294,6 +303,6 @@ class Production(QWidget):
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
         was, self.last_state = self.last_state, state  # before the signal: its handlers call refresh() again
-        if was == 'running' and state != 'running':
+        if was is not None and was != state:  # started, stopped or finished: the episodes list says it too
             self.finished.emit()
         self.timer.start(2000 if running else 10000)

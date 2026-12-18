@@ -651,7 +651,8 @@ def production_state():
             'stages': [{'key': k, 'label': lbl, 'state': 'done' if done or i < at else ('now' if i == at else 'todo')}
                        for i, (k, lbl) in enumerate(PRODUCTION_STAGES)],
             'elapsed': int((job.get('ended') or time.time()) - job['started']), 'paused': bool(job.get('paused')),
-            'typical': typical_production_minutes()}
+            'typical': typical_production_minutes(),
+            **({'count': p['count'], 'total': p['total'], 'eta': p.get('eta')} if p.get('total') and p.get('stage') == stage else {})}
 
 
 def stage_options():

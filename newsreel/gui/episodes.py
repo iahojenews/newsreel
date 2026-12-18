@@ -127,7 +127,9 @@ class Detail(QWidget):
                 try:
                     appcore.resume_production(ROOT / unit)
                 except ValueError as e:
-                    self.extra.setText(str(e))
+                    self.extra.setText(str(e)); return
+                if self.on_deleted:
+                    self.on_deleted()  # the list and this panel show it in production now
             add(t('Go on from where it stopped'), go_on)
         for k, p in (u.get('outputs') or {}).items():
             if k not in ('video', 'thumbnail', 'cover'):
@@ -216,6 +218,7 @@ class EpisodesPage(Page):
 
     def refresh(self):
         prod = appcore.production_state()
+        self.production.refresh()
         s = appcore.section(appcore.units)
         rows = [u for u in s.get('data') or [] if u.get('kind') in ('episode', 'short')]
         for u in rows:

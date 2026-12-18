@@ -45,7 +45,8 @@ def progress_file() -> Path:
 def progress(stage: str, step: str, **more):
     """Writes where the production is, for the dashboard; prints the step for the log."""
     f = progress_file(); old = read(f) if f.exists() else {}
-    state = {**old, 'stage': stage, 'step': step, 'detail': '', 'updated': time.time(), 'pid': __import__('os').getpid(), **more}
+    state = {**old, 'stage': stage, 'step': step, 'detail': '', 'count': None, 'total': None, 'eta': None,  # a new step counts anew
+             'updated': time.time(), 'pid': __import__('os').getpid(), **more}
     from . import ledger
     if more.get('unit'):
         ledger.start(Path(more['unit']))
