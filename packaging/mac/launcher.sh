@@ -27,4 +27,5 @@ if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
     || fail "A instalação das dependências falhou."
 fi
 cd "$APP" || exit 1
+export NEWSREEL_BUNDLE_APP="$RES/app"  # an in-place update keeps this copy current too (newsreel/delta.py)
 exec .venv/bin/python -m newsreel app

@@ -76,6 +76,42 @@ class AboutDialog(QDialog):
 
 
 def install_update(parent, u: dict):
+    """Updates newsreel downloading only the files that changed, then opens it again. When that cannot be done
+    here (or fails), it falls back to the full installer (install_full)."""
+    if not u.get('files_url'):
+        install_full(parent, u); return
+    dlg = QProgressDialog(t('Updating newsreel to {tag} (only what changed)...', tag=u['tag']), t('Cancel'), 0, 100, parent)
+    dlg.setWindowTitle(t('Update')); dlg.setWindowModality(Qt.WindowModal); dlg.setMinimumDuration(0); dlg.setValue(0)
+    bridge = _Progress(); bridge.step.connect(lambda done, total: dlg.setValue(int(done * 100 / total)) if total else None)
+    stop = []
+
+    def progress(done, total):
+        if stop:
+            raise OSError('cancelled')
+        bridge.step.emit(done, total)
+    dlg.canceled.connect(lambda: stop.append(1))
+
+    def done(r):
+        dlg.close()
+        if r is None:  # not possible here: the full installer, as before
+            install_full(parent, u); return
+        size = f"{r['bytes'] / 1e6:.1f} MB" if r['bytes'] >= 1e5 else f"{max(1, round(r['bytes'] / 1e3))} KB"
+        QMessageBox.information(parent, t('Update'), t('newsreel {tag} is installed ({size} downloaded). newsreel opens again now.',
+                                                       tag=u['tag'], size=size))
+        desktop.restart_app()
+        QApplication.quit()
+
+    def failed(msg):
+        dlg.close()
+        if stop:
+            return
+        if QMessageBox.question(parent, t('Update'), t('The quick update did not finish. Download the full installer instead?')
+                                + f'\n\n{msg}') == QMessageBox.Yes:
+            install_full(parent, u)
+    in_background(desktop.update_in_place, u, progress, done=done, failed=failed)
+
+
+def install_full(parent, u: dict):
     """Downloads the new installer with a progress bar and starts it: it closes newsreel, updates it and opens it
     again (on macOS the disk image opens). Without an installer for this system, the download page opens."""
     if not u.get('url'):

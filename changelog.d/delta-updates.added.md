@@ -1,0 +1,1 @@
+- App updates download only the files that changed: each release carries `newsreel-<version>-files.json`, the app fetches the changed files from the release's commit, checks their hashes, reinstalls the Python packages only when `pyproject.toml` changed and opens again; anything unsafe falls back to the full installer.

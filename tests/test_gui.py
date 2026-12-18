@@ -24,6 +24,10 @@ class Gui(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication(['test'])
+        # A window asks GitHub for a new version 4 s after it opens; off the network and with no dialog here, or the
+        # answer lands during a later test and its modal question blocks the run.
+        cls._no_update = mock.patch('newsreel.desktop.check_update', lambda *_a, **_k: {'state': 'current'})
+        cls._no_update.start(); cls.addClassCleanup(cls._no_update.stop)
 
     def setUp(self):
         from newsreel import previews
@@ -62,6 +66,29 @@ class Gui(unittest.TestCase):
         f = Flow(cell=230, columns=3); c = PairCard('Modern', 'Sora', 'Manrope'); f.add(c); f.resize(800, 300); f.show()
         self.app.processEvents()
         self.assertGreaterEqual(c.height(), c.layout().sizeHint().height())
+
+    def test_update_downloads_only_what_changed_and_falls_back_to_the_installer(self):
+        from PySide6.QtCore import QThreadPool
+        from PySide6.QtWidgets import QMessageBox
+        from newsreel.gui import about
+        u = {'state': 'new', 'tag': '9.0', 'have': '1.0', 'url': 'https://x/setup.exe', 'files_url': 'https://x/files.json'}
+        full, restarted = [], []
+
+        def run(result):
+            with mock.patch('newsreel.desktop.update_in_place', lambda *_a, **_k: result), \
+                    mock.patch.object(about, 'install_full', lambda _p, x: full.append(x['tag'])), \
+                    mock.patch('newsreel.desktop.restart_app', lambda: restarted.append(1)), \
+                    mock.patch.object(QMessageBox, 'information', lambda *_a: None), \
+                    mock.patch.object(about.QApplication, 'quit', lambda: None):
+                about.install_update(None, u)
+                QThreadPool.globalInstance().waitForDone(5000); self.app.processEvents()
+        run({'files': 3, 'bytes': 4000, 'deps': False, 'version': '9.0'})
+        self.assertEqual((full, restarted), ([], [1]))
+        run(None)  # not possible here: the full installer
+        self.assertEqual((full, restarted), (['9.0'], [1]))
+        with mock.patch.object(about, 'install_full', lambda _p, x: full.append('no list')):
+            about.install_update(None, {**u, 'files_url': None})
+        self.assertEqual(full[-1], 'no list')
 
     def test_a_background_call_that_exits_reports_instead_of_hanging(self):
         from PySide6.QtCore import QThreadPool
