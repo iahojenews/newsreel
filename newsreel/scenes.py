@@ -162,10 +162,15 @@ def two_lines(text, avail, base, low=26):
     best = min(((' '.join(words[:k]), ' '.join(words[k:])) for k in range(1, len(words))),
                key=lambda ab: max(textw(ab[0], 1), textw(ab[1], 1)))
     s = min(int(avail / max(textw(best[0], 1), textw(best[1], 1), 1e-6)), int(base * .8))  # two lines, not much taller than one
-    return (*best, s) if s >= 18 else None
+    return (*best, s) if s >= SMALLEST else None
+
+
+SMALLEST = 18  # px: the smallest type a scene shows before it shortens a text
+EDGE = 28  # px kept free around a text in its box: the width estimate is rough, and a bold word must not touch the border
 
 
 def txt(text, avail, base, style='', cls='', id_='', low=26):
+    avail = max(avail - EDGE, 60)
     one = base if textw(str(text), base) <= avail else int(avail / max(textw(str(text), 1), 1e-6))
     two = two_lines(text, avail, base, low) if one < low else None
     if two:  # better two lines than a cut sentence
@@ -173,6 +178,8 @@ def txt(text, avail, base, style='', cls='', id_='', low=26):
         print(f'[render] Text in two lines to fit the scene: {text!r}', flush=True)
         return (f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{fs}px;{style}">'
                 f'{escape(a)}<br>{escape(b)}</div>')
+    if not two and one >= SMALLEST:  # one word or a few: smaller type rather than a cut word
+        return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{min(one, base)}px;{style}">{escape(str(text))}</div>'
     text = fit(text, avail, low)
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 
@@ -323,7 +330,7 @@ def device(p, s, t, e, js):
     it = s['items']; n = len(it); h = ''
     h += box(f'{p}lap', 90, 190, 700, 560,
              f'<div class="lid" id="{p}lid"><div class="bar">{ico("lucide:hard-drive", 46, MINT)}{txt(s["name"], 480, 40)}</div><div class="slots">'
-             + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 170, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
+             + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 162, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
              + '</div></div><div class="base"></div>', 'free')
     js.f(f'#{p}lap', dict(rotationY=24, y=60), dict(rotationY=-8, y=0), t, 1.0); js.f(f'#{p}lid', dict(rotationX=-38 if js.first else -88), dict(rotationX=-4), 0 if js.first else t + .05, .75)
     js.to(f'#{p}lap', dict(rotationY=8), t + 1.0, max(e - t - 1.0, .3), '"sine.inOut"')
@@ -520,7 +527,7 @@ PIECES_CSS = """
 .tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;position:relative;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
 .free{transform-style:preserve-3d}.grp{inset:0;transform-style:preserve-3d}.grp>*{position:absolute}.lid{position:absolute;left:30px;top:0;width:640px;height:430px;border-radius:30px 30px 8px 8px;border:10px solid #8FA4E8;background:linear-gradient(150deg,#27398F,#10184F);transform-origin:50% 100%;overflow:hidden}
 .base{position:absolute;left:-20px;top:430px;width:740px;height:44px;border-radius:8px 8px 40px 40px;background:linear-gradient(#C3D0FA,#6E83CE)}
-.slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;padding:0 14px;box-sizing:border-box;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .sw{margin-left:auto;width:190px;height:98px;border-radius:49px;background:#55CEED;position:relative;flex:none}.sw b{position:absolute;left:100px;top:8px;width:82px;height:82px;border-radius:50%;background:#fff}
 .tag{position:absolute;inset:0;display:flex;align-items:center;gap:40px;padding:0 44px}.hole{width:56px;height:56px;border-radius:50%;background:#070B24;border:5px solid #8FA4E8;flex:none}
 .phone{border-radius:52px;background:#0B1236;border:10px solid #8FA4E8;overflow:hidden;box-shadow:0 50px 90px rgba(2,4,24,.6)}.scr{position:absolute;inset:0;background:linear-gradient(160deg,#0A86D8,#3A1A96 60%,#C2188F)}.notch{position:absolute;left:50%;top:16px;width:90px;height:24px;margin-left:-45px;border-radius:12px;background:#070B24}

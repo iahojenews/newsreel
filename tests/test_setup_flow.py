@@ -299,7 +299,8 @@ def test_a_scene_text_too_long_is_shortened_not_a_stop():
     out = scenes.fit(long, 300)
     assert out.endswith('…') and scenes.textw(out, 26) <= 300 and long.startswith(out[:-1])
     assert scenes.fit('Lightroom', 300) == 'Lightroom'
-    assert 'font-size:26px' in scenes.txt(long, 300, 46)
+    assert '…' in scenes.txt(long, 300, 46)
+    assert 'Crescimento<' in scenes.txt('Crescimento', 162, 30)  # one word: smaller, never cut
     two = scenes.txt('Lightroom funções', 170, 30)  # a label in a small box: two lines, not "Lightroom…"
     assert '<br>' in two and '…' not in two
     assert '…' not in scenes.txt('Empreendedores testam ideias no Brasil', 240, 42)
