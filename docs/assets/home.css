@@ -55,7 +55,7 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -.025em; line-height: 1.0
 .trust { list-style: none; padding: 0; margin: 1.8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; font-size: .92rem; color: var(--muted); }
 .trust li::before { content: "✓"; color: var(--blue); font-weight: 700; margin-right: .4rem; }
 .phone { justify-self: center; background: var(--ink); padding: 12px; border-radius: 38px; box-shadow: 18px 18px 0 var(--blue); transform: rotate(2deg); max-width: 290px; }
-.phone img { display: block; border-radius: 28px; }
+.phone img { display: block; width: 100%; height: auto; aspect-ratio: 300 / 533; border-radius: 28px; }
 
 /* platforms */
 .platforms { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #fff; padding: 1.4rem 0; }
