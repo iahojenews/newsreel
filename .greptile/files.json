@@ -21,7 +21,8 @@
       "description": "Where tokens and secrets live",
       "scope": [
         "newsreel/social/**",
-        "newsreel/**/auth*",
+        "newsreel/oauth.py",
+        "newsreel/vault.py",
         "broker/**"
       ]
     },
@@ -36,7 +37,8 @@
       "path": "docs/ui-security.md",
       "description": "Security model of the local web UI",
       "scope": [
-        "newsreel/ui/**"
+        "newsreel/ui/**",
+        "newsreel/serve.py"
       ]
     }
   ]
