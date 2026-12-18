@@ -415,3 +415,30 @@ def test_merge_columns_hold_their_own_icon():
     from newsreel import scenes
     import inspect
     assert '.col{flex:1;position:relative' in inspect.getsource(scenes)  # else the three icons pile up in the middle
+
+
+def test_card_icons_follow_what_the_card_says(monkeypatch):
+    from newsreel import make, scenes
+    brands = {'icons': {'apple': {}, 'google': {}, 'googleplay': {}}}
+    monkeypatch.setattr(scenes, '_iconset', lambda prefix: brands)
+    names = set(make.entities('Agora a Apple e o Google aceitam envio pela Apple Store e pela Google Play.'))
+    assert make.topic_icon('Apple', names) == 'simple-icons:apple'
+    assert make.topic_icon('Google Play', names) == 'simple-icons:googleplay'
+    assert make.topic_icon('Apple', set()) != 'lucide:smartphone'  # "app" is a stem of its own, not of "Apple"
+    assert make.topic_icon('R$ 1.499', names) == 'lucide:banknote'
+    assert make.topic_icon('despertador', names) == 'lucide:alarm-clock'
+    assert make.topic_icon('Novas leis', names) == 'lucide:scale'
+    assert make.topic_icon('caixa', names) == 'lucide:sparkles'  # nothing known: neutral, never a random icon
+
+
+def test_a_card_that_holds_another_is_one_card():
+    from newsreel import make
+    assert make.distinct(['Apple', 'Apple Store', 'Google']) == ['Apple', 'Google']
+    assert make.distinct(['Apple Store', 'Google', 'Apple']) == ['Apple', 'Google']
+
+
+def test_cards_side_by_side_stay_inside_the_frame():
+    from newsreel import scenes
+    for n, w, gap in ((3, 270, 110), (3, 330, 70), (4, 240, 40), (2, 270, 110)):
+        cw, cg, x0 = scenes.row(n, w, gap)
+        assert x0 >= scenes.SAFE - .01 and x0 + n * cw + (n - 1) * cg <= scenes.BW - scenes.SAFE + .01

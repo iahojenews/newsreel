@@ -716,8 +716,70 @@ def lengthen(unit: Path, s, tries: int = 2) -> int:
 # ------------------------------------------------------------------ script: draft + automatic scenes
 NARROW = {'network', 'phones', 'merge', 'device', 'replace'}
 SCENE_ROTATION = ('flow', 'terminal', 'merge', 'network', 'switches', 'replace', 'device', 'phones')  # the build asks for 8 kinds
-ICONS = ('lucide:sparkles', 'lucide:newspaper', 'lucide:cpu', 'lucide:building-2', 'lucide:users', 'lucide:shield',
-         'lucide:globe', 'lucide:lightbulb', 'lucide:rocket', 'lucide:scale')
+# an icon tied to what the card says: a brand's own logo, else a subject icon, else a neutral one (never a random one)
+TOPIC_ICONS = (  # word starts (accents folded) in pt, en and es -> lucide icon
+    ('store', 'loja tienda store shop mercado market'), ('banknote', 'preco preci price custo cost dolar dollar reais real '
+     'dinheiro money dinero pago pagamento payment receita revenue fatura venda sale'),
+    ('users', 'usuari user pessoa people gente cliente client custom public equipe team funcionari employ'),
+    ('scale', 'lei leis law ley regra rule regul justic tribunal court juiz judge multa fine processo lawsuit antitrust'),
+    ('shield', 'seguranc security segurid privac privacy protec'), ('lock', 'senha password bloque block'),
+    ('cpu', 'chip gpu cpu processad processor hardware semicond'), ('code', 'codigo code program desenvolv developer api software'),
+    ('smartphone', 'app aplicat celular phone telefon iphone android smartphone movil'), ('watch', 'relogio watch reloj smartwatch'),
+    ('glasses', 'oculos glasses gafas'), ('alarm-clock', 'despertador alarm alarme'), ('speaker', 'alto-falante speaker altavoz'), ('video', 'video filme film movie'), ('image', 'imagem imagen image foto photo'),
+    ('bot', 'agente agent robo robot bot assistent assistant chatbot'), ('brain', 'modelo model intelig raciocin reason'),
+    ('send', 'envio enviar envia submit publica publish upload'), ('rocket', 'lanca launch lanza estreia'),
+    ('zap', 'automat energia energy rapido fast veloc speed'), ('landmark', 'governo government gobierno estado congress senado'),
+    ('building-2', 'empresa company compan startup corpora'), ('globe', 'mundo world global pais country internac'),
+    ('mail', 'email mail correio correo'), ('search', 'busca search pesquis buscador'), ('database', 'dados banco database'),
+    ('cloud', 'nuvem cloud nube'), ('file-text', 'documento document arquivo archivo file relatorio report informe'),
+    ('mic', 'voz voice audio podcast'), ('music', 'musica music'), ('car', 'carro car auto veiculo vehicle'),
+    ('heart-pulse', 'saude health salud medic hospital'), ('graduation-cap', 'escola school escuela educa aluno student'),
+    ('briefcase', 'emprego job trabalh work trabajo'), ('gamepad-2', 'jogo game juego'), ('newspaper', 'noticia news jornal'),
+    ('message-circle', 'mensag message chat convers'), ('clock', 'tempo hora minut segund hour'),
+    ('calendar', 'calend agenda prazo deadline'), ('trending-up', 'cresc growth aument alta subiu recorde record'),
+    ('trending-down', 'queda drop caiu corte cut baixa'), ('server', 'servidor server datacenter'))
+_TOPIC = [(icon, tuple(stems.split())) for icon, stems in TOPIC_ICONS]
+
+
+def topic_icon(label: str, names: set[str] | None = None) -> str:
+    """The icon of a card: the brand's own logo when the label is a name said in the turn (Apple, Google Play), else
+    the icon of its subject (a price, a law, a phone), else a number sign for a number, else a neutral sparkle."""
+    from . import scenes
+    names = {_fold(x) for x in names or ()}
+    names |= {x.split()[0] for x in names if x.split()}  # "Apple" when the turn said "Apple Store"
+    first = label.split()[0] if label.split() else ''
+    if _fold(label) in names or _fold(first) in names:  # a name said in the turn: its logo, when the set has one
+        try:
+            brands = scenes._iconset('simple-icons')['icons']
+        except SystemExit:
+            brands = {}
+        for k, said in ((label, _fold(label) in names), (first, _fold(first) in names)):
+            k = re.sub(r'[^a-z0-9]', '', _fold(k))
+            if said and len(k) > 1 and k in brands:
+                return f'simple-icons:{k}'
+    if re.search(r'[$€£¥₹]', label):  # a price: money, not a number sign
+        return 'lucide:banknote'
+    if '%' in label:
+        return 'lucide:percent'
+    for w in re.findall(r"[^\W\d_]+", _fold(label)):
+        for ic, stems in _TOPIC:
+            if any(w.startswith(st) if len(st) > 3 else w in (st, st + 's') for st in stems):  # "app", not "apple"
+                return f'lucide:{ic}'
+    return 'lucide:hash' if re.search(r'\d', label) else 'lucide:sparkles'
+
+
+def distinct(labels: list[str]) -> list[str]:
+    """Cards that are different things: of two cards where one holds the other ("Apple" and "Apple Store"), the
+    shorter stays, in the place of the first one said."""
+    out: list[str] = []
+    for lb in labels:
+        ws = set(_fold(lb).split())
+        hit = next((k for k, g in enumerate(out) if ws <= set(_fold(g).split()) or set(_fold(g).split()) <= ws), None)
+        if hit is None:
+            out.append(lb)
+        elif len(lb) < len(out[hit]):
+            out[hit] = lb
+    return out
 
 
 def _words(text: str) -> list[str]:
@@ -804,6 +866,8 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> lis
             if len(labels) < 3 and e.lower() not in {x.lower() for x in labels} and e.lower() not in head.lower() and len(e) <= 20:
                 labels.append(e)
         marks = [w for i, w in enumerate(ws) if i % 6 == 0 and len(w) > 2][:5] or ws[:1]
+        labels = distinct(labels)
+        names = set(entities(t.get('text') or ''))
         if not labels:  # no written cards: one scene of the headline alone (a counter of words would make no sense)
             labels = [head]
         if k == len(turns) - 1 and k:  # the sign-off closes on the brand scene too
@@ -813,7 +877,7 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> lis
             if len(ws) >= 14 and got.get('labels'):
                 half = ws[len(ws) // 2:]
                 t['scenes'].append({'type': 'flow', 'title': head, 'at': half[0], 'on': half[1:3],
-                                    'items': [{'icon': ICONS[j % len(ICONS)], 'label': lb} for j, lb in enumerate(labels[:2])]})
+                                    'items': [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels[:2]]})
         else:
             kind = SCENE_ROTATION[k % len(SCENE_ROTATION)]
             nxt = SCENE_ROTATION[(k + 1) % len(SCENE_ROTATION)]
@@ -833,15 +897,15 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> lis
                 kind = other('switches', 'terminal', 'flow')  # the stand-in itself has small tiles: take a wide one
             elif kind in NARROW:
                 labels = [lb for lb in labels if max(map(len, lb.split())) <= 11]
-            items = [{'icon': ICONS[(k + j) % len(ICONS)], 'label': lb} for j, lb in enumerate(labels)]
+            items = [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels]
             if kind == 'terminal':
                 sc = {'type': 'terminal', 'name': headline(labels[0], 24) if len(labels) > 1 else '', 'lines': [{'text': lb} for lb in labels[1:] or labels]}
             elif kind == 'network':
-                sc = {'type': 'network', 'icon': ICONS[k % len(ICONS)], 'name': headline(labels[0], 20) if len(labels) > 1 else '', 'items': items[1:] or items}
+                sc = {'type': 'network', 'icon': topic_icon(head, names), 'name': headline(labels[0], 20) if len(labels) > 1 else '', 'items': items[1:] or items}
             elif kind == 'merge':
                 sc = {'type': 'merge', 'into': headline(head, 30), 'items': [{**i, 'label': headline(i['label'], 9), 'ui': 'icon'} for i in items[:3]]}
             elif kind == 'replace':
-                sc = {'type': 'replace', 'icon': ICONS[k % len(ICONS)], 'name': headline(labels[0], 24), 'items': items[1:3]}
+                sc = {'type': 'replace', 'icon': topic_icon(head, names), 'name': headline(labels[0], 24), 'items': items[1:3]}
             elif kind == 'phones':
                 sc = {'type': 'phones', 'items': [{**i, 'label': headline(i['label'], 9)} for i in items[:3]]}
             elif kind == 'device':

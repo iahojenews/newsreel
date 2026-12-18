@@ -313,8 +313,17 @@ def tile(id_, x, y, w, icon, label, color=INK, cls='card'):
     return box(id_, x, y, w, w, f'<div class="cc">{ico(icon, int(w * .42), color)}{txt(label, w - 40, 42, "margin-top:20px")}</div>', cls)
 
 
+SAFE = 50  # px kept free at each side of the object area: a tilted card grows, and the frame's edge cuts it
+
+
+def row(n, w, gap):
+    """Width, gap and left of `n` cards side by side that fit inside the object area (the frame's safe area)."""
+    room = BW - 2 * SAFE; k = min(1, room / max(n * w + (n - 1) * gap, 1)); w, gap = w * k, gap * k
+    return w, gap, (BW - n * w - (n - 1) * gap) / 2
+
+
 def replace(p, s, t, e, js):
-    it = s['items']; n = len(it); h = ''; w = 330; gap = 70; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e)
+    it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 330, 70); j = mk(s['marks'], n, t, e)
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}i{k}'
         h += tile(q, x0 + k * (w + gap), 60, w, i['icon'], i['label'])
@@ -368,10 +377,10 @@ def price(p, s, t, e, js):
 
 
 def phones(p, s, t, e, js):
-    it = s['items']; n = len(it); h = ''; w = 270; gap = 110; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e) if s.get('pct') else None
+    it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 270, 110); j = mk(s['marks'], n, t, e) if s.get('pct') else None
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
-        h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], 120, INK)}{txt(i["label"], 200, 42, "margin-top:22px")}</div>', 'phone')
+        h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], int(min(120, w * .44)), INK)}{txt(i["label"], w - 60, 42, "margin-top:22px")}</div>', 'phone')
         js.f(f'#{q}', dict(opacity=0, y=500, rotationY=50), dict(opacity=1, y=0, rotationY=16 - 32 * k / max(n - 1, 1)), t + .08 * k, .7, 'B')
         js.f(f'#{q}s', dict(opacity=0), dict(opacity=1), a, .25); js.f(f'#{q}c', dict(opacity=.12, scale=.6), dict(opacity=1, scale=1), a, .45, 'B')
         if j: js.to(f'#{q}', dict(z=-420, y=-70, opacity=.14), j - .25, .55)
@@ -414,10 +423,10 @@ def terminal(p, s, t, e, js):
 
 
 def towers(p, s, t, e, js):
-    it = s['items']; n = len(it); w = min(240, (BW - (n - 1) * 40) / n); x0 = (BW - n * w - (n - 1) * 40) / 2; top = max(number(i['value'])[0] for i in it); h = ''
+    it = s['items']; n = len(it); w, gap, x0 = row(n, 240, 40); top = max(number(i['value'])[0] for i in it); h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}t{k}'; ht = 300 + 400 * number(i['value'])[0] / top; c = [CYAN, PINK, GOLD, MINT][k % 4]
-        h += box(q, x0 + k * (w + 40), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
+        h += box(q, x0 + k * (w + gap), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
         js.f(f'#{q}', dict(scaleY=0, opacity=0, rotationY=30), dict(scaleY=1, opacity=1, rotationY=-8), a - .1 if k else t + .05, .8, 'B'); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
     return h
 
