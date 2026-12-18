@@ -25,11 +25,19 @@ from . import scenes as sc
 from .util import ROOT, cfg, config, read, tool, write
 
 
+# The words never leave their box: the estimate in sc.size() is only a start, the browser measures the real width
+# and shrinks a line that would overflow (an uppercase, outlined word is wider than the estimate).
+FIT_JS = ('<script>function nrFit(){document.querySelectorAll(".tl,.fit").forEach(function(e){var w=e.parentElement.clientWidth,'
+          'f=parseFloat(getComputedStyle(e).fontSize);while(f>30&&e.scrollWidth>w){f-=4;e.style.fontSize=f+"px"}})}'
+          'nrFit();document.fonts.ready.then(nrFit);</script>')
+
+
 def _page(W, H, inner, extra_css=''):
     css = sc.page_css('episode', W, H) + sc.fontify(extra_css)
     return (f'<!doctype html><html><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{css}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="{W}" data-height="{H}" data-fps="30">'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{inner}</div>'
+            + FIT_JS +
             '<script>const tl=gsap.timeline({paused:true});tl.to({},{duration:1},0);window.__timelines={main:tl};</script></body></html>')
 
 
@@ -73,7 +81,7 @@ def _archetype_spec(base: dict, variant: dict) -> dict:
 # Text zone of the thumbnail by layout: (left, width). The object takes the other side; the bottom-right
 # corner (x>1500, y>900) stays free in every layout, because YouTube puts the duration there.
 TEXT_ZONE = {'text_right_object_left': (900, 940), 'centered_text': (160, 1600)}
-MIN_FONT = 120      # px at 1080 high: about 10 px on the 168x94 phone preview, the smallest still read at a glance
+MIN_FONT = 110      # px at 1080 high: about 10 px on the 168x94 phone preview, the smallest still read at a glance
 MIN_CONTRAST = 4.5  # WCAG AA between the words and the background (the outline adds to it)
 
 
@@ -82,7 +90,7 @@ def _words_html(lines, width, pal, base=230, low=MIN_FONT):
     out, sizes = '', []
     for line in lines:
         plain = line.replace('*', '')
-        fs = sc.size(plain, width / 1.12, base, low); sizes.append(fs)
+        fs = sc.size(plain, width / 1.2, base, low); sizes.append(fs)
         parts = line.split('*'); html = ''
         for k, part in enumerate(parts):
             if not part:
@@ -99,10 +107,10 @@ def legibility(lines, arch: dict) -> dict:
     width = TEXT_ZONE.get(arch.get('layout'), (80, 900))[1]
     if arch.get('layout') == 'versus_split':  # the two sides carry it; the words are a smaller line under them
         sides = [x.strip() for x in str(arch.get('versus', '')).split('|')]
-        sizes = [sc.size(x, 760 / 1.12, 230, 1) for x in sides]
-        sizes += [max(MIN_FONT, sc.size(line.replace('*', ''), 1500 / 1.12, 110, 1)) for line in lines]
+        sizes = [sc.size(x, 760 / 1.2, 230, 1) for x in sides]
+        sizes += [max(MIN_FONT, sc.size(line.replace('*', ''), 1500 / 1.2, 110, 1)) for line in lines]
     else:
-        sizes = [sc.size(line.replace('*', ''), width / 1.12, 230, 1) for line in lines] or [0]
+        sizes = [sc.size(line.replace('*', ''), width / 1.2, 230, 1) for line in lines] or [0]
     ratio = archetypes.contrast(pal['text'], pal['background'])
     problems = []
     if len(lines) > 2:
@@ -118,7 +126,8 @@ def legibility(lines, arch: dict) -> dict:
 def _subject(arch: dict, pal: dict, assets: dict, icon_html: str) -> str:
     comp = arch['composition']
     if comp == 'big_number':
-        return (f'<div class="num" style="color:{pal["box_text"]};background:{pal["box"]}">'
+        fs = sc.size(str(arch.get('number', '')), 760 / 1.2, 340, 100)
+        return (f'<div class="num fit" style="font-size:{fs}px;color:{pal["box_text"]};background:{pal["box"]}">'
                 f'{escape(arch.get("number", ""))}</div>')
     if comp == 'logo_small':
         return (f'<div class="disc" style="background:#fff"><img src="assets/{escape(assets.get("logo_file", ""))}" '
@@ -170,12 +179,12 @@ def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: s
     if layout == 'versus_split':
         left, right = [x.strip() for x in str(arch.get('versus', '|')).split('|', 1)]
         other = archetypes.palette({'colour': 'brand_dark' if arch.get('colour') != 'brand_dark' else 'brand_primary'})
-        fs = min(sc.size(left, 760 / 1.12, 230, 1), sc.size(right, 760 / 1.12, 230, 1))  # both sides the same size
+        fs = min(sc.size(left, 760 / 1.2, 230, 1), sc.size(right, 760 / 1.2, 230, 1))  # both sides the same size
         side = lambda txt, x, p: (f'<div class="vs-side" style="left:{x}px"><div class="tl" style="font-size:{fs}px;'
                                   f'color:{p["text"]};--st:{p["stroke"]}">{escape(txt)}</div></div>')
         sub = ''
         if lines:
-            sub = (f'<div class="vs-sub"><div class="tl" style="font-size:{min(150, sc.size(" ".join(lines).replace("*", ""), 1300 / 1.12, 150, 1))}px;'
+            sub = (f'<div class="vs-sub"><div class="tl" style="font-size:{min(150, sc.size(" ".join(lines).replace("*", ""), 1300 / 1.2, 150, 1))}px;'
                    f'color:{pal["box_text"]};-webkit-text-stroke:0;background:{pal["box"]};padding:6px 40px;border-radius:24px;transform:rotate(-2deg)">'
                    f'{escape(" ".join(lines).replace("*", ""))}</div></div>')
         return (bg + f'<div class="vs-right" style="background:linear-gradient(115deg,{other["background"]},{other["background2"]})"></div>'
@@ -201,12 +210,12 @@ THUMB_CSS = """.bgx,.rays{position:absolute;inset:0}.rays{background:repeating-c
 .sup{align-self:flex-start;margin-top:26px;padding:12px 28px;border-radius:16px;font:800 54px/1.1 BODY;text-transform:uppercase}
 .obj2{position:absolute;top:30px;width:900px;height:860px;display:flex;align-items:center;justify-content:center}
 .disc{width:760px;height:760px;border-radius:50%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 30px 40px rgba(0,0,0,.35))}
-.disc svg{width:520px;height:520px}
+.disc svg{width:520px;height:520px}.disc.sm svg{width:280px;height:280px}
 .qm{position:absolute;right:40px;top:10px;width:260px;height:260px;border-radius:50%;display:flex;align-items:center;justify-content:center;
 font:900 220px/1 DISP;transform:rotate(10deg);box-shadow:0 20px 40px rgba(0,0,0,.35)}
 .photo{width:880px;height:800px;border-radius:40px;overflow:hidden;border:14px solid #fff;transform:rotate(3deg);box-shadow:0 40px 80px rgba(0,0,0,.45)}
 .photo img{width:100%;height:100%;object-fit:cover}
-.num{font:900 360px/1 DISP;letter-spacing:-.05em;padding:20px 60px;border-radius:40px;transform:rotate(-3deg);box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.num{font-family:DISP;font-weight:900;line-height:1;white-space:nowrap;text-transform:uppercase;letter-spacing:-.04em;padding:20px 60px;border-radius:40px;transform:rotate(-3deg);box-shadow:0 30px 60px rgba(0,0,0,.35)}
 .brand{font:900 130px/1.02 DISP;text-transform:uppercase;text-align:center;padding:50px 60px;border-radius:40px;max-width:860px;transform:rotate(-3deg)}
 .cr{position:absolute;left:80px;bottom:34px;font:700 30px/1 BODY;opacity:.85}
 .vs-right{position:absolute;inset:0;clip-path:polygon(56% 0,100% 0,100% 100%,44% 100%)}
@@ -249,8 +258,9 @@ def thumbs(episode: Path):
         vid = v.get('id') or 'ABC'[k]; spec = {**base, **{x: y for x, y in v.items() if x not in ('id', 'hypothesis')}}
         lines = spec.get('lines') or []
         words = sum(len(l.split()) for l in lines)
-        if not lines or words > maxw: raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {maxw}).')
         arch = archetypes.normalize(_archetype_spec(base, v), config(), root=folder)
+        if (not lines and arch['layout'] != 'versus_split') or words > maxw:  # a versus carries its two sides
+            raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {maxw}).')
         assets, asset_names = {}, {}
         for key in ('logo_file', 'face_file', 'photo_file'):
             if arch.get(key):
@@ -275,6 +285,26 @@ def thumbs(episode: Path):
     return rows
 
 
+def cover_lines(lines, most=4, width=11):
+    """A cover's words in at most `most` balanced lines of about `width` characters, never cut inside a word
+    (a title cut at 24 characters left "DOBE PERMITE DESATIVA" on the cover)."""
+    words = ' '.join(lines).split()
+    if len(lines) > 1 and all(len(x.replace('*', '')) <= width + 3 for x in lines) and len(lines) <= most:
+        return list(lines)
+    out = []
+    for w in words:
+        if out and len((out[-1] + ' ' + w).replace('*', '')) <= width:
+            out[-1] += ' ' + w
+        else:
+            out.append(w)
+    if len(out) > most:  # too many words: keep the first ones (the cover is a hook), never ending on "de" or "para"
+        from .make import DANGLING
+        out = out[:most]
+        while len(out[-1].split()) > 1 and out[-1].split()[-1].lower() in DANGLING:
+            out[-1] = out[-1].rsplit(' ', 1)[0]
+    return out
+
+
 COVER_SAFE = (300, 1440)  # y range of a 9:16 cover that survives the 3:4 grid crop and the TikTok/Reels buttons
 
 
@@ -282,16 +312,18 @@ def short_cover(short: Path):
     """The Short/Reels/TikTok cover (1080x1920), CTR v2 style: the words and the object stay between y=300 and
     y=1440, inside the profile grid's 3:4 crop and away from the platforms' buttons, captions and top bar."""
     short = short.resolve(); d = read(short); c = d.get('cover') or {}
-    lines = c.get('lines') or [d.get('title', '')[:24]]
+    lines = cover_lines(c.get('lines') or [d.get('title', '')])
+    icon = c.get('icon') or next((sc_.get('icon') for t in d.get('script_turns') or [] for sc_ in t.get('scenes') or []
+                                  if str(sc_.get('icon') or '').count(':') == 1), None) or 'lucide:sparkles'
     arch = archetypes.normalize({'archetype': 'subject_hero', 'colour': c.get('colour') or 'brand_primary'}, config())
     pal = archetypes.palette(arch)
-    words, _ = _words_html(lines[:3], 900, pal, 190, 90)
+    words, _ = _words_html(lines, 900, pal, 170 if len(lines) <= 3 else 140, 70)
     inner = (f'<div class="bgx" style="background:linear-gradient(180deg,{pal["background"]} 0%,{pal["background"]} 55%,{pal["background2"]} 100%)"></div>'
              '<div class="rays" style="background:repeating-conic-gradient(from 0deg at 50% 62%,rgba(255,255,255,.08) 0 6deg,transparent 6deg 18deg)"></div>'
              f'<img src="assets/logo.svg" style="position:absolute;left:50%;transform:translateX(-50%);top:{COVER_SAFE[0]}px;height:64px">'
-             f'<div class="cv" style="top:430px">{words}</div>'
-             f'<div class="disc" style="position:absolute;left:250px;top:1000px;width:580px;height:580px;background:{pal["stroke"]}33">'
-             f'{sc.icon(c.get("icon", "lucide:sparkles"), 360, pal["text"])}</div>')
+             f'<div class="cv" style="top:400px;height:{COVER_SAFE[1] - 400}px;justify-content:center;gap:56px"><div style="width:940px">{words}</div>'
+             f'<div class="disc sm" style="width:440px;height:440px;flex:none;background:{pal["stroke"]}33">'
+             f'{sc.icon(icon, 280, pal["text"])}</div></div>')
     out = short.parent / d['outputs']['cover']
     return _shoot(short.parent, 'cover', _page(1080, 1920, inner, THUMB_CSS), out)
 

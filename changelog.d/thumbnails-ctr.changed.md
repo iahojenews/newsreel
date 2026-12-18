@@ -2,3 +2,6 @@
 - A, B and C now differ in visual concept and colour, not only in words: A is always the subject; B and C are a true number, a "versus" between two sides or the viewer's question. The writer is told to use concrete words (a name, a number, a change), never abstract ones.
 - Each thumbnail is checked for a phone before it is drawn (words at least about 10 px tall on the 168×94 preview, at most 2 lines, contrast of at least 4.5); a thumbnail that fails says why.
 - The Short/Reels/TikTok cover follows the same style and keeps the words and the object inside the profile grid's 3:4 crop and away from the platforms' buttons.
+- The three title and thumbnail pairs all sell the episode's main story; a number or the two sides of a "versus" are not repeated in the words, and long sides are cut to one word.
+- Words that would overflow their box are shrunk by measuring them in the browser; a Short's cover gets 2 to 4 words written by the packaging model (no longer the title cut at 24 characters) and the icon of its own scenes.
+- `newsreel package` and `newsreel cover` use the model chosen for "Titles, thumbnails and description" in the app.

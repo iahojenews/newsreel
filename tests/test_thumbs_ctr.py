@@ -84,3 +84,48 @@ def test_brand_palettes_follow_the_channel_colours():
         assert ar.contrast(p['text'], p['background']) >= art.MIN_CONTRAST
         assert ar.contrast(p['box_text'], p['box']) >= art.MIN_CONTRAST
     assert ar.VARIANT_PALETTES == ar.BRAND_PALETTES
+
+
+def test_versus_sides_are_cleaned_and_not_repeated():
+    t = packaging.thumb_spec(_opt(concept='versus', thumb_words='samsung vs amazon', versus='Samsung vs Amazon'), 2, 3)
+    assert t['archetype']['versus'] == 'SAMSUNG|AMAZON'
+    assert 'SAMSUNG' not in ' '.join(t['lines']) and 'VS' not in ' '.join(t['lines']).split()
+    t = packaging.thumb_spec(_opt(concept='versus', versus='Samsung Galaxy Watch|Amazon'), 2, 3)
+    assert t['archetype']['versus'] == 'SAMSUNG|AMAZON'  # one word when two would be too small
+    t = packaging.thumb_spec(_opt(concept='versus', versus='Open AI|Meta'), 2, 3)
+    assert t['archetype']['versus'] == 'OPEN AI|META'
+
+
+def test_the_number_is_not_repeated_in_the_words():
+    t = packaging.thumb_spec(_opt(concept='number', thumb_words='só 2 horas', number='2 horas', highlight='só'), 1, 3)
+    assert t['archetype']['number'] == '2 HORAS' and '2' not in ' '.join(t['lines'])
+
+
+def test_all_pairs_sell_the_main_story():
+    d = {'stories': [{'id': 'a', 'title': 'Photoshop', 'summary': 'x'}, {'id': 'b', 'title': 'Instagram', 'summary': 'y'}]}
+    assert packaging._summary(d).startswith('- MAIN STORY: Photoshop')
+    assert 'SAME main story' in packaging.PROMPT
+
+
+def test_short_cover_words_come_from_the_writer(tmp_path):
+    from newsreel.util import read, write
+    short = tmp_path / 'short.json'
+    write(short, {'format': 'short', 'language': 'pt-BR', 'title': 'Instagram vai limitar uso diário de adolescentes'})
+    reply = {'data': {'thumb_words': 'instagram só 2h', 'highlight': '2h', 'icon': 'lucide:smartphone'}}
+
+    class Spec:
+        label = 't'
+    cover = packaging.cover_plan(short, Spec(), chat=lambda *a, **k: reply)
+    assert cover == {'lines': ['INSTAGRAM', 'SÓ *2H*'], 'icon': 'lucide:smartphone'} and read(short)['cover'] == cover
+
+
+def test_cover_lines_never_cut_a_word():
+    out = art.cover_lines(['ADOBE PERMITE DESATIVAR A IA NO PHOTOSHOP'])
+    assert ' '.join(out) in 'ADOBE PERMITE DESATIVAR A IA NO PHOTOSHOP' and len(out) <= 4
+    assert all(w in 'ADOBE PERMITE DESATIVAR A IA NO PHOTOSHOP'.split() for line in out for w in line.split())
+    assert art.cover_lines(['INSTAGRAM', 'SÓ *2H*']) == ['INSTAGRAM', 'SÓ *2H*']
+
+
+def test_words_shrink_to_fit_in_the_browser():
+    assert 'scrollWidth' in art.FIT_JS and 'document.fonts.ready' in art.FIT_JS
+    assert art.FIT_JS in art._page(100, 100, '')

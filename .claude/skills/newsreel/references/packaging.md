@@ -16,6 +16,7 @@ What the style follows (CTR v2, the market's practice for YouTube, TikTok, Reels
 - **1 to `editorial.thumbnail_max_words` huge words** that add to the title (never repeat it) and are concrete: a name, a number, a change the viewer feels ("PHOTOSHOP SEM IA", "LIMITE DE 2H"). Never abstract words a stranger cannot picture ("decisões reais", "sem hype"). One word goes in a coloured box: mark it `*like this*` in `lines`.
 - **The channel's own identity**: the colours and fonts of `brand` in `config/channel.json`. A, B and C rotate `brand_dark` (the channel's background, with its radial light and glows), `brand_primary` (its main colour as the background) and `brand_accent` (its accent); words take whichever of its ink or background reads best, the boxed word its highlight. Fixed palettes (`punch_yellow`, `electric_blue`, `alert_red`, `neon_dark`, ...) exist only for a spec that names one. The words carry an outline.
 - **Readable on a phone**: `nr thumbs` refuses a thumbnail whose words would be under about 10 px tall on the 168x94 preview (120 px at 1080), more than 2 lines, or contrast under 4.5, and records the measure as `legibility` in `video/thumbnail-variants.json`.
+- **All three pairs sell the same story**, the episode's main one (the first listed): three different stories make the test meaningless.
 - **A, B and C test different images, not three wordings**: each has its own concept and palette. A is always the subject; B and C are `number` (one true number, the result), `versus` (two sides, `"LEFT|RIGHT"`) or `question` (the viewer's own doubt). A concept without its data falls back to the subject; a number is never made up.
 - Bottom-right corner free (YouTube puts the duration there). No channel logo on the 16:9 thumbnail.
 
@@ -27,7 +28,7 @@ The `archetype` spec (#80) comes from the closed taxonomy in `newsreel/archetype
 
 ## Short, Reels and TikTok cover (`cover`)
 
-`cover`: `lines` (the `*word*` box works here too), `icon` and optional `colour`. `nr cover` draws it at 1080x1920 in the same style, with the words and the object between y=300 and y=1440: inside the 3:4 crop the Instagram profile grid shows and away from the buttons, caption and top bar of TikTok, Reels and Shorts.
+`cover`: `lines` (the `*word*` box works here too), `icon` and optional `colour`. When a Short has no `cover` words, the packaging model writes 2 to 4 of them (the hook, never the whole title) with `packaging.cover_plan()`, in the app's Shorts run and in `nr cover`; without a model the title is wrapped in whole words, never cut inside one. Without an icon the cover takes the first icon of the Short's scenes. `nr cover` draws it at 1080x1920 in the same style, with the words and the object between y=300 and y=1440: inside the 3:4 crop the Instagram profile grid shows and away from the buttons, caption and top bar of TikTok, Reels and Shorts.
 
 ## A/B test on YouTube
 
