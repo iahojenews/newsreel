@@ -9,6 +9,12 @@ Key facts:
 - Safety: facts need a source and date; unsourced or out-of-date claims are blocked; content is labeled as AI-generated; nothing is published without the user's approval; tokens stay on the user's machine.
 - Not a cloud service: there is no newsreel server; OAuth sign-in goes straight to each platform.
 
+## Website
+- [English](https://iahojenews.github.io/newsreel/): download, features, how it works, comparison, FAQ, support
+- [Português (Brasil)](https://iahojenews.github.io/newsreel/pt-br/)
+- [Português (Portugal)](https://iahojenews.github.io/newsreel/pt-pt/)
+- Support the project: GitHub Sponsors (when enabled) or Pix (Brazil) key 954c5198-a5f7-41cf-a831-5b6c46c175e1
+
 ## Docs
 - [README](https://github.com/iahojenews/newsreel/blob/main/README.md): overview, install, features, comparison, FAQ
 - [Desktop app](https://github.com/iahojenews/newsreel/blob/main/docs/desktop-app.md): install, first start, screens, publishing accounts, updates

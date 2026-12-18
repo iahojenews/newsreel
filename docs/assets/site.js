@@ -1,5 +1,5 @@
 // newsreel project site: language switch (English / Português) and the download buttons.
-// Stores only the chosen language, in this browser (localStorage). No cookies, no analytics.
+// Stores only the chosen language, in this browser (localStorage). Analytics and consent live in analytics.js.
 (function () {
   var root = document.documentElement;
 
