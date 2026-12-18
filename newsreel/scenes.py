@@ -789,6 +789,34 @@ def snapshot(project, at, out):
     shutil.copy2(src if src.is_absolute() else project / src, out); return out
 
 
+ROOMY_GB = 15  # free disk for 4 render processes, which keep their frames on disk (an 8-minute episode took ~8.5 GB)
+
+
+def render_workers(project: Path) -> int:
+    """4 processes when the disk has room, else 1 (frames go straight into the video: slower, almost no disk).
+    video.render_workers in the config decides when set."""
+    import tempfile
+    forced = cfg('video.render_workers')
+    if forced:
+        return int(forced)
+    free = min(shutil.disk_usage(project).free, shutil.disk_usage(tempfile.gettempdir()).free)
+    return 4 if free >= ROOMY_GB * 1024 ** 3 else 1
+
+
+def _render(project: Path, args: list, out: Path, log: str):
+    n = render_workers(project)
+    if n == 1:
+        print('[render] Little free disk: rendering with 1 process (slower, frames not kept on disk)', flush=True)
+    try:
+        hf(project, ['render', *args, '--workers', str(n), '-o', str(out)], log)
+    except SystemExit:
+        said = (project / log).read_text(encoding='utf-8', errors='replace').lower() if (project / log).exists() else ''
+        if n == 1 or not any(w in said for w in ('disk', 'space', 'enospc')):
+            raise
+        print('[render] Not enough disk for 4 processes: rendering again with 1', flush=True)
+        hf(project, ['render', *args, '--workers', '1', '-o', str(out)], log)
+
+
 def render(unit: Path, draft=False, preview=False):
     """The MP4 with its master; preview=True is a quick draft in video/preview.mp4 that leaves the real one alone."""
     from .audio import master
@@ -796,9 +824,10 @@ def render(unit: Path, draft=False, preview=False):
     if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
     out = unit.parent / ('video/preview.mp4' if preview else d['outputs']['video']); out.parent.mkdir(parents=True, exist_ok=True)
     if preview:
-        hf(project, ['render', '--quality', 'draft', '--workers', '4', '-o', str(out)], 'render-preview.log')
+        _render(project, ['--quality', 'draft'], out, 'render-preview.log')
         return {'video': str(out)}
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
-    hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
+    _render(project, ['--quality', 'draft' if draft else 'delivery', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]])],
+            out, 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')
     return dict(video=str(out), **info)

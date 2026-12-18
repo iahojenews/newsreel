@@ -345,3 +345,26 @@ def test_chapters_from_the_story_list_of_each_turn():
     d = {'language': 'pt-BR', 'script_turns': turns, 'duration_seconds': 230,
          'stories': [{'id': 'st1', 'title': 'Adobe'}, {'id': 'st2', 'title': 'Pocket'}, {'id': 'st3', 'title': 'Instagram'}]}
     assert packaging.chapters(d) == [{'start': 0, 'title': 'Adobe'}, {'start': 96, 'title': 'Pocket'}, {'start': 154, 'title': 'Instagram'}]
+
+
+def test_render_uses_one_process_when_the_disk_is_short(monkeypatch, tmp_path):
+    import shutil as sh
+    from collections import namedtuple
+
+    from newsreel import scenes
+    du = namedtuple('du', 'total used free')
+    monkeypatch.setattr(scenes, 'cfg', lambda k, d=None: d)
+    monkeypatch.setattr(sh, 'disk_usage', lambda p: du(1, 1, 9 * 1024 ** 3))
+    assert scenes.render_workers(tmp_path) == 1
+    monkeypatch.setattr(sh, 'disk_usage', lambda p: du(1, 1, 80 * 1024 ** 3))
+    assert scenes.render_workers(tmp_path) == 4
+    calls = []
+
+    def hf(project, args, log):
+        calls.append(args[args.index('--workers') + 1])
+        if len(calls) == 1:
+            (project / log).write_text('Not enough disk space for 4 workers')
+            raise SystemExit('HyperFrames render falhou')
+    monkeypatch.setattr(scenes, 'hf', hf)
+    scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')
+    assert calls == ['4', '1']
