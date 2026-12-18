@@ -141,10 +141,13 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - name: Attach the installers to the release
+      - name: Attach the installers and publish the release
+        # release-please creates the release as a draft, so the app's updater and `newsreel demo-media`
+        # (releases/latest) only see it once every file is attached; a failed build leaves it a draft
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             installers/*-windows-setup.exe installers/*-mac.dmg installers/*-files.json installers/demo-media.zip
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

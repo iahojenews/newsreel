@@ -3,9 +3,10 @@ name: Spam guard
 # Public issues attract malware lures (a "fix" that downloads and runs a script) and throwaway
 # accounts. On every new or edited issue or comment from someone who is not a member, owner,
 # collaborator or earlier contributor:
-# - a comment with a download-and-run lure is deleted, and an issue with one is closed and locked;
-# - a comment from an account younger than 14 days is hidden as spam (a maintainer can show it again),
-#   and an issue from one gets the "needs-triage" label.
+# - a comment with a download-and-run lure (an encoded PowerShell command, mshta, or a link to an
+#   archive or executable presented as the fix) or from an account younger than 14 days is hidden as
+#   spam; an issue with either gets the "needs-triage" label.
+# Nothing is deleted, closed or locked: a maintainer can show a hidden comment again in one click.
 # GitHub has no account-age gate of its own.
 on:
   issues:
@@ -29,10 +30,10 @@ jobs:
           script: |
             const MIN_AGE_DAYS = 14;
             const LURE = [
-              /powershell[^\n]{0,80}(-enc|-encodedcommand|iex|invoke-expression|downloadstring|iwr|invoke-webrequest)/i,
-              /(curl|wget)[^\n|]{0,200}\|\s*(sudo\s+)?(ba)?sh\b/i,
-              /mshta\s+https?:/i,
-              /\b(fix|patch|solution)[^\n]{0,60}\.(zip|rar|7z|exe|msi|scr)\b/i,
+              /powershell[^\n]{0,80}\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{40,}/i,
+              /powershell[^\n]{0,120}(iex|invoke-expression)[^\n]{0,80}(downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)/i,
+              /mshta(\.exe)?\s+https?:/i,
+              /\b(fix|patch|solution|download)\b[^\n]{0,60}https?:\/\/(?!github\.com\/iahojenews\/)\S+\.(zip|rar|7z|exe|msi|scr)\b/i,
             ];
             const { owner, repo } = context.repo;
             const item = context.payload.comment || context.payload.issue;
@@ -42,19 +43,14 @@ jobs:
             const user = await github.rest.users.getByUsername({ username: item.user.login });
             const ageDays = (Date.now() - new Date(user.data.created_at)) / 86400000;
             core.info(`${item.user.login}: account ${ageDays.toFixed(1)} days old, lure=${lure}`);
-            if (isComment && lure) {
-              await github.rest.issues.deleteComment({ owner, repo, comment_id: item.id });
-              core.notice(`Deleted a download-and-run lure from ${item.user.login}`);
-            } else if (!isComment && lure) {
-              const issue_number = context.payload.issue.number;
-              await github.rest.issues.update({ owner, repo, issue_number, state: 'closed', state_reason: 'not_planned' });
-              await github.rest.issues.lock({ owner, repo, issue_number, lock_reason: 'spam' });
-              core.notice(`Closed and locked issue #${issue_number}: download-and-run lure`);
-            } else if (ageDays < MIN_AGE_DAYS && isComment) {
+            const suspicious = lure || ageDays < MIN_AGE_DAYS;
+            if (!suspicious) return;
+            if (isComment) {
               await github.graphql(
                 'mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: SPAM}) { clientMutationId } }',
                 { id: item.node_id });
-              core.notice(`Hid a comment from a ${ageDays.toFixed(0)}-day-old account (${item.user.login})`);
-            } else if (ageDays < MIN_AGE_DAYS) {
+              core.notice(`Hid a comment from ${item.user.login} (lure=${lure}, account ${ageDays.toFixed(0)} days old)`);
+            } else {
               await github.rest.issues.addLabels({ owner, repo, issue_number: context.payload.issue.number, labels: ['needs-triage'] });
+              core.notice(`Labelled issue #${context.payload.issue.number} for review (lure=${lure}, account ${ageDays.toFixed(0)} days old)`);
             }

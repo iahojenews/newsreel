@@ -6,8 +6,9 @@ name: release-please
 #    next version (feat -> minor, fix -> patch, "!" -> major) and the changelog of the PRs merged so far.
 #    Nothing is built and no tag is made at this point.
 # 3. When a code owner approves and merges the release PR, release-please tags vX.Y.Z and creates the
-#    GitHub release with those notes; this workflow then builds the installers (release.yml) and moves
-#    main to the tag, so main always holds the latest stable release.
+#    GitHub release with those notes as a draft; this workflow then builds the installers (release.yml),
+#    publishes the release once they are attached and moves main to the tag, so main always holds the
+#    latest stable release.
 #
 # RELEASE_PLEASE_TOKEN (a fine-grained token of a repository admin: contents, pull requests and issues
 # read/write) lets CI run on the release PR and lets main move past its ruleset. Without it the
