@@ -1,1 +1,0 @@
-- Claude Code check no longer sends the text of an exception to the browser (code scanning alert 24, CWE-209).

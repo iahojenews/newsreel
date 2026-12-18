@@ -1,1 +1,0 @@
-- TikTok can use the project's app: PKCE sign-in on the loopback, the token trade and the daily renewal through the auth broker, which keeps the client secret.
