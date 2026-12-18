@@ -121,6 +121,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Release notes from CHANGELOG.md, grouped by kind of change
+        # New features, Changes, Bug fixes, Security... (scripts/release_notes.py); fails if the version has no section
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" --output release-notes.md
       - uses: actions/download-artifact@v7
         with:
           path: installers
@@ -133,6 +139,7 @@ jobs:
             installers/*-mac.dmg
             installers/*-files.json
             installers/demo-media.zip
+          body_path: release-notes.md
           generate_release_notes: false
           # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds
           prerelease: ${{ contains(github.ref_name, '-') }}
