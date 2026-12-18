@@ -169,6 +169,13 @@ class Production(QWidget):
         lay.addWidget(self.title); lay.addWidget(self.about); lay.addWidget(self.auto)
         self.topic = QLineEdit(); self.topic.setMaxLength(200); self.topic.setPlaceholderText(t('e.g. how to use AI agents at work'))
         lay.addWidget(self.topic)
+        from PySide6.QtWidgets import QComboBox
+        self.day = QComboBox(); self.day.setToolTip(t('Which day the episode covers. It is ready in a while, and you publish it '
+                                                       'from Episodes > Publish, now or at a time.'))
+        self.day_note = QLabel(); self.day_note.setWordWrap(True); self.day_note.setEnabled(False)
+        self.day_label = QLabel(t('Covers')); drow = QHBoxLayout(); drow.addWidget(self.day_label); drow.addWidget(self.day); drow.addStretch(1)
+        lay.addLayout(drow); lay.addWidget(self.day_note)
+        self.day.currentIndexChanged.connect(self._day_note)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
         self.cancel = QPushButton(t('Cancel production'))
         self.pause = QPushButton(t('Pause')); self.pause.setToolTip(t('Stops the production where it is, without losing anything. Continue whenever you want.'))
@@ -197,8 +204,27 @@ class Production(QWidget):
         self.last_state = None
         self.refresh()
 
+    def fill_days(self):
+        days = appcore.edition_days()
+        if [d['label'] for d in days] == [self.day.itemText(i) for i in range(self.day.count())]:
+            return
+        keep = self.day.currentData()
+        self.day.blockSignals(True); self.day.clear()
+        for d in days:
+            self.day.addItem(d['label'], d)
+            if (keep and keep['today'] == d['today']) or (not keep and d['default']):
+                self.day.setCurrentIndex(self.day.count() - 1)
+        self.day.blockSignals(False); self._day_note()
+
+    def _day_note(self, *_):
+        d = self.day.currentData() or {}
+        self.start.setEnabled(not d.get('done'))
+        self.day_note.setText(t('This day already has an episode: see it in Episodes.') if d.get('done') else
+                              t('When it is ready, publish it from Episodes > Publish: now, or at a time you choose.'))
+
     def go(self):
-        job, err = appcore.start_production(self.topic.text())
+        d = self.day.currentData() if appcore.is_news_channel() else None
+        job, err = appcore.start_production(self.topic.text(), (d or {}).get('today'))
         if err:
             self.result.bad(err)
         else:
@@ -264,6 +290,10 @@ class Production(QWidget):
         if not running and getattr(self, '_auto_at', 0) + 60 < time.time():  # the OS task is asked once a minute
             self._auto_at = time.time(); self.auto.setText(appcore.autorun_line())
         self.topic.setVisible(not news and not running)
+        for w in (self.day_label, self.day, self.day_note):
+            w.setVisible(news and not running)
+        if news and not running:
+            self.fill_days()  # a few file checks: an episode deleted or made elsewhere shows at once
         self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
         self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))
         self.stagebar.setVisible(bool(j))
@@ -287,6 +317,19 @@ class Production(QWidget):
                         rest = prod['typical'] - mins
                         left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
                 self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
+            elif prod.get('waiting') and 'no source' in (prod.get('step') or ''):
+                n = prod.get('detail') or ''
+                if not n and prod.get('unit'):
+                    try:
+                        from .. import factcheck
+                        from ..util import ROOT
+                        n = str((factcheck.load(ROOT / prod['unit']) or {}).get('unsupported') or '')
+                    except Exception:  # noqa: BLE001 - the count is only a detail
+                        n = ''
+                self.step.setText(t('Stopped before the voice: {n} sentences of the script have no source. Check them (fix, remove '
+                                    'or keep them) and production goes on. This is not the approval to publish.', n=n) if n else
+                                  t('Stopped before the voice: some sentences of the script have no source. Check them (fix, remove '
+                                    'or keep them) and production goes on. This is not the approval to publish.'))
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
             elif j['state'] == 'done' and prod.get('pending'):
@@ -296,12 +339,15 @@ class Production(QWidget):
             elif j['state'] == 'cancelled':
                 self.step.setText(t('Production cancelled.'))
             elif prod.get('stop') == 'speech':
-                self.step.setText(t('Production stopped: some sentences of the script would not sound right in the voice ({turns}). '
-                                    'Open the script, fix them and approve it to go on.', turns=prod.get('detail') or ''))
+                turns = prod.get('detail') or ''
+                self.step.setText((t('Production stopped: some sentences of the script would not sound right in the voice ({turns}).', turns=turns)
+                                   if turns else t('Production stopped: some sentences of the script would not sound right in the voice.'))
+                                  + ' ' + t('Open the script, fix them and approve it to go on.'))
             elif prod.get('stop') == 'voice':
-                self.step.setText(t('Production stopped: some turns did not sound right after three tries ({turns}). Try again '
-                                    '(the voice is made again with other settings), or open the script and rewrite them.',
-                                    turns=prod.get('detail') or ''))
+                turns = prod.get('detail') or ''
+                self.step.setText((t('Production stopped: some turns did not sound right after three tries ({turns}).', turns=turns)
+                                   if turns else t('Production stopped: some turns did not sound right after three tries.'))
+                                  + ' ' + t('Try again (the voice is made again with other settings), or open the script and rewrite them.'))
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
@@ -317,6 +363,8 @@ class Production(QWidget):
         from .simple import is_advanced
         self.copy.setVisible(bool(j) and j['state'] == 'failed' and not is_advanced())
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
+        self.review.setText(t('Check the sentences without a source') if prod and 'no source' in (prod.get('step') or '')
+                            else t('Review the script now'))
         stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
         self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
         self.again.setVisible(stopped)

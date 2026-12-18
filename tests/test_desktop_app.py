@@ -72,6 +72,29 @@ def test_desktop_lang():
     assert desktop.desktop_lang(['en-US', '']) == 'en'
 
 
+def test_desktop_lang_reads_macos_languages_without_lang(monkeypatch):
+    """Opened from Finder there is no LANG: the language comes from macOS's AppleLanguages."""
+    out = '(\n    "pt-BR",\n    "en-US"\n)\n'
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 0, out, ''))
+    monkeypatch.delenv('LC_ALL', raising=False)
+    monkeypatch.delenv('LANG', raising=False)
+    monkeypatch.setattr(desktop.sys, 'platform', 'darwin')
+    monkeypatch.setattr(desktop.os, 'name', 'posix')
+    import locale
+    monkeypatch.setattr(locale, 'getlocale', lambda *a: (None, None))
+    assert desktop.mac_language() == 'pt-BR'
+    assert desktop.desktop_lang() == 'pt-BR'
+    out = '(\n    "en-US",\n    "pt-BR"\n)\n'
+    assert desktop.desktop_lang() == 'en'
+
+
+def test_mac_language_without_defaults(monkeypatch):
+    def boom(*a, **k):
+        raise FileNotFoundError('defaults')
+    monkeypatch.setattr(subprocess, 'run', boom)
+    assert desktop.mac_language() == ''
+
+
 def test_window_icon_only_on_windows():
     assert desktop.window_icon('posix') == {}
 

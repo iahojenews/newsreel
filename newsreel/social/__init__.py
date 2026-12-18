@@ -116,10 +116,12 @@ def ai_generated(unit, ep):
 
 
 def utm(url, platform, campaign=''):
-    """Adds utm_source=<platform>, utm_medium and utm_campaign (#74), replacing any earlier ones."""
+    """Adds utm_source (the channel's, newsreel.iahoje.news by default), utm_medium=<platform> and utm_campaign (#74),
+    replacing any earlier ones: the source always says the link came from newsreel, the medium says from which network."""
+    from ..manifest import utm_source
     parts = urlsplit(url)
     keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in ('utm_source', 'utm_medium', 'utm_campaign')]
-    add = [('utm_source', platform), ('utm_medium', cfg('distribution.utm_medium', 'social'))] + ([('utm_campaign', campaign)] if campaign else [])
+    add = [('utm_source', utm_source()), ('utm_medium', platform)] + ([('utm_campaign', campaign)] if campaign else [])
     return urlunsplit(parts._replace(query=urlencode(keep + add, safe='/:@')))
 
 

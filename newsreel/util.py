@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import re
 import shutil
@@ -177,8 +178,10 @@ def claude_ready(run=None) -> dict:
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)))
     try:
         r = run([exe, 'auth', 'status'])
-    except (OSError, subprocess.SubprocessError) as e:
-        return {'ok': True, 'installed': True, 'signed_in': None, 'error': str(e)}
+    except (OSError, subprocess.SubprocessError):
+        # the details stay in the log: the message goes to the browser, and an exception's text is not for it
+        logging.getLogger(__name__).warning('claude auth status failed', exc_info=True)
+        return {'ok': True, 'installed': True, 'signed_in': None, 'error': None}
     text = (r.stdout or '') + (r.stderr or '')
     signed = None
     try:

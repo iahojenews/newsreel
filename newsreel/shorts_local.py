@@ -139,8 +139,13 @@ def make_all(episode: Path, spec, progress=print) -> list[dict]:
             progress(f'Short {k + 1}: voice and video')
             res = finish(path)
             if res.get('ok'):
-                from . import art
+                from . import art, packaging
                 try:
+                    if not (read(path).get('cover') or {}).get('lines'):
+                        try:  # 2 to 4 big words, not the whole title cut to fit
+                            packaging.cover_plan(path, spec)
+                        except (Exception, SystemExit):  # noqa: BLE001 - without them the cover wraps the title
+                            pass
                     art.short_cover(path)
                 except (SystemExit, OSError, ValueError):
                     pass

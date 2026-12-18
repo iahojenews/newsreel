@@ -139,7 +139,10 @@ def connect(name, form: dict):
         raise SystemExit(f'{name}: missing {", ".join(required)}')
     if form.get('expires_in_days', '').strip().isdigit():
         value['expires_at'] = (_now() + timedelta(days=int(form['expires_in_days']))).isoformat(timespec='seconds')
-    return save(name, value)
+    saved = save(name, value)
+    from .oauth import _learn
+    _learn(name)  # import the account's past posts in the background (channel_import.after_connect)
+    return saved
 
 
 def _when(v):
@@ -202,14 +205,19 @@ def tiktok_refresh(post=None, now=None):
     tok, _ = load('tiktok'); app, _ = load('tiktok_app')
     if not tok or not tok.get('refresh_token'):
         raise SystemExit('No TikTok refresh token: authorize the app again (docs/tiktok.md) and save the token JSON with refresh_token.')
-    if not app or not app.get('client_key') or not app.get('client_secret'):
+    if tok.get('broker'):  # connected with the project's app: only the broker holds the secret
+        url = tok['broker'].rstrip('/') + '/refresh/tiktok'
+        body = urllib.parse.urlencode({'refresh_token': tok['refresh_token'], 'client_key': tok.get('client_key') or ''}).encode()
+    elif not app or not app.get('client_key') or not app.get('client_secret'):
         raise SystemExit('No TikTok app credentials: NEWSREEL_TIKTOK_CLIENT_KEY + NEWSREEL_TIKTOK_CLIENT_SECRET, or ~/.newsreel/tiktok-app.json.')
-    body = urllib.parse.urlencode({'client_key': app['client_key'], 'client_secret': app['client_secret'],
-                                   'grant_type': 'refresh_token', 'refresh_token': tok['refresh_token']}).encode()
+    else:
+        url = TIKTOK_OAUTH
+        body = urllib.parse.urlencode({'client_key': app['client_key'], 'client_secret': app['client_secret'],
+                                       'grant_type': 'refresh_token', 'refresh_token': tok['refresh_token']}).encode()
     post = post or _post
-    r = post(TIKTOK_OAUTH, body)
+    r = post(url, body)
     if 'access_token' not in r:
-        raise SystemExit(f'TikTok refused the refresh: {r.get("error") or r}. Authorize the app again.')
+        raise SystemExit(f'TikTok refused the refresh: {r.get("error") or r}. Connect TikTok again in Publishing > Accounts.')
     new = {**tok, 'access_token': r['access_token'], 'refresh_token': r.get('refresh_token', tok['refresh_token']),
            'expires_at': (now + timedelta(seconds=int(r.get('expires_in', 86400)))).isoformat(),
            'refresh_expires_at': (now + timedelta(seconds=int(r['refresh_expires_in']))).isoformat() if r.get('refresh_expires_in') else tok.get('refresh_expires_at'),

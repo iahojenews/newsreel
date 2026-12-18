@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -33,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Render the demo inside the container
         run: |
           docker build -t newsreel .
@@ -59,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0  # the installer's version comes from the tag (git describe)
       - uses: actions/setup-python@v7
         with:
@@ -83,6 +88,7 @@ jobs:
           name: windows
           path: |
             dist/*-windows-setup.exe
+            dist/*-files.json
             dist/demo-media.zip
 
   mac:
@@ -91,6 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
@@ -119,11 +126,12 @@ jobs:
           path: installers
           merge-multiple: true
       - name: Create the GitHub release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           files: |
             installers/*-windows-setup.exe
             installers/*-mac.dmg
+            installers/*-files.json
             installers/demo-media.zip
           generate_release_notes: false
           # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds

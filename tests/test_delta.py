@@ -1,0 +1,151 @@
+"""In-place updates: only the files that changed are downloaded, checked and installed; anything unsafe falls back
+to the full installer."""
+import io
+import json
+import types
+
+import pytest
+
+from newsreel import delta, desktop
+
+
+def _tree(root, files):
+    for n, text in files.items():
+        (root / n).parent.mkdir(parents=True, exist_ok=True)
+        (root / n).write_bytes(text.encode())
+    return root
+
+
+def _manifest(src, names, git=None, version='0.4.0'):
+    tracked = set(names) if git is None else set(git)
+    return delta.build_manifest(src, sorted(names), version, 'iahojenews/newsreel', 'abc123', tracked)
+
+
+def _raw_opener(src, seen):
+    """Serves raw.githubusercontent.com/<repo>/<commit>/<path> from the new tree."""
+    def op(req, timeout=60):
+        url = req.full_url
+        assert url.startswith('https://raw.githubusercontent.com/iahojenews/newsreel/abc123/')
+        name = url.split('/abc123/', 1)[1]
+        seen.append(name)
+        return io.BytesIO((src / name).read_bytes())
+    return op
+
+
+OLD = {'newsreel/a.py': 'a = 1\n', 'newsreel/b.py': 'b = 1\n', 'newsreel/gone.py': 'x\n', 'pyproject.toml': '[p]\n'}
+NEW = {'newsreel/a.py': 'a = 2\n', 'newsreel/b.py': 'b = 1\n', 'newsreel/c.py': 'c = 1\n', 'pyproject.toml': '[p]\n'}
+
+
+@pytest.fixture
+def installed(tmp_path):
+    app = _tree(tmp_path / 'app', OLD)
+    (app / 'VERSION').write_text('0.3.4\n')
+    (app / delta.FILES).write_text(json.dumps(_manifest(app, list(OLD), version='0.3.4')))
+    _tree(app, {'config/channel.json': '{"mine": true}', 'episodes/2026-12-18/episode.json': '{}'})  # the channel's data
+    new = _tree(tmp_path / 'new', NEW)
+    return app, new
+
+
+def test_only_changed_files_are_downloaded_and_installed(installed):
+    app, new = installed
+    m = _manifest(new, list(NEW))
+    p = delta.plan(m, app, installer=lambda _r: None)
+    assert p['ok'], p['why']
+    assert p['fetch'] == ['newsreel/a.py', 'newsreel/c.py']
+    assert p['delete'] == ['newsreel/gone.py']
+    assert p['deps'] is False and p['bytes'] == len('a = 2\n') + len('c = 1\n') < p['total']
+    seen = []
+    r = delta.apply(m, p, app, opener=_raw_opener(new, seen), installer=lambda _r: None)
+    assert seen == ['newsreel/a.py', 'newsreel/c.py']
+    assert r == {'files': 3, 'bytes': p['bytes'], 'deps': False}
+    assert (app / 'newsreel/a.py').read_text() == 'a = 2\n' and (app / 'newsreel/c.py').exists()
+    assert not (app / 'newsreel/gone.py').exists()
+    assert (app / 'VERSION').read_text() == '0.4.0\n'
+    assert json.loads((app / delta.FILES).read_text())['version'] == '0.4.0'
+    assert (app / 'config/channel.json').read_text() == '{"mine": true}'  # never touched
+    assert (app / 'episodes/2026-12-18/episode.json').exists()
+    assert delta.plan(m, app, installer=lambda _r: None)['fetch'] == []  # nothing left to do
+
+
+def test_a_bad_download_changes_nothing(installed):
+    app, new = installed
+    m = _manifest(new, list(NEW))
+    p = delta.plan(m, app, installer=lambda _r: None)
+    (new / 'newsreel/c.py').write_text('tampered\n')
+    with pytest.raises(OSError, match='hash'):
+        delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: None)
+    assert (app / 'newsreel/a.py').read_text() == 'a = 1\n'
+    assert (app / 'VERSION').read_text() == '0.3.4\n'
+
+
+def test_changed_packages_are_reinstalled(installed):
+    app, new = installed
+    (new / 'pyproject.toml').write_text('[p]\nnew = 1\n')
+    m = _manifest(new, list(NEW))
+    p = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])
+    assert p['ok'] and p['deps']
+    runs = []
+
+    def run(cmd, **kw):
+        runs.append((cmd, kw['env']['SETUPTOOLS_SCM_PRETEND_VERSION'], kw['cwd']))
+        return types.SimpleNamespace(returncode=0, stderr='', stdout='')
+    delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
+    assert runs == [(['uv', 'pip', 'install'], '0.4.0', app)]
+    assert not delta.plan(m, app, installer=lambda _r: None)['deps']  # the plan is on the files, now current
+    p2 = delta.plan({**m, 'files': {**m['files'], 'pyproject.toml': {**m['files']['pyproject.toml'], 'sha256': 'x'}}},
+                    app, installer=lambda _r: None)
+    assert not p2['ok'] and 'uv nor pip' in p2['why']
+
+
+def test_unsafe_cases_fall_back_to_the_installer(installed, tmp_path):
+    app, new = installed
+    m = _manifest(new, list(NEW), git=['newsreel/b.py', 'pyproject.toml'])  # a.py and c.py changed but are not in Git
+    p = delta.plan(m, app, installer=lambda _r: None)
+    assert not p['ok'] and 'only comes with the installer' in p['why']
+    bad = {**_manifest(new, list(NEW)), 'files': {'../evil.py': {'size': 1, 'sha256': 'x', 'git': True}}}
+    assert not delta.plan(bad, app, installer=lambda _r: None)['ok']
+    (app / '.git').mkdir()
+    assert 'clone' in delta.plan(_manifest(new, list(NEW)), app, installer=lambda _r: None)['why']
+
+
+def test_mac_bundle_is_kept_in_step(installed, tmp_path):
+    app, new = installed
+    bundle = _tree(tmp_path / 'bundle', OLD)
+    (bundle / 'VERSION').write_text('0.3.4\n')
+    m = _manifest(new, list(NEW))
+    p = delta.plan(m, app, bundle=bundle, installer=lambda _r: None)
+    delta.apply(m, p, app, bundle=bundle, opener=_raw_opener(new, []), installer=lambda _r: None)
+    assert (bundle / 'VERSION').read_text() == '0.4.0\n'  # the launcher sees the same version: no copy back
+    assert (bundle / 'newsreel/a.py').read_text() == 'a = 2\n' and (bundle / 'newsreel/c.py').exists()
+
+
+def test_check_update_finds_the_file_list_and_update_in_place(installed, tmp_path, monkeypatch):
+    app, new = installed
+    monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(desktop, 'version', lambda: '0.3.4')
+    rel = {'tag_name': 'v0.4.0', 'prerelease': False, 'html_url': 'https://x/v0.4.0', 'assets': [
+        {'name': 'newsreel-0.4.0-windows-setup.exe', 'browser_download_url': 'https://x/setup.exe', 'size': 6_000_000},
+        {'name': 'newsreel-0.4.0-files.json', 'browser_download_url': 'https://x/files.json', 'size': 30_000}]}
+    u = desktop.check_update(force=True, opener=lambda req, timeout=10: io.BytesIO(json.dumps([rel]).encode()),
+                             now=lambda: 1, platform_key='nt')
+    assert u['state'] == 'new' and u['files_url'] == 'https://x/files.json' and u['tag'] == '0.4.0'
+    m = _manifest(new, list(NEW))
+    raw = _raw_opener(new, [])
+
+    def op(req, timeout=60):
+        return io.BytesIO(json.dumps(m).encode()) if req.full_url == 'https://x/files.json' else raw(req, timeout)
+    monkeypatch.setattr(delta, 'mac_bundle', lambda: None)
+    r = desktop.update_in_place(u, opener=op, log=lambda _m: None, root=app)
+    assert r and r['version'] == '0.4.0' and (app / 'VERSION').read_text() == '0.4.0\n'
+    assert desktop.update_in_place({**u, 'files_url': None}) is None
+    assert desktop.update_in_place({**u, 'tag': '0.5.0'}, opener=op, log=lambda _m: None, root=app) is None  # list of another version
+
+
+def test_a_file_list_from_another_repository_or_ref_is_refused():
+    def op(m):
+        return lambda req, timeout=30: io.BytesIO(json.dumps(m).encode())
+    good = {'version': '0.4.0', 'repo': 'iahojenews/newsreel', 'commit': 'abc123', 'files': {}}
+    assert delta.fetch_manifest('https://x/files.json', op(good))['commit'] == 'abc123'
+    for bad in ({**good, 'repo': 'someone/else'}, {**good, 'commit': 'main'}, {**good, 'commit': '../../x/y/main'}):
+        with pytest.raises(ValueError):
+            delta.fetch_manifest('https://x/files.json', op(bad))

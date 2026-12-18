@@ -42,9 +42,14 @@ def progress_file() -> Path:
     return data_dir() / 'production.json'
 
 
+_ONE_STEP = ('stop', 'fail', 'ok', 'done', 'pending', 'waiting')
+
+
 def progress(stage: str, step: str, **more):
     """Writes where the production is, for the dashboard; prints the step for the log."""
     f = progress_file(); old = read(f) if f.exists() else {}
+    for k in _ONE_STEP:  # how a step ended belongs to that step: a later step that goes on clears it
+        old.pop(k, None)
     state = {**old, 'stage': stage, 'step': step, 'detail': '', 'count': None, 'total': None, 'eta': None,  # a new step counts anew
              'updated': time.time(), 'pid': __import__('os').getpid(), **more}
     from . import ledger
@@ -1285,7 +1290,14 @@ def resume(unit: Path, preview: bool = False) -> dict:
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
             'Waiting for your review: some claims have no source'
         d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)
-        progress('review', why, ok=True, waiting=True, unit=str(unit))
+        missing = ''
+        if st['factcheck'] and not st['factcheck_ok']:
+            try:
+                from . import factcheck
+                missing = str((factcheck.load(unit) or {}).get('unsupported') or '')
+            except Exception:  # noqa: BLE001 - the count is only a detail of the notice
+                missing = ''
+        progress('review', why, ok=True, waiting=True, unit=str(unit), detail=missing)
         try:
             from . import notify
             notify.send(why, unit.parent.name, unit=unit)
@@ -1323,7 +1335,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         if not v['pass_']:
             bad = list(v.get('failed') or [])[:8]
             progress('voice', 'Stopped: some turns did not sound right', ok=False, stop='voice', unit=str(unit),
-                     detail=', '.join(str(b) for b in bad if b))
+                     detail=', '.join(str(b) for b in bad if b not in (None, '')))  # turn 0 is a turn too
             return {'ok': False, 'unit': str(unit), 'stop': 'voice check', 'voice': v}
     if not st['captions'] or not st['voice']:
         progress('voice', 'Aligning the captions')

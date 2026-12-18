@@ -917,7 +917,7 @@ class ModelPage(Page):
 
 
 # ------------------------------------------------------------------ Publishing
-PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'substack': 'Substack', 'instagram': 'Instagram', 'threads': 'Threads',
+PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'threads': 'Threads',
                   'facebook': 'Facebook', 'bluesky': 'Bluesky', 'x': 'X', 'linkedin': 'LinkedIn'}
 
 
@@ -942,7 +942,7 @@ class PublishingPage(Page):
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
         from .accounts import AccountsBox
         self.accounts = QGroupBox(t('Accounts')); self.acc = QVBoxLayout(self.accounts); self.body.addWidget(self.accounts)
-        self.acc.addWidget(AccountsBox())
+        box_ = AccountsBox(); box_.changed.connect(self.refresh); self.acc.addWidget(box_)
         self.queue = QGroupBox(t('Publishing queue')); self.q = QVBoxLayout(self.queue); self.body.addWidget(self.queue)
         pod = QGroupBox(t('Podcast (audio only)')); pf = QFormLayout(pod)
         self.p_title, self.p_author, self.p_base, self.p_cat = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit()
@@ -976,8 +976,17 @@ class PublishingPage(Page):
 
     def refresh(self):
         plats = cfg('platforms') or {}
+        from .. import oauth
+        try:
+            st = oauth.state()
+        except Exception:  # noqa: BLE001 - the page shows what it can
+            st = {}
         for k, c in self.checks.items():
-            c.setChecked(bool((plats.get(k) or {}).get('enabled')))
+            ready = k not in st or st[k]['connected']
+            c.setEnabled(ready)
+            c.setChecked(ready and bool((plats.get(k) or {}).get('enabled')))
+            c.setToolTip('' if ready else t('Connect the account first, in Accounts below.'))
+            c.setText(PLATFORM_NAMES[k] + ('' if ready else '  ·  ' + t('connect the account first')))
         pc = cfg('podcast') or {}
         self.p_title.setText(pc.get('title') or ''); self.p_author.setText(pc.get('author') or ''); self.p_base.setText(pc.get('base_url') or '')
         self.p_cat.setText(pc.get('category') or ''); self.p_explicit.setChecked(bool(pc.get('explicit')))

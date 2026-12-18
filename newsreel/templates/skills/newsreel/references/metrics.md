@@ -81,19 +81,38 @@ What the agent spends to make one edition, measured the same way every day so mo
 
 ## Importing an existing channel
 
-When the channel already has videos, import them once (and again whenever a new baseline is wanted) so learning does not start from zero:
+A channel that already has posts should not start learning from zero. **Connecting an account in the app imports its past posts on its own**, in the background (`learning.import_on_connect`, on by default), and relearns. By hand, or to refresh (weekly is enough):
 
 ```
-python -m newsreel channel-import --platform youtube      # Data API; the same OAuth token used to publish
-python -m newsreel channel-import --platform tiktok       # Display API; the token needs the video.list scope
+python -m newsreel channel-import --all                   # every connected account (X only with learning.include_x)
+python -m newsreel channel-import --platform youtube      # one platform: youtube, tiktok, instagram, facebook, threads, bluesky, x
 python -m newsreel channel-import --platform youtube --from videos.json   # offline: a JSON list in the API's own shape
+python -m newsreel learn                                  # what the past posts showed (data/history/learned.json)
 ```
 
-It writes `data/history/<platform>.json` and `data/history/<platform>-baseline.csv`: id, publish time, title, duration, thumbnail, lifetime counts, and how old the video was.
+It writes `data/history/<platform>.json` and `data/history/<platform>-baseline.csv` (id, publish time, title or first line, duration, thumbnail, lifetime counts, how old the post was), then `data/history/learned.json`. What each platform gives:
 
-- **Nothing is invented.** A video without a recorded variant goes in as `variant: "unknown"` and `experiment: "unknown"`; only a local manifest with that video id gives them. Do not label past videos by eye afterwards.
+| Platform | Per post | Needs | Not available through the API |
+|---|---|---|---|
+| YouTube | views, likes, comments (Data API); share watched, average watch time, minutes watched, shares, subscribers gained and lost (Analytics, every video); for the 50 newest videos also the retention curve (still watching at 3 s, 30 s, 25/50/75 %) and where the views came from (Shorts feed, search, suggested, subscribers, external...) | the publishing sign-in (`yt-analytics.readonly` is already asked) | impressions and click rate of the thumbnail (Studio only: `nr metrics-manual`) |
+| TikTok | views, likes, comments, shares | `video.list` (Display API) | watch time, retention, followers gained, traffic sources (TikTok Studio only) |
+| Instagram | likes, comments; views, reach, saves, shares; Reels: average watch time; feed posts: follows and profile visits | `instagram_basic`; the rest with `instagram_manage_insights` | retention curve |
+| Facebook | reactions, comments, shares of the Page's posts | `pages_read_engagement` (already asked) | reach, video views and watch time (`read_insights`, not asked yet) |
+| Threads | views, likes, replies, reposts, quotes | `threads_manage_insights` (without it the posts come with no counts) | followers gained per post |
+| Bluesky | likes, replies, reposts | nothing: the public API | views |
+| X | impressions, likes, replies, reposts | billed per post read under pay-per-use: only with `learning.include_x: true` or `--platform x` (100 posts) | — |
+
+LinkedIn does not let an app read a member's posts. The extra read scopes (`oauth.HISTORY_SCOPES`: TikTok `video.list`, Instagram `instagram_manage_insights`, Threads `threads_manage_insights`) are asked when signing in with the project's apps, which have them turned on; with your own developer app only after you turn them on there and set `learning.history_scopes: true` (a platform refuses a sign-in that asks for a scope its app does not have; `false` never asks). An account connected before these scopes existed must be connected again to get them. A missing scope does not stop the import: the file lists it under `notes`. The imported posts and their numbers show in the app under **Results > Your past posts** (with **Import past posts again**); what was learned shows in **Results > What to test next**.
+
+- **Nothing is invented.** A post without a recorded variant goes in as `variant: "unknown"` and `experiment: "unknown"`; only a local manifest with that post id gives them. Do not label past posts by eye afterwards. So the thumbnail bandit and the experiment ranker do not use imported posts: they need labels.
 - **References** come from the published description: a "Fontes"/"Sources" section if there is one, otherwise every external link (links to YouTube and the channel's own `utm_source` links are left out). Their type and date are unknown. A description without links is `references.status: "unknown"`.
-- **Counts are lifetime totals on the import day**, not readings at a measurement window: compare imported videos with each other by age, never with a 48 h or 7 d reading.
+- **Counts are lifetime totals on the import day**, not readings at a measurement window: compare imported posts with each other by age, never with a 48 h or 7 d reading.
+
+### What the past posts teach (`nr learn`, newsreel/learn.py)
+
+Per platform, each post's reach number (views, else reach, else interactions) is compared with the channel's other posts **of the same age**: log(1 + views) is fitted against log(1 + age in days) and each post's gap to that line is what counts. A trait (Short or long video, duration, weekday, time of day in the channel's time zone, a number or a question in the title, title length, kind of post) speaks only with at least 5 posts with it and 5 without, a median gap of at least 1.25x, and most posts with it on the same side of the median; words of the titles need 3 posts and 1.5x. Below 8 measured posts a platform says nothing. Besides reach, each post's **outcomes** are compared the same way across format, duration, title shape, time of day and kind of post, without the age fit (they are rates that settle in the first days): share watched and still watching at 30 s (8 points or more), average watch time, net new subscribers and new followers per 1,000 views, and shares, saves and comments per 1,000 views (1.25x or more; rates only on posts with 100 views or more). `typical` keeps the channel's median of each, and `traffic` the median share of a YouTube video's views from each source. Each finding says how many posts it used.
+
+It is a hint, never a cause and never a fact for the script: the script and title prompts get it inside `<channel_history>` (option A of the titles leans on it, B and C still test new ideas), topic suggestions get a lift for words of titles that did better, and the Results screen shows it first while the channel's own readings are fewer than 3. The channel's own experiments still decide.
 
 ## Phase 5 batches, ranker and offline model (#76–#88)
 

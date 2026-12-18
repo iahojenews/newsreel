@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from PySide6.QtCore import QByteArray, QEasingCurve, QPropertyAnimation, QRectF, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
 # Line icons drawn for newsreel on a 24 x 24 grid (stroke = the text color).
@@ -63,20 +63,37 @@ ICONS = {
     'keyboard': '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     'chat': '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    'expand': '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     'chevron': '<path d="M6 9l6 6 6-6"/>',
     'chevronup': '<path d="M6 15l6-6 6 6"/>',
     'chevronright': '<path d="M9 6l6 6-6 6"/>',
 }
 
-# The look of newsreel, in two modes. Calm neutrals, one accent used sparingly, cards with soft borders.
+# The look of newsreel, in two modes: the "Estúdio" identity (December 2026, the same as the website). Klein blue as
+# the one accent, peach as the recording light, cream paper in light mode and deep ink in dark mode.
+BRAND = {'blue': '#2B3BFF', 'peach': '#FFB39C', 'cream': '#FFF7F0', 'ink': '#0F1020'}
+HEAD_FONT = 'Bricolage Grotesque'  # titles; the text is Inter
 TOKENS = {
-    'dark': {'side': '#111214', 'window': '#17181B', 'surface': '#1E1F23', 'raised': '#25262B', 'input': '#141518',
-             'border': 'rgba(255,255,255,0.08)', 'hover': 'rgba(255,255,255,0.06)', 'active': 'rgba(255,255,255,0.09)',
-             'text': '#ECEDF0', 'muted': '#9C9DA6', 'accent': '#5470F0'},
-    'light': {'side': '#F4F4F6', 'window': '#FFFFFF', 'surface': '#F8F8FA', 'raised': '#EFEFF2', 'input': '#FFFFFF',
-              'border': 'rgba(0,0,0,0.09)', 'hover': 'rgba(0,0,0,0.045)', 'active': 'rgba(0,0,0,0.07)',
-              'text': '#1A1B1F', 'muted': '#676873', 'accent': '#3F5BD8'},
+    'dark': {'side': '#0B0C18', 'window': '#0F1020', 'surface': '#171830', 'raised': '#20223C', 'input': '#0B0C18',
+             'border': 'rgba(255,247,240,0.09)', 'hover': 'rgba(255,247,240,0.06)', 'active': 'rgba(255,247,240,0.10)',
+             'text': '#F5EFE9', 'muted': '#A3A5C2', 'accent': '#4A57FF', 'peach': '#FFB39C'},
+    'light': {'side': '#F7EDE4', 'window': '#FFF7F0', 'surface': '#FFFFFF', 'raised': '#F3E8DE', 'input': '#FFFFFF',
+              'border': 'rgba(15,16,32,0.10)', 'hover': 'rgba(15,16,32,0.045)', 'active': 'rgba(15,16,32,0.075)',
+              'text': '#0F1020', 'muted': '#545772', 'accent': '#2B3BFF', 'peach': '#E8876C'},
 }
+
+
+def head_font(f: QFont, scale: float = 1.0, weight=None) -> QFont:
+    """A title in the brand's heading font (Bricolage Grotesque), from a label's own font."""
+    from . import fonts
+    fam = fonts.register().get(HEAD_FONT)
+    f = QFont(f)
+    if fam:
+        f.setFamily(fam)
+    if scale != 1.0:
+        f.setPointSizeF(f.pointSizeF() * scale)
+    f.setWeight(weight if weight is not None else QFont.Bold)
+    return f
 
 
 def nav_icon(name: str) -> QIcon:
@@ -307,7 +324,7 @@ QTabBar::tab:selected {{ background: {hi}; color: {hit}; }}
 QTabBar::tab:hover:!selected {{ background: {k['hover']}; }}
 QProgressBar {{ background: {k['raised']}; border: none; border-radius: 4px; }}
 QProgressBar::chunk {{ background: {hi}; border-radius: 4px; }}
-QSlider::groove:horizontal {{ height: 4px; background: {k['raised']}; border-radius: 2px; }}
+QSlider::groove:horizontal {{ height: 4px; background: {k['active']}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {hi}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {k['text']}; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}

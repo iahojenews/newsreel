@@ -8,11 +8,15 @@
 // POST /token/youtube  form: code, code_verifier, redirect_uri, client_id -> Google's answer (access_token,
 //                      expires_in, refresh_token, scope). Also at /token/google.
 // POST /refresh/youtube form: refresh_token, client_id      -> {access_token, expires_in, scope}. Also /refresh/google.
+// POST /token/tiktok   form: code, code_verifier, redirect_uri, client_key -> TikTok's answer (access_token,
+//                      expires_in, open_id, refresh_token, refresh_expires_in, scope).
+// POST /refresh/tiktok form: refresh_token, client_key     -> the same fields, renewed.
 // GET  /               -> {ok: true}
 //
-// Secrets (wrangler secret put ...): META_APP_SECRET, THREADS_APP_SECRET, GOOGLE_CLIENT_SECRET.
+// Secrets (wrangler secret put ...): META_APP_SECRET, THREADS_APP_SECRET, GOOGLE_CLIENT_SECRET, TIKTOK_CLIENT_SECRET.
 // Public values (wrangler.toml [vars] or the dashboard): META_APP_ID, THREADS_APP_ID, REDIRECT_URI, GOOGLE_CLIENT_ID,
-// and optionally GOOGLE_REDIRECT_URI (default http://127.0.0.1:8765/callback, the app's own loopback).
+// TIKTOK_CLIENT_KEY, and optionally GOOGLE_REDIRECT_URI / TIKTOK_REDIRECT_URI (default http://127.0.0.1:8765/callback,
+// the app's own loopback).
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 
@@ -91,12 +95,35 @@ async function googleRefresh(form, env) {
   return json({ access_token: r.access_token, expires_in: r.expires_in, scope: r.scope });
 }
 
+const TIKTOK_TOKEN = 'https://open.tiktokapis.com/v2/oauth/token/';
+
+async function tiktokCall(fields, env) {
+  const r = await call(TIKTOK_TOKEN, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, ...fields }),
+  });
+  if (!r.access_token) return json({ error: r.error_description || r.error || 'tiktok_refused' }, 400);
+  const keep = ['access_token', 'expires_in', 'open_id', 'refresh_token', 'refresh_expires_in', 'scope'];
+  return json(Object.fromEntries(keep.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])));
+}
+
+function tiktok(form, env) {
+  return tiktokCall({ grant_type: 'authorization_code', code: form.get('code'), redirect_uri: form.get('redirect_uri'),
+    code_verifier: form.get('code_verifier') || '' }, env);
+}
+
+function tiktokRefresh(form, env) {
+  return tiktokCall({ grant_type: 'refresh_token', refresh_token: form.get('refresh_token') }, env);
+}
+
 const googleRoute = { handler: google, id: (env) => env.GOOGLE_CLIENT_ID, redirect: (env) => env.GOOGLE_REDIRECT_URI || LOOPBACK };
 const ROUTES = {
   meta: { handler: meta, id: (env) => env.META_APP_ID, redirect: (env) => env.REDIRECT_URI },
   threads: { handler: threads, id: (env) => env.THREADS_APP_ID, redirect: (env) => env.REDIRECT_URI },
   youtube: googleRoute,
   google: googleRoute,
+  tiktok: { handler: tiktok, id: (env) => env.TIKTOK_CLIENT_KEY, redirect: (env) => env.TIKTOK_REDIRECT_URI || LOOPBACK, idName: 'client_key' },
 };
 
 export default {
@@ -104,21 +131,28 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'newsreel auth broker' });
     if (request.method !== 'POST') return json({ error: 'not_found' }, 404);
-    const refresh = url.pathname.match(/^\/refresh\/(youtube|google)$/);
-    const m = url.pathname.match(/^\/token\/(meta|threads|youtube|google)$/);
+    const refresh = url.pathname.match(/^\/refresh\/(youtube|google|tiktok)$/);
+    const m = url.pathname.match(/^\/token\/(meta|threads|youtube|google|tiktok)$/);
     if (!m && !refresh) return json({ error: 'not_found' }, 404);
     const form = await request.formData().catch(() => null);
     if (!form) return json({ error: 'bad_form' }, 400);
     if (refresh) {
       if (!form.get('refresh_token')) return json({ error: 'missing_refresh_token' }, 400);
+      if (!(refresh[1] === 'tiktok' ? env.TIKTOK_CLIENT_KEY : env.GOOGLE_CLIENT_ID)) return json({ error: 'not_configured' }, 503);
+      if (refresh[1] === 'tiktok') {
+        if (form.get('client_key') && form.get('client_key') !== env.TIKTOK_CLIENT_KEY) return json({ error: 'client_key_not_allowed' }, 400);
+        return tiktokRefresh(form, env);
+      }
       if (form.get('client_id') && form.get('client_id') !== env.GOOGLE_CLIENT_ID) return json({ error: 'client_id_not_allowed' }, 400);
       return googleRefresh(form, env);
     }
     const route = ROUTES[m[1]];
+    if (!route.id(env)) return json({ error: 'not_configured' }, 503);  // never send an empty app id with the secret
     if (!form.get('code')) return json({ error: 'missing_code' }, 400);
     // Only the project's own app and its own answer page: this Worker is no general-purpose secret oracle.
     if (form.get('redirect_uri') !== route.redirect(env)) return json({ error: 'redirect_uri_not_allowed' }, 400);
-    if (form.get('client_id') && form.get('client_id') !== route.id(env)) return json({ error: 'client_id_not_allowed' }, 400);
+    const idName = route.idName || 'client_id';
+    if (form.get(idName) && form.get(idName) !== route.id(env)) return json({ error: `${idName}_not_allowed` }, 400);
     return route.handler(form, env);
   },
 };

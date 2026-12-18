@@ -3,6 +3,7 @@
 # into ~/Library/Application Support/Newsreel, keeping the channel's data, and installs its Python environment with
 # uv; then it opens the app (newsreel app). Everything stays in the user's folder: no administrator rights.
 set -u
+UV_VERSION=0.14.0  # the uv installer comes from that GitHub release, never from a "latest" script (same in install.ps1)
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 APP="$HOME/Library/Application Support/Newsreel"
 mkdir -p "$APP"
@@ -15,16 +16,21 @@ OLD="$(cat "$APP/VERSION" 2>/dev/null || echo none)"
 if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   say "Preparando o newsreel $NEW (só na primeira vez, alguns minutos)…"
   rsync -a --delete --exclude-from="$RES/keep.txt" "$RES/app/" "$APP/" || fail "Não foi possível copiar o app."
+  # a new icon under the same bundle: Finder and the Dock keep the old one until the bundle is touched and registered again
+  BUNDLE="$(cd "$RES/../.." && pwd)"
+  touch "$BUNDLE" 2>/dev/null || true
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$BUNDLE" >/dev/null 2>&1 || true
   UV="$RES/uv"
   "$UV" --version >/dev/null 2>&1 || UV="$(command -v uv || true)"
   if [ -z "$UV" ]; then
-    curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh || fail "Não foi possível instalar o uv."
+    curl -LsSf "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh" | env UV_NO_MODIFY_PATH=1 sh || fail "Não foi possível instalar o uv."
     UV="$HOME/.local/bin/uv"
   fi
   cd "$APP" || exit 1
   [ -x .venv/bin/python ] || "$UV" venv --seed --python 3.12 .venv || fail "Não foi possível criar o ambiente Python."
-  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui]" \
+  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui,api]" \
     || fail "A instalação das dependências falhou."
 fi
 cd "$APP" || exit 1
+export NEWSREEL_BUNDLE_APP="$RES/app"  # an in-place update keeps this copy current too (newsreel/delta.py)
 exec .venv/bin/python -m newsreel app

@@ -276,7 +276,8 @@ class Page(QScrollArea):
         self.body.setContentsMargins(34, 28, 34, 32)
         self.body.setSpacing(16)
         head = QLabel(t(self.title))
-        f = head.font(); f.setPointSizeF(f.pointSizeF() * 2.0); f.setWeight(QFont.Bold); head.setFont(f)
+        from .theme import head_font
+        head.setFont(head_font(head.font(), 2.0))
         self.body.addWidget(head)
         if self.about:
             sub = QLabel(t(self.about)); sub.setWordWrap(True); sub.setProperty('muted', True)

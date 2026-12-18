@@ -173,3 +173,23 @@ def test_youtube_through_the_broker_keeps_no_secret_and_renews(store, tmp_path, 
     new = oauth.google_fresh(v, now=later, post=lambda url, body, h: (seen.update(url=url, body=body), {'access_token': 'b', 'expires_in': 3600})[1])
     assert seen['url'] == 'https://auth.example/refresh/youtube' and seen['body']['refresh_token'] == 'r' and new['token'] == 'b'
     assert oauth.google_fresh(new, now=later, post=None)['token'] == 'b'  # still good: no call
+
+
+def test_tiktok_through_the_broker(store, tmp_path, monkeypatch):
+    import json
+    import urllib.parse
+    from datetime import datetime, timezone
+    from newsreel import vault
+    data = json.loads(oauth.OFFICIAL_FILE.read_text(encoding='utf-8'))
+    data['apps']['tiktok'] = {'client_key': 'ck', 'via_broker': True}; data['broker'] = 'https://auth.example'
+    f = tmp_path / 'apps.json'; f.write_text(json.dumps(data)); monkeypatch.setattr(oauth, 'OFFICIAL_FILE', f)
+    seen = {}
+    now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+    v = oauth.exchange('tiktok', oauth.app_of('tiktok'), 'c', 'ver', now=now,
+                       post=lambda url, body, h: (seen.update(url=url, body=body), {'access_token': 'a', 'refresh_token': 'r', 'open_id': 'o', 'expires_in': 86400})[1])
+    assert seen['url'] == 'https://auth.example/token/tiktok' and seen['body']['client_key'] == 'ck' and 'client_secret' not in seen['body']
+    assert v['broker'] == 'https://auth.example' and v['open_id'] == 'o'
+    vault.save('tiktok', v)
+    vault.tiktok_refresh(now=now, post=lambda url, body: (seen.update(url=url, body=urllib.parse.parse_qs(body.decode())), {'access_token': 'b', 'expires_in': 86400})[1])
+    assert seen['url'] == 'https://auth.example/refresh/tiktok' and seen['body']['refresh_token'] == ['r'] and 'client_secret' not in seen['body']
+    assert vault.load('tiktok')[0]['access_token'] == 'b'
