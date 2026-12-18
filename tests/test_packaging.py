@@ -1,5 +1,9 @@
 """The wheel must be releasable: version from the tag, templates as package data."""
 
+import json
+import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -80,8 +84,29 @@ class WorkflowPermissions(unittest.TestCase):
             self.assertNotIn('push:', triggers, name)
             self.assertIn('cancel-in-progress: true', text, name)
             self.assertIn("release-please--", text, name)
+
+    def _release_pr_outside(self, files):
+        """Runs ci.yml's own jq filter and allow-list on a PR file list; returns the paths it rejects."""
+        jq = shutil.which('jq')
+        if not jq:
+            self.skipTest('jq is not installed (the GitHub runners have it)')
         ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
-        self.assertIn('previous_filename', ci)  # a rename from outside the allowed files fails
+        jq_filter = re.search(r"pulls/\$PR/files\?per_page=100\" --jq '([^']+)'", ci).group(1)
+        allowed = re.search(r"grep -vxE '([^']+)'", ci).group(1)
+        out = subprocess.run([jq, '-r', jq_filter], input=json.dumps(files), capture_output=True,
+                             text=True, check=True).stdout
+        return [path for path in out.splitlines() if path and not re.fullmatch(allowed, path)]
+
+    def test_release_pr_check_allows_the_changelog_and_the_version(self):
+        files = [{'filename': 'CHANGELOG.md'}, {'filename': '.release-please-manifest.json'},
+                 {'filename': 'version.txt'}]
+        self.assertEqual(self._release_pr_outside(files), [])
+
+    def test_release_pr_check_rejects_other_files_and_renames_into_the_list(self):
+        self.assertEqual(self._release_pr_outside([{'filename': 'newsreel/serve.py'}]),
+                         ['newsreel/serve.py'])
+        rename = [{'filename': 'version.txt', 'previous_filename': 'packaging/build_installers.py'}]
+        self.assertEqual(self._release_pr_outside(rename), ['packaging/build_installers.py'])
 
 
 class ActionVersions(unittest.TestCase):
