@@ -263,6 +263,24 @@ def shortcut_app_id(os_name=os.name) -> bool:
     return True
 
 
+def mac_language() -> str:
+    """The first language in macOS's Language & Region list ('' when it can't be read).
+
+    An app opened from Finder or the Dock gets no LANG and Python's locale reads 'C' there,
+    so the system's language has to come from the user's AppleLanguages preference."""
+    import subprocess
+    try:
+        out = subprocess.run(['defaults', 'read', '-g', 'AppleLanguages'], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    for line in out.splitlines():
+        line = line.strip().strip(',').strip('"')
+        if line and line not in ('(', ')'):
+            return line
+    return ''
+
+
 def desktop_lang(names=None) -> str:
     """The language of the app's own menu and dialogs: the system's (the pages follow the window's)."""
     if names is None:
@@ -280,6 +298,8 @@ def desktop_lang(names=None) -> str:
                 names.append(buf.value)
             except Exception:  # noqa: BLE001
                 pass
+        elif sys.platform == 'darwin':
+            names.append(mac_language())
     return 'pt-BR' if any(n.lower().startswith(('pt', 'portuguese')) for n in names if n) else 'en'
 
 
