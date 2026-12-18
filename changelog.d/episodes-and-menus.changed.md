@@ -9,3 +9,4 @@
 - Results: "Read again" reads every connected network again (past posts and numbers) and says, per network, how many posts it read or why it could not.
 - Social networks no longer lists Substack.
 - The installers add the Google API libraries, so YouTube's past videos and numbers can be read.
+- "Start production" says which day the episode covers and lets you pick today's news (so far) or yesterday's; a day already made cannot be started twice.

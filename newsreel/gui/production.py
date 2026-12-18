@@ -169,6 +169,13 @@ class Production(QWidget):
         lay.addWidget(self.title); lay.addWidget(self.about); lay.addWidget(self.auto)
         self.topic = QLineEdit(); self.topic.setMaxLength(200); self.topic.setPlaceholderText(t('e.g. how to use AI agents at work'))
         lay.addWidget(self.topic)
+        from PySide6.QtWidgets import QComboBox
+        self.day = QComboBox(); self.day.setToolTip(t('Which day the episode covers. It is ready in a while, and you publish it '
+                                                       'from Episodes > Publish, now or at a time.'))
+        self.day_note = QLabel(); self.day_note.setWordWrap(True); self.day_note.setEnabled(False)
+        self.day_label = QLabel(t('Covers')); drow = QHBoxLayout(); drow.addWidget(self.day_label); drow.addWidget(self.day); drow.addStretch(1)
+        lay.addLayout(drow); lay.addWidget(self.day_note)
+        self.day.currentIndexChanged.connect(self._day_note)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
         self.cancel = QPushButton(t('Cancel production'))
         self.pause = QPushButton(t('Pause')); self.pause.setToolTip(t('Stops the production where it is, without losing anything. Continue whenever you want.'))
@@ -197,8 +204,24 @@ class Production(QWidget):
         self.last_state = None
         self.refresh()
 
+    def fill_days(self):
+        keep = self.day.currentData()
+        self.day.blockSignals(True); self.day.clear()
+        for d in appcore.edition_days():
+            self.day.addItem(d['label'], d)
+            if (keep and keep['today'] == d['today']) or (not keep and d['default']):
+                self.day.setCurrentIndex(self.day.count() - 1)
+        self.day.blockSignals(False); self._day_note()
+
+    def _day_note(self, *_):
+        d = self.day.currentData() or {}
+        self.start.setEnabled(not d.get('done'))
+        self.day_note.setText(t('This day already has an episode: see it in Episodes.') if d.get('done') else
+                              t('When it is ready, publish it from Episodes > Publish: now, or at a time you choose.'))
+
     def go(self):
-        job, err = appcore.start_production(self.topic.text())
+        d = self.day.currentData() if appcore.is_news_channel() else None
+        job, err = appcore.start_production(self.topic.text(), (d or {}).get('today'))
         if err:
             self.result.bad(err)
         else:
@@ -264,6 +287,10 @@ class Production(QWidget):
         if not running and getattr(self, '_auto_at', 0) + 60 < time.time():  # the OS task is asked once a minute
             self._auto_at = time.time(); self.auto.setText(appcore.autorun_line())
         self.topic.setVisible(not news and not running)
+        for w in (self.day_label, self.day, self.day_note):
+            w.setVisible(news and not running)
+        if news and not running and (not self.day.count() or getattr(self, '_days_at', 0) + 600 < time.time()):
+            self._days_at = time.time(); self.fill_days()
         self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
         self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))
         self.stagebar.setVisible(bool(j))

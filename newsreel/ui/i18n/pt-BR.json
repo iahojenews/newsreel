@@ -1564,5 +1564,12 @@
   "{net}: {n} posts read": "{net}: {n} posts lidos",
   "{net}: could not read ({why})": "{net}: não deu para ler ({why})",
   "sign in again in Social networks": "entre de novo em Redes sociais",
-  "Read at {at}.": "Lido às {at}."
+  "Read at {at}.": "Lido às {at}.",
+  "Today's news ({d}), what came out so far": "Notícias de hoje ({d}), o que saiu até agora",
+  "Yesterday's news ({d}), the whole day": "Notícias de ontem ({d}), o dia inteiro",
+  "already made": "já feito",
+  "Which day the episode covers. It is ready in a while, and you publish it from Episodes > Publish, now or at a time.": "Qual dia o episódio cobre. Ele fica pronto em algum tempo e você publica em Episódios > Publicar, agora ou num horário.",
+  "Covers": "Cobre",
+  "This day already has an episode: see it in Episodes.": "Este dia já tem episódio: veja em Episódios.",
+  "When it is ready, publish it from Episodes > Publish: now, or at a time you choose.": "Quando ficar pronto, publique em Episódios > Publicar: agora ou no horário que escolher."
 }

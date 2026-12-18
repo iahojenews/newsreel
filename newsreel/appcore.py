@@ -620,14 +620,15 @@ def resume_production(unit, approve=False, preview=False):
     return start_job('first-episode', cmd=resume_cmd(unit, approve, preview))
 
 
-def first_episode_cmd(writer: str, topic: str | None = None):
+def first_episode_cmd(writer: str, topic: str | None = None, today: str | None = None):
     """What "Start production" runs, never publishing: with an agent writing the script (Claude Code or Codex, see
     llm.stages), the agent researches and writes, then the same `make --resume` as every writer; otherwise
     `newsreel make` (research, script, voice, scenes and render with the model of each stage)."""
     from . import llm
     if llm.agent_for('script') or (writer == 'claude' and not llm.stage_choice('script')):
         return [console_python(), '-m', 'newsreel.claude_run', *(['--topic', topic] if topic else [])]
-    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else [])]  # no library warnings in the log
+    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else []),
+            *(['--today', today] if today else [])]  # no library warnings in the log
 
 
 PRODUCTION_STAGES = (('research', 'Research'), ('script', 'Script'), ('review', 'Review'), ('voice', 'Voice'), ('render', 'Render'))
@@ -1023,7 +1024,25 @@ def _next_queued():
         return None
 
 
-def start_production(topic: str | None = None):
+def edition_days(now=None) -> list[dict]:
+    """The days whose news "Start production" can cover now: today's (what came out so far) and yesterday's (the whole
+    day), each with the run date `make --today` takes, and whether that edition was already made."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from . import manifest
+    now = now or datetime.now(ZoneInfo(cfg('channel.timezone') or 'UTC'))
+    out = []
+    for back, label in ((0, "Today's news ({d}), what came out so far"), (1, "Yesterday's news ({d}), the whole day")):
+        news = now.date() - timedelta(days=back)
+        done = (episodes_dir() / news.isoformat() / 'episode.json').exists()
+        out.append({'news': news.isoformat(), 'today': (news + timedelta(days=1)).isoformat(), 'done': done,
+                    'label': t(label, d=news.strftime('%d/%m')) + (' · ' + t('already made') if done else ''),
+                    'default': (news + timedelta(days=1)).isoformat() == manifest.resolve_today(now)})
+    return out
+
+
+def start_production(topic: str | None = None, today: str | None = None):
     """What "Start production" does in every interface: (job, None), or (None, the reason in plain words). Checks
     that the topic is there for a channel that is not news, that the parts are installed and that the writer exists;
     an edition already running is shown, not started twice. Never publishes."""
@@ -1048,6 +1067,6 @@ def start_production(topic: str | None = None):
         if c.get('cloud') and not llm.api_key(c['cloud']):
             return None, t('Add the key of {cloud} in Model, for the stage {stage}.', cloud=llm.CLOUDS[c['cloud']][0], stage=t(label))
     try:
-        return start_job('first-episode', cmd=first_episode_cmd(writer, topic)), None
+        return start_job('first-episode', cmd=first_episode_cmd(writer, topic, today)), None
     except ValueError:  # already running
         return next((j for j in JOBS.values() if j['action'] == 'first-episode' and j['state'] == 'running'), None), None
