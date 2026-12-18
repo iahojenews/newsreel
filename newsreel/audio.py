@@ -192,13 +192,27 @@ def loud(path):
     return float(j['input_i']), float(j['input_tp'])
 
 
+def _swap(src: Path, dst: Path, tries: int = 60, wait: float = 2.0):
+    """src.replace(dst), waiting while Windows keeps dst open (the app playing the old video): two minutes at most."""
+    import time
+    for k in range(tries):
+        try:
+            return src.replace(dst)
+        except PermissionError:
+            if k == 0:
+                print(f'[render] {dst.name} is open in another program: waiting for it to close', flush=True)
+            if k == tries - 1:
+                raise SystemExit(f'Could not replace {dst}: it stayed open in another program (close the video and try again).') from None
+            time.sleep(wait)
+
+
 SILENT_LUFS = -50.0  # quieter than this, a whole episode is silence (speech sits near -20)
 
 
 def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
     raw = mp4.with_suffix('.raw.mp4')
     if not raw.exists() or raw.stat().st_mtime < mp4.stat().st_mtime - 1:
-        raw.unlink(missing_ok=True); mp4.replace(raw)
+        raw.unlink(missing_ok=True); _swap(mp4, raw)
     i0, tp0 = loud(raw)
     if i0 < SILENT_LUFS:  # a video without its voice never goes on as if it were done
         raise SystemExit(f'The rendered video has no sound ({i0:.1f} LUFS). See {raw}.')
@@ -211,6 +225,6 @@ def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
         if tp1 <= max_tp and abs(i1 - target) <= .5: break
     else:
         raise SystemExit(f'Master did not converge: {i1:.2f} LUFS, {tp1:.2f} dBTP')
-    tmp.replace(mp4); raw.unlink(missing_ok=True)
+    _swap(tmp, mp4); raw.unlink(missing_ok=True)
     info = dict(target_lufs=target, input_lufs=round(i0, 2), gain_db=round(gain, 2), output_lufs=round(i1, 2), output_tp=round(tp1, 2))
     write(report, info); return info

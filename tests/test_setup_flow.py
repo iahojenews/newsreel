@@ -378,3 +378,21 @@ def test_a_video_without_sound_stops_the_master(monkeypatch, tmp_path):
     monkeypatch.setattr(audio, 'loud', lambda p: (float('-inf'), float('-inf')))
     with pytest.raises(SystemExit, match='no sound'):
         audio.master(mp4, tmp_path / 'm.json')
+
+
+def test_the_new_video_waits_for_the_old_one_to_be_closed(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from newsreel import audio
+    src, dst = tmp_path / 'new.mp4', tmp_path / 'old.mp4'
+    src.write_text('new'); dst.write_text('old')
+    real, n = Path.replace, []
+
+    def flaky(self, target):
+        n.append(1)
+        if len(n) < 3:
+            raise PermissionError('in use')
+        return real(self, target)
+    monkeypatch.setattr(Path, 'replace', flaky)
+    audio._swap(src, dst, wait=0)
+    assert dst.read_text() == 'new' and len(n) == 3
