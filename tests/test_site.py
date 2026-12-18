@@ -9,8 +9,12 @@ from newsreel import metrics, oauth, youtube_api
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
 SITE = 'https://iahojenews.github.io/newsreel/'  # the OAuth relay's registered address (redirects to the custom domain)
 BASE = 'https://newsreel.iahoje.news/'  # the site's own address (docs/CNAME)
-PAGES = ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'about.html', 'pt-br/about.html', 'pt-pt/about.html',
-         'pt-br/privacy.html', 'pt-br/terms.html', 'privacy.html', 'terms.html', 'oauth/callback.html', 'oauth/deauthorize.html', '404.html']
+LANG_DIRS = {'en': '', 'pt-BR': 'pt-br/', 'pt-PT': 'pt-pt/'}
+# Each page in its three languages: {hreflang: path}. English keeps the addresses the platforms know.
+TRIPLES = [{lang: d + 'index.html' for lang, d in LANG_DIRS.items()}]
+TRIPLES += [{lang: d + name for lang, d in LANG_DIRS.items()} for name in ('about.html', 'privacy.html', 'terms.html')]
+TRIPLES += [{'en': 'oauth/deauthorize.html', 'pt-BR': 'pt-br/deauthorize.html', 'pt-PT': 'pt-pt/deauthorize.html'}]
+PAGES = [p for t in TRIPLES for p in t.values()] + ['oauth/callback.html', '404.html']
 
 
 class Site(unittest.TestCase):
@@ -27,12 +31,13 @@ class Site(unittest.TestCase):
 
 
     def test_privacy_policy_discloses_every_requested_permission(self):
-        text = (DOCS / 'privacy.html').read_text(encoding='utf-8')
         scopes = {s for p in oauth.PROVIDERS.values() for s in p['scopes']} | set(youtube_api.SCOPES)
         scopes |= set(re.findall(r"googleapis\.com/auth/([\w.-]+)", Path(metrics.__file__).read_text(encoding='utf-8')))
-        missing = sorted(s for s in scopes if f'<code>{s.rsplit("/", 1)[-1]}</code>' not in text)
-        assert not missing, f'add these permissions to docs/privacy.html (section 4): {missing}'
-        assert 'Limited Use' in text  # Google API Services User Data Policy statement
+        for page in TRIPLES[2].values():  # privacy.html in every language
+            text = (DOCS / page).read_text(encoding='utf-8')
+            missing = sorted(s for s in scopes if f'<code>{s.rsplit("/", 1)[-1]}</code>' not in text)
+            assert not missing, f'add these permissions to {page} (section 4, text in scripts/site/): {missing}'
+        assert 'Limited Use' in (DOCS / 'privacy.html').read_text(encoding='utf-8')  # Google API Services User Data Policy statement
 
 
     def test_local_links_resolve(self):
@@ -98,27 +103,61 @@ class Languages(unittest.TestCase):
             assert (DOCS / re.search(r'property="og:image" content="([^"]+)"', text).group(1)[len(BASE):]).is_file()
 
 
+class EveryPage(unittest.TestCase):
+    """Every HTML page under docs/ is in the site layout, and each one that exists in three languages links the
+    other two (and x-default) and names itself as canonical, on the custom domain."""
+
+    def test_every_html_page_is_known_and_uses_the_site_layout(self):
+        found = sorted(str(p.relative_to(DOCS)).replace('\\', '/') for p in DOCS.rglob('*.html'))
+        assert found == sorted(PAGES), 'add new pages to scripts/build_site.py and to PAGES here: ' + str(set(found) ^ set(PAGES))
+        for page in PAGES:
+            text = (DOCS / page).read_text(encoding='utf-8')
+            assert 'assets/home.css"' in text and 'class="brand"' in text, page
+            assert 'site.css' not in text and 'site.js' not in text, page  # the old layout is gone
+        assert not (DOCS / 'assets' / 'site.css').exists() and not (DOCS / 'assets' / 'site.js').exists()
+
+    def test_three_languages_with_reciprocal_hreflang(self):
+        for triple in TRIPLES:
+            for lang, page in triple.items():
+                text = (DOCS / page).read_text(encoding='utf-8')
+                assert f'<html lang="{lang}"' in text, page
+                alts = dict(re.findall(r'<link rel="alternate" hreflang="([\w-]+)" href="([^"]+)"', text))
+                expected = {k: BASE + v.removesuffix('index.html') for k, v in triple.items()}
+                assert alts == {**expected, 'x-default': expected['en']}, page
+                assert re.search(r'rel="canonical" href="([^"]+)"', text).group(1) == expected[lang], page
+                switcher = re.search(r'<div class="langs" aria-label="Language">(.*?)</div>', text).group(1)
+                assert len(re.findall(r'hreflang=', switcher)) == 3 and 'aria-current' in switcher, page
+                assert '<details class="menu">' in text, page  # the menu button for narrow screens
+
+    def test_the_sign_in_relay_keeps_its_job(self):
+        text = (DOCS / 'oauth' / 'callback.html').read_text(encoding='utf-8')
+        assert "window.location.replace('http://127.0.0.1:8765/callback' + q)" in text
+        assert 'name="referrer" content="no-referrer"' in text and 'noindex' in text
+
+
 class Analytics(unittest.TestCase):
     """Google Analytics loads only through assets/analytics.js (consent first), never on the OAuth pages, and the
     privacy policy explains it."""
 
     def test_analytics_on_public_pages_and_never_on_oauth_pages(self):
-        for page in ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'about.html', 'pt-br/about.html', 'pt-pt/about.html',
-                     'privacy.html', 'terms.html', 'pt-br/privacy.html', 'pt-br/terms.html']:
+        for page in [p for t in TRIPLES for p in t.values()]:
             text = (DOCS / page).read_text(encoding='utf-8')
             assert 'assets/analytics.js"></script>' in text, page  # in <head>, not async: consent defaults come first
             assert 'data-consent-open' in text, page  # a way to change the choice later
             assert 'googletagmanager.com' not in text, page  # GTM is loaded only by analytics.js
-        for page in ['oauth/callback.html', 'oauth/deauthorize.html']:
-            assert 'analytics' not in (DOCS / page).read_text(encoding='utf-8'), page
+        assert 'analytics' not in (DOCS / 'oauth' / 'callback.html').read_text(encoding='utf-8')  # the sign-in relay
         js = (DOCS / 'assets' / 'analytics.js').read_text(encoding='utf-8')
         assert "analytics_storage: choice === 'granted' ? 'granted' : 'denied'" in js
         assert 'globalPrivacyControl' in js
+        assert 'if (!choice) banner();' in js  # everyone who has not chosen sees the banner, GPC or not
+        for lang in ('pt-br', 'pt-pt'):
+            assert f"'{lang}/privacy.html#site'" in js, lang  # the banner links the policy in the visitor's language
 
     def test_privacy_policy_explains_analytics(self):
-        for page, anchor in (('privacy.html', 'id="website"'), ('pt-br/privacy.html', 'id="site"')):
+        for page, anchor, gdpr in (('privacy.html', 'id="website"', 'GDPR'), ('pt-br/privacy.html', 'id="site"', 'GDPR'),
+                                   ('pt-pt/privacy.html', 'id="site"', 'RGPD')):
             text = (DOCS / page).read_text(encoding='utf-8')
-            for needle in ('Google Analytics', '_ga_JC18WKM399', 'Global Privacy Control', 'LGPD', 'GDPR', 'CCPA', 'newsreel-auth', anchor):
+            for needle in ('Google Analytics', '_ga_JC18WKM399', 'Global Privacy Control', 'LGPD', gdpr, 'CCPA', 'newsreel-auth', anchor):
                 assert needle in text, (page, needle)
 
 
