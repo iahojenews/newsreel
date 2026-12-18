@@ -33,7 +33,7 @@ def test_plan_writes_pairs_chapters_and_clean_seo(tmp_path, monkeypatch):
     out = packaging.plan(unit, Spec(), chat=lambda *a, **k: REPLY)
     d = read(unit)
     assert [o['id'] for o in d['title_options']] == ['A', 'B', 'C'] and d['title'].startswith('Gemini')
-    assert d['thumbnail']['lines'] == ['GEMINI EM CASA']  # at most the configured words
+    assert d['thumbnail']['lines'] == ['GEMINI', 'EM CASA']  # at most the configured words, in 2 balanced lines
     assert d['thumbnail_variants'][1]['lines'] == ['3 MUDANÇAS'] and 'lines' not in d['thumbnail_variants'][0]
     assert d['tags'] == ['gemini', 'google home', 'ab'] and d['hashtags'] == ['#Gemini', '#IA', '#googlehome']
     assert [c['start'] for c in d['chapters']] == [0, 15, 70] and out['chapters'] == 3
@@ -43,9 +43,9 @@ def test_choose_swaps_the_main_pair(tmp_path):
     unit = _ep(tmp_path); packaging.plan(unit, Spec(), chat=lambda *a, **k: REPLY)
     packaging.choose(unit, 'C')
     d = read(unit)
-    assert d['title'] == 'Vale trocar o assistente do Google?' and d['thumbnail']['lines'] == ['VALE TROCAR?']
+    assert d['title'] == 'Vale trocar o assistente do Google?' and d['thumbnail']['lines'] == ['VALE', 'TROCAR?']
     assert [o['hypothesis'] for o in d['title_options']] == ['decisão', 'fato', 'número']
-    assert d['thumbnail_variants'][1]['lines'] == ['GEMINI EM CASA']
+    assert d['thumbnail_variants'][1]['lines'] == ['GEMINI', 'EM CASA']
 
 
 def test_styles_and_beds(tmp_path, monkeypatch):

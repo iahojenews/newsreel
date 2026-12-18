@@ -1,8 +1,10 @@
 """Thumbnails (A/B/C), the Short cover and the square podcast cover, drawn in HTML and captured by HyperFrames.
 
-Thumbnail: up to `editorial.thumbnail_max_words` big words, one object (icon) and a free bottom-right
-corner (YouTube puts the duration there). No channel logo. Variants B/C override fields of A (`lines`,
-`support`, `icon`, `accent`) and each has its own `hypothesis`.
+Thumbnail (CTR v2): up to `editorial.thumbnail_max_words` huge outlined words (a `*word*` in a coloured box),
+one recognizable subject, big (the official photo or the object), a saturated background and a free
+bottom-right corner (YouTube puts the duration there). No channel logo. Variants B/C override fields of A
+(`lines`, `support`, `icon`, `accent`, `archetype`) and each has its own `hypothesis`. `legibility()` refuses
+words a phone cannot read.
 
 Each variant also carries a thumbnail archetype (#80, `newsreel/archetypes.py`): layout, colour and
 composition as named parameters (control, cited-company logo #76, face+emotion #77, big-number hero
@@ -60,61 +62,174 @@ def _archetype_spec(base: dict, variant: dict) -> dict:
     for src in (base.get('archetype'), variant.get('archetype')):
         if isinstance(src, str):
             merged = {'archetype': src}
-        elif isinstance(src, dict):
-            merged = {**merged, **src}
+        elif isinstance(src, dict):  # another archetype starts afresh: A's photo or number is not B's
+            same = src.get('archetype') in (None, merged.get('archetype'))
+            merged = {**merged, **src} if same else dict(src)
     if variant.get('accent') and 'accent' not in merged:
         merged['accent'] = variant['accent']
     return merged
 
 
-def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: str = '') -> str:
-    """Thumbnail body HTML for one variant, from its archetype spec (#80).
+# Text zone of the thumbnail by layout: (left, width). The object takes the other side; the bottom-right
+# corner (x>1500, y>900) stays free in every layout, because YouTube puts the duration there.
+TEXT_ZONE = {'text_right_object_left': (900, 940), 'centered_text': (160, 1600)}
+MIN_FONT = 120      # px at 1080 high: about 10 px on the 168x94 phone preview, the smallest still read at a glance
+MIN_CONTRAST = 4.5  # WCAG AA between the words and the background (the outline adds to it)
 
-    Pure (no I/O) so the taxonomy rendering is unit-testable; `assets` maps
-    logo_file/face_file to the file name copied into the render project.
-    The bottom-right corner (x>1500, y>900) stays free in every layout.
+
+def _words_html(lines, width, pal, base=230, low=MIN_FONT):
+    """Big words, at most 2 lines; a word between *asterisks* sits in the highlighted box."""
+    out, sizes = '', []
+    for line in lines:
+        plain = line.replace('*', '')
+        fs = sc.size(plain, width / 1.12, base, low); sizes.append(fs)
+        parts = line.split('*'); html = ''
+        for k, part in enumerate(parts):
+            if not part:
+                continue
+            html += (f'<span class="hl" style="background:{pal["box"]};color:{pal["box_text"]}">{escape(part)}</span>'
+                     if k % 2 else escape(part))
+        out += f'<div class="tl" style="font-size:{fs}px;color:{pal["text"]};--st:{pal["stroke"]}">{html}</div>'
+    return out, sizes
+
+
+def legibility(lines, arch: dict) -> dict:
+    """Readable on a phone? Smallest font, contrast and lines, from the spec alone (no render needed)."""
+    pal = archetypes.palette(arch)
+    width = TEXT_ZONE.get(arch.get('layout'), (80, 900))[1]
+    if arch.get('layout') == 'versus_split':  # the two sides carry it; the words are a smaller line under them
+        sides = [x.strip() for x in str(arch.get('versus', '')).split('|')]
+        sizes = [sc.size(x, 760 / 1.12, 230, 1) for x in sides]
+        sizes += [max(MIN_FONT, sc.size(line.replace('*', ''), 1500 / 1.12, 110, 1)) for line in lines]
+    else:
+        sizes = [sc.size(line.replace('*', ''), width / 1.12, 230, 1) for line in lines] or [0]
+    ratio = archetypes.contrast(pal['text'], pal['background'])
+    problems = []
+    if len(lines) > 2:
+        problems.append(f'{len(lines)} lines (at most 2 read on a phone)')
+    if min(sizes) < MIN_FONT:
+        problems.append(f'words too long for a phone: {min(sizes)}px (at least {MIN_FONT}px); use shorter words')
+    if ratio < MIN_CONTRAST:
+        problems.append(f'contrast {ratio:.1f} (at least {MIN_CONTRAST})')
+    return {'min_font_px': min(sizes), 'preview_px': round(min(sizes) * 94 / 1080, 1), 'contrast': round(ratio, 1),
+            'lines': len(lines), 'ok': not problems, 'problems': problems}
+
+
+def _subject(arch: dict, pal: dict, assets: dict, icon_html: str) -> str:
+    comp = arch['composition']
+    if comp == 'big_number':
+        return (f'<div class="num" style="color:{pal["box_text"]};background:{pal["box"]}">'
+                f'{escape(arch.get("number", ""))}</div>')
+    if comp == 'logo_small':
+        return (f'<div class="disc" style="background:#fff"><img src="assets/{escape(assets.get("logo_file", ""))}" '
+                f'style="max-width:520px;max-height:420px;object-fit:contain"></div>')
+    if comp == 'brand_name_text':
+        return (f'<div class="brand" style="background:{pal["box"]};color:{pal["box_text"]}">'
+                f'{escape(arch.get("brand_name", ""))}</div>')
+    if comp == 'face_closeup':
+        return f'<div class="photo"><img src="assets/{escape(assets.get("face_file", ""))}"></div>'
+    if comp == 'official_photo':
+        return f'<div class="photo"><img src="assets/{escape(assets.get("photo_file", ""))}"></div>'
+    disc = f'<div class="disc" style="background:{pal["stroke"]}33;box-shadow:0 0 0 22px {pal["stroke"]}22">{icon_html}</div>'
+    if comp == 'question':
+        disc += f'<div class="qm" style="background:{pal["box"]};color:{pal["box_text"]}">?</div>'
+    return disc
+
+
+def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: str = '') -> str:
+    """Thumbnail body HTML for one variant, from its archetype spec (#80), in the CTR v2 style.
+
+    Pure (no I/O) so the taxonomy rendering is unit-testable; `assets` maps logo_file/face_file/photo_file
+    to the file name copied into the render project. What it follows, from the market's practice for
+    click-through: one recognizable subject, big (the official photo when there is one); 2 to 4 huge words
+    with a dark outline, one of them in a highlighted box; a saturated background that stands out in the
+    feed; nothing in the bottom-right corner (x>1500, y>900).
     """
     assets = assets or {}
     pal = archetypes.palette(arch)
     lines = spec.get('lines') or []
     sup = spec.get('support') or ''
-    sup_html = f'<div class=sup>{escape(sup)}</div>' if sup else ''
     layout = arch['layout']
-    text_pos = {'text_right_object_left': 'left:870px', 'centered_text': 'left:480px;text-align:center'}.get(layout, 'left:90px')
-    obj_pos = 'left:90px' if layout == 'text_right_object_left' else 'left:1080px'
-    if layout == 'centered_text':
-        obj_pos = 'left:600px;top:640px;width:720px;height:240px'
-    obj_style = (f'{obj_pos};background:{pal["background"]};border-color:{pal["accent"]};'
-                 f'box-shadow:0 0 120px {pal["accent"]}73,0 60px 120px rgba(2,4,24,.7)')
-    comp = arch['composition']
-    if comp == 'big_number':
-        content = (f'<div style="font:800 340px/1 DISP;color:{pal["accent"]};letter-spacing:-.04em">'
-                   f'{escape(arch.get("number", ""))}</div>')
-    elif comp == 'logo_small':
-        content = (f'<div style="background:#fff;border-radius:36px;padding:48px 64px">'
-                   f'<img src="assets/{escape(assets.get("logo_file", ""))}" '
-                   f'style="max-width:480px;max-height:240px;object-fit:contain"></div>')
-    elif comp == 'brand_name_text':
-        content = (f'<div style="font:800 110px/1.05 DISP;color:{pal["text"]};text-align:center;'
-                   f'padding:0 40px">{escape(arch.get("brand_name", ""))}</div>')
-    elif comp == 'face_closeup':
-        content = (f'<img src="assets/{escape(assets.get("face_file", ""))}" '
-                   f'style="width:100%;height:100%;object-fit:cover;border-radius:54px">')
-    else:
-        content = icon_html
-    return (f'<div class="tw" style="{text_pos}">{_lines_html(lines, 960, 150, text=pal["text"], highlight=pal["highlight"])}{sup_html}</div>'
-            f'<div class="obj" style="{obj_style}">{content}</div>')
+    bg = (f'<div class="bgx" style="background:linear-gradient(115deg,{pal["background"]} 0%,{pal["background"]} 42%,'
+          f'{pal["background2"]} 100%)"></div><div class="rays"></div>')
+    credit = (f'<div class="cr" style="color:{pal["text"]}">{escape(i18n.label("image_credit", label=arch["credit"]))}</div>'
+              if arch.get('composition') == 'official_photo' and arch.get('credit') else '')
+    if layout == 'versus_split':
+        left, right = [x.strip() for x in str(arch.get('versus', '|')).split('|', 1)]
+        other = archetypes.palette({'colour': 'neon_dark' if arch.get('colour') != 'neon_dark' else 'electric_blue'})
+        fs = min(sc.size(left, 760 / 1.12, 230, 1), sc.size(right, 760 / 1.12, 230, 1))  # both sides the same size
+        side = lambda txt, x, p: (f'<div class="vs-side" style="left:{x}px"><div class="tl" style="font-size:{fs}px;'
+                                  f'color:{p["text"]};--st:{p["stroke"]}">{escape(txt)}</div></div>')
+        sub = ''
+        if lines:
+            sub = (f'<div class="vs-sub"><div class="tl" style="font-size:{min(150, sc.size(" ".join(lines).replace("*", ""), 1300 / 1.12, 150, 1))}px;'
+                   f'color:{pal["box_text"]};-webkit-text-stroke:0;background:{pal["box"]};padding:6px 40px;border-radius:24px;transform:rotate(-2deg)">'
+                   f'{escape(" ".join(lines).replace("*", ""))}</div></div>')
+        return (bg + f'<div class="vs-right" style="background:linear-gradient(115deg,{other["background"]},{other["background2"]})"></div>'
+                + side(left, 0, pal) + side(right, 1080, other)
+                + f'<div class="vs" style="background:{pal["box"]};color:{pal["box_text"]}">VS</div>' + sub)
+    left, width = TEXT_ZONE.get(layout, (80, 900))
+    words, _ = _words_html(lines, width, pal)
+    sup_html = (f'<div class="sup" style="background:{pal["stroke"]};color:{pal["text"] if pal["stroke"] != pal["text"] else pal["background"]}">'
+                f'{escape(sup)}</div>') if sup else ''
+    obj_left = {'text_right_object_left': 40, 'centered_text': 560}.get(layout, 980)
+    obj = (f'<div class="obj2" style="left:{obj_left}px{";top:560px;height:330px;width:800px" if layout == "centered_text" else ""}">'
+           f'{_subject(arch, pal, assets, icon_html)}</div>')
+    align = 'center' if layout == 'centered_text' else 'left'
+    return (bg + obj + f'<div class="tw2" style="left:{left}px;width:{width}px;text-align:{align}">{words}{sup_html}</div>' + credit)
 
 
-THUMB_CSS = """.tl{font:800 100px/1.02 DISP;letter-spacing:-.04em;text-transform:uppercase;white-space:nowrap;text-shadow:0 10px 40px rgba(2,4,24,.8)}
-.tw{position:absolute;left:90px;top:150px;width:980px}.sup{margin-top:30px;font:700 44px/1.2 BODY;color:#AEBBE0}
-.obj{position:absolute;left:1080px;top:110px;width:720px;height:640px;border-radius:60px;display:flex;align-items:center;justify-content:center;
+THUMB_CSS = """.bgx,.rays{position:absolute;inset:0}.rays{background:repeating-conic-gradient(from 0deg at 78% 45%,rgba(255,255,255,.07) 0 6deg,transparent 6deg 18deg)}
+.glow{display:none}
+.tw2{position:absolute;top:70px;height:820px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.tl{font:900 200px/.98 DISP;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap;
+-webkit-text-stroke:14px var(--st);paint-order:stroke fill;filter:drop-shadow(0 14px 0 rgba(0,0,0,.35))}
+.hl{display:inline-block;padding:0 .14em;margin:0 -.02em;border-radius:.08em;-webkit-text-stroke:0;transform:rotate(-2deg)}
+.sup{align-self:flex-start;margin-top:26px;padding:12px 28px;border-radius:16px;font:800 54px/1.1 BODY;text-transform:uppercase}
+.obj2{position:absolute;top:30px;width:900px;height:860px;display:flex;align-items:center;justify-content:center}
+.disc{width:760px;height:760px;border-radius:50%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 30px 40px rgba(0,0,0,.35))}
+.disc svg{width:520px;height:520px}
+.qm{position:absolute;right:40px;top:10px;width:260px;height:260px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font:900 220px/1 DISP;transform:rotate(10deg);box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.photo{width:880px;height:800px;border-radius:40px;overflow:hidden;border:14px solid #fff;transform:rotate(3deg);box-shadow:0 40px 80px rgba(0,0,0,.45)}
+.photo img{width:100%;height:100%;object-fit:cover}
+.num{font:900 360px/1 DISP;letter-spacing:-.05em;padding:20px 60px;border-radius:40px;transform:rotate(-3deg);box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.brand{font:900 130px/1.02 DISP;text-transform:uppercase;text-align:center;padding:50px 60px;border-radius:40px;max-width:860px;transform:rotate(-3deg)}
+.cr{position:absolute;left:80px;bottom:34px;font:700 30px/1 BODY;opacity:.85}
+.vs-right{position:absolute;inset:0;clip-path:polygon(56% 0,100% 0,100% 100%,44% 100%)}
+.vs-side{position:absolute;top:120px;height:520px;width:820px;display:flex;align-items:center;justify-content:center}
+.vs{position:absolute;left:820px;top:240px;width:280px;height:280px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font:900 130px/1 DISP;border:12px solid #fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.vs-sub{position:absolute;left:80px;top:700px;width:1400px;display:flex;justify-content:center}
+/* the Short cover */
+.cv{position:absolute;left:70px;width:940px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}"""
+
+
+PODCAST_CSS = """.tl{font:800 100px/1.02 DISP;letter-spacing:-.04em;text-transform:uppercase;white-space:nowrap;text-shadow:0 10px 40px rgba(2,4,24,.8)}
+.obj{position:absolute;border-radius:60px;display:flex;align-items:center;justify-content:center;
 background:linear-gradient(150deg,rgba(48,66,158,.97),rgba(17,24,78,.98));border:6px solid #55CEED;box-shadow:0 0 120px rgba(85,206,237,.45),0 60px 120px rgba(2,4,24,.7);transform:rotate(-4deg)}"""
+
+
+def official_photo(d: dict, story_id: str | None = None):
+    """(image, credit) of the episode's official photo for the story (the first story by default), or None.
+
+    Only photos the script already uses, which the research took from the company's own newsroom, press
+    release or page, with its credit: never a news outlet's picture."""
+    stories = [s.get('id') for s in d.get('stories') or [] if s.get('included', True)]
+    want = story_id or (stories[0] if stories else None)
+    found = []
+    for t in d.get('script_turns') or []:
+        sid = t.get('story_id') or next(iter(t.get('story_ids') or []), None)
+        for s in t.get('scenes') or []:
+            if s.get('type') == 'photo' and s.get('image') and s.get('credit'):
+                found.append((sid, s['image'], s['credit']))
+    pick = next((f for f in found if f[0] == want), None) or (found[0] if found and not want else None)
+    return (pick[1], pick[2]) if pick else None
 
 
 def thumbs(episode: Path):
     """Writes deliverables/<stem>-thumb-A/B/C.png, 168x94 previews and video/thumbnail-variants.json."""
-    episode = episode.resolve(); d = read(episode); folder = episode.parent
+    episode = episode.resolve(); d = read(episode); folder = episode.parent; i18n.use(d)
     base = d.get('thumbnail') or {}; variants = d.get('thumbnail_variants') or [dict(id='A', hypothesis='control')]
     stem = Path(d['outputs']['video']).stem; maxw = cfg('editorial.thumbnail_max_words'); rows = []
     for k, v in enumerate(variants):
@@ -124,32 +239,46 @@ def thumbs(episode: Path):
         if not lines or words > maxw: raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {maxw}).')
         arch = archetypes.normalize(_archetype_spec(base, v), config(), root=folder)
         assets, asset_names = {}, {}
-        for key in ('logo_file', 'face_file'):
+        for key in ('logo_file', 'face_file', 'photo_file'):
             if arch.get(key):
                 src = next((c for c in (folder / arch[key], ROOT / arch[key], Path(arch[key])) if c.exists()), None)
                 if src is None:
                     raise SystemExit(f'Thumbnail {vid}: {key} {arch[key]!r} does not exist; the archetype does not run without it.')
                 asset_names[key] = f'{key}{src.suffix.lower()}'; assets[asset_names[key]] = src
-        inner = thumb_inner(spec, arch, asset_names,
-                            sc.icon(spec.get('icon', 'lucide:sparkles'), 420, archetypes.palette(arch)['accent']))
+        legible = legibility(lines, arch)
+        if not legible['ok']:
+            raise SystemExit(f'Thumbnail {vid}: ' + '; '.join(legible['problems']))
+        pal = archetypes.palette(arch)
+        inner = thumb_inner(spec, arch, asset_names, sc.icon(spec.get('icon', 'lucide:sparkles'), 520, pal['text']))
         out = folder / 'deliverables' / f'{stem}-thumb-{vid}.png'
         _shoot(folder, f'thumb-{vid}', _page(1920, 1080, inner, THUMB_CSS), out, assets)
         prev = out.with_name(out.stem + '-mobile.png')
         subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(out), '-vf', 'scale=168:94', str(prev)], check=True)
         rows.append(dict(id=vid, file=str(out.relative_to(folder)).replace('\\', '/'), preview=str(prev.relative_to(folder)).replace('\\', '/'),
                          sha256=hashlib.sha256(out.read_bytes()).hexdigest(), words=words, hypothesis=v.get('hypothesis', ''),
-                         archetype=arch, corner_free=True))  # the layout never draws in the bottom-right corner (x>1500, y>900)
+                         archetype=arch, legibility=legible, corner_free=True))  # the layout never draws in the bottom-right corner (x>1500, y>900)
     write(folder / 'video' / 'thumbnail-variants.json', dict(variants=rows))
     d['outputs']['thumbnail'] = rows[0]['file']; write(episode, d)
     return rows
 
 
+COVER_SAFE = (300, 1440)  # y range of a 9:16 cover that survives the 3:4 grid crop and the TikTok/Reels buttons
+
+
 def short_cover(short: Path):
+    """The Short/Reels/TikTok cover (1080x1920), CTR v2 style: the words and the object stay between y=300 and
+    y=1440, inside the profile grid's 3:4 crop and away from the platforms' buttons, captions and top bar."""
     short = short.resolve(); d = read(short); c = d.get('cover') or {}
     lines = c.get('lines') or [d.get('title', '')[:24]]
-    inner = (f'<img src="assets/logo.svg" style="position:absolute;left:80px;top:110px;height:70px">'
-             f'<div style="position:absolute;left:80px;top:300px;width:920px">{_lines_html(lines, 920, 130, 56)}</div>'
-             f'<div class="obj" style="left:190px;top:900px;width:700px;height:640px">{sc.icon(c.get("icon", "lucide:sparkles"), 400, "#55CEED")}</div>')
+    arch = archetypes.normalize({'archetype': 'subject_hero', 'colour': c.get('colour') or 'punch_yellow'}, config())
+    pal = archetypes.palette(arch)
+    words, _ = _words_html(lines[:3], 900, pal, 190, 90)
+    inner = (f'<div class="bgx" style="background:linear-gradient(180deg,{pal["background"]} 0%,{pal["background"]} 55%,{pal["background2"]} 100%)"></div>'
+             '<div class="rays" style="background:repeating-conic-gradient(from 0deg at 50% 62%,rgba(255,255,255,.08) 0 6deg,transparent 6deg 18deg)"></div>'
+             f'<img src="assets/logo.svg" style="position:absolute;left:50%;transform:translateX(-50%);top:{COVER_SAFE[0]}px;height:64px">'
+             f'<div class="cv" style="top:430px">{words}</div>'
+             f'<div class="disc" style="position:absolute;left:250px;top:1000px;width:580px;height:580px;background:{pal["stroke"]}33">'
+             f'{sc.icon(c.get("icon", "lucide:sparkles"), 360, pal["text"])}</div>')
     out = short.parent / d['outputs']['cover']
     return _shoot(short.parent, 'cover', _page(1080, 1920, inner, THUMB_CSS), out)
 
@@ -163,4 +292,4 @@ def podcast_cover(episode: Path):
              f'<div class="obj" style="left:560px;top:760px;width:820px;height:600px">{sc.icon(th.get("icon", "lucide:sparkles"), 380, "#55CEED")}</div>'
              f'<div style="position:absolute;left:100px;top:1370px;font:800 48px BODY;color:#AEBBE0">{tag}</div>')
     out = episode.parent / 'deliverables' / (Path(d['outputs']['video']).stem + '-podcast-cover.png')
-    return _shoot(episode.parent, 'podcast', _page(1500, 1500, inner, THUMB_CSS), out)
+    return _shoot(episode.parent, 'podcast', _page(1500, 1500, inner, PODCAST_CSS), out)

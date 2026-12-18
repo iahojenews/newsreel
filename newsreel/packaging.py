@@ -19,9 +19,12 @@ SCHEMA = {'type': 'object', 'additionalProperties': False,
           'required': ['options', 'description_intro', 'tags', 'hashtags'],
           'properties': {
               'options': {'type': 'array', 'minItems': 3, 'maxItems': 3, 'items': {
-                  'type': 'object', 'additionalProperties': False, 'required': ['title', 'thumb_words', 'support', 'icon', 'hypothesis'],
-                  'properties': {'title': {'type': 'string'}, 'thumb_words': {'type': 'string'}, 'support': {'type': 'string'},
-                                 'icon': {'type': 'string'}, 'hypothesis': {'type': 'string'}}}},
+                  'type': 'object', 'additionalProperties': False,
+                  'required': ['title', 'concept', 'thumb_words', 'highlight', 'support', 'icon', 'number', 'versus', 'hypothesis'],
+                  'properties': {'title': {'type': 'string'}, 'concept': {'type': 'string', 'enum': ['subject', 'number', 'versus', 'question']},
+                                 'thumb_words': {'type': 'string'}, 'highlight': {'type': 'string'}, 'support': {'type': 'string'},
+                                 'icon': {'type': 'string'}, 'number': {'type': 'string'}, 'versus': {'type': 'string'},
+                                 'hypothesis': {'type': 'string'}}}},
               'description_intro': {'type': 'string'},
               'tags': {'type': 'array', 'items': {'type': 'string'}},
               'hashtags': {'type': 'array', 'items': {'type': 'string'}}}}
@@ -31,14 +34,22 @@ Video title now: {title}
 What it covers:
 {summary}
 
-Write 3 title and thumbnail pairs to test against each other. Each pair tests one different idea (its hypothesis):
-A is the clearest factual title with the recognizable name; B and C each try another angle (a number that is a
-result, a personal risk or decision as a question, a concrete curiosity). The title and the thumbnail of a pair make
-the same promise, and the video must deliver it: no bait.
+Write 3 title and thumbnail pairs to test against each other. Each pair tests one different idea (its hypothesis)
+AND one different visual concept, so the test compares three clearly different images, not three wordings:
+A is the clearest factual title with the recognizable name (concept "subject"); B and C each take another concept.
+The title and the thumbnail of a pair make the same promise, and the video must deliver it: no bait.
 - title: {title_min} to {title_max} characters, no channel name, no emoji.
-- thumb_words: at most {max_words} words, big on the thumbnail, not the title repeated.
-- support: one short line under them (at most 5 words) or empty.
-- icon: one Iconify icon name for the object of the story (like "lucide:smartphone" or "mdi:robot").
+- concept: "subject" (the recognizable product, company or person, big), "number" (one true number that is the
+  result, like "2 HORAS" or "US$ 20"), "versus" (two sides in conflict) or "question" (the viewer's own doubt).
+- thumb_words: 1 to {max_words} words, huge on the thumbnail. They add to the title instead of repeating it, and
+  they are concrete: a name, a number, a change the viewer feels ("PHOTOSHOP SEM IA", "LIMITE DE 2H").
+  Never abstract words a stranger cannot picture ("decisões reais", "sem hype", "controle volta").
+- highlight: the one word of thumb_words that carries the hook; it goes in a coloured box.
+- support: empty, or one tiny line (at most 3 words) only when the words alone would mislead.
+- icon: one Iconify icon name for the concrete object of the story (like "lucide:smartphone" or "lucide:brush"),
+  the thing itself, not a generic symbol (no sparkles, shields or stars unless that is the story).
+- number: for concept "number", the number as it appears (with its unit); otherwise empty.
+- versus: for concept "versus", the two sides as "LEFT|RIGHT", one or two words each; otherwise empty.
 - hypothesis: one sentence on what this pair tests.
 Then the SEO of the upload, from what the video says only:
 - description_intro: 2 or 3 sentences that say what the viewer learns, with the main names and terms people search.
@@ -99,6 +110,51 @@ def _clean_tags(tags: list[str], most: int = 500) -> list[str]:
     return out
 
 
+THUMB_KEYS = ('lines', 'support', 'icon', 'archetype')
+
+
+def _lines(words: list[str], highlight: str) -> list[str]:
+    """Up to 2 balanced lines; the highlighted word goes between *asterisks* (the coloured box)."""
+    key = re.sub(r'\W', '', highlight.upper())
+    hit = next((k for k, w in enumerate(words) if key and re.sub(r'\W', '', w) == key), None)
+    marked = [f'*{w}*' if k == hit else w for k, w in enumerate(words)]
+    if '*' in ''.join(marked) and marked[-1].startswith('*') and marked[-1].endswith('?*'):
+        marked[-1] = marked[-1][:-2] + '*?'  # the question mark stays outside the box
+    if len(marked) <= 1 or len(' '.join(marked)) <= 10:
+        return [' '.join(marked)]
+    cut = min(range(1, len(marked)), key=lambda i: abs(len(' '.join(marked[:i])) - len(' '.join(marked[i:]))))
+    return [' '.join(marked[:cut]), ' '.join(marked[cut:])]
+
+
+def thumb_spec(o: dict, k: int, maxw: int, photo=None) -> dict:
+    """The thumbnail of option `k` from the writer's answer: words, icon and an archetype for its concept.
+
+    Option A is always the subject (with the episode's official photo when there is one); each option gets its
+    own palette, so A, B and C differ at a glance. A concept whose data is missing (a number without a digit,
+    a "versus" without two sides) falls back to the subject, never to a made-up number."""
+    from . import archetypes as ar
+    words = (o.get('thumb_words') or '').upper().split()[:maxw] or ['?']
+    concept = 'subject' if k == 0 else (o.get('concept') or 'subject')
+    number = (o.get('number') or '').strip().upper()
+    versus = [x.strip().upper() for x in (o.get('versus') or '').split('|')]
+    if concept == 'number' and not re.search(r'\d', number):
+        concept = 'subject'
+    if concept == 'versus' and (len(versus) != 2 or not all(versus)):
+        concept = 'subject'
+    if concept == 'question' and not words[-1].endswith('?'):
+        words[-1] += '?'
+    name, arm = ar.CONCEPTS[concept]
+    arch = {'archetype': name, 'colour': ar.VARIANT_PALETTES[k % len(ar.VARIANT_PALETTES)], 'concept': arm}
+    if concept == 'number':
+        arch['number'] = number[:12]
+    elif concept == 'versus':
+        arch['versus'] = '|'.join(versus)
+    elif concept == 'subject' and photo:
+        arch.update(archetype='official_photo_hero', photo_file=photo[0], credit=photo[1])
+    return {'lines': _lines(words, o.get('highlight') or ''), 'support': (o.get('support') or '').strip().upper()[:28],
+            'icon': o.get('icon') or 'lucide:sparkles', 'archetype': arch}
+
+
 def plan(unit: Path, spec=None, chat=None) -> dict:
     from . import llm
     unit = Path(unit).resolve(); d = read(unit)
@@ -114,11 +170,10 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
                    'Let option A lean on what already worked; B and C still test ideas not tried yet.')
     ans = (chat or llm.chat)(spec or llm.spec('main'), [{'role': 'user', 'content': prompt}], schema=SCHEMA, max_tokens=4000)
     data = ans.get('data') or {}
-    opts = []
-    for k, o in enumerate((data.get('options') or [])[:3]):
-        words = ' '.join(o['thumb_words'].split()[:maxw]).upper()
-        opts.append({'id': 'ABC'[k], 'title': o['title'].strip()[:100], 'hypothesis': o['hypothesis'].strip(),
-                     'thumb': {'lines': [words], 'support': o.get('support', '').strip()[:40], 'icon': o.get('icon') or 'lucide:sparkles'}})
+    from . import art
+    photo = art.official_photo(d)
+    opts = [{'id': 'ABC'[k], 'title': o['title'].strip()[:100], 'hypothesis': o['hypothesis'].strip(),
+             'thumb': thumb_spec(o, k, maxw, photo)} for k, o in enumerate((data.get('options') or [])[:3])]
     if not opts:
         raise SystemExit('The writer did not return title options.')
     d['title_options'] = [{k: v for k, v in o.items() if k != 'thumb'} for o in opts]
@@ -143,8 +198,8 @@ def choose(unit: Path, option_id: str, title: str | None = None) -> dict:
     pick = next((o for o in opts if o['id'] == option_id), None)
     if not pick:
         raise SystemExit(f'No option {option_id}.')
-    base = {k: d['thumbnail'].get(k) for k in ('lines', 'support', 'icon')}
-    thumbs = {o['id']: {**base, **{k: v for k, v in variants.get(o['id'], {}).items() if k in ('lines', 'support', 'icon')}} for o in opts}
+    base = {k: d['thumbnail'].get(k) for k in THUMB_KEYS if k in d['thumbnail']}
+    thumbs = {o['id']: {**base, **{k: v for k, v in variants.get(o['id'], {}).items() if k in THUMB_KEYS}} for o in opts}
     order = [pick] + [o for o in opts if o is not pick]
     if title:
         pick['title'] = title.strip()

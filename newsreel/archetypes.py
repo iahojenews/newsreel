@@ -31,9 +31,9 @@ import re
 from pathlib import Path
 
 LAYOUTS = ('text_left_object_right', 'text_right_object_left', 'centered_text',
-           'split_face_text', 'number_hero', 'logo_badge', 'brand_text_badge')
+           'split_face_text', 'number_hero', 'logo_badge', 'brand_text_badge', 'versus_split')
 COMPOSITIONS = ('single_object', 'no_face_object', 'face_closeup', 'big_number',
-                'logo_small', 'brand_name_text', 'generic_text')
+                'logo_small', 'brand_name_text', 'generic_text', 'official_photo', 'question', 'versus')
 # Named palettes, not free hex, so colour is an aggregable parameter. A spec may
 # still override the accent through the existing `accent` field.
 COLOURS = {
@@ -41,7 +41,23 @@ COLOURS = {
     'high_contrast_dark': {'background': '#05070f', 'accent': '#ffd60a', 'text': '#ffffff', 'highlight': '#ffd60a'},
     'light': {'background': '#f4f6fb', 'accent': '#1d4ed8', 'text': '#0b1026', 'highlight': '#b45309'},
     'warm_alert': {'background': '#2a0a0a', 'accent': '#ff7847', 'text': '#fff7ed', 'highlight': '#ffd60a'},
+    # Bright, saturated backgrounds (CTR v2): they stand out from YouTube's white/dark feed instead of
+    # blending into it. `background2` closes the gradient; `box`/`box_text` are the highlighted word.
+    'punch_yellow': {'background': '#ffd60a', 'background2': '#ff9f0a', 'accent': '#0b0b0f', 'text': '#0b0b0f',
+                     'highlight': '#0b0b0f', 'box': '#0b0b0f', 'box_text': '#ffd60a', 'stroke': '#ffffff'},
+    'electric_blue': {'background': '#0a2fd8', 'background2': '#0a84ff', 'accent': '#ffd60a', 'text': '#ffffff',
+                      'highlight': '#ffd60a', 'box': '#ffd60a', 'box_text': '#0b0b0f', 'stroke': '#020617'},
+    'alert_red': {'background': '#c8102e', 'background2': '#f2541b', 'accent': '#ffffff', 'text': '#ffffff',
+                  'highlight': '#ffe14d', 'box': '#ffffff', 'box_text': '#c8102e', 'stroke': '#2a0006'},
+    'neon_dark': {'background': '#07070c', 'background2': '#1b1037', 'accent': '#39ff88', 'text': '#ffffff',
+                  'highlight': '#39ff88', 'box': '#39ff88', 'box_text': '#07070c', 'stroke': '#000000'},
 }
+# Palettes the packaging rotates through, one per variant, so A, B and C differ in colour as well as in
+# words (an A/B test of three look-alike images measures almost nothing).
+VARIANT_PALETTES = ('punch_yellow', 'electric_blue', 'alert_red')
+# The visual concept of a variant (what the writer picks) -> its archetype and the bandit arm it feeds.
+CONCEPTS = {'subject': ('subject_hero', 'object'), 'number': ('big_number_hero', 'big-number'),
+            'versus': ('versus_split', 'contrast'), 'question': ('question_hook', 'question')}
 EMOTIONS = ('surprise', 'concern', 'joy', 'curiosity', 'neutral')
 LOGO_EXTENSIONS = ('.png', '.svg', '.jpg', '.jpeg', '.webp')
 FACE_EXTENSIONS = LOGO_EXTENSIONS
@@ -71,10 +87,23 @@ ARCHETYPES = {
     'brand_name_text': {'layout': 'brand_text_badge', 'colour': 'channel_dark',
                         'composition': 'brand_name_text',
                         'required': ('brand_name',), 'issue': 79},
+    # CTR v2: the recognizable subject, big. The official photo of the story when the episode has one
+    # (from the company's own newsroom, with its credit), otherwise the object as a large icon.
+    'subject_hero': {'layout': 'text_left_object_right', 'colour': 'punch_yellow',
+                     'composition': 'single_object', 'required': (), 'issue': 80},
+    'official_photo_hero': {'layout': 'text_left_object_right', 'colour': 'punch_yellow',
+                            'composition': 'official_photo', 'required': ('photo_file', 'credit'), 'issue': 80},
+    # Two sides in conflict ("A vs B"), split diagonally. `versus` is "LEFT|RIGHT".
+    'versus_split': {'layout': 'versus_split', 'colour': 'alert_red', 'composition': 'versus',
+                     'required': ('versus',), 'issue': 80},
+    # The viewer's own question, with a big question mark on the object.
+    'question_hook': {'layout': 'text_left_object_right', 'colour': 'electric_blue',
+                      'composition': 'question', 'required': (), 'issue': 80},
 }
 
 # Parameters a spec may carry besides the taxonomy itself.
-PARAMS = ('cited_company', 'logo_file', 'face_file', 'emotion', 'number', 'brand_name')
+PARAMS = ('cited_company', 'logo_file', 'face_file', 'emotion', 'number', 'brand_name',
+          'photo_file', 'credit', 'versus', 'concept')
 
 
 def logo_opted_in(config: dict | None) -> bool:
@@ -118,7 +147,11 @@ def problems(spec, config: dict | None = None, root: Path | None = None) -> list
         out.append(f'emotion must be one of {EMOTIONS}')
     if name == 'big_number_hero' and spec.get('number') and not re.search(r'\d', str(spec['number'])):
         out.append('big_number_hero number must contain a digit')
-    for key, exts in (('logo_file', LOGO_EXTENSIONS), ('face_file', FACE_EXTENSIONS)):
+    if name == 'versus_split' and spec.get('versus'):
+        sides = [x.strip() for x in str(spec['versus']).split('|')]
+        if len(sides) != 2 or not all(sides):
+            out.append('versus_split versus must be "LEFT|RIGHT"')
+    for key, exts in (('logo_file', LOGO_EXTENSIONS), ('face_file', FACE_EXTENSIONS), ('photo_file', FACE_EXTENSIONS)):
         value = spec.get(key)
         if value:
             if Path(str(value)).suffix.lower() not in exts:
@@ -163,4 +196,21 @@ def palette(spec: dict) -> dict:
     colours = dict(COLOURS[spec.get('colour', 'channel_dark')])
     if spec.get('accent'):
         colours['accent'] = spec['accent']
+    colours.setdefault('background2', colours['background'])
+    colours.setdefault('box', colours['highlight'])
+    colours.setdefault('box_text', colours['background'])
+    colours.setdefault('stroke', '#020617' if luminance(colours['text']) > .5 else '#ffffff')
     return colours
+
+
+def luminance(hex_colour: str) -> float:
+    """WCAG relative luminance of #RRGGBB."""
+    rgb = [int(hex_colour.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = [c / 12.92 if c <= .03928 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
+    return .2126 * r + .7152 * g + .0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio between two colours (1 to 21)."""
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + .05) / (lb + .05)

@@ -1,0 +1,4 @@
+- Thumbnails, redone for click-through: one recognizable subject, big (the official photo the script already uses, with its credit, otherwise the object as a large icon); 1 to 3 huge words with an outline and one word in a coloured box; saturated backgrounds that stand out in the feed instead of dark navy.
+- A, B and C now differ in visual concept and colour, not only in words: A is always the subject; B and C are a true number, a "versus" between two sides or the viewer's question. The writer is told to use concrete words (a name, a number, a change), never abstract ones.
+- Each thumbnail is checked for a phone before it is drawn (words at least about 10 px tall on the 168×94 preview, at most 2 lines, contrast of at least 4.5); a thumbnail that fails says why.
+- The Short/Reels/TikTok cover follows the same style and keeps the words and the object inside the profile grid's 3:4 crop and away from the platforms' buttons.
