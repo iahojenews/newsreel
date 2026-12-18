@@ -398,6 +398,26 @@ def memory(s: Spec, get=None):
     return None
 
 
+def unload_local(root: str | None = None, get=None, post=None) -> list[str]:
+    """Frees the memory of every model Ollama holds loaded (keep_alive 0), before the voice model loads: an 8 GB
+    language model kept in memory beside the voice made the voice crash (Windows 0xC0000005, "not enough memory").
+    Returns the names unloaded; a computer without Ollama answers nothing and loses nothing."""
+    from .onboard import ollama_base
+    root = (root or ollama_base()).rstrip('/')
+    get = get or (lambda u: json.loads(urllib.request.urlopen(u, timeout=5).read()))
+    post = post or (lambda u, body: urllib.request.urlopen(urllib.request.Request(
+        u, json.dumps(body).encode(), {'Content-Type': 'application/json'}), timeout=30).read())
+    out = []
+    try:
+        for m in get(root + '/api/ps').get('models', []):
+            name = m.get('name') or m.get('model')
+            if name:
+                post(root + '/api/generate', {'model': name, 'keep_alive': 0}); out.append(name)
+    except Exception:  # noqa: BLE001 - no Ollama here, or it stopped: nothing to free
+        pass
+    return out
+
+
 def check(s: Spec, get=None):
     """Is the model there and, when llm.local.digest is set, is it exactly those weights (#61)?"""
     if s.provider == 'codex-cli':

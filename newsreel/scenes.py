@@ -28,6 +28,9 @@ Types (number of words in `on`):
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
+  photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
+the whole frame) and two scenes in a row never stand the same way; a new story opens with a full-frame transition.
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
 Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
@@ -47,7 +50,7 @@ CX, CY, BW, BH = 510, 800, 880, 800
 CYAN, GOLD, PINK, MINT, RED, INK, SOFT = '#55CEED', '#F2C66D', '#FF7AD9', '#83DAB2', '#FF8A8A', '#F7F8FC', '#AEBBE0'
 TONE = dict(good=MINT, warn=GOLD, bad=RED, info=CYAN)
 SOUND = dict(counter='rise', merge='thud', replace='thud', device='drop', switches='click', price='flip', phones='chime',
-             split='crack', terminal='click', towers='rise', network='pop', flow='pop', strike='crack', weigh='thud', brand='chime')
+             split='crack', terminal='click', towers='rise', network='pop', flow='pop', strike='crack', weigh='thud', brand='chime', photo='pop')
 
 _NARROW = set("iljtfrI.,:;'!|()[] ")
 _WIDE = set('mwMWQOGD@%')
@@ -479,7 +482,26 @@ def weigh(p, s, t, e, js):
     return h
 
 
-SCENES = {f.__name__: f for f in (counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
+def photo(p, s, t, e, js):
+    """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
+    an accent on each action word and the company's credit."""
+    W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
+    if W_ > BW:  # the episode: the frame itself, the headline below the photo
+        x, y, w, h = 300, 100, 1320, 650
+    else:
+        x, y, w, h = 20, 40, BW - 40, BH - 140
+    out = (f'<div class="pbg" id="{p}bg" style="left:-120px;top:-120px;width:{W_ + 240}px;height:{H_ + 240}px;background-image:url(\'{src}\')"></div>'
+           + box(f'{p}c', x, y, w, h, f'<img class="pim" id="{p}im" src="{src}">', 'card pcard')
+           + f'<div class="pcr" id="{p}cr" style="left:{x}px;top:{y + h + 14}px;width:{w}px">{escape(i18n.label("image_credit", label=s["credit"]))}</div>')
+    js.f(f'#{p}bg', dict(opacity=0), dict(opacity=1), t, .6)
+    js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
+    js.f(f'#{p}im', dict(scale=1), dict(scale=1.07), t, max(e - t, .8), '"none"')
+    for k in range(len(s['marks'])):
+        js.pulse(f'#{p}c', mk(s['marks'], k, t, e), 1.025)
+    return out
+
+
+SCENES = {f.__name__: f for f in (photo, counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
 
 
 def brand(p, s, t, e, js):
@@ -545,6 +567,10 @@ PIECES_CSS = """
 .cut{position:absolute;left:-4%;top:48%;width:108%;height:16px;border-radius:8px;background:#FF8A8A;transform-origin:0 50%}
 .post{left:425px;top:230px;width:30px;height:500px;border-radius:15px;background:linear-gradient(#C3D0FA,#4A5DAE)}.beam{left:100px;top:215px;width:680px;height:26px;border-radius:13px;background:linear-gradient(90deg,#FF7AD9,#55CEED)}
 .blogo{max-width:520px;max-height:200px}
+.pbg{background-size:cover;background-position:center;filter:blur(38px) brightness(.32) saturate(1.2)}
+.pcard{background:rgba(11,18,54,.45);padding:0}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pcr{text-align:right;font:650 24px/1.2 BODY;color:#AEBBE0}
+#cut{position:absolute;inset:0;z-index:9;visibility:hidden;background:linear-gradient(100deg,#55CEED,#A98BFF 50%,#FF7AD9)}
 """
 
 LAYOUT = {
@@ -561,7 +587,7 @@ LAYOUT = {
     'episode': dict(W=1920, H=1080, hd=dict(width=820, lines=3, base=70), min_types=8, css="""
 #cam{position:absolute;left:1000px;top:150px;width:880px;height:800px;perspective:1500px;transform:scale(.94);transform-origin:50% 0}
 .hd{left:96px;top:300px;width:840px;text-align:left;font-size:70px;line-height:1.1}
-.logo{position:absolute;left:96px;top:72px;height:56px}.src{position:absolute;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
+.logo{position:absolute;left:96px;top:72px;height:56px;z-index:3}.src{position:absolute;z-index:3;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
 #disc{position:absolute;left:930px;top:820px;width:1020px;height:250px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.26),rgba(85,206,237,.05) 70%,transparent)}
 #disc i{position:absolute;inset:34px 100px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:70px 230px;border-color:rgba(255,122,217,.5)}
 .cap{position:absolute;left:96px;width:1728px;top:880px;text-align:center;white-space:nowrap;font:700 44px/1.2 DISP;visibility:hidden;opacity:0;text-shadow:0 4px 18px rgba(2,4,24,.9)}
@@ -586,7 +612,7 @@ def fontify(css):
     return css.replace('DISP', f"NRDisplay,'{disp}',sans-serif").replace('BODY', f"NRBody,'{body}',sans-serif")
 
 
-def headline(hid, text, width=900, lines=2, base=72):
+def headline(hid, text, width=900, lines=2, base=72, style=''):
     out = ''
     for k, part in enumerate(text.split('*')):
         for w in part.split():
@@ -595,17 +621,72 @@ def headline(hid, text, width=900, lines=2, base=72):
             out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
     plain = text.replace('*', '')
     if textw(plain, base) > lines * width: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
-    return f'<div class="hd" id="{hid}">{out}</div>'
+    st = f' style="{style}"' if style else ''
+    return f'<div class="hd" id="{hid}"{st}>{out}</div>'
 
 
-def stage(js, scenes, speech, hd):
+# where the object and the headline stand in the episode; a scene without `layout` gets one in turn (never the one before)
+FRAMES = {
+    'right': dict(cam=dict(left=1000, top=150, width=880, height=800, scale=.94), hd='left:96px;top:300px;width:840px;text-align:left',
+                  disc=dict(left=930, top=820, autoAlpha=1), hd_box=dict(width=820, lines=3, base=70)),
+    'left': dict(cam=dict(left=40, top=150, width=880, height=800, scale=.94), hd='left:1000px;top:300px;width:840px;text-align:left',
+                 disc=dict(left=-30, top=820, autoAlpha=1), hd_box=dict(width=820, lines=3, base=70)),
+    'center': dict(cam=dict(left=520, top=330, width=880, height=800, scale=.74), hd='left:160px;top:150px;width:1600px;text-align:center',
+                   disc=dict(left=450, top=850, autoAlpha=1), hd_box=dict(width=1560, lines=2, base=70)),
+    'full': dict(cam=dict(left=0, top=0, width=1920, height=1080, scale=1), hd='left:96px;top:800px;width:1728px;text-align:left;font-size:60px',
+                 disc=dict(autoAlpha=0), hd_box=dict(width=1700, lines=2, base=60)),
+}
+TURN = ('right', 'left', 'center')
+CUTS = ('wipe', 'iris', 'wipe-back')
+
+
+def layouts(scenes):
+    """A layout for each episode scene: a photo takes the whole frame, the brand scene keeps the classic one, the
+    others take turns so that two scenes in a row never stand the same way."""
+    prev, k = None, 0
+    for s in scenes:
+        if s['type'] == 'photo':
+            s['layout'] = 'full'
+        elif s['type'] == 'brand':
+            s.setdefault('layout', 'right')
+        elif s.get('layout') not in FRAMES or s['layout'] == prev:
+            pick = [x for x in TURN if x != prev]
+            s['layout'] = pick[k % len(pick)]; k += 1
+        prev = s['layout']
+    return scenes
+
+
+def cut(js, t, kind, W):
+    """A full-frame transition when the next story starts: a sweep (either way) or a closing circle."""
+    js.append(f'tl.set("#cut",{{autoAlpha:1}},{t - .34:.3f});')
+    if kind == 'iris':
+        js.append(f'tl.fromTo("#cut",{{clipPath:"circle(0% at 50% 50%)",x:0}},{{clipPath:"circle(75% at 50% 50%)",duration:.3,ease:"power2.in"}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{clipPath:"circle(0% at 50% 50%)",duration:.34,ease:"power2.out"}},{t - .02:.3f});')
+    else:
+        a = -W if kind == 'wipe' else W
+        js.append(f'tl.fromTo("#cut",{{x:{a},clipPath:"none"}},{{x:0,duration:.32,ease:"power2.in"}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{x:{-a},duration:.36,ease:"power2.out"}},{t - .02:.3f});')
+    js.append(f'tl.set("#cut",{{autoAlpha:0}},{t + .36:.3f});')
+
+
+def stage(js, scenes, speech, hd, fmt='short', W=W):
     body, heads = '', ''
+    if fmt == 'episode':
+        layouts(scenes)
+    cuts = 0
     for i, s in enumerate(scenes):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0
+        fr = FRAMES[s['layout']] if fmt == 'episode' else None
+        if s['type'] == 'photo':
+            s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
         body += f'<section class="sc" id="{sid}">{SCENES[s["type"]](sid, s, t, end, js)}</section>'
-        heads += headline(hid, s['title'], **hd)
+        heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
+        if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
+            js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
+        if i and s.get('cut'):
+            cut(js, t, CUTS[cuts % len(CUTS)], W); cuts += 1
         js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
@@ -709,7 +790,10 @@ def hf(project, args, log):
     env = dict(os.environ, HYPERFRAMES_NO_TELEMETRY='1', HYPERFRAMES_SKIP_SKILLS='1', HYPERFRAMES_FFMPEG_PATH=tool('ffmpeg'), HYPERFRAMES_FFPROBE_PATH=tool('ffprobe'))
     r = subprocess.run(hf_cli() + [str(a) for a in args], cwd=project, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
     (project / log).write_text(r.stdout + '\n' + r.stderr, encoding='utf-8')
-    if r.returncode: raise SystemExit(f'HyperFrames {args[0]} falhou; veja {project / log}')
+    if r.returncode:  # the owner reads a plain sentence; the log's place goes to the technical report (the job log)
+        tail = ' | '.join(x.strip() for x in (r.stdout + '\n' + r.stderr).strip().splitlines()[-6:] if x.strip())
+        print(f'[render] HyperFrames {args[0]} failed ({r.returncode}); log: {project / log}; last lines: {tail}', flush=True)
+        raise SystemExit('The video could not be made this time. Try again; if it stops at the same place, copy the technical report.')
     return r
 
 
@@ -724,8 +808,14 @@ def build(unit: Path):
         from .checks import digest
         if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('The script changed after check-speech; run it again.')
     scenes = []
+    story = None
     for t in turns:
-        if t.get('scenes'): scenes += resolve(dict(lines=[t]), [t], aligned, zero_first=False)
+        if t.get('scenes'):
+            got = resolve(dict(lines=[t]), [t], aligned, zero_first=False)
+            key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
+            if key and story is not None and key != story and fmt == 'episode':
+                got[0]['cut'] = True  # the next story starts: a full-frame transition
+            story = key or story; scenes += got
     scenes[0]['t'] = 0.0
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
@@ -754,7 +844,13 @@ def build(unit: Path):
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
     USED.clear()
-    body, heads = stage(js, scenes, speech, L['hd'])
+    for s in scenes:  # an official photo goes with the project
+        if s['type'] == 'photo':
+            f = (unit.parent / s['image']).resolve()
+            if not f.is_file() or unit.parent.resolve() not in f.parents:
+                raise SystemExit(f'Photo not found in the episode folder: {s["image"]}')
+            (assets / 'photos').mkdir(exist_ok=True); shutil.copy2(f, assets / 'photos' / f.name); s['src'] = f'assets/photos/{f.name}'
+    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
     mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
@@ -795,7 +891,7 @@ def build(unit: Path):
     html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30">'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
-            f'<div id="cam">{body}</div>{heads}{caps}{end}'
+            f'<div id="cam">{body}</div>{heads}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])

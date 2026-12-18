@@ -870,11 +870,12 @@ def tidy_turns(unit: Path) -> None:
         write(unit, d)
 
 
-def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> list[dict]:
+def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos: dict | None = None) -> list[dict]:
     """A scene for each turn. Its headline and cards come from `texts` (scene_text: written from the story), else
     from the turn's first clause; the actions sit on spoken words (pace() re-times them from the voice). The first
-    turn opens with the channel's brand scene."""
-    out, texts, prev = [], texts or {}, 'brand'
+    turn opens with the channel's brand scene. The first turn of a story with an official photo (`photos`: story id ->
+    photos.find()'s entry) shows the photo full screen."""
+    out, texts, prev, photos, story = [], texts or {}, 'brand', photos or {}, None
     for k, t in enumerate(turns):
         t = tidy_turn({**t})
         ws = _words(t.get('text') or '')
@@ -889,8 +890,13 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> lis
         names = set(entities(t.get('text') or ''))
         if not labels:  # no written cards: one scene of the headline alone (a counter of words would make no sense)
             labels = [head]
+        sid = next(iter(t.get('story_ids') or []), None) or t.get('story_id')
+        starts, story = sid is not None and sid != story, sid or story
         if k == len(turns) - 1 and k:  # the sign-off closes on the brand scene too
             t['scenes'] = [{'type': 'brand', 'title': headline(t.get('text') or '', 40)}]
+        elif k and starts and sid in photos and prev != 'photo' and len(ws) >= 8:  # what the story is about, seen for real
+            ph = photos[sid]
+            t['scenes'] = [{'type': 'photo', 'image': ph['file'], 'credit': ph['credit'], 'title': head, 'at': ws[0], 'on': marks}]
         elif k == 0:  # the brand scene opens (the logo says the channel's name; the title says what the edition is about)
             t['scenes'] = [{'type': 'brand', 'title': brand_title(title)}]
             if len(ws) >= 14 and got.get('labels'):
@@ -935,6 +941,10 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None) -> lis
         prev = t['scenes'][-1]['type']
         out.append(t)
     return out
+
+
+def story_photos(d: dict) -> dict:
+    return {st['id']: st['photo'] for st in d.get('stories') or [] if st.get('photo')}
 
 
 def pace(unit: Path, every: float = 2.4) -> int:
@@ -1069,7 +1079,7 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
                 new = faithful(turns[t['id']]['text'], t['text'].strip())
                 if new:
                     turns[t['id']].update(text=new, voice_text=new)
-        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'))
+        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'), story_photos(d))
         write(unit, d)
     per, general = _problems(unit)
     return not per and not general
@@ -1092,7 +1102,11 @@ def script(unit: Path) -> dict:
     fix_accents(unit, s); fix_accents(unit, s)  # a second pass catches what the first one left
     progress('script', 'Writing the on-screen text')
     texts = scene_text(unit, s)
-    d = read(unit); d['script_turns'] = auto_scenes(d['script_turns'], d.get('title') or '', texts); write(unit, d)
+    progress('script', 'Looking for official photos')
+    from . import photos
+    photos.find(unit)
+    d = read(unit)
+    d['script_turns'] = auto_scenes(d['script_turns'], d.get('title') or '', texts, story_photos(d)); write(unit, d)
     ok = not any(_problems(unit))
     return {'turns': len(d['script_turns']), 'by': r['by'], 'checks_ok': ok}
 

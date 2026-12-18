@@ -333,6 +333,8 @@ def test_a_voice_crash_is_tried_once_more(monkeypatch):
     assert audio.crashed(3221225477) and audio.crashed(-11) and not audio.crashed(1)
     calls = []
     monkeypatch.setattr(audio, 'venv_python', lambda name: 'py')
+    from newsreel import llm
+    monkeypatch.setattr(llm, 'unload_local', lambda: [])
     monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (calls.append(1), subprocess.CompletedProcess(a[0], 3221225477 if len(calls) == 1 else 0))[1])
     audio.run_tts('episodes/x/short.json')
     assert len(calls) == 2
@@ -457,3 +459,66 @@ def test_stories_off_the_channels_subject_are_left_out(monkeypatch):
     ans['stories'][2]['fit'] = 2  # only one on the subject: the closest of the rest completes the edition, with a warning
     out = make.pick(None, cands, None, 2)
     assert [x['candidate'] for x in out['stories']] == [0, 1] and out['few_on_beat']
+
+
+def test_episode_scenes_change_layout_and_a_photo_takes_the_frame():
+    from newsreel import scenes
+    sc = [{'type': t} for t in ('brand', 'terminal', 'merge', 'photo', 'switches', 'replace', 'flow')]
+    scenes.layouts(sc)
+    ways = [s['layout'] for s in sc]
+    assert ways[0] == 'right' and ways[3] == 'full' and all(a != b for a, b in zip(ways, ways[1:]))
+    assert set(ways) >= {'right', 'left', 'center'}
+
+
+def test_official_photo_comes_from_the_companys_own_page(tmp_path):
+    from newsreel import photos, util
+    import struct
+    import zlib
+
+    def png(w, h):
+        def ch(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+        return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', b'x' * 30000) + ch(b'IEND', b'')
+    pages = {
+        'https://techcrunch.com/amazon-watch': b'<a href="https://techcrunch.com/other">x</a><a href="https://twitter.com/amazon">t</a>'
+                                               b'<a href="https://www.aboutamazon.com/news/devices/echo-time">the announcement</a>',
+        'https://www.aboutamazon.com/news/devices/echo-time': b'<meta property="og:image" content="https://m.media-amazon.com/echo.png">',
+        'https://m.media-amazon.com/echo.png': png(1600, 900),
+    }
+    unit = tmp_path / 'episode.json'
+    util.write(unit, {'sources': [{'id': 's1', 'url': 'https://techcrunch.com/amazon-watch', 'excerpt': ''}],
+                      'stories': [{'id': 'st1', 'title': 'Amazon lança o relógio Echo Time', 'source_ids': ['s1']},
+                                  {'id': 'st2', 'title': 'Nada oficial aqui', 'source_ids': []}]})
+    assert photos.find(unit, get=lambda u: pages[u]) == 1
+    d = util.read(unit); ph = d['stories'][0]['photo']
+    assert ph['credit'] == 'Amazon' and ph['page'].startswith('https://www.aboutamazon.com/') and (tmp_path / ph['file']).exists()
+    assert d['stories'][1].get('photo') is None and d['stories'][1]['photo_checked']
+    assert photos.owner('https://techcrunch.com/x', ['TechCrunch'], {'techcrunch.com'}) is None  # the outlet is never official
+    assert photos.size(png(1600, 900)) == (1600, 900)
+
+
+def test_a_story_with_an_official_photo_opens_on_it():
+    from newsreel import make
+    words = 'A Amazon apresentou o relógio Echo Time com assistente de voz em português'
+    turns = [{'id': 't1', 'text': 'Bom dia, este é o resumo de hoje com tudo o que aconteceu.', 'story_ids': ['st0']},
+             {'id': 't2', 'text': words, 'story_ids': ['st1']},
+             {'id': 't3', 'text': 'O aparelho chega ao Brasil em janeiro com preço de lançamento.', 'story_ids': ['st1']},
+             {'id': 't4', 'text': 'Até amanhã.', 'story_ids': ['st9']}]
+    out = make.auto_scenes(turns, 'Título', {}, {'st1': {'file': 'images/st1.png', 'credit': 'Amazon'}})
+    assert out[1]['scenes'][0]['type'] == 'photo' and out[1]['scenes'][0]['credit'] == 'Amazon'
+    assert out[2]['scenes'][0]['type'] != 'photo'
+
+
+def test_the_language_model_leaves_memory_before_the_voice():
+    from newsreel import llm
+    sent = []
+    got = llm.unload_local('http://ollama', get=lambda u: {'models': [{'name': 'gemma4:e4b', 'size': 8_000_000_000}]},
+                           post=lambda u, body: sent.append((u, body)))
+    assert got == ['gemma4:e4b'] and sent == [('http://ollama/api/generate', {'model': 'gemma4:e4b', 'keep_alive': 0})]
+    assert llm.unload_local('http://none', get=lambda u: (_ for _ in ()).throw(OSError('refused'))) == []
+
+
+def test_a_chapter_title_is_cut_at_a_word():
+    from newsreel import packaging
+    t = 'Samsung mostra o Galaxy com IA que resume chamadas antes de transbordar a caixa de entrada'
+    out = packaging._short(t)
+    assert len(out) <= 60 and t.startswith(out) and out.split()[-1] not in ('de', 'antes') and not out.endswith('transbo')

@@ -109,6 +109,10 @@ def run_tts(unit: Path, quiet=False):
     from .previews import VOICE_LOCK_WAIT, voice_lock
     with voice_lock(wait=VOICE_LOCK_WAIT):  # waits for a UI voice preview instead of running beside it
         for attempt in (1, 2):
+            from .llm import unload_local
+            freed = unload_local()  # the language model leaves memory before the voice loads (and again before a retry)
+            if freed:
+                print(f'[voice] Freed the memory of {", ".join(freed)} before the voice', flush=True)
             r = subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, **kw)
             if r.returncode == 0:
                 return

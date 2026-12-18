@@ -56,6 +56,18 @@ def _summary(d: dict) -> str:
     return '\n'.join(out)[:4000]
 
 
+def _short(title: str, most: int = 60) -> str:
+    """A chapter title of at most `most` characters, cut at a word and never on a dangling word ("...antes de
+    transbo" was a story title cut in the middle of a word)."""
+    from .make import DANGLING
+    ws = title.split()
+    while len(ws) > 1 and len(' '.join(ws)) > most:
+        ws.pop()
+    while len(ws) > 1 and ws[-1].lower().strip(',;:') in DANGLING | {'antes', 'depois', 'sobre', 'entre', 'até', 'after', 'before', 'about'}:
+        ws.pop()
+    return ' '.join(ws).rstrip(',;:–—-') if ws else title[:most]
+
+
 def chapters(d: dict) -> list[dict]:
     """YouTube chapters from the turns' measured times: one per story, the first at 0. [] when it cannot hold
     YouTube's rule (3 or more, each 10 s or longer)."""
@@ -70,9 +82,9 @@ def chapters(d: dict) -> list[dict]:
         key = t.get('story_id') or next(iter(t.get('story_ids') or []), None)  # the local writer gives a list
         if key and key in names and key != out[-1]['key'] and all(c['key'] != key for c in out):
             if len(out) == 1 and t['start'] < 10:  # the first story opens the video: it is the chapter at 0
-                out[0] = {'start': 0, 'title': names[key][:60], 'key': key}
+                out[0] = {'start': 0, 'title': _short(names[key]), 'key': key}
                 continue
-            out.append({'start': int(t['start']), 'title': names[key][:60], 'key': key})
+            out.append({'start': int(t['start']), 'title': _short(names[key]), 'key': key})
     end = float(d.get('duration_seconds') or turns[-1]['start'] + turns[-1].get('duration', 0))
     ok = len(out) >= 3 and all(b['start'] - a['start'] >= 10 for a, b in zip(out, out[1:])) and end - out[-1]['start'] >= 10
     return [{'start': c['start'], 'title': c['title']} for c in out] if ok else []
