@@ -10,3 +10,4 @@
 - Social networks no longer lists Substack.
 - The installers add the Google API libraries, so YouTube's past videos and numbers can be read.
 - "Start production" says which day the episode covers and lets you pick today's news (so far) or yesterday's; a day already made cannot be started twice.
+- Newsletter and blog post: while the article is written, a bar and the time so far stay on screen (the notice used to vanish after 6 seconds), and a failure says why.
