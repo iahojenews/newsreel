@@ -1,0 +1,1 @@
+- Threads sign-in opens www.threads.com directly (the address in Meta's docs), without the threads.net redirect.

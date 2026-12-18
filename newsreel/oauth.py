@@ -94,7 +94,7 @@ PROVIDERS = {
                   'App Review is needed for anyone else.'},
     'threads': {
         'label': 'Threads', 'app': 'threads_app', 'redirect': RELAY,
-        'authorize': 'https://threads.net/oauth/authorize', 'token': 'https://graph.threads.net/oauth/access_token',
+        'authorize': 'https://www.threads.com/oauth/authorize', 'token': 'https://graph.threads.net/oauth/access_token',
         'scopes': ['threads_basic', 'threads_content_publish'], 'sep': ',', 'pkce': None,
         'console': 'https://developers.facebook.com/apps',
         'fields': ('client_id', 'client_secret'),
