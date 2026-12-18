@@ -67,6 +67,7 @@ def run(argv=None) -> int:
     s = splash(app)
 
     threading.Thread(target=desktop.tools_on_path, daemon=True).start()  # ffmpeg download never blocks the window
+    threading.Thread(target=desktop.mac_bundle_refresh, daemon=True).start()  # the Dock shows the current icon and name
     threading.Thread(target=desktop.shortcut_app_id, daemon=True).start()  # the taskbar shows newsreel's icon, not pythonw's
 
     from PySide6.QtCore import QSettings

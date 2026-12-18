@@ -127,3 +127,16 @@ def test_shortcut_app_id_only_on_windows_and_matches_the_script():
     script = (ROOT / 'packaging' / 'windows' / 'set-appid.ps1').read_text(encoding='utf-8')
     assert f"$AppId = '{desktop.APP_ID}'" in script
     assert 'set-appid.ps1' in (ROOT / 'packaging' / 'windows' / 'install.ps1').read_text(encoding='utf-8')
+
+
+def test_mac_bundle_refresh_runs_at_start_on_a_mac_only(monkeypatch, tmp_path):
+    """The update to a version is run by the version before it, so each start finishes the bundle (icon, name)."""
+    from newsreel import delta
+    assert desktop.mac_bundle_refresh('win32') == []
+    seen = []
+    monkeypatch.setattr(delta, 'mac_bundle', lambda: tmp_path)
+    monkeypatch.setattr(delta, 'mac_refresh', lambda root, bundle, v: seen.append((bundle, v)) or ['newsreel.icns'])
+    assert desktop.mac_bundle_refresh('darwin') == ['newsreel.icns'] and seen and seen[0][0] == tmp_path
+    from newsreel.util import ROOT
+    src = (ROOT / "newsreel" / "gui" / "app.py").read_text(encoding='utf-8')
+    assert 'desktop.mac_bundle_refresh' in src

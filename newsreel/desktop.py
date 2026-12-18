@@ -263,6 +263,23 @@ def shortcut_app_id(os_name=os.name) -> bool:
     return True
 
 
+def mac_bundle_refresh(platform=sys.platform) -> list[str]:
+    """Brings the Mac app bundle's icon, launcher and Info.plist up to date (delta.mac_refresh), in the background at
+    each start. The update that installs a version is still run by the version before it, so the first update to
+    0.4 only replaces the app folder; the next start finishes the bundle. Nothing happens once it matches."""
+    if platform != 'darwin':
+        return []
+    from . import delta
+    try:
+        bundle = delta.mac_bundle()
+        if bundle is None or not os.access(bundle, os.W_OK):
+            return []
+        ver = (ROOT / 'VERSION').read_text(encoding='utf-8').strip() if (ROOT / 'VERSION').is_file() else ''
+        return delta.mac_refresh(ROOT, bundle, ver or version())
+    except Exception:  # noqa: BLE001 - only the icon and the name in Finder are at stake
+        return []
+
+
 def mac_language() -> str:
     """The first language in macOS's Language & Region list ('' when it can't be read).
 
@@ -363,6 +380,7 @@ def main(argv=None) -> int:
         from . import serve
         serve._LANG.set(lang)
         threading.Thread(target=tools_on_path, daemon=True).start()  # ffmpeg may be downloaded: never blocks
+        threading.Thread(target=mac_bundle_refresh, daemon=True).start()
         port = free_port()
         token = serve.serve_token('127.0.0.1')
         url = f'http://127.0.0.1:{port}/?token={token}'
