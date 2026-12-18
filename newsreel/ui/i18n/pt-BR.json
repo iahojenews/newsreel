@@ -1400,8 +1400,6 @@
   "Open the script to fix it": "Abrir o roteiro para corrigir",
   "Paste the key first.": "Cole a chave primeiro.",
   "Production finished, with pending items:": "Produção concluída, com pendências:",
-  "Production stopped: some sentences of the script would not sound right in the voice ({turns}). Open the script, fix them and approve it to go on.": "A produção parou: algumas frases do roteiro não soariam bem na voz ({turns}). Abra o roteiro, corrija e aprove para continuar.",
-  "Production stopped: some turns did not sound right after three tries ({turns}). Try again (the voice is made again with other settings), or open the script and rewrite them.": "A produção parou: alguns trechos não soaram bem depois de três tentativas ({turns}). Tente de novo (a voz é refeita com outros ajustes) ou abra o roteiro e reescreva esses trechos.",
   "Record 25 seconds now": "Gravar 25 segundos agora",
   "Recorded: {file}": "Gravado: {file}",
   "Recording... read the text below until it stops (25 seconds).": "Gravando... leia o texto abaixo até parar (25 segundos).",
@@ -1459,5 +1457,11 @@
   "{n} of {total} turns": "{n} de {total} falas",
   "about {n} min left in this step": "faltam uns {n} min nesta etapa",
   "this step is almost done": "esta etapa está quase no fim",
-  "Bricolage Grotesque": "Bricolage Grotesque"
+  "Bricolage Grotesque": "Bricolage Grotesque",
+  "Production stopped: some sentences of the script would not sound right in the voice ({turns}).": "A produção parou: algumas frases do roteiro não soariam bem na voz ({turns}).",
+  "Production stopped: some sentences of the script would not sound right in the voice.": "A produção parou: algumas frases do roteiro não soariam bem na voz.",
+  "Open the script, fix them and approve it to go on.": "Abra o roteiro, corrija e aprove para continuar.",
+  "Production stopped: some turns did not sound right after three tries ({turns}).": "A produção parou: alguns trechos não soaram bem depois de três tentativas ({turns}).",
+  "Production stopped: some turns did not sound right after three tries.": "A produção parou: alguns trechos não soaram bem depois de três tentativas.",
+  "Try again (the voice is made again with other settings), or open the script and rewrite them.": "Tente de novo (a voz é refeita com outros ajustes) ou abra o roteiro e reescreva esses trechos."
 }

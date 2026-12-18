@@ -654,6 +654,8 @@ def production_state():
         step = (job['output'] or '').strip().split('\n', 1)[0][:160]
     keys = [k for k, _l in PRODUCTION_STAGES]
     at = keys.index(stage) if stage in keys else 0
+    if job['state'] == 'failed' and p.get('done') and p.get('ok') and p.get('updated', 0) > (job.get('ended') or job['started']):
+        job = {**job, 'state': 'done'}  # stopped, then finished by a later run (Try again from where it stopped)
     done = job['state'] == 'done' and not p.get('waiting')
     return {'job': job, 'waiting': bool(p.get('waiting')), 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
             'stop': p.get('stop') if job['state'] == 'failed' else None, 'pending': list(p.get('pending') or []) if p.get('done') else [],

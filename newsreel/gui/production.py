@@ -296,12 +296,15 @@ class Production(QWidget):
             elif j['state'] == 'cancelled':
                 self.step.setText(t('Production cancelled.'))
             elif prod.get('stop') == 'speech':
-                self.step.setText(t('Production stopped: some sentences of the script would not sound right in the voice ({turns}). '
-                                    'Open the script, fix them and approve it to go on.', turns=prod.get('detail') or ''))
+                turns = prod.get('detail') or ''
+                self.step.setText((t('Production stopped: some sentences of the script would not sound right in the voice ({turns}).', turns=turns)
+                                   if turns else t('Production stopped: some sentences of the script would not sound right in the voice.'))
+                                  + ' ' + t('Open the script, fix them and approve it to go on.'))
             elif prod.get('stop') == 'voice':
-                self.step.setText(t('Production stopped: some turns did not sound right after three tries ({turns}). Try again '
-                                    '(the voice is made again with other settings), or open the script and rewrite them.',
-                                    turns=prod.get('detail') or ''))
+                turns = prod.get('detail') or ''
+                self.step.setText((t('Production stopped: some turns did not sound right after three tries ({turns}).', turns=turns)
+                                   if turns else t('Production stopped: some turns did not sound right after three tries.'))
+                                  + ' ' + t('Try again (the voice is made again with other settings), or open the script and rewrite them.'))
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
