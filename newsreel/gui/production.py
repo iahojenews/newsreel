@@ -317,6 +317,19 @@ class Production(QWidget):
                         rest = prod['typical'] - mins
                         left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
                 self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
+            elif prod.get('waiting') and 'no source' in (prod.get('step') or ''):
+                n = prod.get('detail') or ''
+                if not n and prod.get('unit'):
+                    try:
+                        from .. import factcheck
+                        from ..util import ROOT
+                        n = str((factcheck.load(ROOT / prod['unit']) or {}).get('unsupported') or '')
+                    except Exception:  # noqa: BLE001 - the count is only a detail
+                        n = ''
+                self.step.setText(t('Stopped before the voice: {n} sentences of the script have no source. Check them (fix, remove '
+                                    'or keep them) and production goes on. This is not the approval to publish.', n=n) if n else
+                                  t('Stopped before the voice: some sentences of the script have no source. Check them (fix, remove '
+                                    'or keep them) and production goes on. This is not the approval to publish.'))
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
             elif j['state'] == 'done' and prod.get('pending'):
@@ -350,6 +363,8 @@ class Production(QWidget):
         from .simple import is_advanced
         self.copy.setVisible(bool(j) and j['state'] == 'failed' and not is_advanced())
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
+        self.review.setText(t('Check the sentences without a source') if prod and 'no source' in (prod.get('step') or '')
+                            else t('Review the script now'))
         stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
         self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
         self.again.setVisible(stopped)

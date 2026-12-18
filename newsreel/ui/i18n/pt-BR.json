@@ -1609,5 +1609,8 @@
   "The article shows up here when it is ready.": "O artigo aparece aqui quando ficar pronto.",
   "Writing the article from the script and the sources, on this computer ({m} min {s} s so far). With a local model it takes a few minutes; you can close this window and come back.": "Escrevendo o artigo a partir do roteiro e das fontes, neste computador ({m} min {s} s até agora). Com o modelo local leva alguns minutos; pode fechar esta janela e voltar depois.",
   "The model answered, but no article came out. Try Write it again.": "O modelo respondeu, mas o artigo não saiu. Tente Escrever de novo.",
-  "The article could not be written: {why}": "Não deu para escrever o artigo: {why}"
+  "The article could not be written: {why}": "Não deu para escrever o artigo: {why}",
+  "Stopped before the voice: {n} sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: {n} frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
+  "Stopped before the voice: some sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: algumas frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
+  "Check the sentences without a source": "Revisar frases sem fonte"
 }

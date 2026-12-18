@@ -1290,7 +1290,14 @@ def resume(unit: Path, preview: bool = False) -> dict:
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
             'Waiting for your review: some claims have no source'
         d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)
-        progress('review', why, ok=True, waiting=True, unit=str(unit))
+        missing = ''
+        if st['factcheck'] and not st['factcheck_ok']:
+            try:
+                from . import factcheck
+                missing = str((factcheck.load(unit) or {}).get('unsupported') or '')
+            except Exception:  # noqa: BLE001 - the count is only a detail of the notice
+                missing = ''
+        progress('review', why, ok=True, waiting=True, unit=str(unit), detail=missing)
         try:
             from . import notify
             notify.send(why, unit.parent.name, unit=unit)
