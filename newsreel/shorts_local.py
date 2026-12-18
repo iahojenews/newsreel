@@ -51,6 +51,8 @@ def write_script(short_path: Path, story: dict, spec, transport=None) -> int:
     turns, _r = hybrid.draft_turns(d, spec, transport)
     turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']} for t in turns]
     turns = _short_sentences(turns, ep.get('language'))
+    from .make import unique_ids
+    unique_ids(turns)
     short.update(title=(story.get('headline') or story.get('title') or '')[:90], caption=story.get('summary', '')[:300],
                  source_ids=list(story.get('source_ids') or []), legal_notice=ep.get('legal_notice', ''),
                  script_turns=auto_scenes(turns, story.get('title') or ''), status='scripted')

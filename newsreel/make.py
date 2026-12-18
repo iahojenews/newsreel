@@ -861,9 +861,23 @@ def tidy_turn(t: dict) -> dict:
     return t
 
 
+def unique_ids(turns: list[dict]) -> bool:
+    """Every turn gets an id of its own (t1, t2...) when the writer left them empty or repeated: the voice files and
+    the voice check are kept by id, and a Short whose turns were all '' checked one turn's audio for every turn."""
+    ids = [str(t.get('id') or '') for t in turns]
+    if all(ids) and len(set(ids)) == len(ids):
+        return False
+    for k, t in enumerate(turns):
+        t['id'] = f't{k + 1}'
+    return True
+
+
 def tidy_turns(unit: Path) -> None:
     d = read(unit); turns = d.get('script_turns') or []
     before = json.dumps(turns, sort_keys=True)
+    if unique_ids(turns):  # the voice made under the old ids does not belong to these turns: it is made again
+        for f in ('final.wav', 'voice-check.json', 'report.json', 'seed-overrides.json', 'captions-aligned.json'):
+            (unit.parent / 'audio' / f).unlink(missing_ok=True)
     for t in turns:
         tidy_turn(t)
     if json.dumps(turns, sort_keys=True) != before:
@@ -1243,7 +1257,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         os.environ['NEWSREEL_CONFIG_OVERRIDE'] = json.dumps(over)
     from . import audio, scenes, util
     util.reload_config()
-    tidy_turns(unit)  # an edition written before this fix goes on too
+    tidy_turns(unit); st = state(unit)  # an edition written before this fix goes on too (turns given ids again: voice again)
     per, general = _problems(unit)
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     bare = unaccented(' '.join(t['voice_text'] for t in d['script_turns']), lang)
