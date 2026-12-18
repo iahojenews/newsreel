@@ -6,6 +6,10 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+### Fixed
+- Shorts: a repeated scene type is swapped for one not used yet until the Short has the minimum of different types, so it no longer stops at *Use at least 5 different scene types*.
+- Shorts: the script drops lines cut in the middle or off the story and stops at 1.25 times the words that fit the duration, keeping the closing line.
+
 ## [0.3.3] — 2026-12-18
 
 ### Fixed

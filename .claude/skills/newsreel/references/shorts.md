@@ -31,6 +31,8 @@ In the repository Short, show `github.com/<owner>/<name>` in a `terminal` scene 
 
 Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.
 
+The app's local Shorts (`shorts_local.write_script`) hold the writer to the Short: a line cut mid-word, or one whose longer words are mostly not in the story and its sources (checked only when most lines share the sources' language), is dropped; the script stops at 1.25× the words the length allows (about 2.3 words a second), and the closing line with `shorts.cta` stays. Fewer than 3 lines left stops that Short with a message to write it again.
+
 ## Cover
 
 `cover` in `short.json`: `lines` (up to 3 big words) and `icon`. `nr cover` makes the 1080x1920 cover used on TikTok and as the YouTube thumbnail.

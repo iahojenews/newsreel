@@ -577,3 +577,37 @@ def test_turns_without_ids_get_their_own_and_the_voice_is_made_again(tmp_path):
     make.tidy_turns(unit)
     assert [t['id'] for t in util.read(unit)['script_turns']] == ['t1', 't2'] and not (tmp_path / 'audio' / 'final.wav').exists()
     assert not make.unique_ids([{'id': 'a'}, {'id': 'b'}])
+
+
+def test_short_gets_the_scene_kinds_the_build_asks_for():
+    from newsreel import make
+    turns = [{'id': f't{k}', 'text': f'A Adobe anunciou que o Firefly agora gera vídeos para criadores profissionais em {k} mercados.'}
+             for k in range(7)]
+    texts = {f't{k}': {'title': f'Título {k}', 'labels': ['Desenvolvedores profissionais', 'Automatização']} for k in range(7)}
+    out = make.auto_scenes(turns, 'T', texts, need=5)
+    kinds = [s['type'] for t in out for s in t['scenes']]
+    assert len(set(kinds) - {'brand'}) >= 5
+    assert all(a != b for a, b in zip(kinds, kinds[1:]) if a != 'brand')
+
+
+def test_short_script_drops_fragments_invented_lines_and_runs_to_its_length():
+    from newsreel import shorts_local
+    d = {'stories': [{'title': 'Instagram lança edição de vídeos com inteligência artificial',
+                      'summary': 'O Instagram anunciou ferramentas de edição de vídeos com inteligência artificial para criadores.'}],
+         'sources': []}
+    good = [{'id': '', 'text': 'O Instagram anunciou ferramentas de edição de vídeos com inteligência artificial.'}] * 40
+    bad = [{'id': '', 'text': 'Restaurantes servem pizzas deliciosas enquanto astronautas exploram planetas distantes.'},
+           {'id': '', 'text': 'Segu'}]
+    cta = [{'id': '', 'text': 'Siga o canal para mais notícias.'}]
+    out = shorts_local._trim(good[:3] + bad + good + cta, d, {'min_seconds': 60, 'max_seconds': 90, 'cta': 'Siga o canal'})
+    texts = [t['text'] for t in out]
+    assert 'Segu' not in texts and not any('pizzas' in x for x in texts)
+    assert texts[-1].startswith('Siga o canal')
+    assert sum(len(x.split()) for x in texts[:-1]) <= round(75 * 2.3 * 1.25)
+
+
+def test_short_script_check_skips_sources_in_another_language():
+    from newsreel import shorts_local
+    d = {'stories': [{'title': 'Instagram launches AI video editing'}], 'sources': []}
+    turns = [{'id': '', 'text': 'O Instagram lançou ferramentas novas de edição de vídeos para criadores.'}] * 5
+    assert len(shorts_local._trim(turns, d, {'min_seconds': 60, 'max_seconds': 90, 'cta': ''})) == 5

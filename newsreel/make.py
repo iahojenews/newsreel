@@ -734,6 +734,7 @@ def lengthen(unit: Path, s, tries: int = 2) -> int:
 
 # ------------------------------------------------------------------ script: draft + automatic scenes
 NARROW = {'network', 'phones', 'merge', 'device', 'replace'}
+WIDE = ('switches', 'terminal', 'flow')  # kinds whose cards take a long word
 SCENE_ROTATION = ('flow', 'terminal', 'merge', 'network', 'switches', 'replace', 'device', 'phones')  # the build asks for 8 kinds
 # an icon tied to what the card says: a brand's own logo, else a subject icon, else a neutral one (never a random one)
 TOPIC_ICONS = (  # word starts (accents folded) in pt, en and es -> lucide icon
@@ -884,12 +885,34 @@ def tidy_turns(unit: Path) -> None:
         write(unit, d)
 
 
-def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos: dict | None = None) -> list[dict]:
+def _scene(kind: str, head: str, labels: list[str], names: set) -> dict:
+    """One scene of `kind` with `labels` on its cards (auto_scenes picks the kind)."""
+    items = [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels]
+    if kind == 'terminal':
+        sc = {'type': 'terminal', 'name': headline(labels[0], 24) if len(labels) > 1 else '', 'lines': [{'text': lb} for lb in labels[1:] or labels]}
+    elif kind == 'network':
+        sc = {'type': 'network', 'icon': topic_icon(head, names), 'name': headline(labels[0], 20) if len(labels) > 1 else '', 'items': items[1:] or items}
+    elif kind == 'merge':
+        sc = {'type': 'merge', 'into': headline(head, 30), 'items': [{**i, 'label': headline(i['label'], 9), 'ui': 'icon'} for i in items[:3]]}
+    elif kind == 'replace':
+        sc = {'type': 'replace', 'icon': topic_icon(head, names), 'name': headline(labels[0], 24), 'items': items[1:3]}
+    elif kind == 'phones':
+        sc = {'type': 'phones', 'items': [{**i, 'label': headline(i['label'], 9)} for i in items[:3]]}
+    elif kind == 'device':
+        sc = {'type': 'device', 'name': headline(labels[0], 24) if len(labels) > 1 else '', 'items': [{**i, 'label': headline(i['label'], 12)} for i in items[1:] or items]}
+    else:
+        sc = {'type': kind, 'items': items}
+    return sc
+
+
+def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos: dict | None = None, need: int = 0) -> list[dict]:
     """A scene for each turn. Its headline and cards come from `texts` (scene_text: written from the story), else
     from the turn's first clause; the actions sit on spoken words (pace() re-times them from the voice). The first
     turn opens with the channel's brand scene. The first turn of a story with an official photo (`photos`: story id ->
-    photos.find()'s entry) shows the photo full screen."""
-    out, texts, prev, photos, story = [], texts or {}, 'brand', photos or {}, None
+    photos.find()'s entry) shows the photo full screen. With `need`, a repeated kind gives way to a kind not used yet
+    until `need` kinds show (the build asks a Short for 5), its cards made of the turn's short words when its own
+    labels do not fit."""
+    out, texts, prev, photos, story, used = [], texts or {}, 'brand', photos or {}, None, set()
     for k, t in enumerate(turns):
         t = tidy_turn({**t})
         ws = _words(t.get('text') or '')
@@ -922,8 +945,10 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
             kind = SCENE_ROTATION[k % len(SCENE_ROTATION)]
             nxt = SCENE_ROTATION[(k + 1) % len(SCENE_ROTATION)]
 
-            def other(*kinds):  # a stand-in kind that neither the turn before nor the next one uses
-                return next((x for x in kinds if x not in (prev, nxt)), kinds[-1])
+            def other(*kinds):  # a stand-in kind that neither the turn before nor the next one uses, one not used yet first
+                kinds = (*kinds, *(x for x in WIDE if x not in kinds))  # (a Short of 8 turns needs 5 kinds: the build checks it)
+                return next((x for x in kinds if x not in (prev, nxt) and x not in used),
+                            next((x for x in kinds if x not in (prev, nxt)), kinds[-1]))
             if kind in NARROW:  # small tiles: a word longer than 11 letters does not fit at the smallest type
                 narrow = [lb for lb in labels if max(map(len, lb.split())) <= 11]
                 labels = narrow or labels
@@ -937,24 +962,47 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                 kind = other('switches', 'terminal', 'flow')  # the stand-in itself has small tiles: take a wide one
             elif kind in NARROW:
                 labels = [lb for lb in labels if max(map(len, lb.split())) <= 11]
-            items = [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels]
-            if kind == 'terminal':
-                sc = {'type': 'terminal', 'name': headline(labels[0], 24) if len(labels) > 1 else '', 'lines': [{'text': lb} for lb in labels[1:] or labels]}
-            elif kind == 'network':
-                sc = {'type': 'network', 'icon': topic_icon(head, names), 'name': headline(labels[0], 20) if len(labels) > 1 else '', 'items': items[1:] or items}
-            elif kind == 'merge':
-                sc = {'type': 'merge', 'into': headline(head, 30), 'items': [{**i, 'label': headline(i['label'], 9), 'ui': 'icon'} for i in items[:3]]}
-            elif kind == 'replace':
-                sc = {'type': 'replace', 'icon': topic_icon(head, names), 'name': headline(labels[0], 24), 'items': items[1:3]}
-            elif kind == 'phones':
-                sc = {'type': 'phones', 'items': [{**i, 'label': headline(i['label'], 9)} for i in items[:3]]}
-            elif kind == 'device':
-                sc = {'type': 'device', 'name': headline(labels[0], 24) if len(labels) > 1 else '', 'items': [{**i, 'label': headline(i['label'], 12)} for i in items[1:] or items]}
-            else:
-                sc = {'type': kind, 'items': items}
+            sc = _scene(kind, head, labels, names)
             t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
-        prev = t['scenes'][-1]['type']
+        prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes'])
         out.append(t)
+    return vary(out, need)
+
+
+def min_kinds(fmt: str | None) -> int:
+    """How many scene kinds the build asks of a Short or an episode (video.min_scene_types_<format>)."""
+    fmt = 'short' if fmt == 'short' else 'episode'
+    return int(cfg(f'video.min_scene_types_{fmt}') or (5 if fmt == 'short' else 8))
+
+
+def vary(out: list[dict], need: int) -> list[dict]:
+    """Swaps repeated scene kinds for unused ones until `need` kinds (brand aside) show."""
+    def kinds():
+        return {x['type'] for t in out for x in t.get('scenes') or []} - {'brand'}
+
+    def last(t):
+        return (t.get('scenes') or [{}])[-1].get('type')
+    for k, t in enumerate(out):
+        if len(kinds()) >= need:
+            break
+        if not t.get('scenes'):
+            continue
+        sc = t['scenes'][-1]
+        if sc['type'] in ('brand', 'photo') or sum(last(x) == sc['type'] for x in out) < 2:
+            continue
+        near = {last(out[j]) for j in (k - 1, k + 1) if 0 <= j < len(out)}
+        text = t.get('text') or ''
+        names = set(entities(text))
+        pool = distinct([lb for lb in [*(i.get('label') or i.get('text') or '' for i in sc.get('items') or sc.get('lines') or []),
+                                       *entities(text)] if lb and max(map(len, lb.split())) <= 11])
+        words = sorted({w for w in _words(text) if 5 <= len(w) <= 11 and _fold(w) not in WEAK}, key=lambda w: (-len(w), w))
+        pool = distinct(pool + [w[:1].upper() + w[1:] for w in words])[:3]
+        if len(pool) < 2:
+            continue
+        for kind in SCENE_ROTATION:
+            if kind not in kinds() and kind not in near:
+                t['scenes'][-1] = {**_scene(kind, sc.get('title') or '', pool, names), 'title': sc.get('title'), 'at': sc.get('at'), 'on': sc.get('on')}
+                break
     return out
 
 
@@ -1094,7 +1142,7 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
                 new = faithful(turns[t['id']]['text'], t['text'].strip())
                 if new:
                     turns[t['id']].update(text=new, voice_text=new)
-        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'), story_photos(d))
+        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'), story_photos(d), min_kinds(d.get('format')))
         write(unit, d)
     per, general = _problems(unit)
     return not per and not general
@@ -1110,7 +1158,7 @@ def script(unit: Path) -> dict:
     # One text for caption and voice: the voice check compares them, and a local draft rewrites them apart.
     turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']}
              for t in d['script_draft']['script_turns']]
-    d['script_turns'] = auto_scenes(turns, d.get('title') or ''); d['status'] = 'scripted'
+    d['script_turns'] = auto_scenes(turns, d.get('title') or '', need=min_kinds(d.get('format'))); d['status'] = 'scripted'
     write(unit, d)
     ok = revise(unit, s)
     progress('script', 'Putting back the accents')
@@ -1121,7 +1169,7 @@ def script(unit: Path) -> dict:
     from . import photos
     photos.find(unit)
     d = read(unit)
-    d['script_turns'] = auto_scenes(d['script_turns'], d.get('title') or '', texts, story_photos(d)); write(unit, d)
+    d['script_turns'] = auto_scenes(d['script_turns'], d.get('title') or '', texts, story_photos(d), min_kinds(d.get('format'))); write(unit, d)
     ok = not any(_problems(unit))
     return {'turns': len(d['script_turns']), 'by': r['by'], 'checks_ok': ok}
 
