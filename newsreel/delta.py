@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from .util import ROOT
 
 FILES = 'FILES.json'  # the installed app's own list (written by packaging/build_installers.py)
 RAW = 'https://raw.githubusercontent.com/{repo}/{commit}/'
+REPO = 'iahojenews/newsreel'
 EXTRAS = '.[ui,research,desktop,gui]'  # the same as packaging/windows/install.ps1 and packaging/mac/launcher.sh
 DEPS = ('pyproject.toml',)  # a change here reinstalls the Python packages
 
@@ -52,6 +54,9 @@ def fetch_manifest(url: str, opener=urllib.request.urlopen) -> dict:
         m = json.loads(r.read())
     if not isinstance(m, dict) or not isinstance(m.get('files'), dict) or not m.get('commit') or not m.get('version'):
         raise ValueError('not a newsreel file list')
+    # files come only from this project's repository, at a commit named by its hash (never a branch or a path)
+    if m.get('repo', REPO) != REPO or not re.fullmatch(r'[0-9a-f]{6,40}', str(m['commit'])):
+        raise ValueError('the file list points outside this project')
     return m
 
 
@@ -120,7 +125,7 @@ def plan(manifest: dict, root: Path = ROOT, bundle: Path | None = None, installe
 
 def download(manifest: dict, names: list[str], dest: Path, progress=None, opener=urllib.request.urlopen):
     """Downloads each file into dest and checks its hash; progress(done_bytes, total_bytes)."""
-    base = RAW.format(repo=manifest.get('repo') or 'iahojenews/newsreel', commit=manifest['commit'])
+    base = RAW.format(repo=REPO, commit=manifest['commit'])
     total = sum(int(manifest['files'][n].get('size') or 0) for n in names); done = 0
     for n in names:
         want = manifest['files'][n]

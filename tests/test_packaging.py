@@ -84,11 +84,21 @@ class ActionVersions(unittest.TestCase):
     def test_actions_are_on_node24_majors(self):
         import re
         for wf in sorted((ROOT / '.github/workflows').glob('*.yml')):
-            for name, ref in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)@(\S+)', wf.read_text(encoding='utf-8')):
+            for name, ref, tag in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)@(\S+)(?:[ \t]*#[ \t]*(v[\d.]+))?', wf.read_text(encoding='utf-8')):
                 if name not in self.NODE24_MAJORS:
                     continue
-                major = int(re.match(r'v(\d+)', ref).group(1))
+                major = int(re.match(r'v(\d+)', tag or ref).group(1))  # a commit pin says its version in a comment
                 self.assertGreaterEqual(major, self.NODE24_MAJORS[name], f'{wf.name}: {name}@{ref} still runs on Node 20')
+
+    def test_third_party_actions_are_pinned_to_a_commit(self):
+        """A tag can be moved to other code; a commit cannot. GitHub's own actions/* may stay on a major tag."""
+        import re
+        for wf in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            text = wf.read_text(encoding='utf-8')
+            for name, ref in re.findall(r'uses:\s*([\w.-]+/[\w.-]+)@(\S+)', text):
+                if not name.startswith('actions/'):
+                    self.assertRegex(ref, r'^[0-9a-f]{40}$', f'{wf.name}: pin {name} to a commit (with "# vN" after it)')
+            self.assertNotIn('id-token: write', text, f'{wf.name}: no workflow signs with OIDC')
 
 
 class Devcontainer(unittest.TestCase):

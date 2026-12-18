@@ -627,7 +627,8 @@ def first_episode_cmd(writer: str, topic: str | None = None, today: str | None =
     from . import llm
     if llm.agent_for('script') or (writer == 'claude' and not llm.stage_choice('script')):
         return [console_python(), '-m', 'newsreel.claude_run', *(['--topic', topic] if topic else [])]
-    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else []),
+    # --topic=<text>: a topic that starts with "-" stays the topic, never another option of make
+    return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *([f'--topic={topic}'] if topic else []),
             *(['--today', today] if today else [])]  # no library warnings in the log
 
 
