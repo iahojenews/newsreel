@@ -1614,5 +1614,8 @@
   "Production stopped: some turns did not sound right after three tries ({turns}). Try again (the voice is made again with other settings), or open the script and rewrite them.": "A produção parou: alguns trechos não soaram bem depois de três tentativas ({turns}). Tente de novo (a voz é refeita com outros ajustes) ou abra o roteiro e reescreva esses trechos.",
   "Updating newsreel to {tag} (only what changed)...": "Atualizando o newsreel para a {tag} (só o que mudou)...",
   "newsreel {tag} is installed ({size} downloaded). newsreel opens again now.": "O newsreel {tag} foi instalado ({size} baixados). O newsreel vai abrir de novo agora.",
-  "The quick update did not finish. Download the full installer instead?": "A atualização rápida não terminou. Baixar o instalador completo?"
+  "The quick update did not finish. Download the full installer instead?": "A atualização rápida não terminou. Baixar o instalador completo?",
+  "Stopped before the voice: {n} sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: {n} frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
+  "Stopped before the voice: some sentences of the script have no source. Check them (fix, remove or keep them) and production goes on. This is not the approval to publish.": "Parou antes da voz: algumas frases do roteiro estão sem fonte. Confira essas frases (corrija, tire ou mantenha) e a produção segue. Isto não é a aprovação para publicar.",
+  "Check the sentences without a source": "Revisar frases sem fonte"
 }

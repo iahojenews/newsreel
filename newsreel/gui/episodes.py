@@ -203,7 +203,10 @@ class Detail(QWidget):
             self.buttons.addWidget(Player(path(u['audio'])))
         if u.get('has_script') and u['kind'] == 'episode' and not u.get('published') and not u.get('video'):
             from .review import ReviewDialog
-            add(t('Review and approve'), lambda: ReviewDialog(u['unit'], self.window()).exec(), True)
+            prod = appcore.production_state() or {}
+            facts = prod.get('waiting') and 'no source' in (prod.get('step') or '') and u['unit'] == prod.get('unit')
+            add(t('Check the sentences without a source') if facts else t('Review and approve'),
+                lambda: ReviewDialog(u['unit'], self.window()).exec(), True)
         if u.get('video') and not u.get('published') and not u.get('example'):
             from .accounts import ScheduleDialog
             mine = [x['unit'] for x in (self.episode or {}).get('shorts') or [] if not x.get('published')] \
