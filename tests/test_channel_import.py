@@ -262,3 +262,27 @@ def test_youtube_watch_top_200_then_by_id():
             calls.append(kw); return Q(kw)
     got = ci.youtube_watch(C(), '2026-12-18', ids=['a', 'b', 'c'])
     assert set(got) == {'a', 'b', 'c'} and 'startIndex' not in calls[0] and calls[1]['filters'] == 'video==b,c'
+
+
+def test_youtube_watch_asks_the_rest_in_batches_of_50():
+    from newsreel import channel_import as ci
+    calls = []
+    top = [f'v{i}' for i in range(200)]
+    rest = [f'w{i}' for i in range(120)]
+
+    class Q:
+        def __init__(self, kw): self.kw = kw
+
+        def execute(self):
+            ids = top if 'sort' in self.kw else self.kw['filters'][7:].split(',')
+            return {'rows': [[i, 1, 2, 3, 4, 5, 6, 7, 8] for i in ids]}
+
+    class C:
+        def reports(self): return self
+
+        def query(self, **kw):
+            calls.append(kw); return Q(kw)
+    got = ci.youtube_watch(C(), '2026-12-18', ids=top + rest)
+    assert len(got) == 320
+    sizes = [len(c['filters'][7:].split(',')) for c in calls[1:]]
+    assert sizes == [50, 50, 20] and not any('startIndex' in c for c in calls)
