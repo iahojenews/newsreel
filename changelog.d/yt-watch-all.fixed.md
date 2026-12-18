@@ -1,0 +1,1 @@
+- YouTube history: watch time and retention now come for every video, not only the 200 most viewed (the Analytics top-videos report does not page past 200; the rest are asked by id).
