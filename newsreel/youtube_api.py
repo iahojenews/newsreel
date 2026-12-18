@@ -171,6 +171,12 @@ def credentials():
 
     from . import vault
     old, _ = vault.load('youtube')
+    if old and old.get('broker'):  # connected with the project's app: the broker renews it, google-auth never sees a secret
+        from . import oauth
+        old = oauth.google_fresh(old)
+        from datetime import datetime as _dt
+        return Credentials(token=old['token'], scopes=old.get('scopes') or SCOPES,
+                           expiry=_dt.strptime(old['expiry'], '%Y-%m-%dT%H:%M:%SZ') if old.get('expiry') else None)
     creds = Credentials.from_authorized_user_info(old, SCOPES) if old else None
     issued = (old or {}).get('issued_at')
     if creds and creds.expired and creds.refresh_token:

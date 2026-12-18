@@ -36,7 +36,8 @@ PROVIDERS = {
     'youtube': {
         'label': 'YouTube', 'app': 'google_client',
         'authorize': 'https://accounts.google.com/o/oauth2/v2/auth', 'token': 'https://oauth2.googleapis.com/token',
-        'scopes': ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'],
+        'scopes': ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl',
+                   'https://www.googleapis.com/auth/yt-analytics.readonly'],
         'extra': {'access_type': 'offline', 'prompt': 'consent'}, 'pkce': 'S256',
         'console': 'https://console.cloud.google.com/apis/credentials',
         'fields': ('client_id', 'client_secret'),
@@ -94,7 +95,7 @@ PROVIDERS = {
                   'App Review is needed for anyone else.'},
     'threads': {
         'label': 'Threads', 'app': 'threads_app', 'redirect': RELAY,
-        'authorize': 'https://threads.net/oauth/authorize', 'token': 'https://graph.threads.net/oauth/access_token',
+        'authorize': 'https://www.threads.com/oauth/authorize', 'token': 'https://graph.threads.net/oauth/access_token',
         'scopes': ['threads_basic', 'threads_content_publish'], 'sep': ',', 'pkce': None,
         'console': 'https://developers.facebook.com/apps',
         'fields': ('client_id', 'client_secret'),
@@ -239,9 +240,12 @@ def _keep(platform, p, app, r, now):
         raise SystemExit(f'{p["label"]} refused the sign-in: {r.get("error_description") or r.get("error") or r}')
     expires = now + timedelta(seconds=int(r.get('expires_in') or 3600))
     if platform == 'youtube':
-        return {'token': r['access_token'], 'refresh_token': r.get('refresh_token'), 'token_uri': p['token'],
-                'client_id': app['client_id'], 'client_secret': app.get('client_secret'), 'scopes': p['scopes'],
-                'expiry': expires.strftime('%Y-%m-%dT%H:%M:%SZ'), 'issued_at': now.isoformat()}
+        out = {'token': r['access_token'], 'refresh_token': r.get('refresh_token'), 'token_uri': p['token'],
+               'client_id': app['client_id'], 'client_secret': app.get('client_secret'), 'scopes': p['scopes'],
+               'expiry': expires.strftime('%Y-%m-%dT%H:%M:%SZ'), 'issued_at': now.isoformat()}
+        if app.get('broker'):  # the project's app: the secret stays in the broker, which also renews the token
+            out['broker'] = app['broker']; out.pop('client_secret')
+        return out
     out = {'access_token': r['access_token'], 'refresh_token': r.get('refresh_token'), 'expires_at': expires.isoformat(timespec='seconds'),
            'scope': r.get('scope'), 'connected_at': now.isoformat(timespec='seconds')}
     if platform == 'threads':
@@ -490,6 +494,25 @@ def _past(when) -> bool:
     except ValueError:
         return False
     return (ends if ends.tzinfo else ends.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc)
+
+
+def google_fresh(value: dict, post=_post, now=None):
+    """A YouTube token from the project's app (no secret here): renewed through the broker when it ends within 10
+    minutes, and saved. Returns the value as it is when it is still good or the broker cannot renew it."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        ends = datetime.strptime(value.get('expiry') or '', '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    except ValueError:
+        ends = now
+    if ends > now + timedelta(minutes=10) or not value.get('refresh_token') or not value.get('broker'):
+        return value
+    r = post(value['broker'].rstrip('/') + '/refresh/youtube', {'refresh_token': value['refresh_token'], 'client_id': value.get('client_id', '')}, {})
+    if not r.get('access_token'):
+        raise SystemExit(f'YouTube: the sign-in could not be renewed ({r.get("error") or r}). Connect YouTube again in Publishing > Accounts.')
+    new = {**value, 'token': r['access_token'],
+           'expiry': (now + timedelta(seconds=int(r.get('expires_in') or 3600))).strftime('%Y-%m-%dT%H:%M:%SZ')}
+    vault.save('youtube', new)
+    return new
 
 
 def fresh(platform, value: dict, post=_post, now=None):
