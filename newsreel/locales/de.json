@@ -149,6 +149,7 @@
   "link_in_description": "Beschreibung",
   "labels": {
     "source": "Quelle: {label}",
+    "image_credit": "Bild: {label}",
     "chapters": "Kapitel",
     "sources": "Quellen",
     "full_episode": "Ganze Folge: {url}",

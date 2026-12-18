@@ -713,16 +713,20 @@ class VoicePage(Page):
         self.av_shorts.setChecked(a['shorts'])
 
     def pick_ref(self):
-        name, _ = QFileDialog.getOpenFileName(self, t('Reference voice'), '', 'WAV (*.wav)')
+        name, _ = QFileDialog.getOpenFileName(self, t('Reference voice'), '', t('Audio') + ' (*.wav *.mp3 *.m4a *.ogg *.flac)')
         if not name:
             return
-        import shutil
-        from ..util import brand_dir, brand_rel
-        d = brand_dir() / 'voice'; d.mkdir(parents=True, exist_ok=True)
-        dest = d / 'reference.wav'
-        if Path(name).resolve() != dest.resolve():
-            shutil.copy2(name, dest)
-        self.result.show_save(cm.save({'voice': {'reference_wav': brand_rel('voice', 'reference.wav')}}))
+        from PySide6.QtWidgets import QInputDialog
+        from .. import setup_checks
+        who, ok = QInputDialog.getText(self, t('Consent for this voice'), t(setup_checks.CONSENT) + '\n\n' + t('Your name, as the person who confirms'),
+                                       text=(cfg('voice.consent') or {}).get('by') or '')
+        if not ok or not who.strip():
+            self.result.bad(t('Confirm the consent and write your name to use this voice.')); return
+        try:
+            patch = setup_checks.set_reference(name, who)
+        except (ValueError, OSError) as e:
+            self.result.bad(str(e)); return
+        self.result.show_save(cm.save(patch))
         self.refresh()
 
     def pick_take(self):
@@ -784,6 +788,28 @@ class ModelPage(Page):
             self.effort.addItem(e, e)
         cf.addRow(t('Model'), self.cmodel); cf.addRow(t('Effort'), self.effort)
         self.body.addWidget(cb)
+        sb = QGroupBox(t('Who does each stage')); sf = QFormLayout(sb)
+        sf.addRow('', _muted(t('Each stage can use a different AI. Claude Code or Codex writing the script also does the research, '
+                               'following the guide; the other stages are single requests. A cloud model uses your own key, '
+                               'which stays on this computer.')))
+        from .. import llm as _llm
+        self.stage_rows = {}
+        for key, label in _llm.STAGES:
+            who = QComboBox()
+            for value, text in appcore.stage_options():
+                who.addItem(t(text), value)
+            model = QLineEdit(); model.setPlaceholderText(t('model (empty: the default)')); model.setMaximumWidth(260)
+            self.stage_rows[key] = (who, model)
+            sf.addRow(t(label), _row(who, model, stretch=False))
+        self.key_cloud = QComboBox()
+        self.key_cloud.addItem('Claude API (Anthropic)', 'anthropic')
+        for k, v in _llm.CLOUDS.items():
+            self.key_cloud.addItem(v[0], k)
+        self.key_text = QLineEdit(); self.key_text.setEchoMode(QLineEdit.Password); self.key_text.setPlaceholderText(t('paste the key'))
+        key_save = QPushButton(t('Save the key')); key_save.clicked.connect(self.save_key)
+        self.keys_line = _muted('')
+        sf.addRow(t('Key of a cloud model'), _row(self.key_cloud, self.key_text, key_save, stretch=False)); sf.addRow('', self.keys_line)
+        self.body.addWidget(sb)
         qb = QGroupBox(t('Before the voice')); ql = QVBoxLayout(qb)
         self.review = QCheckBox(t('I review and approve every script before the voice'))
         self.facts = QCheckBox(t('Check each fact of the script against the sources (a claim without a source stops the episode)'))
@@ -816,6 +842,11 @@ class ModelPage(Page):
         self.base.setText(loc.get('base_url') or 'http://127.0.0.1:11434/v1')
         self.cmodel.setText(llm.get('model') or ''); self.effort.setCurrentIndex(max(0, self.effort.findData(llm.get('effort') or '')))
         self.review.setChecked(bool(cfg('review.before_voice'))); self.facts.setChecked(cfg('review.fact_check') is not False)
+        stages = llm.get('stages') or {}
+        for key, (who, model) in self.stage_rows.items():
+            c = stages.get(key) or {}
+            who.setCurrentIndex(max(0, who.findData(appcore.stage_value(c)))); model.setText(c.get('model') or '')
+        self.show_keys()
         n = cfg('notify') or {}
         self.n_on.setChecked(bool(n.get('enabled'))); self.n_approve.setChecked(n.get('approve_from_phone', True) is not False)
         self.n_server.setText(n.get('server') or ''); self.n_topic.setText(n.get('topic') or '')
@@ -846,9 +877,27 @@ class ModelPage(Page):
         self.result.show_save(cm.save({'llm': {'mode': mode, 'provider': provider, 'model': self.cmodel.text().strip() or None,
                                                'effort': self.effort.currentData() or None,
                                                'local': {'model': self.model.currentText().strip() or None,
-                                                         'base_url': self.base.text().strip() or None}},
+                                                         'base_url': self.base.text().strip() or None},
+                                               'stages': appcore.stages_patch({k: (w.currentData(), m.text())
+                                                                               for k, (w, m) in self.stage_rows.items()})},
                                        'review': {'before_voice': self.review.isChecked(), 'fact_check': self.facts.isChecked()},
                                        'notify': self._notify()}))
+
+    def show_keys(self):
+        from .. import llm
+        have = [name for name in ('anthropic', *llm.CLOUDS) if llm.api_key(name)]
+        self.keys_line.setText(t('Keys on this computer: {names}.', names=', '.join(have) or t('none')))
+
+    def save_key(self):
+        from .. import llm
+        key = self.key_text.text().strip()
+        if not key:
+            self.result.bad(t('Paste the key first.')); return
+        try:
+            llm.save_api_key(self.key_cloud.currentData(), key)
+        except (SystemExit, OSError) as e:
+            self.result.bad(str(e)); return
+        self.key_text.clear(); self.show_keys(); self.result.ok(t('Key saved on this computer.'))
 
     def _notify(self):
         from .. import notify
@@ -873,8 +922,8 @@ PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'substack': 'Substac
 
 
 class PublishingPage(Page):
-    title = 'Publishing'
-    about = 'Where the channel publishes, and the publishing queue. Nothing is published from this screen.'
+    title = 'Social networks'
+    about = 'Where the channel publishes. Connect each account once; nothing is published without your approval.'
 
     def build(self):
         box = QGroupBox(t('Platforms')); self.grid = QVBoxLayout(box); self.checks = {}
@@ -882,9 +931,12 @@ class PublishingPage(Page):
             c = QCheckBox(name); self.checks[k] = c; self.grid.addWidget(c)
         self.via_app = QCheckBox(t('Publish YouTube and TikTok from the app, through the accounts connected below'))
         self.grid.addWidget(self.via_app)
-        self.grid.addWidget(_muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
-                                     'schedule in Episodes goes out at its time while the app is open (sent as private until each '
-                                     'platform reviews your developer app). The other networks always publish from the app.')))
+        self.via_note = _muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
+                                     'schedule in Episodes goes out at its time, even with the app closed (sent as private until each '
+                                     'platform reviews your developer app). The other networks always publish from the app.'))
+        self.grid.addWidget(self.via_note)
+        from .simple import advanced_only
+        advanced_only(self.via_app, self.via_note)  # the developer-app detail is for whoever set those apps up
         self.body.addWidget(box)
         save = QPushButton(t('Save')); save.clicked.connect(self.submit)
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)

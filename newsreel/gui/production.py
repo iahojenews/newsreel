@@ -2,6 +2,8 @@
 as the web UI, so a job started anywhere shows up here, and refresh themselves while something runs."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget)
@@ -12,7 +14,7 @@ from .common import Result, t
 
 
 def local_model():
-    return cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None
+    return appcore.local_model_needed()
 
 
 def last_line(text: str) -> str:
@@ -64,7 +66,10 @@ class Parts(QWidget):
             row = self.rows.get(p['key'])
             if row and j and j['state'] == 'running':
                 running = True
-                row['line'].setText(last_line(j.get('output')) or t('Starting...'))
+                from .simple import is_advanced
+                mins = max(0, int((time.time() - (j.get('started') or time.time())) // 60))
+                row['line'].setText(last_line(j.get('output')) or t('Starting...') if is_advanced() else
+                                    t('Downloading and installing · {n} min so far. You can keep using the app.', n=mins))
         self.timer.start(1000 if running else 5000)
 
     def _draw(self, parts, jobs):
@@ -90,7 +95,9 @@ class Parts(QWidget):
                 b.clicked.connect(lambda _c=False, a=p['action'], m=p.get('model'): self.install(a, m))
                 rl.addWidget(b); bar.hide()
                 if j and j['state'] == 'failed':
-                    line.setText(t('The install stopped. See Tools for the details.'))
+                    from .simple import is_advanced
+                    line.setText(t('The install stopped. See Tools for the details.') if is_advanced() else
+                                 t('The install stopped. Check the internet connection and try again.'))
             if not (j and j['state'] == 'running'):
                 bar.hide()
             self.grid.addWidget(mark, i * 2, 0, Qt.AlignTop); self.grid.addWidget(name, i * 2, 1)
@@ -158,7 +165,8 @@ class Production(QWidget):
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0)
         self.title = QLabel(); f = self.title.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.1); self.title.setFont(f)
         self.about = QLabel(); self.about.setWordWrap(True); self.about.setEnabled(False)
-        lay.addWidget(self.title); lay.addWidget(self.about)
+        self.auto = QLabel(); self.auto.setWordWrap(True); self.auto.setEnabled(False)
+        lay.addWidget(self.title); lay.addWidget(self.about); lay.addWidget(self.auto)
         self.topic = QLineEdit(); self.topic.setMaxLength(200); self.topic.setPlaceholderText(t('e.g. how to use AI agents at work'))
         lay.addWidget(self.topic)
         row = QHBoxLayout(); self.start = QPushButton(t('Start production')); self.start.setDefault(True)
@@ -166,7 +174,10 @@ class Production(QWidget):
         self.pause = QPushButton(t('Pause')); self.pause.setToolTip(t('Stops the production where it is, without losing anything. Continue whenever you want.'))
         self.pause.clicked.connect(self.toggle_pause)
         self.review = QPushButton(t('Review the script now')); self.review.clicked.connect(self.open_review)
-        row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review); row.addStretch(1)
+        self.fix = QPushButton(t('Open the script to fix it')); self.fix.clicked.connect(self.open_review)
+        self.again = QPushButton(t('Try again from where it stopped')); self.again.clicked.connect(self.try_again)
+        row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review)
+        row.addWidget(self.fix); row.addWidget(self.again); row.addStretch(1)
         lay.addLayout(row)
         self.stagebar = StageBar(); lay.addWidget(self.stagebar)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
@@ -174,6 +185,11 @@ class Production(QWidget):
         self.step = QLabel(); self.step.setWordWrap(True); lay.addWidget(self.step)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(160)
         self.details = Collapsible(t('Show details'), self.log); lay.addWidget(self.details)  # the technical log, closed
+        from .simple import advanced_only
+        advanced_only(self.details)  # simple mode: the steps say what happens; the log is for support
+        self.copy = QPushButton(t('Copy the technical report')); self.copy.setFlat(True); self.copy.hide()
+        self.copy.setToolTip(t('Copies what the computer recorded, to send to whoever helps you.'))
+        self.copy.clicked.connect(self.copy_report); lay.addWidget(self.copy, 0, Qt.AlignLeft)
         self.result = Result(); lay.addWidget(self.result)
         self.start.clicked.connect(self.go)
         self.cancel.clicked.connect(self.stop)
@@ -189,11 +205,25 @@ class Production(QWidget):
             self.result.clear_msg()
         self.refresh()
 
+    def copy_report(self):
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(self.log.toPlainText())
+        self.result.ok(t('Report copied. Paste it in a message to whoever helps you.'))
+
     def open_review(self):
         prod = appcore.production_state()
         if prod and prod.get('unit'):
             from .review import ReviewDialog
             ReviewDialog(prod['unit'], self.window()).exec()
+            self.refresh()
+
+    def try_again(self):
+        prod = appcore.production_state()
+        if prod and prod.get('unit'):
+            try:
+                appcore.resume_production(prod['unit'])
+            except ValueError as e:
+                self.result.bad(str(e))
             self.refresh()
 
     def stop(self):
@@ -230,6 +260,9 @@ class Production(QWidget):
             self.about.setText(t('Claude Code researches, writes and produces the episode here, step by step. Nothing is published without your OK.')
                                if writer == 'claude' else
                                t("Everything runs on this computer: it reads the day's news from your sources and news search, the local model picks the stories and writes the script, then voice, scenes and render. It takes a while (the voice is the slow part). Nothing is published."))
+        self.auto.setVisible(not running)
+        if not running and getattr(self, '_auto_at', 0) + 60 < time.time():  # the OS task is asked once a minute
+            self._auto_at = time.time(); self.auto.setText(appcore.autorun_line())
         self.topic.setVisible(not news and not running)
         self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
         self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))
@@ -241,29 +274,55 @@ class Production(QWidget):
                 detail = f" · {prod['detail']}" if prod.get('detail') else ''
                 mins = prod['elapsed'] // 60
                 left = ''
-                if prod.get('typical'):
-                    rest = prod['typical'] - mins
-                    left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
+                if prod.get('total'):  # this step counts its parts (the voice: turn by turn): percent and time left
+                    pct = int(100 * prod['count'] / prod['total'])
+                    self.bar.setRange(0, 100); self.bar.setValue(pct)
+                    detail = ' · ' + t('{n} of {total} turns', n=prod['count'], total=prod['total']) + f' · {pct}%'
+                    if prod.get('eta') is not None:
+                        rest = round(prod['eta'] / 60)
+                        left = ' · ' + (t('about {n} min left in this step', n=rest) if rest > 1 else t('this step is almost done'))
+                else:
+                    self.bar.setRange(0, 0)
+                    if prod.get('typical'):
+                        rest = prod['typical'] - mins
+                        left = ' · ' + (t('about {n} min left', n=rest) if rest > 1 else t('almost done'))
                 self.step.setText((t('Paused') + ' · ' if paused else '') + f"{step}{detail} · {mins} min{left}")
             elif prod.get('waiting'):
                 self.step.setText(t('The script is ready and waits for your review before the voice.'))
+            elif j['state'] == 'done' and prod.get('pending'):
+                self.step.setText('✓ ' + t('Production finished, with pending items:') + '\n• ' + '\n• '.join(t(x) for x in prod['pending']))
             elif j['state'] == 'done':
                 self.step.setText('✓ ' + t('Production finished.'))
             elif j['state'] == 'cancelled':
                 self.step.setText(t('Production cancelled.'))
+            elif prod.get('stop') == 'speech':
+                self.step.setText(t('Production stopped: some sentences of the script would not sound right in the voice ({turns}). '
+                                    'Open the script, fix them and approve it to go on.', turns=prod.get('detail') or ''))
+            elif prod.get('stop') == 'voice':
+                self.step.setText(t('Production stopped: some turns did not sound right after three tries ({turns}). Try again '
+                                    '(the voice is made again with other settings), or open the script and rewrite them.',
+                                    turns=prod.get('detail') or ''))
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
+                from .simple import is_advanced, no_paths
+                what = what if is_advanced() else no_paths(what)
                 self.step.setText(t('Production stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else
-                                  '\n' + t('Open "Show details" to see where it stopped, then try again.')))
+                                  '\n' + (t('Open "Show details" to see where it stopped, then try again.') if is_advanced() else
+                                          t('Try again. If it stops at the same place, copy the technical report and send it to whoever helps you.'))))
             if self.log.toPlainText() != (j.get('output') or ''):
                 self.log.setPlainText(j.get('output') or '')
         else:
             self.step.setText('')
+        from .simple import is_advanced
+        self.copy.setVisible(bool(j) and j['state'] == 'failed' and not is_advanced())
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
+        stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
+        self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
+        self.again.setVisible(stopped)
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
-        if self.last_state == 'running' and state != 'running':
+        was, self.last_state = self.last_state, state  # before the signal: its handlers call refresh() again
+        if was is not None and was != state:  # started, stopped or finished: the episodes list says it too
             self.finished.emit()
-        self.last_state = state
         self.timer.start(2000 if running else 10000)

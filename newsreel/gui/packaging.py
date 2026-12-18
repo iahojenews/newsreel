@@ -115,7 +115,7 @@ class PackagingDialog(QDialog):
     def remake(self):
         from .. import make, packaging
         self._busy(t('Writing titles and drawing thumbnails...'))
-        in_background(lambda: packaging.make(self.unit, make._local_spec()),
+        in_background(lambda: packaging.make(self.unit, make._spec('packaging')),
                       done=lambda r: self._idle(t('Done.') + (' ' + '; '.join(r['problems']) if r.get('problems') else '')),
                       failed=lambda m: self._idle(m, bad=True))
 

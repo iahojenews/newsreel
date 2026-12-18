@@ -18,6 +18,8 @@
 <span class="wl-inline"><input type="number" name="batch_ahead" min="1" max="14" value="{{ hv.batch_ahead }}"> {{ t('episodes ahead') }}</span></label>
 </div>
 <label class="wl-toggle"><input type="checkbox" name="approve" value="1"{% if hv.approve %} checked{% endif %}><span class="switch" aria-hidden="true"></span>{{ t('I approve each episode before it is published') }}</label>
+<input type="hidden" name="auto_shown" value="1">
+<label class="wl-toggle"><input type="checkbox" name="auto_produce" value="1"{% if hv.auto_produce %} checked{% endif %}><span class="switch" aria-hidden="true"></span>{{ t('Make it on its own at this time, even with newsreel closed') }}</label>
 <span class="wl-label">{{ t('Shorts during the day') }}</span>
 <div class="wl-chips wl-times" style="justify-content:flex-start">{% for h in ['07:00', '09:00', '12:00', '15:00', '18:00', '21:00'] %}
 <label class="chip"><input type="checkbox" name="short_{{ h | replace(':', '') }}" value="1"{% if h in hv.shorts %} checked{% endif %}>{{ h }}</label>{% endfor %}</div>

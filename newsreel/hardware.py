@@ -67,6 +67,40 @@ def gpus(run=_run):
     return out
 
 
+# Where the local models (voice, captions) run best on this machine, and the PyTorch build that gets there.
+TORCH_INDEX = {'cuda': 'https://download.pytorch.org/whl/cu126',     # NVIDIA, drivers from 560 on; the longest run of torch builds
+               'rocm': 'https://download.pytorch.org/whl/rocm6.4',   # AMD on Linux (PyTorch has no ROCm build for Windows)
+               'mps': None, 'cpu': None}                             # PyPI's build: Apple's GPU on a Mac, else the processor
+MPS_MIN_RAM = 32 * GB  # below this, Apple's GPU swapped for minutes on one sentence with a language model loaded
+
+
+def accelerator(g=None, ram=None, system=None, machine=None, run=_run) -> str:
+    """cuda, rocm, mps or cpu: the best place this machine has for the local voice and captions."""
+    g = gpus(run) if g is None else g
+    system = system or platform.system(); machine = (machine or platform.machine()).lower()
+    if any(x.get('vendor') == 'nvidia' for x in g):
+        return 'cuda'
+    if system == 'Linux' and (shutil.which('rocm-smi') or Path('/opt/rocm').exists()):
+        return 'rocm'
+    if system == 'Darwin' and machine == 'arm64':
+        ram = ram_bytes() if ram is None else ram
+        return 'mps' if (ram or 0) >= MPS_MIN_RAM else 'cpu'
+    return 'cpu'
+
+
+def torch_device(torch, accel=None) -> str:
+    """The device to load a local model on, from what PyTorch can use now. NEWSREEL_TTS_DEVICE overrides it."""
+    forced = os.environ.get('NEWSREEL_TTS_DEVICE')
+    if forced:
+        return forced
+    if torch.cuda.is_available():  # NVIDIA, and AMD through ROCm
+        return 'cuda'
+    mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+    if mps is not None and mps.is_available() and (accel or accelerator()) == 'mps':
+        return 'mps'
+    return 'cpu'
+
+
 def detect(run=_run):
     g = gpus(run)
     ram = ram_bytes()
@@ -76,6 +110,7 @@ def detect(run=_run):
         vram = int(ram * 0.65)  # what macOS lets the GPU use by default, roughly
     return {'os': f'{platform.system()} {platform.release()}', 'arch': platform.machine(), 'cpu': platform.processor() or platform.machine(),
             'cores': os.cpu_count(), 'ram_bytes': ram, 'gpus': g, 'vram_bytes': vram, 'disk_free_bytes': disk.free,
+            'accelerator': accelerator(g, ram),
             'ollama': _ollama_installed(), 'ollama_running': _ollama_running(), 'installed_models': installed_models()}
 
 

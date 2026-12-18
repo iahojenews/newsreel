@@ -18,6 +18,7 @@ import base64
 import hashlib
 import http.server
 import json
+import re
 import secrets
 import threading
 import urllib.parse
@@ -192,11 +193,19 @@ def authorize_url(platform, app: dict, state: str, challenge: str | None):
     return p['authorize'] + '?' + urllib.parse.urlencode(q)
 
 
+def _ua() -> str:
+    """A name of our own: Cloudflare in front of the sign-in broker refuses Python's default "Python-urllib/3.x"
+    (error 1010, browser_signature_banned), and the code would be lost after the person approved."""
+    from . import __version__
+    return f'newsreel/{__version__} (+https://github.com/iahojenews/newsreel)'
+
+
 def _post(url, data: dict, headers=None):
     import urllib.error
     import urllib.request
     req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), method='POST',
-                                 headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', **(headers or {})})
+                                 headers={'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json',
+                                          'User-Agent': _ua(), **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed https endpoints
             return json.loads(r.read() or b'{}')
@@ -246,7 +255,7 @@ def _keep(platform, p, app, r, now):
 
 def _linkedin_urn(token):
     import urllib.request
-    req = urllib.request.Request('https://api.linkedin.com/v2/userinfo', headers={'Authorization': f'Bearer {token}'})
+    req = urllib.request.Request('https://api.linkedin.com/v2/userinfo', headers={'Authorization': f'Bearer {token}', 'User-Agent': _ua()})
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - fixed https endpoint
         return 'urn:li:person:' + json.loads(r.read())['sub']
 
@@ -310,12 +319,14 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
     if platform == 'threads' and not app.get('broker'):
         value = threads_long(app, value)
     saved = vault.save(platform, value)
+    remember_handle(asked)
     return {'ok': True, 'platform': asked, 'saved_to': saved, 'account': account(asked)}
 
 
 def _get(url, params: dict):
     import urllib.request
-    with urllib.request.urlopen(url + '?' + urllib.parse.urlencode(params), timeout=60) as r:  # noqa: S310 - fixed https endpoints
+    req = urllib.request.Request(url + '?' + urllib.parse.urlencode(params), headers={'User-Agent': _ua()})
+    with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed https endpoints
         return json.loads(r.read() or b'{}')
 
 
@@ -342,6 +353,7 @@ def meta_pages(app, user_token, asked='facebook', get=_get, now=None):
         vault.save('instagram', {'access_token': page['access_token'], 'ig_user_id': ig['id'], 'username': ig.get('username'),
                                  'connected_at': now.isoformat(timespec='seconds')})
         found['instagram'] = ig.get('username') or ig['id']
+        remember_handle('instagram')
     return {'ok': True, 'platform': asked, 'saved_to': 'vault', 'account': found, 'pages': [x.get('name') for x in pages]}
 
 
@@ -372,8 +384,76 @@ def account(platform):
         return None
 
 
+AT = ('youtube', 'tiktok', 'instagram', 'threads', 'x', 'bluesky')  # networks with a public @name
+HANDLE = re.compile(r'^@[\w.\-]{1,60}$')
+
+
+def _name_in(value: dict | None) -> str:
+    """The account's name kept with the token, when the sign-in gave one (Instagram, Facebook, Bluesky)."""
+    v = value or {}
+    return str(v.get('username') or v.get('handle') or v.get('page_name') or '').strip()
+
+
+def _lookup_name(platform, value: dict) -> str:
+    """The account's public name, asked to the platform (reads only)."""
+    if platform == 'youtube':
+        r = _get_auth('https://www.googleapis.com/youtube/v3/channels', {'part': 'snippet', 'mine': 'true'}, value.get('token'))
+        snip = ((r.get('items') or [{}])[0]).get('snippet') or {}
+        return snip.get('customUrl') or ''
+    if platform == 'tiktok':
+        r = _get_auth('https://open.tiktokapis.com/v2/user/info/', {'fields': 'username,display_name'}, value.get('access_token'))
+        return ((r.get('data') or {}).get('user') or {}).get('username') or ''
+    return ((account(platform) or {}).get('name')) or ''
+
+
+def _get_auth(url, params: dict, token):
+    import urllib.request
+    req = urllib.request.Request(url + '?' + urllib.parse.urlencode(params), headers={'User-Agent': _ua(), 'Authorization': f'Bearer {token}'})
+    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - fixed https endpoints
+        return json.loads(r.read() or b'{}')
+
+
+def remember_handle(platform, lookup=None) -> str:
+    """The @ of the connected account becomes the channel's @ on that network (channel.handles): the person does not
+    type it. Returns the name ('' when the platform does not tell). Never stops a sign-in."""
+    try:
+        value, _ = vault.load(platform)
+        if not value:
+            return ''
+        name = _name_in(value) or (lookup or _lookup_name)(platform, value)
+    except Exception:  # noqa: BLE001 - a name we cannot read is only not shown
+        return ''
+    name = str(name or '').strip()
+    if platform in AT and name:
+        at = name if name.startswith('@') else '@' + name
+        if HANDLE.match(at):
+            _set_handle(platform, at)
+            return at
+    return name
+
+
+def _set_handle(platform, at: str | None):
+    from . import config_model as cm
+    from .util import cfg
+    handles = dict(cfg('channel.handles') or {})
+    if at:
+        handles[platform] = at
+    else:
+        handles.pop(platform, None)
+    main = handles.get('youtube') or next(iter(handles.values()), '')
+    if handles == (cfg('channel.handles') or {}) and main == (cfg('channel.handle') or ''):
+        return
+    cm.save({'channel': {**(cfg('channel') or {}), 'handles': handles, 'handle': main}}, replace=('channel',))
+
+
 def disconnect(platform):
-    """Forgets the token on this computer (the platform keeps the app authorized until revoked there)."""
+    """Forgets the token on this computer (the platform keeps the app authorized until revoked there), and the @ that
+    came from it."""
+    if platform in AT:
+        try:
+            _set_handle(platform, None)
+        except Exception:  # noqa: BLE001 - the token still goes
+            pass
     if vault.backend() == 'keyring':
         try:
             vault._keyring().delete_password(vault.SERVICE, platform)
@@ -394,10 +474,22 @@ def state():
         except SystemExit:
             value, where = None, None
         how = 'oauth' if provider(name) in PROVIDERS else 'paste'
+        v = value or {}
+        ends = v.get('expiry') or v.get('expires_at')
+        renews = bool(v.get('refresh_token'))  # X, YouTube, TikTok: the short token is renewed by itself before each use
         out[name] = {'connected': bool(value), 'where': where, 'how': how,
                      'app_saved': ready(name) if how == 'oauth' else None,
-                     'expires': (value or {}).get('expiry') or (value or {}).get('expires_at')}
+                     'expires': None if renews else ends, 'renews': renews,
+                     'expired': bool(value) and not renews and _past(ends), 'name': _name_in(value)}
     return out
+
+
+def _past(when) -> bool:
+    try:
+        ends = datetime.fromisoformat(str(when).replace('Z', '+00:00'))
+    except ValueError:
+        return False
+    return (ends if ends.tzinfo else ends.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc)
 
 
 def fresh(platform, value: dict, post=_post, now=None):

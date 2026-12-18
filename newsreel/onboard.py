@@ -261,19 +261,39 @@ def install_captions():
     return {'ok': True, 'step': 'captions'}
 
 
-def install_voice(cuda=False):
+def _torch_of(py) -> tuple[str, str, str] | None:
+    """(torch version, torchaudio version, its build: cuda, rocm or cpu) in the voice environment, or None without torch."""
+    code = ('import torch, torchaudio; print(torch.__version__, torchaudio.__version__, '
+            '"rocm" if getattr(torch.version, "hip", None) else "cuda" if torch.version.cuda else "cpu")')
+    p = subprocess.run([str(py), '-c', code], capture_output=True, text=True)
+    if p.returncode:
+        return None
+    t, a, build = p.stdout.split()[-3:]
+    return t, a, build
+
+
+def install_voice(cuda=None, run=None, torch_of=None, accel=None):
+    """.venv-tts with VoxCPM2 and its model, with the PyTorch build that runs it best on this machine
+    (hardware.accelerator): CUDA on NVIDIA (~20 s a turn instead of ~5 min on the processor, and PyPI's torch for
+    Windows is CPU only), ROCm on AMD under Linux, PyPI's own on a Mac (Apple's GPU) or without a graphics card."""
+    from . import hardware
+    run = run or _run; torch_of = torch_of or _torch_of
+    accel = accel or ('cuda' if cuda else hardware.accelerator())
     venv = ROOT / '.venv-tts'
     py = venv / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not py.exists():
-        _run([sys.executable, '-m', 'venv', str(venv)])
-    _run([str(py), '-m', 'pip', 'install', '--upgrade', 'pip'])
-    if cuda:
-        _run([str(py), '-m', 'pip', 'install', 'torch', 'torchaudio', '--index-url', 'https://download.pytorch.org/whl/cu128'])
-    _run([str(py), '-m', 'pip', 'install', '-r', str(ROOT / 'install' / 'requirements-tts.txt')])
+        run([sys.executable, '-m', 'venv', str(venv)])
+    run([str(py), '-m', 'pip', 'install', '--upgrade', 'pip'])
+    run([str(py), '-m', 'pip', 'install', '-r', str(ROOT / 'install' / 'requirements-tts.txt')])
+    got = torch_of(py); index = hardware.TORCH_INDEX.get(accel)
+    if index and got and got[2] != accel:
+        # The newest torch and torchaudio that index builds for this card, a matched pair. Not the same version as PyPI's:
+        # PyPI moves first (2.15.0 on PyPI when the CUDA indexes stopped at 2.14.1), and the pinned install failed.
+        run([str(py), '-m', 'pip', 'install', '--force-reinstall', '--no-deps', 'torch', 'torchaudio', '--index-url', index])
     code = ("from huggingface_hub import snapshot_download; "
             f"snapshot_download('openbmb/VoxCPM2', local_dir={str(ROOT / 'models' / 'voxcpm')!r})")
-    _run([str(py), '-c', code], env={'HF_HOME': str(ROOT / 'models' / 'hf')})
-    return {'ok': True, 'step': 'voice'}
+    run([str(py), '-c', code], env={'HF_HOME': str(ROOT / 'models' / 'hf')})
+    return {'ok': True, 'step': 'voice', 'accelerator': accel}
 
 
 def ollama_base(env=None):

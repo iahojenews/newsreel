@@ -300,6 +300,10 @@ def main(argv=None):
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
     a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
+    a = sub.add_parser('autoproduce', help='what the scheduled task runs: makes an episode when one is due (never publishes)')
+    a.add_argument('--no-wait', action='store_true', help='start the production and return at once')
+    sub.add_parser('autorun-sync', help='create or remove the computer tasks for automatic production and the publishing queue')
+    sub.add_parser('autorun-status', help='whether automatic production is on, installed, and when it runs next')
     a = sub.add_parser('make', help='makes the next episode on this computer: local research, script, voice, render (never publishes)')
     a.add_argument('--topic'); a.add_argument('--today')
     a.add_argument('--resume', help='episode.json of an edition to go on with from where it stopped')
@@ -528,13 +532,18 @@ def main(argv=None):
                          + (['--preview'] if x.preview else []))
     if c == 'dub':
         from . import dub; return dub.main([x.unit, x.language])
+    if c.startswith('auto'):
+        from . import autorun
+        if c == 'autoproduce': r = autorun.autoproduce(wait=not x.no_wait); return out(r, r['ok'])
+        if c == 'autorun-sync': r = autorun.sync(); return out(r, r['ok'])
+        if c == 'autorun-status': return out(autorun.status())
     if c == 'setup-status':
         from . import onboard; st = onboard.state(); return out({**st, 'complete': onboard.complete(st), 'next': onboard.next_step(st)})
     if c == 'setup-install':
         from . import onboard
         if x.part == 'engine': return out(onboard.install_engine())
         if x.part == 'fonts': return out(onboard.install_fonts())
-        if x.part == 'voice': return out(onboard.install_voice(x.cuda))
+        if x.part == 'voice': return out(onboard.install_voice(True if x.cuda else None))
         if x.part == 'captions': return out(onboard.install_captions())
         if x.part == 'ollama': return out(onboard.install_ollama())
         if not x.model: raise SystemExit(f'--model is required for {x.part}')

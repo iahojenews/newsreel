@@ -47,6 +47,7 @@ def whisper_model(size):
     os.environ['PATH'] = str(Path(tool('ffmpeg')).parent) + os.pathsep + os.environ['PATH']
     import torch
     import whisper
+    # CUDA when there is one (NVIDIA, or AMD through ROCm); Whisper's sparse word timings do not run on Apple's GPU
     return whisper.load_model(size, download_root=str(MODELS / 'whisper'), device='cuda' if torch.cuda.is_available() else 'cpu')
 
 
@@ -107,7 +108,26 @@ def run_tts(unit: Path, quiet=False):
     kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if quiet else {}
     from .previews import VOICE_LOCK_WAIT, voice_lock
     with voice_lock(wait=VOICE_LOCK_WAIT):  # waits for a UI voice preview instead of running beside it
-        subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, check=True, **kw)
+        for attempt in (1, 2):
+            from .llm import unload_local
+            freed = unload_local()  # the language model leaves memory before the voice loads (and again before a retry)
+            if freed:
+                print(f'[voice] Freed the memory of {", ".join(freed)} before the voice', flush=True)
+            r = subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, **kw)
+            if r.returncode == 0:
+                return
+            if attempt == 1 and crashed(r.returncode):  # the voice model's native crash: the turns made are kept, go on
+                print(f'[voice] The voice model closed unexpectedly ({r.returncode:#x}); trying once more', flush=True)
+                continue
+            raise subprocess.CalledProcessError(r.returncode, r.args)
+
+
+CRASH_CODES = {0xC0000005, 0xC0000409, 0xC0000374}  # Windows: access violation, stack overrun, heap corruption
+
+
+def crashed(code: int) -> bool:
+    """A native crash (Windows NTSTATUS, or a signal on macOS and Linux), not an error the code reported."""
+    return code < 0 or (code & 0xFFFFFFFF) in CRASH_CODES
 
 
 # ---------------- captions ----------------
@@ -176,11 +196,31 @@ def loud(path):
     return float(j['input_i']), float(j['input_tp'])
 
 
+def _swap(src: Path, dst: Path, tries: int = 60, wait: float = 2.0):
+    """src.replace(dst), waiting while Windows keeps dst open (the app playing the old video): two minutes at most."""
+    import time
+    for k in range(tries):
+        try:
+            return src.replace(dst)
+        except PermissionError:
+            if k == 0:
+                print(f'[render] {dst.name} is open in another program: waiting for it to close', flush=True)
+            if k == tries - 1:
+                raise SystemExit(f'Could not replace {dst}: it stayed open in another program (close the video and try again).') from None
+            time.sleep(wait)
+
+
+SILENT_LUFS = -50.0  # quieter than this, a whole episode is silence (speech sits near -20)
+
+
 def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
     raw = mp4.with_suffix('.raw.mp4')
     if not raw.exists() or raw.stat().st_mtime < mp4.stat().st_mtime - 1:
-        raw.unlink(missing_ok=True); mp4.replace(raw)
-    i0, tp0 = loud(raw); gain = target - i0; tmp = mp4.with_suffix('.tmp.mp4')
+        raw.unlink(missing_ok=True); _swap(mp4, raw)
+    i0, tp0 = loud(raw)
+    if i0 < SILENT_LUFS:  # a video without its voice never goes on as if it were done
+        raise SystemExit(f'The rendered video has no sound ({i0:.1f} LUFS). See {raw}.')
+    gain = target - i0; tmp = mp4.with_suffix('.tmp.mp4')
     for lim_db in (-1.6, -2.0, -2.5, -3.0):
         subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(raw), '-map', '0:v', '-map', '0:a', '-c:v', 'copy',
                         '-af', f'volume={gain:.2f}dB,alimiter=limit={10 ** (lim_db / 20):.4f}:attack=5:release=60:level=false:latency=true',
@@ -189,6 +229,6 @@ def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
         if tp1 <= max_tp and abs(i1 - target) <= .5: break
     else:
         raise SystemExit(f'Master did not converge: {i1:.2f} LUFS, {tp1:.2f} dBTP')
-    tmp.replace(mp4); raw.unlink(missing_ok=True)
+    _swap(tmp, mp4); raw.unlink(missing_ok=True)
     info = dict(target_lufs=target, input_lufs=round(i0, 2), gain_db=round(gain, 2), output_lufs=round(i1, 2), output_tp=round(tp1, 2))
     write(report, info); return info

@@ -312,10 +312,10 @@ class _Call(QRunnable):
     def run(self):
         try:
             out = self.ctx.run(self.fn, *self.args, **self.kw)
-        except Exception as e:  # noqa: BLE001 - shown to the person, never a crash
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - shown to the person, never a crash; the core says why with SystemExit
             traceback.print_exc()
             try:
-                self.signals.failed.emit(f'{type(e).__name__}: {e}')
+                self.signals.failed.emit(str(e) if isinstance(e, SystemExit) else f'{type(e).__name__}: {e}')
             except RuntimeError:
                 pass
         else:

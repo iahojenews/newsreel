@@ -74,6 +74,9 @@ class Preferences(QDialog):
         self.updates = QCheckBox(t('Look for a new version once a day'))
         self.updates.setChecked(check_updates_on_start())
         form.addRow('', self.updates)
+        self.advanced = QCheckBox(t('Advanced mode: show every screen and the technical settings'))
+        self.advanced.setChecked(s.value('advanced', False, type=bool))
+        form.addRow('', self.advanced)
         lay.addLayout(form)
         note = QLabel(t('The language of the videos is set per channel, in Channel.')); note.setEnabled(False); note.setWordWrap(True)
         lay.addWidget(note)
@@ -90,10 +93,12 @@ class Preferences(QDialog):
         s.setValue('accent', self.accent.currentData()); s.setValue('text_size', self.size.currentData())
         s.setValue('motion', self.motion.currentData())
         s.setValue('check_updates', self.updates.isChecked())
+        adv_changed = s.value('advanced', False, type=bool) != self.advanced.isChecked()
+        s.setValue('advanced', self.advanced.isChecked())
         apply_look()
         from . import theme
         from PySide6.QtWidgets import QApplication
         theme.apply(QApplication.instance())
         look_now = (s.value('look') or '', s.value('accent') or 'system', int(s.value('text_size') or 100))
-        self.lang_changed = app_lang() != before or look_now != look_before  # the window is drawn again
+        self.lang_changed = app_lang() != before or look_now != look_before or adv_changed  # the window is drawn again
         self.accept()

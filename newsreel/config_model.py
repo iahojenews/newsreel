@@ -78,6 +78,9 @@ class Schedule(Section):
     hours_before: int = Field(4, ge=1, le=23)
     batch_ahead: int = Field(3, ge=1, le=14)
     approve_before_publishing: bool = True
+    # The operating system makes the episode at produce_at and sends the publishing queue, with the app closed
+    # (newsreel/autorun.py). Off: production starts only from Home or a task the owner set up by hand.
+    auto_produce: bool = False
 
     @field_validator('days')
     @classmethod
@@ -140,7 +143,7 @@ class Voice(Section):
     pause_ms: int = Field(110, ge=0, le=2000)
 
 
-PROVIDER = Literal['claude-code', 'anthropic-api', 'openai-compatible']
+PROVIDER = Literal['claude-code', 'codex-cli', 'anthropic-api', 'openai-compatible']
 
 
 class LocalLlm(Section):
@@ -156,6 +159,21 @@ class JudgeLlm(Section):
     model: Optional[str] = None
 
 
+class StageLlm(Section):
+    provider: Optional[PROVIDER] = None
+    cloud: Optional[Literal['openai', 'gemini', 'openrouter', 'groq', 'deepseek', 'mistral']] = None
+    model: Optional[str] = None
+    base_url: Optional[HttpUrl] = None
+
+    @model_validator(mode='after')
+    def _one(self):
+        if self.cloud and self.provider not in (None, 'openai-compatible'):
+            raise ValueError('a stage runs on a cloud model or on a provider, not both')
+        if self.provider == 'codex-cli' and self.base_url:
+            raise ValueError('Codex runs with its own login; it takes no base_url')
+        return self
+
+
 class Llm(Section):
     """Which model writes the scripts (Phase 3, #55). Empty model = whatever the agent running the routine uses."""
     provider: PROVIDER = 'claude-code'
@@ -164,6 +182,18 @@ class Llm(Section):
     mode: Literal['claude', 'hybrid', 'local'] = 'claude'
     local: LocalLlm = LocalLlm()
     judge: JudgeLlm = JudgeLlm()
+    # Who does each production stage (research, script, factcheck, packaging, shorts): {"provider": ..., "model": ...}
+    # or {"cloud": "openai" | "gemini" | ..., "model": ...}. A stage left out uses the writer above (newsreel/llm.py).
+    stages: dict[str, StageLlm] = {}
+
+    @field_validator('stages')
+    @classmethod
+    def _stages(cls, v):
+        from .llm import STAGES
+        bad = sorted(set(v) - {k for k, _l in STAGES})
+        if bad:
+            raise ValueError(f'unknown production stages: {bad}')
+        return v
 
     @model_validator(mode='after')
     def _hybrid_needs_local(self):
