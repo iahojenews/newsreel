@@ -575,11 +575,14 @@ def respell(old: str, new: str, known: set | None = None) -> str:
     return ''.join(out) + old[last:]
 
 
-def known_words(unit: Path) -> set:
-    """Every word (folded) of the sources read and of the first draft: what a script of this edition may say."""
+def known_words(unit: Path, draft: bool = True) -> set:
+    """Every word (folded) of the sources read and, with draft, of the first draft and the stories: what a script of
+    this edition may say. Spelling fixes use the sources alone (a draft's typo must not vouch for itself)."""
     seen = set()
     for f in (unit.parent / 'research').glob('*.txt'):
         seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", f.read_text(encoding='utf-8', errors='replace')))
+    if not draft:
+        return seen
     d = read(unit)
     for t in (d.get('script_draft') or {}).get('script_turns') or []:
         seen.update(_fold(w) for w in re.findall(r"[^\W\d_]+", t.get('text') or ''))
@@ -603,7 +606,7 @@ def fix_accents(unit: Path, s) -> int:
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     if not lang.lower().startswith('pt'):
         return 0
-    vocab = _vocab(unit); changed = 0; known = known_words(unit)
+    vocab = _vocab(unit); changed = 0; known = known_words(unit, draft=False)
     for t in d['script_turns']:
         new = accent(t['text'], vocab, lang)
         if new != t['text']:
@@ -1096,9 +1099,11 @@ def _problems(unit: Path) -> tuple[dict, list]:
     for r in vt.get('turns') or []:
         per.setdefault(r['id'], []).extend(map(str, r.get('errors') or []))
     general += list(map(str, vt.get('general') or []))
-    known = known_words(unit)
-    if len(known) > 200:  # only with the sources at hand: a bare test edition has no vocabulary to compare with
-        for t in read(unit).get('script_turns') or []:
+    known = known_words(unit); d = read(unit)
+    if len(known) > 200 and not (d.get('review') or {}).get('approved'):  # the owner's approved words are theirs
+        for t in d.get('script_turns') or []:
+            if t.get('edited'):  # a turn the owner rewrote in the review: their words need no source
+                continue
             odd = garbled(t.get('text') or '', known)
             if odd:
                 per.setdefault(t['id'], []).append('garbled text, words no source has: ' + ', '.join(odd[:8]))

@@ -185,7 +185,7 @@ class ReviewDialog(QDialog):
             if not text:
                 self.result.bad(t('Turn {n} is empty.', n=i + 1)); return False
             if text != (x.get('text') or '') or voice != (x.get('voice_text') or x.get('text') or ''):
-                x['text'], x['voice_text'] = text, voice or text; changed = True
+                x['text'], x['voice_text'] = text, voice or text; x['edited'] = True; changed = True
         if changed:
             d['review'] = {**(d.get('review') or {}), 'edited': True, 'approved': False}
             write(self.unit, d)
