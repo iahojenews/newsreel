@@ -252,6 +252,8 @@ def _keep(platform, p, app, r, now):
         out['user_id'] = str(r.get('user_id') or '')
     if platform == 'tiktok':
         out['open_id'] = r.get('open_id')
+        if app.get('broker'):  # the project's app: the broker keeps the secret and renews the token
+            out['broker'] = app['broker']; out['client_key'] = app.get('client_key')
         if r.get('refresh_expires_in'):
             out['refresh_expires_at'] = (now + timedelta(seconds=int(r['refresh_expires_in']))).isoformat(timespec='seconds')
     return {k: v for k, v in out.items() if v is not None}
