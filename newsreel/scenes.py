@@ -66,11 +66,18 @@ def _iconset(prefix):
     return json.loads(f.read_text(encoding='utf-8'))
 
 
+FALLBACK_ICONS = ('sparkles', 'circle-dot', 'circle')  # for a name the writer made up: a neutral icon, not a stop
+
+
 def icon(name, size=64, color='currentColor'):
     prefix, key = name.split(':', 1); s = _iconset(prefix); seen = 0
     while key not in s['icons']:
         alias = s.get('aliases', {}).get(key)
-        if not alias or seen > 5: raise SystemExit(f'Unknown icon: {name}')
+        if not alias or seen > 5:
+            other = next((k for k in FALLBACK_ICONS if k in s['icons']), None)
+            if not other: raise SystemExit(f'Unknown icon: {name}')
+            print(f'[render] Unknown icon {name}: {prefix}:{other} in its place', flush=True)
+            key = other; break
         key = alias['parent']; seen += 1
     ic = s['icons'][key]; w = ic.get('width', s.get('width', 24)); h = ic.get('height', s.get('height', 24))
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{size}" height="{size * h / w:g}">{ic["body"].replace("currentColor", color)}</svg>'
@@ -126,12 +133,47 @@ def gaps(scenes, speech):
 
 # ---------- pieces ----------
 def size(text, avail, base, low=26):
+    """The font size that fits `text` in `avail` px, never below `low` (a text still too long is shortened by fit())."""
     s = base if textw(text, base) <= avail else int(avail / max(textw(text, 1), 1e-6))
-    if s < low: raise SystemExit(f'Text too long for the scene ({s}px < {low}px): {text!r}. Shorten it.')
-    return s
+    return max(s, low)
+
+
+def fit(text, avail, low=26):
+    """`text` as it fits in `avail` px at the smallest size: whole words, then an ellipsis. A scene text a little too
+    long no longer stops the render (it used to raise "Text too long for the scene")."""
+    text = str(text)
+    if textw(text, low) <= avail:
+        return text
+    words = text.split()
+    while len(words) > 1 and textw(' '.join(words) + '…', low) > avail:
+        words.pop()
+    out = ' '.join(words).rstrip(' ,;:.-–—') + '…'
+    while len(out) > 2 and textw(out, low) > avail:  # one long word: cut letters
+        out = out[:-2].rstrip() + '…'
+    print(f'[render] Text shortened to fit the scene: {text!r} -> {out!r}', flush=True)
+    return out
+
+
+def two_lines(text, avail, base, low=26):
+    """(first, second, size) when a text too long for one line fits in two, balanced, at a readable size; else None."""
+    words = str(text).split()
+    if len(words) < 2:
+        return None
+    best = min(((' '.join(words[:k]), ' '.join(words[k:])) for k in range(1, len(words))),
+               key=lambda ab: max(textw(ab[0], 1), textw(ab[1], 1)))
+    s = min(int(avail / max(textw(best[0], 1), textw(best[1], 1), 1e-6)), int(base * .8))  # two lines, not much taller than one
+    return (*best, s) if s >= 18 else None
 
 
 def txt(text, avail, base, style='', cls='', id_='', low=26):
+    one = base if textw(str(text), base) <= avail else int(avail / max(textw(str(text), 1), 1e-6))
+    two = two_lines(text, avail, base, low) if one < low else None
+    if two:  # better two lines than a cut sentence
+        a, b, fs = two
+        print(f'[render] Text in two lines to fit the scene: {text!r}', flush=True)
+        return (f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{fs}px;{style}">'
+                f'{escape(a)}<br>{escape(b)}</div>')
+    text = fit(text, avail, low)
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 
 
@@ -351,7 +393,8 @@ def split(p, s, t, e, js):
 def terminal(p, s, t, e, js):
     ls = s['lines']; rows = ''
     for k, l in enumerate(ls):
-        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK); fs = size(l['text'], 660, 46)
+        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK)
+        l = {**l, 'text': fit(l['text'], 660)}; fs = size(l['text'], 660, 46)
         rows += f'<div class="cmd" style="font-size:{fs}px;color:{c}"><span id="{q}">' + ''.join(f'<span class="ch">{escape(ch) if ch != " " else "&nbsp;"}</span>' for ch in l['text']) + '</span></div>'
         js.append(f'tl.fromTo("#{q} .ch",{{opacity:0}},{{opacity:1,duration:.01,stagger:{min(.03, 1.1 / max(len(l["text"]), 1)):.3f}}},{a - .05:.3f});')
     h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}</div>', 'card win')
@@ -746,6 +789,34 @@ def snapshot(project, at, out):
     shutil.copy2(src if src.is_absolute() else project / src, out); return out
 
 
+ROOMY_GB = 15  # free disk for 4 render processes, which keep their frames on disk (an 8-minute episode took ~8.5 GB)
+
+
+def render_workers(project: Path) -> int:
+    """4 processes when the disk has room, else 1 (frames go straight into the video: slower, almost no disk).
+    video.render_workers in the config decides when set."""
+    import tempfile
+    forced = cfg('video.render_workers')
+    if forced:
+        return int(forced)
+    free = min(shutil.disk_usage(project).free, shutil.disk_usage(tempfile.gettempdir()).free)
+    return 4 if free >= ROOMY_GB * 1024 ** 3 else 1
+
+
+def _render(project: Path, args: list, out: Path, log: str):
+    n = render_workers(project)
+    if n == 1:
+        print('[render] Little free disk: rendering with 1 process (slower, frames not kept on disk)', flush=True)
+    try:
+        hf(project, ['render', *args, '--workers', str(n), '-o', str(out)], log)
+    except SystemExit:
+        said = (project / log).read_text(encoding='utf-8', errors='replace').lower() if (project / log).exists() else ''
+        if n == 1 or not any(w in said for w in ('disk', 'space', 'enospc')):
+            raise
+        print('[render] Not enough disk for 4 processes: rendering again with 1', flush=True)
+        hf(project, ['render', *args, '--workers', '1', '-o', str(out)], log)
+
+
 def render(unit: Path, draft=False, preview=False):
     """The MP4 with its master; preview=True is a quick draft in video/preview.mp4 that leaves the real one alone."""
     from .audio import master
@@ -753,9 +824,10 @@ def render(unit: Path, draft=False, preview=False):
     if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
     out = unit.parent / ('video/preview.mp4' if preview else d['outputs']['video']); out.parent.mkdir(parents=True, exist_ok=True)
     if preview:
-        hf(project, ['render', '--quality', 'draft', '--workers', '4', '-o', str(out)], 'render-preview.log')
+        _render(project, ['--quality', 'draft'], out, 'render-preview.log')
         return {'video': str(out)}
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
-    hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
+    _render(project, ['--quality', 'draft' if draft else 'delivery', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]])],
+            out, 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')
     return dict(video=str(out), **info)

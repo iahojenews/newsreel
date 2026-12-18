@@ -108,7 +108,22 @@ def run_tts(unit: Path, quiet=False):
     kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if quiet else {}
     from .previews import VOICE_LOCK_WAIT, voice_lock
     with voice_lock(wait=VOICE_LOCK_WAIT):  # waits for a UI voice preview instead of running beside it
-        subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, check=True, **kw)
+        for attempt in (1, 2):
+            r = subprocess.run([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, **kw)
+            if r.returncode == 0:
+                return
+            if attempt == 1 and crashed(r.returncode):  # the voice model's native crash: the turns made are kept, go on
+                print(f'[voice] The voice model closed unexpectedly ({r.returncode:#x}); trying once more', flush=True)
+                continue
+            raise subprocess.CalledProcessError(r.returncode, r.args)
+
+
+CRASH_CODES = {0xC0000005, 0xC0000409, 0xC0000374}  # Windows: access violation, stack overrun, heap corruption
+
+
+def crashed(code: int) -> bool:
+    """A native crash (Windows NTSTATUS, or a signal on macOS and Linux), not an error the code reported."""
+    return code < 0 or (code & 0xFFFFFFFF) in CRASH_CODES
 
 
 # ---------------- captions ----------------

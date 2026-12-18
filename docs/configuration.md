@@ -36,7 +36,7 @@ Every save from the UI (and `config-restore`):
 | `platforms` | `slots` in `HH:MM`; the social platforms publish only through their APIs |
 | `experiments` | `third_party_logo_opt_in` (default `false`): explicit opt-in for a cited company's logo on a thumbnail (#76, trademark risk — see [experiments-phase5.md](experiments-phase5.md)) |
 
-Sections not in the table are kept as they are.
+Sections not in the table are kept as they are. One of them: `video.render_workers` (1–8) sets how many processes render the video. Left out, the app uses 4 when the disk has 15 GB free and 1 otherwise (4 processes keep the frames on disk, about 8.5 GB for an 8-minute episode), and renders again with 1 if 4 run out of disk.
 
 ## News sources
 

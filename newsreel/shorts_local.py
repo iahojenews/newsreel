@@ -50,11 +50,22 @@ def write_script(short_path: Path, story: dict, spec, transport=None) -> int:
     d = _draft_input(ep, short, story)
     turns, _r = hybrid.draft_turns(d, spec, transport)
     turns = [{**t, 'voice_text': t.get('voice_text') or t['text'], 'text': t.get('voice_text') or t['text']} for t in turns]
+    turns = _short_sentences(turns, ep.get('language'))
     short.update(title=(story.get('headline') or story.get('title') or '')[:90], caption=story.get('summary', '')[:300],
                  source_ids=list(story.get('source_ids') or []), legal_notice=ep.get('legal_notice', ''),
                  script_turns=auto_scenes(turns, story.get('title') or ''), status='scripted')
     write(short_path, short)
     return len(turns)
+
+
+def _short_sentences(turns: list[dict], lang) -> list[dict]:
+    """Long sentences cut in two before the speech check (a local model often writes 30 words in one breath)."""
+    from .checks import split_long
+    out = []
+    for t in turns:
+        said = split_long(t.get('voice_text') or t['text'], lang or 'pt')
+        out.append({**t, 'text': said, 'voice_text': said} if said != (t.get('voice_text') or t['text']) else t)
+    return out
 
 
 def make_all(episode: Path, spec, progress=print) -> list[dict]:
@@ -69,6 +80,10 @@ def make_all(episode: Path, spec, progress=print) -> list[dict]:
             if not read(path).get('script_turns'):
                 progress(f'Short {k + 1}: writing the script')
                 write_script(path, story, spec)
+            else:  # written by an earlier run: its long sentences are cut too
+                sh = read(path); fixed = _short_sentences(sh['script_turns'], sh.get('language'))
+                if fixed != sh['script_turns']:
+                    sh['script_turns'] = fixed; write(path, sh)
             progress(f'Short {k + 1}: voice and video')
             res = finish(path)
             if res.get('ok'):

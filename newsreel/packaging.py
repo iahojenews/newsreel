@@ -67,8 +67,11 @@ def chapters(d: dict) -> list[dict]:
     i18n.use(d)
     out = [{'start': 0, 'title': i18n.label('opening'), 'key': None}]
     for t in turns:
-        key = t.get('story_id')
+        key = t.get('story_id') or next(iter(t.get('story_ids') or []), None)  # the local writer gives a list
         if key and key in names and key != out[-1]['key'] and all(c['key'] != key for c in out):
+            if len(out) == 1 and t['start'] < 10:  # the first story opens the video: it is the chapter at 0
+                out[0] = {'start': 0, 'title': names[key][:60], 'key': key}
+                continue
             out.append({'start': int(t['start']), 'title': names[key][:60], 'key': key})
     end = float(d.get('duration_seconds') or turns[-1]['start'] + turns[-1].get('duration', 0))
     ok = len(out) >= 3 and all(b['start'] - a['start'] >= 10 for a, b in zip(out, out[1:])) and end - out[-1]['start'] >= 10

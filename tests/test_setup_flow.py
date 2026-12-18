@@ -291,3 +291,80 @@ def test_a_token_that_renews_itself_shows_no_short_expiry(monkeypatch):
     st = oauth.state()
     assert st['x']['expires'] is None and st['x']['renews'] and not st['x']['expired']
     assert st['linkedin']['expired']
+
+
+def test_a_scene_text_too_long_is_shortened_not_a_stop():
+    from newsreel import scenes
+    long = 'Lightroom funções de inteligência artificial para retocar fotos sem esforço nenhum hoje'
+    out = scenes.fit(long, 300)
+    assert out.endswith('…') and scenes.textw(out, 26) <= 300 and long.startswith(out[:-1])
+    assert scenes.fit('Lightroom', 300) == 'Lightroom'
+    assert 'font-size:26px' in scenes.txt(long, 300, 46)
+    two = scenes.txt('Lightroom funções', 170, 30)  # a label in a small box: two lines, not "Lightroom…"
+    assert '<br>' in two and '…' not in two
+    assert '…' not in scenes.txt('Empreendedores testam ideias no Brasil', 240, 42)
+    assert scenes.textw(scenes.fit('Supercalifragilisticexpialidocious' * 3, 120), 26) <= 120
+
+
+def test_an_unknown_icon_gets_a_neutral_one(monkeypatch):
+    from newsreel import scenes
+    fake = {'icons': {'sparkles': {'body': '<path d="M0 0"/>'}}, 'width': 24, 'height': 24}
+    monkeypatch.setattr(scenes, '_iconset', lambda prefix: fake)
+    assert '<path d="M0 0"/>' in scenes.icon('lucide:hand-off')
+
+
+def test_long_sentences_of_a_short_are_cut_before_the_speech_check():
+    from newsreel import checks, shorts_local
+    t = ('A Adobe lançou hoje uma versão do Lightroom que remove objetos das fotos automaticamente, usando inteligência '
+         'artificial treinada com milhões de imagens licenciadas, e promete que o recurso chega a todos os assinantes '
+         'ainda este mês sem custo extra.')
+    out = checks.split_long(t)
+    assert all(len(checks.words(s)) <= checks.LONG_HARD for s in checks.sentences(out))
+    assert checks.words(out) == checks.words(t.replace(', e promete', '. E promete'))
+    turns = shorts_local._short_sentences([{'id': 't1', 'text': t, 'voice_text': t}, {'id': 't2', 'text': 'Curta.'}], 'pt-BR')
+    assert turns[0]['text'] == turns[0]['voice_text'] == out and turns[1] == {'id': 't2', 'text': 'Curta.'}
+
+
+def test_a_voice_crash_is_tried_once_more(monkeypatch):
+    import subprocess
+
+    from newsreel import audio
+    assert audio.crashed(3221225477) and audio.crashed(-11) and not audio.crashed(1)
+    calls = []
+    monkeypatch.setattr(audio, 'venv_python', lambda name: 'py')
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (calls.append(1), subprocess.CompletedProcess(a[0], 3221225477 if len(calls) == 1 else 0))[1])
+    audio.run_tts('episodes/x/short.json')
+    assert len(calls) == 2
+
+
+def test_chapters_from_the_story_list_of_each_turn():
+    from newsreel import packaging
+    starts = {'st1': 0.0, 'st2': 96.1, 'st3': 154.7}
+    turns = [{'id': f't{i}', 'start': v + k * 20, 'story_ids': [s]} for i, (s, v) in enumerate(starts.items()) for k in range(2)]
+    turns.append({'id': 'end', 'start': 200.0})
+    d = {'language': 'pt-BR', 'script_turns': turns, 'duration_seconds': 230,
+         'stories': [{'id': 'st1', 'title': 'Adobe'}, {'id': 'st2', 'title': 'Pocket'}, {'id': 'st3', 'title': 'Instagram'}]}
+    assert packaging.chapters(d) == [{'start': 0, 'title': 'Adobe'}, {'start': 96, 'title': 'Pocket'}, {'start': 154, 'title': 'Instagram'}]
+
+
+def test_render_uses_one_process_when_the_disk_is_short(monkeypatch, tmp_path):
+    import shutil as sh
+    from collections import namedtuple
+
+    from newsreel import scenes
+    du = namedtuple('du', 'total used free')
+    monkeypatch.setattr(scenes, 'cfg', lambda k, d=None: d)
+    monkeypatch.setattr(sh, 'disk_usage', lambda p: du(1, 1, 9 * 1024 ** 3))
+    assert scenes.render_workers(tmp_path) == 1
+    monkeypatch.setattr(sh, 'disk_usage', lambda p: du(1, 1, 80 * 1024 ** 3))
+    assert scenes.render_workers(tmp_path) == 4
+    calls = []
+
+    def hf(project, args, log):
+        calls.append(args[args.index('--workers') + 1])
+        if len(calls) == 1:
+            (project / log).write_text('Not enough disk space for 4 workers')
+            raise SystemExit('HyperFrames render falhou')
+    monkeypatch.setattr(scenes, 'hf', hf)
+    scenes._render(tmp_path, ['--quality', 'draft'], tmp_path / 'v.mp4', 'render.log')
+    assert calls == ['4', '1']

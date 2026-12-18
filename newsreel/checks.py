@@ -30,6 +30,35 @@ def sentences(text):
     return [s.strip() for s in re.split(r'(?<=[.!?…])\s+', text.strip()) if s.strip()]
 
 
+SPLIT_BEFORE = {'pt': ('e', 'mas', 'porque', 'pois', 'enquanto', 'quando', 'que', 'com', 'para'),
+                'en': ('and', 'but', 'because', 'while', 'when', 'which', 'so', 'with', 'to')}
+
+
+def split_long(text: str, lang: str = 'pt', most: int = LONG_HARD) -> str:
+    """`text` with every sentence over `most` words cut in two, nearest the middle: at a comma, else before a joining
+    word, else at the middle word. A Short written by a local model no longer fails the speech check for one long
+    sentence (the words stay the same, so the scenes still find them)."""
+    joins = SPLIT_BEFORE.get((lang or 'pt')[:2].lower(), SPLIT_BEFORE['en'])
+    out = []
+    todo = sentences(text)
+    while todo:
+        sent = todo.pop(0)
+        toks = sent.split()
+        if len(words(sent)) <= most or len(toks) < 8:
+            out.append(sent); continue
+        mid, best = len(toks) / 2, None
+        for i in range(4, len(toks) - 3):  # cut before toks[i]; both halves keep 4 words or more
+            rank = 0 if toks[i - 1].endswith((',', ';', ':')) else 1 if toks[i].lower() in joins else 2
+            key = (rank, abs(i - mid))
+            if best is None or key < best[0]:
+                best = (key, i)
+        i = best[1]
+        a = ' '.join(toks[:i]).rstrip(',;:') + '.'
+        b = toks[i:]; b[0] = b[0][:1].upper() + b[0][1:]
+        todo[:0] = [a, ' '.join(b)]
+    return ' '.join(out)
+
+
 def words(s):
     return re.findall(r"[\wÀ-ÿ%$]+(?:[-'][\wÀ-ÿ]+)*", s)
 
