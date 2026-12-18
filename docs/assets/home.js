@@ -46,3 +46,43 @@
     });
   });
 })();
+
+// Screenshot gallery: each screenshot opens larger in a dialog; arrows, swipe and Esc move between them or close.
+(function () {
+  var box = document.querySelector('.shots');
+  if (!box || typeof HTMLDialogElement !== 'function') return;  // without <dialog>, the links open the image itself
+  var links = Array.prototype.slice.call(box.querySelectorAll('a.shot'));
+  var dlg = document.createElement('dialog');
+  dlg.className = 'lightbox';
+  dlg.setAttribute('aria-label', box.parentNode.querySelector('h2.mt') ? box.parentNode.querySelector('h2.mt').textContent : '');
+  dlg.innerHTML = '<div class="lb"><img alt=""><p></p></div>' +
+    '<button type="button" class="lb-close">×</button><button type="button" class="lb-prev">‹</button><button type="button" class="lb-next">›</button>';
+  document.body.appendChild(dlg);
+  var img = dlg.querySelector('img'), cap = dlg.querySelector('p'), at = 0, x0 = null;
+  [['.lb-close', 'close'], ['.lb-prev', 'prev'], ['.lb-next', 'next']].forEach(function (b) {
+    var el = dlg.querySelector(b[0]); el.setAttribute('aria-label', box.getAttribute('data-' + b[1]) || b[1]);
+  });
+  function show(i) {
+    at = (i + links.length) % links.length;
+    var a = links[at], small = a.querySelector('img');
+    img.src = a.getAttribute('href'); img.alt = small.alt; cap.textContent = small.alt + ' (' + (at + 1) + '/' + links.length + ')';
+  }
+  links.forEach(function (a, i) {
+    a.addEventListener('click', function (ev) { ev.preventDefault(); show(i); dlg.showModal(); dlg.querySelector('.lb-next').focus(); });
+  });
+  dlg.querySelector('.lb-close').addEventListener('click', function () { dlg.close(); });
+  dlg.querySelector('.lb-prev').addEventListener('click', function () { show(at - 1); });
+  dlg.querySelector('.lb-next').addEventListener('click', function () { show(at + 1); });
+  dlg.addEventListener('click', function (ev) { if (ev.target === dlg || ev.target.className === 'lb') dlg.close(); });
+  dlg.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowRight') { ev.preventDefault(); show(at + 1); }
+    if (ev.key === 'ArrowLeft') { ev.preventDefault(); show(at - 1); }
+  });
+  dlg.addEventListener('close', function () { links[at].focus(); });
+  dlg.addEventListener('touchstart', function (ev) { x0 = ev.touches[0].clientX; }, { passive: true });
+  dlg.addEventListener('touchend', function (ev) {
+    if (x0 === null) return;
+    var dx = ev.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(at + (dx < 0 ? 1 : -1));
+  });
+})();

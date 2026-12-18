@@ -7,8 +7,10 @@ from pathlib import Path
 from newsreel import metrics, oauth, youtube_api
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
-SITE = 'https://iahojenews.github.io/newsreel/'
-PAGES = ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'privacy.html', 'terms.html', 'oauth/callback.html', 'oauth/deauthorize.html', '404.html']
+SITE = 'https://iahojenews.github.io/newsreel/'  # the OAuth relay's registered address (redirects to the custom domain)
+BASE = 'https://newsreel.iahoje.news/'  # the site's own address (docs/CNAME)
+PAGES = ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'about.html', 'pt-br/about.html', 'pt-pt/about.html',
+         'pt-br/privacy.html', 'pt-br/terms.html', 'privacy.html', 'terms.html', 'oauth/callback.html', 'oauth/deauthorize.html', '404.html']
 
 
 class Site(unittest.TestCase):
@@ -61,8 +63,8 @@ class Discoverability(unittest.TestCase):
     def test_sitemap_robots_and_llms_txt(self):
         sitemap = (DOCS / 'sitemap.xml').read_text(encoding='utf-8')
         for loc in re.findall(r'<loc>(.*?)</loc>', sitemap):
-            path = DOCS / loc[len(SITE):]
-            assert loc.startswith(SITE) and (path.is_file() or (path / 'index.html').is_file()), loc
+            path = DOCS / loc[len(BASE):]
+            assert loc.startswith(BASE) and (path.is_file() or (path / 'index.html').is_file()), loc
         assert 'sitemap.xml' in (DOCS / 'robots.txt').read_text(encoding='utf-8')
         root = DOCS.parent
         assert (root / 'llms.txt').read_text(encoding='utf-8') == (DOCS / 'llms.txt').read_text(encoding='utf-8')
@@ -88,12 +90,12 @@ class Languages(unittest.TestCase):
             alts = dict(re.findall(r'hreflang="([\w-]+)" href="([^"]+)"', text))
             assert set(alts) == set(self.HOMES) | {'x-default'}, page
             for other, other_page in self.HOMES.items():
-                assert alts[other] == SITE + other_page.removesuffix('index.html'), (page, other)
+                assert alts[other] == BASE + other_page.removesuffix('index.html'), (page, other)
             canonical = re.search(r'rel="canonical" href="([^"]+)"', text).group(1)
             assert canonical == alts[lang], page
             ld = json.loads(re.search(r'application/ld\+json">(.*?)</script>', text, re.S).group(1))
             assert {'SoftwareApplication', 'FAQPage', 'WebSite'} <= {g['@type'] for g in ld['@graph']}, page
-            assert (DOCS / re.search(r'property="og:image" content="([^"]+)"', text).group(1)[len(SITE):]).is_file()
+            assert (DOCS / re.search(r'property="og:image" content="([^"]+)"', text).group(1)[len(BASE):]).is_file()
 
 
 class Analytics(unittest.TestCase):
@@ -101,7 +103,8 @@ class Analytics(unittest.TestCase):
     privacy policy explains it."""
 
     def test_analytics_on_public_pages_and_never_on_oauth_pages(self):
-        for page in ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'privacy.html', 'terms.html']:
+        for page in ['index.html', 'pt-br/index.html', 'pt-pt/index.html', 'about.html', 'pt-br/about.html', 'pt-pt/about.html',
+                     'privacy.html', 'terms.html', 'pt-br/privacy.html', 'pt-br/terms.html']:
             text = (DOCS / page).read_text(encoding='utf-8')
             assert 'assets/analytics.js"></script>' in text, page  # in <head>, not async: consent defaults come first
             assert 'data-consent-open' in text, page  # a way to change the choice later
@@ -113,6 +116,17 @@ class Analytics(unittest.TestCase):
         assert 'globalPrivacyControl' in js
 
     def test_privacy_policy_explains_analytics(self):
-        text = (DOCS / 'privacy.html').read_text(encoding='utf-8')
-        for needle in ('Google Analytics', '_ga_JC18WKM399', 'Global Privacy Control', 'LGPD', 'GDPR', 'CCPA', 'id="site"'):
-            assert needle in text, needle
+        for page, anchor in (('privacy.html', 'id="website"'), ('pt-br/privacy.html', 'id="site"')):
+            text = (DOCS / page).read_text(encoding='utf-8')
+            for needle in ('Google Analytics', '_ga_JC18WKM399', 'Global Privacy Control', 'LGPD', 'GDPR', 'CCPA', 'newsreel-auth', anchor):
+                assert needle in text, (page, needle)
+
+
+class Domain(unittest.TestCase):
+    def test_custom_domain_and_robots(self):
+        assert (DOCS / 'CNAME').read_text(encoding='utf-8').strip() == BASE.split('//')[1].strip('/')
+        assert f'Sitemap: {BASE}sitemap.xml' in (DOCS / 'robots.txt').read_text(encoding='utf-8')
+        for page in ('index.html', 'about.html', 'privacy.html', 'pt-br/terms.html'):
+            text = (DOCS / page).read_text(encoding='utf-8')
+            assert re.search(r'rel="canonical" href="' + re.escape(BASE), text), page
+            assert 'iahojenews.github.io' not in text, page

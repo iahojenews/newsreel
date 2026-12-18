@@ -33,7 +33,8 @@
   });
   gtag('set', 'ads_data_redaction', true);
   var lang = (d.documentElement.getAttribute('lang') || 'en');
-  var group = /\/(privacy|terms)\.html$/.test(location.pathname) ? 'legal' : 'home';
+  var path = location.pathname;
+  var group = /\/(privacy|terms)\.html$/.test(path) ? 'legal' : /\/about\.html$/.test(path) ? 'about' : 'home';
   w.dataLayer.push({ content_group: group, page_language: lang });
 
   (function (s, i) {
@@ -58,9 +59,9 @@
     en: ['We use Google Analytics, only if you allow it, to count visits and see which parts of the site help people. No ads, no selling of data.',
       'Accept', 'Reject', 'Privacy policy', 'privacy.html#website'],
     pt: ['Usamos o Google Analytics, só se você permitir, para contar visitas e entender o que ajuda as pessoas no site. Sem anúncios e sem venda de dados.',
-      'Aceitar', 'Recusar', 'Política de privacidade', 'privacy.html#site'],
+      'Aceitar', 'Recusar', 'Política de privacidade', 'pt-br/privacy.html#site'],
     'pt-PT': ['Utilizamos o Google Analytics, apenas se o permitir, para contar visitas e perceber o que ajuda as pessoas no site. Sem anúncios e sem venda de dados.',
-      'Aceitar', 'Rejeitar', 'Política de privacidade', 'privacy.html#site']
+      'Aceitar', 'Rejeitar', 'Política de privacidade', 'pt-br/privacy.html#site']
   };
   function save(c) {
     try { localStorage.setItem(KEY, JSON.stringify({ c: c, t: Date.now() })); } catch (e) { /* private mode */ }
@@ -83,7 +84,7 @@
     var old = d.getElementById('consent');
     if (old) old.remove();
     var t = TEXT[lang] || (lang.indexOf('pt') === 0 ? TEXT.pt : TEXT.en);
-    var up = /\/(pt-br|pt-pt)\/$|\/(pt-br|pt-pt)\/index\.html$/.test(location.pathname) ? '../' : '';
+    var up = /\/(pt-br|pt-pt|oauth)\/[^/]*$/.test(location.pathname) ? '../' : '';
     var b = d.createElement('div');
     b.id = 'consent';
     b.setAttribute('role', 'dialog');
@@ -128,6 +129,7 @@
       var url;
       try { url = new URL(el.href, location.href); } catch (e) { return; }
       var text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      if (el.classList.contains('shot')) { track('select_content', { content_type: 'screenshot', content_id: url.pathname.split('/').pop() }); return; }
       var file = /\/releases\/download\/[^?#]*\/([^/?#]+\.(dmg|exe|zip))$/i.exec(url.pathname);
       if (file) {
         track('file_download', { file_name: file[1], file_extension: file[2].toLowerCase(), link_url: url.href, link_text: text, link_id: el.id || undefined });
