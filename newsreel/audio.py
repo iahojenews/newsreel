@@ -225,6 +225,17 @@ def align(text, rec, start, end):
     return words
 
 
+def spread(text, start, end):
+    """Each word of a turn timed in proportion to its length, for a turn whose recognized words did not line up."""
+    exp = text.split()
+    if not exp:
+        return []
+    total = sum(len(x) + 1 for x in exp); out, t = [], start
+    for x in exp:
+        d = (end - start) * (len(x) + 1) / total; out.append(dict(text=x, start=t, end=t + d)); t += d
+    return out
+
+
 def stamp(s):
     ms = round(s * 1000); h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); sec, ms = divmod(ms, 1000)
     return f'{h:02}:{m:02}:{sec:02},{ms:03}'
@@ -240,7 +251,13 @@ def captions(unit: Path):
     for t in d['script_turns']:
         a, b = t['start'], t['start'] + t['duration']
         mine = [w for w in rec if w['start'] >= a - .15 and w['end'] <= b + .25]
-        out.append(dict(turn_id=t['id'], start=a, end=b, words=align(t.get('caption_text', t['text']), mine, a, b)))
+        text = t.get('caption_text', t['text'])
+        try:
+            words = align(text, mine, a, b)
+        except SystemExit as e:  # the voice check already heard this turn alone: only the timing of its words is unsure
+            print(f"[voice] Captions of {t['id']} spread over the turn ({e})", flush=True)
+            words = spread(text, a, b)
+        out.append(dict(turn_id=t['id'], start=a, end=b, words=words))
     write(aud / 'captions-aligned.json', out)
     srt, n = [], 0
     for c in out:
