@@ -27,6 +27,11 @@ def appcore_lang_pt() -> bool:
     return str(appcore._LANG.get() or '').startswith('pt')
 
 
+def _source(key) -> str:
+    from ..learn import SOURCES
+    return SOURCES.get(key, key)
+
+
 def _dur(s) -> str:
     if not s:
         return '—'
@@ -120,9 +125,10 @@ class ResultsPage(Page):
         box = QGroupBox(t('Your past posts')); lay = QVBoxLayout(box)
         lab = QLabel(t('Imported when you connected each account, so the channel learns from what already worked before its first episode.'))
         lab.setWordWrap(True); lay.addWidget(lab)
-        self.past = QTableWidget(0, 9)
+        self.past = QTableWidget(0, 13)
         self.past.setHorizontalHeaderLabels([t('Network'), t('Date'), t('Post'), t('Views'), t('Reach'), t('Likes'), t('Comments'),
-                                             t('Shares'), t('Saves')])
+                                             t('Shares'), t('Saves'), t('Watched'), t('Average watch'), t('Subscribers or followers'),
+                                             t('Main source of views')])
         self.past.setEditTriggers(QAbstractItemView.NoEditTriggers); self.past.verticalHeader().setVisible(False)
         h = self.past.horizontalHeader(); h.setSectionResizeMode(QHeaderView.ResizeToContents); h.setSectionResizeMode(2, QHeaderView.Stretch)
         self.past.setMinimumHeight(220); lay.addWidget(self.past)
@@ -135,8 +141,13 @@ class ResultsPage(Page):
         self.past.setRowCount(len(posts))
         for i, r in enumerate(posts):
             c = r['counts']
+            subs = (f"+{_n(c['subscribers_gained'])} / −{_n(c.get('subscribers_lost') or 0)}" if c.get('subscribers_gained') is not None
+                    else f"+{_n(c['follows'])}" if c.get('follows') is not None else '—')
+            src = max((r.get('traffic_sources') or {}).items(), key=lambda kv: kv[1], default=None)
             cells = [NET.get(r['platform'], r['platform']), r['date'], r['title'], _n(c.get('views')), _n(c.get('reach')), _n(c.get('likes')), _n(c.get('comments')),
-                     _n(c.get('shares')), _n(c.get('saves'))]
+                     _n(c.get('shares')), _n(c.get('saves')), _n(c.get('average_view_percentage'), True),
+                     f"{c['average_view_duration_s']:.0f} s" if isinstance(c.get('average_view_duration_s'), (int, float)) else '—', subs,
+                     f"{t(_source(src[0]))} {round(src[1] * 100)}%" if src else '—']
             for j, v in enumerate(cells):
                 it = QTableWidgetItem(str(v))
                 if j >= 3:

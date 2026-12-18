@@ -22,9 +22,12 @@ def channel():
         age = 5 + i * 9
         short = i % 2 == 0
         base = 200 * (1 + age) ** .5
-        rows.append(post(i, int(base * (4 if short else 1)), age, 45 if short else 900,
+        views = int(base * (4 if short else 1))
+        rows.append(post(i, views, age, 45 if short else 900,
                          title=('Agentes de IA chegam' if i % 4 == 0 else 'Resumo do dia em IA'),
-                         average_view_percentage=80 if short else 40))
+                         average_view_percentage=80 if short else 40, subscribers_gained=round(views * (.001 if short else .01)),
+                         subscribers_lost=0))
+        rows[-1]['traffic_sources'] = {'SHORTS': .6, 'YT_SEARCH': .3, 'EXT_URL': .01}
     return rows
 
 
@@ -40,10 +43,21 @@ class Learn(unittest.TestCase):
         self.assertIn((top['feature'], top['value']), {('format', 'short'), ('duration', 'under-1m'), ('format', 'long'), ('duration', '10-20m')})
         short = next(x for x in d['findings'] if (x['feature'], x['value']) == ('format', 'short'))
         self.assertGreater(short['lift'], 3); self.assertEqual(short['n'], 10)
-        self.assertTrue(any(w['feature'] == 'format' and w['watched'] == 80 for w in d['watch']))
+        q = {(x['outcome'], x['feature'], x['value']): x for x in d['quality']}
+        self.assertEqual((q[('average_view_percentage', 'format', 'short')]['a'], q[('average_view_percentage', 'format', 'short')]['b']), (80, 40))
+        self.assertIn(('subs_per_1k', 'format', 'long'), q)  # long videos bring more subscribers per view
+        self.assertNotIn(('average_view_percentage', 'format', 'long'), q)  # one side of a two-sided trait
+        self.assertEqual(d['traffic'], {'SHORTS': .6, 'YT_SEARCH': .3})
+        self.assertIn('typical', d); self.assertIn('average_view_percentage', d['typical'])
         self.assertIn('agentes', d['words_up'])
         text = learn.brief({'platforms': {'youtube': d}})
         self.assertIn('<', '<' + text); self.assertIn('Shorts got about', text); self.assertIn('of posts of the same age', text)
+
+    def test_outcomes_need_enough_views_for_rates(self):
+        o = learn.outcomes({'counts': {'views': 50, 'subscribers_gained': 5, 'average_view_percentage': 41.2, 'retention_30s': .62}})
+        self.assertEqual(o, {'average_view_percentage': 41.2, 'retention_30s': 62.0})
+        o = learn.outcomes({'counts': {'reach': 2000, 'follows': 4, 'saves': 10, 'shares': 6}})
+        self.assertEqual((o['follows_per_1k'], o['saves_per_1k'], o['shares_per_1k']), (2.0, 5.0, 3.0))
 
     def test_too_few_posts_say_nothing(self):
         self.assertIsNone(learn.platform(channel()[:6]))
@@ -69,6 +83,7 @@ class Learn(unittest.TestCase):
                 self.assertEqual(tests[0]['kw']['platform'], 'YouTube')
                 for x in tests:
                     x['why'].format(**x['kw'])  # every placeholder is filled
+                self.assertTrue(any(x['key'].startswith('history_q_') for x in tests))
                 self.assertEqual(learn.word_weights().get('agentes'), 1)
                 c = {'title': 'Novos agentes da OpenAI', 'origin': 'HN', 'ts': None}
                 self.assertGreater(suggest.score(c, set(), 0, learn.word_weights()), suggest.score(c, set(), 0, {}))
