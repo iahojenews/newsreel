@@ -335,3 +335,13 @@ def test_a_voice_crash_is_tried_once_more(monkeypatch):
     monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (calls.append(1), subprocess.CompletedProcess(a[0], 3221225477 if len(calls) == 1 else 0))[1])
     audio.run_tts('episodes/x/short.json')
     assert len(calls) == 2
+
+
+def test_chapters_from_the_story_list_of_each_turn():
+    from newsreel import packaging
+    starts = {'st1': 0.0, 'st2': 96.1, 'st3': 154.7}
+    turns = [{'id': f't{i}', 'start': v + k * 20, 'story_ids': [s]} for i, (s, v) in enumerate(starts.items()) for k in range(2)]
+    turns.append({'id': 'end', 'start': 200.0})
+    d = {'language': 'pt-BR', 'script_turns': turns, 'duration_seconds': 230,
+         'stories': [{'id': 'st1', 'title': 'Adobe'}, {'id': 'st2', 'title': 'Pocket'}, {'id': 'st3', 'title': 'Instagram'}]}
+    assert packaging.chapters(d) == [{'start': 0, 'title': 'Adobe'}, {'start': 96, 'title': 'Pocket'}, {'start': 154, 'title': 'Instagram'}]
