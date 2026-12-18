@@ -1,10 +1,10 @@
 # Staging (homologation) on your own machine
 
-Staging is a second copy of newsreel, on the same computer as production, that runs the `beta` branch. Use it to try what is about to be released with your real channel settings, without touching the channel.
+Staging is a second copy of newsreel, on the same computer as production, that runs the `release-beta` branch. Use it to try what is about to be released with your real channel settings, without touching the channel.
 
 | | Production | Staging |
 |---|---|---|
-| Code | `main` or a release tag | `beta` (or a feature branch under test) |
+| Code | `main` or a release tag | `release-beta` (or a feature branch under test) |
 | Folder | your channel folder | its own clone, by default `~/newsreel-beta` |
 | `config/channel.json` | `"environment": "production"` (or absent) | `"environment": "staging"` |
 | `episodes/`, `data/` | the channel's | the staging copy's own, empty at the start |
@@ -27,15 +27,15 @@ Publishing to Substack is done by the agent in the browser, not by a command: th
 Windows (PowerShell):
 
 ```powershell
-# from any folder; downloads the script from the beta branch
-iwr https://raw.githubusercontent.com/iahojenews/newsreel/beta/scripts/staging/setup-staging.ps1 -OutFile setup-staging.ps1
+# from any folder; downloads the script from the release-beta branch
+iwr https://raw.githubusercontent.com/iahojenews/newsreel/release-beta/scripts/staging/setup-staging.ps1 -OutFile setup-staging.ps1
 powershell -ExecutionPolicy Bypass -File setup-staging.ps1 -ProductionFolder "C:\path\to\your\channel"
 ```
 
 macOS/Linux:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/iahojenews/newsreel/beta/scripts/staging/setup-staging.sh
+curl -fsSLO https://raw.githubusercontent.com/iahojenews/newsreel/release-beta/scripts/staging/setup-staging.sh
 bash setup-staging.sh --production ~/my-channel
 ```
 
@@ -52,6 +52,6 @@ cd ~\newsreel-beta
 .\nr-staging.cmd publish-youtube episodes\2026-12-11\episode.json --dry-run
 ```
 
-To update staging to the latest `beta`: `git pull` in the folder (or run the setup script again). To test a feature branch before it reaches `beta`: `git checkout feature/<issue>-<slug>` there, then back to `beta`.
+To update staging to the latest `release-beta`: `git pull` in the folder (or run the setup script again). To test a feature branch before it reaches `release-beta`: `git checkout feature/<issue>-<slug>` there, then back to `release-beta`.
 
-When homologation passes, promote `beta` to `main` with a release PR ([branching.md](branching.md)) and update production from the tag.
+When homologation passes, merge the open release PR ([branching.md](branching.md)) and update production from the tag.

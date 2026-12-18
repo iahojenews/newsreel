@@ -1,41 +1,71 @@
-# Branches, beta and releases
+# Branches, reviews and releases
 
-newsreel keeps what runs the channel apart from what is still being tried. Two long-lived branches, short-lived branches for the work, and a pull request at every step.
+newsreel keeps what runs the channel apart from what is still being tried, and nothing reaches either without the maintainer's review. Every change is a pull request; [release-please](https://github.com/googleapis/release-please) collects the approved ones into a release PR, and only merging that PR makes a version.
 
 ```
-feature/<issue>-<slug> ──PR──► beta ──PR (release)──► main ──tag vX.Y.Z──► GitHub release with the installers
-                                 │
-                                 └── tag vX.Y.Z-beta.N (optional pre-release)
-hotfix/<slug> ──PR──► main, then main is merged back into beta
+feature/<issue>-<slug> ──PR (code owner approves, squash)──► release-beta
+                                                                 │  release-please keeps one open
+                                                                 ▼  release PR: next version + changelog
+                                         release PR merged (code owner approves)
+                                                                 │
+                                    tag vX.Y.Z + GitHub release with the notes
+                                    installers built and attached (.exe, .dmg, files.json)
+                                    main fast-forwarded to the tag
 ```
 
 | Branch | What it holds | Who runs it |
 |---|---|---|
-| `main` | The released, stable code. Every commit on it has passed beta. | Production: the daily routine of a real channel. |
-| `beta` | The next release: features merged and waiting for homologation. | Staging: a separate checkout that never publishes ([staging.md](staging.md)). |
-| `feature/<issue>-<slug>` | One issue or one change. Branched from `beta`. | The developer or agent working on it. |
-| `hotfix/<slug>` | An urgent fix for production. Branched from `main`. | Merged to `main`, then `main` is merged into `beta`. |
+| `main` | The latest release, exactly. It only moves to a release tag, by the release workflow. | Production: the daily routine of a real channel. |
+| `release-beta` | Every approved change not yet released, plus the open release PR. | Staging: a separate checkout that never publishes ([staging.md](staging.md)). |
+| `feature/<issue>-<slug>` | One issue or one change. Branched from `release-beta`. | The developer or agent working on it. |
 
 ## Rules
 
-1. **Nothing is pushed straight to `main` or `beta`.** Changes arrive by pull request, with CI green (tests on Ubuntu and Windows, lint, examples, locales, Docker, devcontainer).
-2. **A feature branch starts from `beta` and its PR targets `beta`.** Name it after the issue: `feature/25-youtube-analytics`. Write `Closes #25` in the PR body.
-3. **Homologate on staging before promoting.** Update the staging checkout to `beta`, run the tests and a dry run of the day's routine there (`nr-staging demo`, `nr-staging produce ... --draft`, publishers in dry run). Staging never publishes.
-4. **Promote with a release PR from `beta` to `main`.** Title: `Release vX.Y.Z`. The body lists what changes for the channel and the homologation done. In that PR run `python scripts/collect_changelog.py X.Y.Z`, which moves the `changelog.d/` fragments into `CHANGELOG.md` under the new version.
-5. **Tag on `main` after the merge**: `vX.Y.Z`. The release workflow runs the checks, builds the Windows setup `.exe` and the Mac `.dmg`, and attaches them to the GitHub release, where the app's updater finds them. The release notes are the version's section of `CHANGELOG.md`, grouped into New features (Added), Changes (Changed), Bug fixes (Fixed), Security, Deprecated and Removed by `scripts/release_notes.py`; a tag whose version has no section fails before anything is published. To rewrite the notes of releases already out (after fixing `CHANGELOG.md`, for example), run the **Release notes** workflow (Actions → Release notes → Run workflow, `all` or a list of tags). Nothing goes to PyPI or GHCR.
-6. **Pre-releases are optional** and tagged on `beta` as `vX.Y.Z-beta.N`. The workflow marks the GitHub release as a pre-release, which the updater offers only to beta builds of the app; its notes are what waits under `[Unreleased]` and in `changelog.d/`.
-7. **Hotfixes** go `hotfix/<slug>` → PR to `main` → patch tag `vX.Y.Z+1` → merge `main` back into `beta` so the fix is not lost in the next release.
-8. **Production updates only from a tag** (or from `main`), never from `beta` or a feature branch.
+1. **Nothing is pushed straight to `main` or `release-beta`.** Changes arrive by pull request into `release-beta`, with CI green (tests on Ubuntu and Windows, lint, examples, locales, Docker, devcontainer, the PR title and the security checks below).
+2. **A code owner approves every PR.** [.github/CODEOWNERS](../.github/CODEOWNERS) lists who: for now the maintainer, later a team of moderators. A new push dismisses an earlier approval. Only a repository admin can bypass the rules.
+3. **The PR title is a Conventional Commit**, because PRs are squash-merged and the title becomes the commit release-please reads:
 
-## Branch protection (GitHub settings)
+   | Title | Goes into the release notes as | Next version (while 0.x) |
+   |---|---|---|
+   | `feat: ...` | New features | minor (0.3.6 → 0.4.0) |
+   | `fix: ...` | Bug fixes | patch (0.3.6 → 0.3.7) |
+   | `perf: ...`, `security: ...`, `deps: ...`, `revert: ...` | Performance, Security, Dependencies, Reverts | patch |
+   | `docs:`, `refactor:`, `test:`, `ci:`, `build:`, `chore:` | not listed | none on their own |
+   | `feat!: ...` (a `!` after the type) | New features, marked breaking | minor while 0.x, major from 1.0 |
 
-Set once by a repository admin under Settings → Branches (or Rulesets), for `main` and `beta`:
+   An optional scope goes in brackets: `fix(shorts): ...`. Write the rest as the line a user reads in the release notes. The **PR title** check fails on any other shape.
+4. **A feature branch starts from `release-beta`** and is named after the issue: `feature/25-youtube-analytics`. Write `Closes #25` in the PR body.
+5. **Homologate on staging before releasing.** Update the staging checkout to `release-beta`, run the tests and a dry run of the day's routine there (`nr-staging demo`, `nr-staging produce ... --draft`, publishers in dry run). Staging never publishes.
+6. **Release by merging the release PR.** release-please opens it (title `chore(release-beta): release X.Y.Z`) and updates it after every merge; it changes `CHANGELOG.md`, `version.txt` and `.release-please-manifest.json`. To change the version it proposes, put `Release-As: X.Y.Z` in the body of a commit. Merging it (with a code owner's approval) tags `vX.Y.Z`, creates the GitHub release with the notes, builds the Windows setup `.exe`, the Mac `.dmg`, the incremental update list and the demo media and attaches them ([release.yml](../.github/workflows/release.yml)), then moves `main` to the tag. Nothing goes to PyPI or GHCR.
+7. **Urgent fixes** take the same road: a `fix:` PR into `release-beta`, then merge the release PR right away.
+8. **Production updates only from a tag** (or from `main`, which is the same commit), never from `release-beta` or a feature branch.
 
-- require a pull request before merging;
-- require status checks to pass (the CI jobs `test`, `docker`, `devcontainer`);
-- block force pushes and deletion;
-- for `main`, optionally allow only merges whose head is `beta` or `hotfix/*` (a ruleset with a required branch name pattern on the PR, or a review rule).
+To rebuild the installers of a release that exists, run **Actions → Release → Run workflow** with its tag.
+
+## Repository settings (once, by an admin)
+
+- **Secret `RELEASE_PLEASE_TOKEN`**: a fine-grained personal access token of an admin, for this repository only, with *Contents*, *Pull requests* and *Issues* read and write. Pull requests that GitHub's own token opens get no CI, so without it the release PR could not pass its checks; it also moves `main` past its ruleset.
+- **Rulesets**, for `main` and `release-beta`: require a pull request with 1 approval and a code owner's review, dismiss stale approvals, require the status checks (`test`, `docker`, `devcontainer`, `title`, `pip-audit`, `zizmor`, `dependency-review`), block force pushes and deletion; bypass: repository admins. For tags `v*`: only admins (and so the token above) may create, move or delete them.
+- **General → Pull requests**: allow squash merging with the PR title as the commit message; delete head branches after merge.
+- **Actions → General → Fork pull request workflows**: require approval for all outside collaborators, so a first contribution runs no code in CI before a maintainer looks at it.
+
+## Security checks
+
+All free for a public repository:
+
+| What | Where | Catches |
+|---|---|---|
+| Secret scanning with push protection | repository settings | a token committed by mistake (the push is refused) |
+| Dependabot security updates and version updates (monthly, a 7-day cooldown) | settings, [dependabot.yml](../.github/dependabot.yml) | vulnerable or outdated actions and Python packages |
+| CodeQL | settings (default setup) | vulnerable patterns in the Python and JavaScript |
+| Dependency review, pip-audit | [security.yml](../.github/workflows/security.yml) | a PR that adds a dependency with a known vulnerability; advisories published later (weekly run) |
+| zizmor | [security.yml](../.github/workflows/security.yml) | unsafe workflows: broad permissions, untrusted text in shell, unpinned actions |
+| OpenSSF Scorecard | [scorecard.yml](../.github/workflows/scorecard.yml), badge in the README | a public grade of all of the above |
+| Spam guard | [spam-guard.yml](../.github/workflows/spam-guard.yml) | download-and-run lures in issues and comments, posts from accounts younger than 14 days |
+| Private vulnerability reports | [SECURITY.md](../SECURITY.md) | vulnerabilities reported without a public issue |
+
+Every action in the workflows is pinned to a commit (a tag can be moved to other code; a commit cannot), and a test fails if one is not.
 
 ## Versions
 
-`setuptools-scm` reads the version from the latest tag, so `vX.Y.Z-beta.N` becomes `X.Y.ZbN` and an untagged commit on `beta` becomes something like `X.Y.Z.devN+g<sha>`. `pip show newsreel` tells which one a folder runs.
+`setuptools-scm` reads the version from the latest tag, so an untagged commit on `release-beta` becomes something like `X.Y.Z.devN+g<sha>`. `pip show newsreel` tells which one a folder runs.

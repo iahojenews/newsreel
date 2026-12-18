@@ -16,7 +16,7 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 
 ## Branches
 
-`main` is the released code that channels run; `beta` is the next release under homologation. Branch from `beta` (`feature/<issue>-<slug>`), open the PR against `beta`, and `beta` reaches `main` through a release PR and a tag. Hotfixes branch from `main`. Details, tags and pre-releases: [docs/branching.md](docs/branching.md). To try `beta` with your channel's settings without publishing anything, use a staging copy: [docs/staging.md](docs/staging.md).
+`main` is the latest release that channels run; `release-beta` holds the approved changes not yet released. Branch from `release-beta` (`feature/<issue>-<slug>`) and open the PR against it. A code owner reviews every PR, and the PR title must be a Conventional Commit (`feat: ...`, `fix: ...`): PRs are squash-merged and release-please builds the changelog and the next version from those titles. A release happens only when the maintainer merges release-please's release PR. Details: [docs/branching.md](docs/branching.md). To try `release-beta` with your channel's settings without publishing anything, use a staging copy: [docs/staging.md](docs/staging.md).
 
 ## Rules
 
@@ -27,7 +27,7 @@ No local setup? Open the repository in **GitHub Codespaces** or in VS Code with 
 - **Publishers** (YouTube, TikTok, anything new): official APIs only, tokens read from `~/.newsreel/` or environment variables, never from the repository; dry run by default; tests with a fake transport, no network and no credentials (see `tests/test_youtube_api.py` and `tests/test_tiktok_api.py`). Never automate logins, passwords or CAPTCHAs.
 - No real channel data in examples beyond `examples/openui` (see `examples/LICENSE-MEDIA.md`).
 - Python 3.10–3.12; no paid dependency by default. An external service integration goes in as an optional extra (`[project.optional-dependencies]`).
-- Add a changelog fragment, `changelog.d/<issue>.<section>.md` (for example `25.added.md`), instead of editing `CHANGELOG.md`: the release PR collects them ([changelog.d/README.md](changelog.d/README.md)).
+- Do not edit `CHANGELOG.md`: release-please writes it from the PR titles. Write the title as the line a user reads in the release notes (`fix(shorts): a long title no longer stops the render`).
 
 ## Credits
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Sets up a staging (homologation) copy of newsreel on macOS/Linux, apart from production.
-# Usage: scripts/staging/setup-staging.sh [--dest DIR] [--branch beta] [--production DIR] [--with-tts]
+# Usage: scripts/staging/setup-staging.sh [--dest DIR] [--branch release-beta] [--production DIR] [--with-tts]
 # Same steps as setup-staging.ps1; see docs/staging.md.
 set -euo pipefail
-DEST="$HOME/newsreel-beta"; BRANCH=beta; REPO=https://github.com/iahojenews/newsreel.git; PROD=""; TTS=0
+DEST="$HOME/newsreel-beta"; BRANCH=release-beta; REPO=https://github.com/iahojenews/newsreel.git; PROD=""; TTS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dest) DEST="$2"; shift 2;;

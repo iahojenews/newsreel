@@ -1,0 +1,75 @@
+name: release-please
+
+# The release flow (docs/branching.md):
+# 1. Every approved pull request is squash-merged into release-beta with a Conventional Commits title.
+# 2. On each of those pushes, release-please opens or updates one release PR on release-beta, with the
+#    next version (feat -> minor, fix -> patch, "!" -> major) and the changelog of the PRs merged so far.
+#    Nothing is built and no tag is made at this point.
+# 3. When a code owner approves and merges the release PR, release-please tags vX.Y.Z and creates the
+#    GitHub release with those notes; this workflow then builds the installers (release.yml) and moves
+#    main to the tag, so main always holds the latest stable release.
+#
+# RELEASE_PLEASE_TOKEN (a fine-grained token of a repository admin: contents, pull requests and issues
+# read/write) lets CI run on the release PR and lets main move past its ruleset. Without it the
+# workflow falls back to GITHUB_TOKEN: the release PR then gets no CI and main is not moved.
+on:
+  push:
+    branches: [release-beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          target-branch: release-beta
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  installers:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml  # zizmor: ignore[self-repository] the reusable workflow at the same commit
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+
+  main:
+    # main mirrors the latest release: a fast-forward to the tagged commit, never a merge or a force push
+    needs: [release-please, installers]
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move main to the release
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          SHA: ${{ needs.release-please.outputs.sha }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::RELEASE_PLEASE_TOKEN is not set: move main to $TAG by hand (a PR from $TAG to main)."
+            exit 0
+          fi
+          git init -q repo && cd repo
+          git fetch -q --filter=blob:none "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SHA"
+          # a plain push: GitHub refuses it unless it is a fast-forward of main
+          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SHA:refs/heads/main"
+          echo "main is now at $TAG ($SHA)"

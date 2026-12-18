@@ -1,10 +1,8 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). While in 0.x, a minor version may change file formats or commands; the notes say how to migrate.
+All notable changes to this project are documented here, and the project uses [Semantic Versioning](https://semver.org/). While in 0.x, a minor version may change file formats or commands; the notes say how to migrate.
 
-Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Security**.
-
-## [Unreleased]
+From 0.3.7 on, [release-please](https://github.com/googleapis/release-please) writes each version from the titles of the pull requests it contains (New features, Bug fixes, Performance, Security, Dependencies); see [docs/branching.md](docs/branching.md). Earlier versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added, Changed, Deprecated, Removed, Fixed, Security).
 
 ## [0.3.5] — 2026-12-18
 

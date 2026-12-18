@@ -4,6 +4,7 @@
 [![Downloads](https://img.shields.io/github/downloads/iahojenews/newsreel/total.svg)](https://github.com/iahojenews/newsreel/releases)
 ![macOS and Windows](https://img.shields.io/badge/app-macOS%20%7C%20Windows-lightgrey.svg)
 [![CI](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml/badge.svg)](https://github.com/iahojenews/newsreel/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/iahojenews/newsreel/badge)](https://scorecard.dev/viewer/?uri=github.com/iahojenews/newsreel)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 

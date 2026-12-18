@@ -1,11 +1,23 @@
 name: Release
 
-# A v* tag publishes the app's installers on the GitHub release, where the app's updater looks for them
-# (newsreel/desktop.py: assets ending -windows-setup.exe and -mac.dmg). Nothing goes to PyPI or GHCR:
-# the app is the product (decision of 2026-12-17, docs/distribution.md).
+# Builds the app's installers for a release and attaches them to its GitHub release, where the app's
+# updater looks for them (newsreel/desktop.py: assets ending -windows-setup.exe and -mac.dmg).
+# release-please creates the tag and the release (with its notes) when its release PR is merged, then
+# calls this workflow (release-please.yml); run it by hand only to rebuild the installers of a tag.
+# Nothing goes to PyPI or GHCR: the app is the product (decision of 2026-12-17, docs/distribution.md).
 on:
-  push:
-    tags: 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag (vX.Y.Z)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to rebuild (vX.Y.Z); its GitHub release must exist
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,10 +26,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
       - name: Install
@@ -34,8 +47,9 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - name: Render the demo inside the container
         run: |
@@ -44,7 +58,7 @@ jobs:
           docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
           sudo chown -R "$(id -u)" episodes
           test -s episodes/demo-openui/shorts/github/openui-short.mp4
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
       - name: Pack them
@@ -52,7 +66,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install -e .
           python scripts/pack_examples.py
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: examples
           path: examples/ready
@@ -61,14 +75,15 @@ jobs:
     needs: examples
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
           fetch-depth: 0  # the installer's version comes from the tag (git describe)
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: examples
           path: examples/ready
@@ -83,7 +98,7 @@ jobs:
           cd examples/openui
           zip -r ../../dist/demo-media.zip . -x 'deliverables/*' 'video/*'
           cd ../.. && unzip -l dist/demo-media.zip | grep -q 'shorts/github/audio/final.wav'
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: windows
           path: |
@@ -95,14 +110,15 @@ jobs:
     needs: examples
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: examples
           path: examples/ready
@@ -110,7 +126,7 @@ jobs:
         run: python packaging/build_installers.py mac
       - name: The .dmg is there
         run: ls dist/*-mac.dmg
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: mac
           path: dist/*-mac.dmg
@@ -121,25 +137,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Release notes from CHANGELOG.md, grouped by kind of change
-        # New features, Changes, Bug fixes, Security... (scripts/release_notes.py); fails if the version has no section
-        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" --output release-notes.md
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: installers
           merge-multiple: true
-      - name: Create the GitHub release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
-        with:
-          files: |
-            installers/*-windows-setup.exe
-            installers/*-mac.dmg
-            installers/*-files.json
-            installers/demo-media.zip
-          body_path: release-notes.md
-          generate_release_notes: false
-          # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds
-          prerelease: ${{ contains(github.ref_name, '-') }}
+      - name: Attach the installers to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            installers/*-windows-setup.exe installers/*-mac.dmg installers/*-files.json installers/demo-media.zip

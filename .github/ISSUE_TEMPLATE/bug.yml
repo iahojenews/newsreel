@@ -1,0 +1,47 @@
+name: Bug
+description: Something did not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste tokens, `client_secret.json` or a `config/channel.json` with personal data.
+        A security problem goes to the private report (Security → Report a vulnerability), never here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app's About window, or `pip show newsreel`
+      placeholder: 0.3.6
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, macOS, Linux, Docker]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did and what happened
+      description: The command or the screen, and the output or error you saw
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `newsreel doctor`
+      render: text
+  - type: input
+    id: language
+    attributes:
+      label: Delivery language (`channel.language`)
+      placeholder: pt-BR

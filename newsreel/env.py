@@ -1,6 +1,6 @@
 """Which environment this copy of newsreel runs in: production or staging.
 
-Staging is a separate checkout (usually of the `beta` branch) used to try changes before they reach
+Staging is a separate checkout (usually of the `release-beta` branch) used to try changes before they reach
 the channel. It runs the same pipeline on the same machine, with three guarantees enforced in code:
 
 - nothing is published: every publisher refuses a real send and only dry runs work;
