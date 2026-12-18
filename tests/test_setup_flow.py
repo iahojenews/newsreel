@@ -248,3 +248,14 @@ class Episodes(Channel):
         prod = {'job': {'state': 'running'}, 'unit': unit}
         with mock.patch.object(appcore, 'production_state', lambda: prod), self.assertRaises(ValueError):
             appcore.delete_unit(unit)
+
+
+def test_hardware_line_says_where_the_voice_runs():
+    from newsreel import setup_checks
+    gb = 1024 ** 3
+    best = {'tag': 'qwen3:8b', 'size_gb': 5}
+    rec = lambda accel: (lambda: {'hardware': {'ram_bytes': 32 * gb, 'vram_bytes': 12 * gb, 'accelerator': accel},
+                                  'tasks': {'script': {'best': best}}})
+    assert 'NVIDIA card' in setup_checks.hardware_line(rec('cuda'))
+    assert 'processor' in setup_checks.hardware_line(rec('cpu'))
+    assert setup_checks.hardware_line(rec(None)).endswith('GB to download).')

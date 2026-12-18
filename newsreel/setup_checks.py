@@ -49,9 +49,17 @@ def hardware_line(recommend=None) -> str:
     ram = (hw.get('ram_bytes') or 0) / gb
     best = ((rec.get('tasks') or {}).get('script') or {}).get('best')
     machine = f'{ram:.0f} GB of memory' + (f', {vram:.0f} GB of graphics memory' if vram else ', no dedicated graphics card')
+    where = ACCELERATOR.get(hw.get('accelerator') or '', '')
     if not best:
-        return f'This computer has {machine}: too little for the local models. Choose Claude Code, Codex or a cloud model.'
-    return f"This computer has {machine}. The best local model for it is {best['tag']} ({best['size_gb']} GB to download)."
+        return f'This computer has {machine}: too little for the local models. Choose Claude Code, Codex or a cloud model.' + where
+    return f"This computer has {machine}. The best local model for it is {best['tag']} ({best['size_gb']} GB to download)." + where
+
+
+# Where the local voice and captions run (hardware.accelerator), said to the person.
+ACCELERATOR = {'cuda': ' The voice and captions run on the NVIDIA card.',
+               'rocm': ' The voice and captions run on the AMD card.',
+               'mps': " The voice and captions run on the Mac's graphics chip.",
+               'cpu': ' The voice and captions run on the processor, which is slower.'}
 
 
 # ------------------------------------------------------------------ sources
