@@ -150,4 +150,7 @@ jobs:
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             installers/*-windows-setup.exe installers/*-mac.dmg installers/*-files.json installers/demo-media.zip
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          # publish (and mark latest) only the new draft; rebuilding an older, published tag leaves latest alone
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi

@@ -3,8 +3,9 @@ name: Spam guard
 # Public issues attract malware lures (a "fix" that downloads and runs a script) and throwaway
 # accounts. On every new or edited issue or comment from someone who is not a member, owner,
 # collaborator or earlier contributor:
-# - a comment with a download-and-run lure (an encoded PowerShell command, mshta, or a link to an
-#   archive or executable presented as the fix) or from an account younger than 14 days is hidden as
+# - a comment with a download-and-run lure (an encoded PowerShell command, a download piped into iex,
+#   curl/wget piped into a shell from outside this repository, mshta, or a link to an archive or
+#   executable presented as the fix) or from an account younger than 14 days is hidden as
 #   spam; an issue with either gets the "needs-triage" label.
 # Nothing is deleted, closed or locked: a maintainer can show a hidden comment again in one click.
 # GitHub has no account-age gate of its own.
@@ -32,6 +33,8 @@ jobs:
             const LURE = [
               /powershell[^\n]{0,80}\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{40,}/i,
               /powershell[^\n]{0,120}(iex|invoke-expression)[^\n]{0,80}(downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)/i,
+              /(downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)[^\n]{0,160}\|\s*(iex|invoke-expression)\b/i,
+              /(curl|wget)[^\n|]{0,200}https?:\/\/(?!(github\.com|raw\.githubusercontent\.com)\/iahojenews\/)[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z)?sh\b/i,
               /mshta(\.exe)?\s+https?:/i,
               /\b(fix|patch|solution|download)\b[^\n]{0,60}https?:\/\/(?!github\.com\/iahojenews\/)\S+\.(zip|rar|7z|exe|msi|scr)\b/i,
             ];
