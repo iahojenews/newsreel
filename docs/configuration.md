@@ -25,10 +25,10 @@ Every save from the UI (and `config-restore`):
 |---|---|
 | `environment` | `production` or `staging` |
 | `channel` | name, `@handle`, language like `pt-BR`, an IANA time zone |
-| `schedule` | times in `HH:MM`, no repeated Short times, weekday name |
+| `schedule` | times in `HH:MM`, no repeated Short times, weekday name; `auto_produce` (default `false`): the computer makes the episode at `produce_at` on its own (see Schedule below) |
 | `brand` | colors as `#RRGGBB`, display and body fonts |
-| `voice` | speed 0.5–2, cfg 0–10, steps 1–200, pause 0–2000 ms |
-| `llm` | `provider`: `claude-code` (default: the agent running the routine), `anthropic-api` or `other`; `model` and `effort` optional |
+| `voice` | speed 0.5–2, cfg 0–10, steps 1–200, pause 0–2000 ms; `consent` (`by`, `at`, `text`): who confirmed the consent for `reference_wav`, written by the app when a reference is chosen |
+| `llm` | `provider`: `claude-code` (default: the agent running the routine), `codex-cli`, `anthropic-api` or `openai-compatible`; `model` and `effort` optional; `stages`: who does each production stage (`research`, `script`, `factcheck`, `packaging`, `shorts`), each `{"provider": ..., "model": ...}` or `{"cloud": "openai" \| "gemini" \| "openrouter" \| "groq" \| "deepseek" \| "mistral", "model": ...}`. A stage left out uses the writer. Cloud keys live in the vault (`llm_keys`) or `NEWSREEL_<NAME>_API_KEY`, never here |
 | `sources` | news sources: `name`, `url` (http/https), `kind`, `enabled`, `weight` 0–5, `beats`; no repeated name or URL |
 | `paths` | folders for episodes and data (relative to the channel's folder) |
 | `content` | `type`: `news-episode`, `long-form`, `podcast` or `text-post`; `pipeline`: overrides of the type's parameters (`minutes` as `[min, max]`, `chapters`, `shorts`...; unknown keys refused). `newsreel content-type` shows the result |
@@ -36,7 +36,7 @@ Every save from the UI (and `config-restore`):
 | `platforms` | `slots` in `HH:MM`; the social platforms publish only through their APIs |
 | `experiments` | `third_party_logo_opt_in` (default `false`): explicit opt-in for a cited company's logo on a thumbnail (#76, trademark risk — see [experiments-phase5.md](experiments-phase5.md)) |
 
-Sections not in the table are kept as they are.
+Sections not in the table are kept as they are. One of them: `video.render_workers` (1–8) sets how many processes render the video. Left out, the app uses 4 when the disk has 15 GB free and 1 otherwise (4 processes keep the frames on disk, about 8.5 GB for an 8-minute episode), and renders again with 1 if 4 run out of disk.
 
 ## News sources
 
@@ -51,5 +51,5 @@ The research step starts from the enabled sources, higher weight first ([researc
 
 ## Schedule
 
-The Schedule page of `newsreel serve` edits only `schedule.*` (times in `HH:MM` in the channel time zone, Short times comma separated, weekday of the weekly edition). The runner is still the Claude scheduled task (or Task Scheduler / cron): the page never creates, starts or moves it, so after changing `produce_at`, change the task's time in the Claude app too ([scheduling guide](../.claude/skills/newsreel/references/scheduling.md)).
+The Schedule page (app and `newsreel serve`) edits `schedule.*` (times in `HH:MM` in the channel time zone, Short times, weekday of the weekly edition). With **Make it on its own at this time** (`schedule.auto_produce`), saving also writes two tasks of the computer for the channel (`newsreel/autorun.py`): one at `produce_at` that runs `newsreel autoproduce` (an episode only when one is due; never publishes) and one every 15 minutes that runs `newsreel queue-run` (only what the owner scheduled). Windows uses Task Scheduler, macOS launchd, Linux cron. `newsreel autorun-status` says what is installed. Turned off, the produce task is removed and production starts from Home or from a task you set up by hand ([scheduling guide](../.claude/skills/newsreel/references/scheduling.md)).
 

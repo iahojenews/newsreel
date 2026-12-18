@@ -167,6 +167,37 @@ def claude_exe(home=None, env=None):
     return next((str(p) for p in [*cands, *bundled, *mac] if p.is_file()), None)
 
 
+def claude_ready(run=None) -> dict:
+    """Whether Claude Code can write here: installed and signed in (`claude auth status`). {'ok', 'installed',
+    'signed_in', 'error'}; signed_in is None when this version of Claude Code cannot say."""
+    exe = claude_exe()
+    if not exe:
+        return {'ok': False, 'installed': False, 'signed_in': False, 'error': 'Claude Code is not installed on this computer.'}
+    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
+                                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)))
+    try:
+        r = run([exe, 'auth', 'status'])
+    except (OSError, subprocess.SubprocessError) as e:
+        return {'ok': True, 'installed': True, 'signed_in': None, 'error': str(e)}
+    text = (r.stdout or '') + (r.stderr or '')
+    signed = None
+    try:
+        data = json.loads(r.stdout or '')
+        signed = bool(data.get('loggedIn', data.get('logged_in')))
+    except (ValueError, AttributeError):
+        low = text.lower()
+        if 'unknown command' in low or 'error: unknown' in low:
+            signed = None  # an older Claude Code without the auth command: the production finds out
+        elif r.returncode != 0 or 'not logged in' in low or 'not signed in' in low:
+            signed = False
+        else:
+            signed = True
+    if signed is False:
+        return {'ok': False, 'installed': True, 'signed_in': False,
+                'error': 'Claude Code is installed but not signed in. Open a terminal, run "claude" once and sign in.'}
+    return {'ok': True, 'installed': True, 'signed_in': signed, 'error': None}
+
+
 @lru_cache(None)
 def tool(name):
     """Path to ffmpeg/ffprobe/node/npx. Honors NEWSREEL_<NAME>."""

@@ -1,9 +1,9 @@
 """The brand fonts drawn in themselves: the catalog fonts ship with the app (OFL), so each choice shows how it looks."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont, QFontDatabase
-from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from .common import t
 
@@ -47,7 +47,9 @@ class PairCard(QPushButton):
     def __init__(self, label: str, display: str, body: str, parent=None):
         super().__init__(parent)
         self.setCheckable(True); self.setCursor(Qt.PointingHandCursor); self.setMinimumHeight(118)
-        self.setStyleSheet('QPushButton{text-align:left; border:1px solid rgba(127,127,127,70); border-radius:10px; padding:0;}'
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)  # Fixed to sizeHint(), which now counts the labels
+        # min-height here too: the app's style sheet gives every button min-height 18px, which wins over setMinimumHeight
+        self.setStyleSheet('QPushButton{text-align:left; border:1px solid rgba(127,127,127,70); border-radius:10px; padding:0; min-height:118px;}'
                            'QPushButton:checked{border:2px solid palette(highlight);}'
                            'QPushButton:hover:!checked{border-color: rgba(127,127,127,140);}')
         lay = QVBoxLayout(self); lay.setContentsMargins(14, 10, 14, 12); lay.setSpacing(2)
@@ -57,6 +59,12 @@ class PairCard(QPushButton):
         text = _Quiet(f"{body} · {t('The text of the video reads like this.')}"); text.setFont(qfont(body, 10.5))
         for w in (name, head, text):
             lay.addWidget(w)
+
+    def sizeHint(self):  # the labels inside, not the (empty) button text
+        return self.layout().sizeHint().expandedTo(QSize(200, 118))
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
 
 
 class FontPicker(QWidget):

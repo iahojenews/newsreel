@@ -158,6 +158,12 @@ class ScheduleForm(QWidget):
             grid.addWidget(rb, i * 2, 0); grid.addWidget(extra, i * 2, 1); grid.addWidget(note, i * 2 + 1, 0, 1, 3)
             note.setContentsMargins(24, 0, 0, 6)
             rb.toggled.connect(lambda on, w=extra: w.setEnabled(on))
+        self.auto = QCheckBox(t('Make it on its own at this time, even with newsreel closed'))
+        self.auto.setToolTip(t('Creates a task of the computer that makes the episode when one is due and sends what you scheduled. '
+                               'Nothing is published without your approval.'))
+        grid.addWidget(self.auto, len(options) * 2, 0, 1, 3)
+        self.auto_line = QLabel(); self.auto_line.setWordWrap(True); self.auto_line.setEnabled(False)
+        grid.addWidget(self.auto_line, len(options) * 2 + 1, 0, 1, 3)
         grid.setColumnStretch(2, 1)
         lay.addWidget(made)
 
@@ -182,6 +188,8 @@ class ScheduleForm(QWidget):
         self.publish.setTime(QTime.fromString(hv['publish_episode_at'], 'HH:mm'))
         _select(self.weekly, hv['weekly_edition_day'])
         self.approve.setChecked(bool(hv['approve']))
+        self.auto.setChecked(bool(hv.get('auto_produce')))
+        self.auto_line.setText(appcore.autorun_line())
         self.mode_buttons.get(hv['produce_mode'], self.mode_buttons['before']).setChecked(True)
         for key, w in (('before', self.hours), ('fixed', self.produce_at), ('batch', self.batch)):
             w.setEnabled(self.mode_buttons[key].isChecked())
@@ -193,7 +201,7 @@ class ScheduleForm(QWidget):
 
     def fields(self) -> dict:
         mode = next(k for k, b in self.mode_buttons.items() if b.isChecked())
-        f = {'days_shown': '1', 'shorts_none': '1', 'produce_mode': mode,
+        f = {'days_shown': '1', 'auto_shown': '1', 'shorts_none': '1', 'produce_mode': mode,
              'publish_episode_at': self.publish.time().toString('HH:mm'), 'produce_at': self.produce_at.time().toString('HH:mm'),
              'hours_before': str(self.hours.value()), 'batch_ahead': str(self.batch.value()),
              'weekly_edition_day': self.weekly.currentData()}
@@ -201,13 +209,18 @@ class ScheduleForm(QWidget):
         f.update({f"short_{h.replace(':', '')}": '1' for h, cb in self.shorts.items() if cb.isChecked()})
         if self.approve.isChecked():
             f['approve'] = '1'
+        if self.auto.isChecked():
+            f['auto_produce'] = '1'
         return f
 
     def submit(self):
         r = cm.save(appcore.schedule_form_patch(self.fields()))
         self.result.show_save(r)
         if r.get('ok'):
+            synced = appcore.sync_autorun()
             self.load(); self.result.show_save(r)
+            if not synced.get('ok'):
+                self.result.bad(t('Saved, but the automatic production could not be set up: {e}', e=synced.get('error') or ''))
             if self.on_saved:
                 self.on_saved()
 
@@ -488,8 +501,8 @@ class BrandForm(QWidget):
         mg, sg = b.get('music_gain'), b.get('sfx_gain')
         self.music_level.setValue(round(100 * (.18 if mg is None else float(mg))))
         self.sfx_level.setValue(round(100 * (.17 if sg is None else float(sg))))
-        if self.style_box.count() == 0:
-            self.fill_styles()
+        from .. import styles
+        self.fill_styles(styles.active())  # the style in use stays chosen after the app opens again
         self._match_pair()
         self.result.clear_msg()
 

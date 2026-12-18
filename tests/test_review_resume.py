@@ -52,6 +52,26 @@ def test_review_stops_before_the_voice(tmp_path, monkeypatch):
     assert read(tmp_path / 'production.json')['waiting'] is True
 
 
+def test_quick_preview_goes_on_before_the_review(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)  # "Quick preview" asks for a draft video of a script not approved yet
+    write(unit.parent / 'script' / 'factcheck.json', {'ok': True, 'claims': []})
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: True)
+    monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'preview': p})
+    assert make.resume(unit, preview=True) == {'ok': True, 'preview': True}
+    assert not make.state(unit)['approved']
+
+
+def test_a_local_model_emotion_outside_the_list_never_stops_the_edition(tmp_path):
+    unit = _edition(tmp_path)
+    d = read(unit); d['script_turns'][0].update(emotion='Serious', pause_after_ms=1500); d['script_turns'][1]['emotion'] = 'zany'
+    write(unit, d)
+    make.tidy_turns(unit)
+    t1, t2 = read(unit)['script_turns']
+    assert (t1['emotion'], t1['pause_after_ms'], t2['emotion'], t2['pause_after_ms']) == ('calm', 700, 'neutral', 0)
+    assert all(t['emotion'] == 'calm' for t in make.auto_scenes([{'id': 'a', 'text': 'Oi.', 'emotion': 'serious'}], 'T'))
+
+
 def test_unsupported_claim_stops_even_without_review(tmp_path, monkeypatch):
     unit = _edition(tmp_path)
     write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})

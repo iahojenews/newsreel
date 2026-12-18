@@ -66,3 +66,17 @@ def test_shorts_plan_and_writer_input(tmp_path, monkeypatch):
     assert [s['id'] for s in shorts_local.plan(unit)] == ['st1']
     d = shorts_local._draft_input({'sources': [{'id': 's1'}, {'id': 's2'}]}, {'format': 'short'}, {'id': 'st1', 'source_ids': ['s2']})
     assert [s['id'] for s in d['sources']] == ['s2'] and '65 to 90 seconds' in d['brief']
+
+
+def test_active_style_is_the_one_whose_look_is_in_use(tmp_path, monkeypatch):
+    monkeypatch.setattr(styles, 'ROOT', tmp_path)
+    brand = {'colors': {'primary': '#123456', 'accent': '#ABCDEF'}, 'fonts': {'display': 'Sora', 'body': 'Inter'},
+             'music': 'brand/music/calm.wav'}
+    monkeypatch.setattr(styles, 'cfg', lambda k, d=None: {'brand': brand}.get(k, d))
+    sid = styles.save_current('IA Hoje')['id']
+    assert styles.active() == sid
+    brand['colors'] = {**brand['colors'], 'accent': '#000000'}  # changed by hand: no style is in use
+    assert styles.active() is None
+    neon = styles.patch(styles.get('neon'))['brand']
+    brand.clear(); brand.update(neon)
+    assert styles.active() == 'neon'

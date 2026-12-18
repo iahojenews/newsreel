@@ -152,6 +152,37 @@ def _unit(f: Path, kind: str):
             'example': ep_folder.name.startswith('demo-') or READY in ep_folder.parents, 'summary': d.get('summary') or ''}
 
 
+def delete_unit(unit: str) -> dict:
+    """Removes an episode (its whole folder) or a Short that was never published, after the owner confirmed it.
+    The folder moves to data/deleted/ rather than vanishing, so a slip can be undone by hand. Refused for a published
+    unit, a ready example or the edition a production is working on now."""
+    import shutil
+    from datetime import datetime
+    f = media_path(unit or '')
+    if f is None or f.name not in ('episode.json', 'short.json') or episodes_dir().resolve() not in f.resolve().parents:
+        raise ValueError(t('This is not an episode of this channel.'))
+    kind = 'episode' if f.name == 'episode.json' else 'short'
+    u = _unit(f, kind)
+    if u.get('example'):
+        raise ValueError(t('The ready-made examples cannot be deleted.'))
+    if u.get('published'):
+        raise ValueError(t('This one was published: it is kept, so its numbers and links keep working.'))
+    if kind == 'episode' and any(s.get('published') for s in (_unit(x, 'short') for x in f.parent.glob('shorts/*/short.json'))):
+        raise ValueError(t('A Short of this episode was published: the episode is kept.'))
+    prod = production_state()
+    if prod and prod['job']['state'] == 'running' and prod.get('unit') and (ROOT / prod['unit']).resolve().parent in (f.parent, *f.parent.parents):
+        raise ValueError(t('This episode is in production now. Cancel the production first.'))
+    folder = f.parent
+    from . import pubqueue
+    if any(str(j.get('unit', '')).replace('\\', '/').startswith(rel(folder)) and j.get('state') in ('PENDING', 'RETRY', 'RUNNING')
+           for j in pubqueue.load().get('jobs', [])):
+        raise ValueError(t('This one is in the publishing queue. Cancel it there first.'))
+    dest = data_dir() / 'deleted' / f"{folder.name}-{datetime.now():%Y%m%d-%H%M%S}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(dest))
+    return {'ok': True, 'moved_to': str(dest), 'kind': kind}
+
+
 def unit_state(u: dict, prod: dict | None) -> str:
     """The plain-language state of a unit: in production, stopped, published, waiting for approval, ready or draft."""
     if prod and prod.get('unit') == u['unit']:
@@ -252,7 +283,16 @@ def pick_installed_model(rec):
     return max((m for m in rec['models'] if m['tag'] in installed), key=lambda m: m['size_gb'])['tag']
 
 
+_LOADED_AT = [0.0]
+
+
 def _jobs():
+    if time.time() - _LOADED_AT[0] > 5:  # a run started elsewhere (the scheduled task, the CLI) shows up too
+        _LOADED_AT[0] = time.time()
+        try:
+            load_jobs()
+        except OSError:
+            pass
     return [{**j, 'output': clean_output(j['output'])}
             for j in all_jobs()]
 
@@ -263,10 +303,17 @@ def _secrets():
 
 
 def _writer_patch(writer: str):
-    """The llm section for a writer choice of the welcome screen: (patch, error)."""
+    """The llm section for a writer choice of the welcome screen: (patch, error). claude, local and hybrid as
+    before; codex or cloud:<name> make every stage run on Codex or on that cloud model (llm.stages)."""
+    from . import llm
+    every = lambda value: stages_patch({k: (value, '') for k, _l in llm.STAGES})  # noqa: E731
+    if writer == 'codex':
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every('codex-cli')}}, None
+    if writer.startswith('cloud:') and writer[6:] in llm.CLOUDS:
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every(writer)}}, None
     if writer not in ('claude', 'local', 'hybrid') or writer == 'claude':
-        return {'llm': {'provider': 'claude-code', 'mode': 'claude'}}, None
-    from . import hardware, llm
+        return {'llm': {'provider': 'claude-code', 'mode': 'claude', 'stages': every('')}}, None
+    from . import hardware
     rec = hardware.recommend()
     local = pick_installed_model(rec) or (cfg('llm.local.model') or '')
     if not local:  # nothing downloaded yet: write the recommendation, the done screen offers the download
@@ -274,12 +321,12 @@ def _writer_patch(writer: str):
         if not best:
             return None, t('This computer is too small for the local models in the catalog.')
         return {'llm': {'provider': 'openai-compatible' if writer == 'local' else 'claude-code', 'mode': writer,
-                        'local': {'model': best['tag']}}}, None
+                        'local': {'model': best['tag']}, 'stages': every('')}}, None
     c = llm.check(llm.Spec('openai-compatible', model=local, base_url=cfg('llm.local.base_url')))
     if not c['ok']:
         return None, str(c.get('error') or c.get('note'))
     return {'llm': {'provider': 'openai-compatible' if writer == 'local' else 'claude-code', 'mode': writer,
-                    'local': {'model': local, 'digest': (c.get('digest') or '')[:64] or None}}}, None
+                    'local': {'model': local, 'digest': (c.get('digest') or '')[:64] or None}, 'stages': every('')}}, None
 
 
 # Networks whose public handle is an @name; the welcome screen asks for each one (they often differ).
@@ -362,7 +409,8 @@ def _hv_ctx(draft: dict, have_config: bool) -> dict:
           'hours_before': draft.get('hours_before') or cfg('schedule.hours_before') or 4,
           'batch_ahead': draft.get('batch_ahead') or cfg('schedule.batch_ahead') or 3,
           'days': ([d for d, _l in WEEKDAY_LABELS if draft.get(f'day_{d}')] if 'days_shown' in draft else cfg('schedule.days') or [d for d, _l in WEEKDAY_LABELS]),
-          'approve': (bool(draft.get('approve')) if 'days_shown' in draft else cfg('schedule.approve_before_publishing') is not False)}
+          'approve': (bool(draft.get('approve')) if 'days_shown' in draft else cfg('schedule.approve_before_publishing') is not False),
+          'auto_produce': (bool(draft.get('auto_produce')) if 'days_shown' in draft else bool(cfg('schedule.auto_produce')) if have_config else True)}
     if any(k.startswith('short_') for k in draft) or 'shorts_none' in draft:
         hv['shorts'] = [f'{k[6:8]}:{k[8:10]}' for k in draft if re.fullmatch(r'short_\d{4}', k)]
     else:
@@ -407,6 +455,8 @@ def _host_voice_schedule_patch(f: dict) -> dict:
     if 'days_shown' in f:
         sched['days'] = [d for d, _l in WEEKDAY_LABELS if f.get(f'day_{d}')]
         sched['approve_before_publishing'] = bool(f.get('approve'))
+    if 'auto_shown' in f:
+        sched['auto_produce'] = bool(f.get('auto_produce'))
     shorts = sorted(f'{k[6:8]}:{k[8:10]}' for k in f if re.fullmatch(r'short_\d{4}', k) and f.get(k))
     sched = {k: v for k, v in sched.items() if v or v is False}  # unticking approval is an answer too
     if any(k.startswith('short_') for k in f) or 'shorts_none' in f:
@@ -518,6 +568,34 @@ def next_publish(now=None):
     return None
 
 
+def sync_autorun() -> dict:
+    """The tasks of the operating system made to match schedule.auto_produce (newsreel/autorun.py); never raises."""
+    try:
+        from . import autorun
+        return autorun.sync()
+    except Exception as e:  # noqa: BLE001 - saving the schedule must not fail because of the task
+        return {'ok': False, 'error': str(e)}
+
+
+def autorun_line() -> str:
+    """One sentence for Home and Schedule: when the next episode is made on its own, or that it is not."""
+    try:
+        from . import autorun
+        st = autorun.status()
+    except Exception:  # noqa: BLE001
+        return ''
+    if not st['enabled']:
+        return t('Automatic production is off: episodes are made when you press Start production.')
+    if not st['installed']:
+        return t('Automatic production is on, but its task is not on this computer yet. Save the schedule again.')
+    if not st['next']:
+        return t('Automatic production is on; no episode is due in the next days.')
+    from datetime import datetime
+    at = datetime.fromisoformat(st['next'])
+    day = t(dict(WEEKDAY_LABELS)[[d for d, _l in WEEKDAY_LABELS][at.weekday()]])
+    return t('Next automatic production: {day} at {time}.', day=day, time=at.strftime('%H:%M'))
+
+
 def is_news_channel() -> bool:
     return (cfg('content.type') or 'news-episode') == 'news-episode'
 
@@ -538,9 +616,11 @@ def resume_production(unit, approve=False, preview=False):
 
 
 def first_episode_cmd(writer: str, topic: str | None = None):
-    """What "Start production" runs, never publishing: with Claude as the writer, Claude Code producing the next
-    edition; otherwise `newsreel make` (local research, local script, voice, scenes and render)."""
-    if writer == 'claude':
+    """What "Start production" runs, never publishing: with an agent writing the script (Claude Code or Codex, see
+    llm.stages), the agent researches and writes, then the same `make --resume` as every writer; otherwise
+    `newsreel make` (research, script, voice, scenes and render with the model of each stage)."""
+    from . import llm
+    if llm.agent_for('script') or (writer == 'claude' and not llm.stage_choice('script')):
         return [console_python(), '-m', 'newsreel.claude_run', *(['--topic', topic] if topic else [])]
     return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', *(['--topic', topic] if topic else [])]  # no library warnings in the log
 
@@ -576,16 +656,70 @@ def production_state():
     at = keys.index(stage) if stage in keys else 0
     done = job['state'] == 'done' and not p.get('waiting')
     return {'job': job, 'waiting': bool(p.get('waiting')), 'stage': stage, 'step': step, 'detail': detail, 'unit': rel(Path(p['unit'])) if p.get('unit') else None,
+            'stop': p.get('stop') if job['state'] == 'failed' else None, 'pending': list(p.get('pending') or []) if p.get('done') else [],
             'stages': [{'key': k, 'label': lbl, 'state': 'done' if done or i < at else ('now' if i == at else 'todo')}
                        for i, (k, lbl) in enumerate(PRODUCTION_STAGES)],
             'elapsed': int((job.get('ended') or time.time()) - job['started']), 'paused': bool(job.get('paused')),
-            'typical': typical_production_minutes()}
+            'typical': typical_production_minutes(),
+            **({'count': p['count'], 'total': p['total'], 'eta': p.get('eta')} if p.get('total') and p.get('stage') == stage else {})}
+
+
+def stage_options():
+    """(value, label) of who can do a production stage, for the Model page."""
+    from . import llm
+    return [('', 'Same as the writer'), ('claude-code', 'Claude Code on this computer'), ('codex-cli', 'Codex on this computer'),
+            ('local', 'The model on this computer'), ('anthropic-api', 'Claude API (your key)'),
+            *[(f'cloud:{k}', f'{v[0]} (your key)') for k, v in llm.CLOUDS.items()]]
+
+
+def stage_value(choice: dict) -> str:
+    """The Model page value of a stage's saved choice."""
+    if not choice:
+        return ''
+    if choice.get('cloud'):
+        return f"cloud:{choice['cloud']}"
+    if choice.get('provider') == 'openai-compatible':
+        return 'local'
+    return choice.get('provider') or ''
+
+
+def stages_patch(rows: dict) -> dict:
+    """llm.stages from the Model page: {stage: (value, model)}. Every key is written (None clears it), because a save
+    merges into the saved configuration: "Same as the writer" must undo an earlier choice."""
+    out = {}
+    for stage, (value, model) in rows.items():
+        model = (model or '').strip() or None
+        c = {'provider': None, 'cloud': None, 'model': None, 'base_url': None}
+        if value.startswith('cloud:'):
+            c.update(cloud=value[6:], model=model)
+        elif value == 'local':
+            c.update(provider='openai-compatible', model=model)
+        elif value:
+            c.update(provider=value, model=model)
+        out[stage] = c
+    return out
+
+
+def local_model_needed():
+    """The local model this channel's production uses (the writer, or a stage set to the local model), or None."""
+    if cfg('llm.mode') in ('local', 'hybrid'):
+        return cfg('llm.local.model')
+    for c in (cfg('llm.stages') or {}).values():
+        c = c or {}
+        if c.get('provider') == 'openai-compatible' and not c.get('cloud') and not c.get('base_url'):
+            return c.get('model') or cfg('llm.local.model')
+    return None
+
+
+def _voice_ok() -> bool:
+    from . import setup_checks
+    return setup_checks.voice_ok()
 
 
 def _home_checklist():
     """What is done and what is left, in the order a new channel needs it."""
     from . import vault
-    parts = _parts(cfg('llm.local.model') if cfg('llm.mode') in ('local', 'hybrid') else None)
+    parts = _parts(local_model_needed())
     try:
         found = {s['name'] for s in vault.status().get('secrets', []) if s.get('found')}
     except Exception:  # noqa: BLE001 - the checklist must not take the page down
@@ -594,7 +728,7 @@ def _home_checklist():
         {'ok': True, 'label': 'Channel created', 'href': '/channel'},
         {'ok': all(p['ok'] for p in parts), 'label': 'Parts installed on this computer', 'href': '/welcome/finish'},
         {'ok': bool(cfg('brand.logo')), 'label': 'Visual identity with a logo', 'href': '/brand'},
-        {'ok': bool((cfg('host.name') or '') not in ('', 'Narrator')), 'label': 'Host and voice', 'href': '/voice'},
+        {'ok': bool((cfg('host.name') or '') not in ('', 'Narrator')) and _voice_ok(), 'label': 'Host and voice', 'href': '/voice'},
         {'ok': bool(cfg('schedule.days')), 'label': 'Schedule', 'href': '/schedule'},
         {'ok': bool(found & {'youtube', 'tiktok'}), 'label': 'Connect YouTube or TikTok to publish', 'href': '/publishing'},
     ]
@@ -891,11 +1025,21 @@ def start_production(topic: str | None = None):
     writer = cfg('llm.mode') or 'claude'
     if not is_news_channel() and not topic and not _next_queued():
         return None, t('Write the topic of the episode first, or add one to Topics.')
-    missing = [t(p['label']) for p in _parts(cfg('llm.local.model') if writer in ('local', 'hybrid') else None) if not p['ok']]
+    missing = [t(p['label']) for p in _parts(local_model_needed()) if not p['ok']]
     if missing:
         return None, t('Install these first: {parts}', parts=', '.join(missing))
-    if writer == 'claude' and not util.claude_exe():
-        return None, t('Claude Code is not installed on this computer.')
+    from . import llm
+    agent = llm.agent_for('script')
+    if agent == 'claude-code':
+        ready = util.claude_ready()
+        if not ready['ok']:
+            return None, t(ready['error'])
+    elif agent == 'codex-cli' and not llm.codex_exe():
+        return None, t('Codex is not installed on this computer.')
+    for stage, label in llm.STAGES:  # a cloud model chosen for a stage needs its key before hours of work
+        c = llm.stage_choice(stage)
+        if c.get('cloud') and not llm.api_key(c['cloud']):
+            return None, t('Add the key of {cloud} in Model, for the stage {stage}.', cloud=llm.CLOUDS[c['cloud']][0], stage=t(label))
     try:
         return start_job('first-episode', cmd=first_episode_cmd(writer, topic)), None
     except ValueError:  # already running

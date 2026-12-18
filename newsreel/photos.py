@@ -1,0 +1,226 @@
+"""Official photos of what a story is about (a new watch, a phone, a chip), shown full screen with a credit.
+
+Only official sources: the company's own announcement (newsroom, press release, product page), never the photo of
+the outlet that told the story. When the story came from an outlet (TechCrunch, Canaltech), the official page is
+found among the links of the article that point to the company's own site, else through a web search kept to the
+company's domain. The photo is the page's share image (og:image / twitter:image), which the company publishes to be
+shown with its announcement. No official page or no usable image: the story has no photo, never a stand-in.
+
+Each story with a photo gets `photo`: {file (relative to the episode folder), credit (the company), page (where it
+came from)}; the files live in <episode>/images/.
+"""
+from __future__ import annotations
+
+import re
+import struct
+import urllib.parse
+from html import unescape
+from pathlib import Path
+
+from .util import read, write
+
+NOT_OFFICIAL = ('twitter.', 'x.com', 'facebook.', 'instagram.', 'linkedin.', 'youtube.', 'youtu.be', 'tiktok.', 'reddit.',
+                'wikipedia.', 'threads.net', 'bsky.', 'medium.com', 'substack.com', 'google.com/url', 'news.google.', 'bing.com',
+                'archive.org', 'doubleclick', 'amzn.to', 'bit.ly')
+OFFICIAL_PATH = ('newsroom', 'press', 'news', 'blog', 'announc', 'launch', 'introduc', 'product', 'release')
+MIN_BYTES, MIN_WIDTH = 25_000, 640
+
+
+def _host(url: str) -> str:
+    return urllib.parse.urlsplit(url).netloc.lower().removeprefix('www.')
+
+
+def _fold(s: str) -> str:
+    import unicodedata
+    return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn')
+
+
+def companies(story: dict, text: str = '') -> list[str]:
+    """Names the story is about (its title and summary first), as candidates for the company behind it. A title
+    often opens on the company ("Amazon lança..."), so a capitalized first word counts too."""
+    out = []
+    for part in (story.get('title') or '', story.get('summary') or '', text[:1500]):
+        for m in re.finditer(r"\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\w-]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\w-]+)*)", part):
+            e = m.group(1)
+            if not re.search(r'\d', e) and len(e) >= 3 and e not in out:
+                out.append(e)
+    return out
+
+
+def _key(name: str) -> str:
+    return re.sub(r'[^a-z0-9]', '', _fold(name.split()[0]))
+
+
+def owner(url: str, names: list[str], outlets: set[str]) -> str | None:
+    """The company whose own site `url` is (its host holds the company's name: apple.com, aboutamazon.com), else None.
+    An outlet of the story, a social network or a link shortener is never official."""
+    host = _host(url); low = url.lower()
+    if not url.startswith('https://') or any(x in low for x in NOT_OFFICIAL) or any(host == o or host.endswith('.' + o) for o in outlets):
+        return None
+    labels = host.split('.')
+    site = '.'.join(labels[:-2] if len(labels) > 2 and len(labels[-2]) <= 3 else labels[:-1])  # amazon.com.br -> amazon
+    parts = [x.replace('-', '') for x in site.split('.')]
+    for n in names:
+        k = _key(n)
+        # the name itself (samsung.com, news.samsung.com) or with a press word around it (aboutamazon.com), never a name
+        # that only contains it (pocketoption.com is not Pocket)
+        if len(k) >= 3 and any(x == k or x in {a + k for a in AFFIX} | {k + a for a in AFFIX} for x in parts):
+            return n
+    return None
+
+
+AFFIX = ('about', 'news', 'press', 'newsroom', 'blog', 'media', 'corp', 'inc', 'group', 'global', 'hq')
+GENERIC = re.compile(r'logo|social[-_]?preview|default|placeholder|favicon|fallback|og[-_]?image\.|share[-_]?image\.', re.I)
+STOP = set('para pelo pela com sem sobre mais como quando onde agora novo nova novos novas from with that this have will into about '
+           'their your more than what when after before para los las una unos'.split())
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r'[a-z0-9]+', _fold(text)) if len(w) >= 4 and w not in STOP}
+
+
+def about_story(html: str, page: str, story: dict, names: list[str], need: int) -> bool:
+    """The page speaks of this story: its title and address share `need` words with the story (the company's own
+    name does not count). A product page found by a loose search ("Acrobat PDF reader" for a story about Photoshop)
+    shares none."""
+    head = ' '.join(re.findall(r'<title[^>]*>([^<]*)', html, re.I)[:1] + re.findall(
+        r'<meta\s[^>]*(?:og:title|og:description|name=["\']description)[^>]*content=["\']([^"\']*)', html, re.I)[:3])
+    page_words = _words(unescape(head) + ' ' + urllib.parse.unquote(urllib.parse.urlsplit(page).path).replace('-', ' ').replace('/', ' '))
+    story_words = _words((story.get('title') or '') + ' ' + (story.get('summary') or '')) - {_key(n) for n in names} - _words(' '.join(names))
+    return len(page_words & story_words) >= need
+
+
+def links(html: str, base: str) -> list[str]:
+    out = []
+    for m in re.finditer(r'<a\s[^>]*href=["\']([^"\'#]+)', html, re.I):
+        u = urllib.parse.urljoin(base, unescape(m.group(1)).strip())
+        if u.startswith('http') and u not in out:
+            out.append(u)
+    return out
+
+
+def share_image(html: str, base: str) -> str | None:
+    """The page's own share image (og:image, then twitter:image)."""
+    for prop in ('og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src'):
+        for m in re.finditer(r'<meta\s[^>]*>', html, re.I):
+            tag = m.group(0)
+            if re.search(r'(?:property|name)=["\']' + re.escape(prop) + r'["\']', tag, re.I):
+                c = re.search(r'content=["\']([^"\']+)', tag, re.I)
+                if c and c.group(1).strip():
+                    return urllib.parse.urljoin(base, unescape(c.group(1).strip()))
+    return None
+
+
+def size(data: bytes) -> tuple[int, int] | None:
+    """Width and height of a PNG, JPEG or WebP, read from its header."""
+    if data[:8] == b'\x89PNG\r\n\x1a\n' and len(data) > 24:
+        return struct.unpack('>II', data[16:24])
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        if data[12:16] == b'VP8 ' and len(data) > 30:
+            w, h = struct.unpack('<HH', data[26:30]); return w & 0x3FFF, h & 0x3FFF
+        if data[12:16] == b'VP8L' and len(data) > 25:
+            b = data[21:25]; return 1 + (((b[1] & 0x3F) << 8) | b[0]), 1 + (((b[3] & 0xF) << 10) | (b[2] << 2) | ((b[1] & 0xC0) >> 6))
+        if data[12:16] == b'VP8X' and len(data) > 30:
+            return 1 + int.from_bytes(data[24:27], 'little'), 1 + int.from_bytes(data[27:30], 'little')
+    if data[:2] == b'\xff\xd8':
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1; continue
+            mark = data[i + 1]; seg = struct.unpack('>H', data[i + 2:i + 4])[0]
+            if mark in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                h, w = struct.unpack('>HH', data[i + 5:i + 9]); return w, h
+            i += 2 + seg
+    return None
+
+
+EXT = {b'\x89P': '.png', b'\xff\xd8': '.jpg', b'RI': '.webp'}
+
+
+def _search(name: str, story: dict, get) -> list[str]:
+    """Web results for the company's announcement (Bing's RSS answer), only those on the company's own site."""
+    import feedparser
+    words = ' '.join(x for x in (story.get('title') or '').split() if len(x) > 3)[:90]
+    url = 'https://www.bing.com/search?' + urllib.parse.urlencode({'q': f'{name} {words}', 'format': 'rss'})
+    try:
+        return [e.get('link') or '' for e in feedparser.parse(get(url)).entries][:10]
+    except Exception:  # noqa: BLE001 - no search: no photo
+        return []
+
+
+def official(story: dict, sources: list[dict], get) -> dict | None:
+    """{'page', 'image', 'credit'} for the story's official announcement, or None."""
+    outlets = {_host(s['url']) for s in sources if s.get('url')}
+    names = companies(story, ' '.join(s.get('excerpt') or '' for s in sources))
+    if not names:
+        return None
+    cands: list[tuple[str, str, int]] = []  # page, company, words it must share with the story
+    for s in sources:  # the links of the article that point to the company's own site
+        try:
+            html = get(s['url']).decode('utf-8', 'replace')
+        except Exception:  # noqa: BLE001
+            continue
+        for u in links(html, s['url']):
+            who = owner(u, names, outlets)
+            if who:
+                cands.append((u, who, 1))  # the outlet linked it: one shared word is enough
+    if not cands:
+        for n in names[:2]:
+            cands += [(u, n, 2) for u in _search(n, story, get) if owner(u, [n], outlets)]  # a search: two
+    cands.sort(key=lambda c: (not any(p in urllib.parse.urlsplit(c[0]).path.lower() for p in OFFICIAL_PATH),
+                              urllib.parse.urlsplit(c[0]).path in ('', '/')))
+    seen = set()
+    for page, who, need in cands[:8]:
+        if page in seen:
+            continue
+        seen.add(page)
+        try:
+            html = get(page).decode('utf-8', 'replace')
+        except Exception:  # noqa: BLE001
+            continue
+        if not about_story(html, page, story, [who], need):
+            continue
+        img = share_image(html, page)
+        if not img or not img.startswith('https://') or GENERIC.search(img):
+            continue
+        try:  # the site's own share image on every page (its logo card) says nothing about the story
+            home = share_image(get(f'https://{urllib.parse.urlsplit(page).netloc}/').decode('utf-8', 'replace'), page)
+        except Exception:  # noqa: BLE001
+            home = None
+        if home and home == img:
+            continue
+        return {'page': page, 'image': img, 'credit': who}
+    return None
+
+
+def find(unit: Path, get=None) -> int:
+    """Looks for the official photo of each story of the episode that has none yet; returns how many it has now."""
+    if get is None:
+        from .make import _get as get
+    d = read(unit); folder = unit.parent / 'images'; srcs = {s['id']: s for s in d.get('sources') or []}
+    changed = False
+    for st in d.get('stories') or []:
+        if st.get('photo') or st.get('photo_checked'):
+            continue
+        st['photo_checked'] = True; changed = True
+        try:
+            hit = official(st, [srcs[x] for x in st.get('source_ids') or [] if x in srcs], get)
+        except Exception as e:  # noqa: BLE001 - a photo is never worth stopping the edition
+            print(f'  photo search failed for {st.get("title")}: {e}', flush=True); hit = None
+        if not hit:
+            continue
+        try:
+            data = get(hit['image'])
+        except Exception:  # noqa: BLE001
+            continue
+        wh = size(data)
+        if len(data) < MIN_BYTES or not wh or wh[0] < MIN_WIDTH:
+            print(f'  photo of {hit["credit"]} too small, left out: {hit["image"]}', flush=True); continue
+        folder.mkdir(exist_ok=True)
+        name = f'{st["id"]}{EXT.get(data[:2], ".jpg")}'
+        (folder / name).write_bytes(data)
+        st['photo'] = {'file': f'images/{name}', 'credit': hit['credit'], 'page': hit['page'], 'image': hit['image']}
+        print(f'  official photo for {st.get("title")}: {hit["page"]}', flush=True)
+    if changed:
+        write(unit, d)
+    return sum(1 for st in d.get('stories') or [] if st.get('photo'))

@@ -43,6 +43,8 @@ STORES = {
     'threads_app': {'env': 'NEWSREEL_THREADS_APP', 'config': 'platforms.threads.api.app', 'default': '~/.newsreel/threads-app.json', 'kind': 'client'},
     'linkedin_app': {'env': 'NEWSREEL_LINKEDIN_APP', 'config': 'platforms.linkedin.api.app', 'default': '~/.newsreel/linkedin-app.json', 'kind': 'client'},
 }
+# keys of the cloud language models chosen per production stage (newsreel/llm.py CLOUDS): {"openai": "sk-...", ...}
+STORES['llm_keys'] = {'env': 'NEWSREEL_LLM_KEYS', 'config': 'llm.keys_file', 'default': '~/.newsreel/llm-keys.json', 'kind': 'client'}
 # the social publishers (newsreel/social/): NEWSREEL_<NAME>_TOKEN holds the JSON (or just the access token)
 SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
 STORES.update({n: {'env': f'NEWSREEL_{n.upper()}_TOKEN', 'config': f'platforms.{n}.api.token', 'default': f'~/.newsreel/{n}-token.json',

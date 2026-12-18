@@ -1,6 +1,9 @@
 # Scheduling the routine
 
-The daily routine runs on its own as a **Claude Code scheduled task** (desktop app: Scheduled → New task; or `/schedule`). Alternative: Windows Task Scheduler / cron calling `claude -p "<prompt>"` at the repository root.
+There are two ways to run the routine on its own:
+
+- **From the app (the simple way):** Schedule › *Make it on its own at this time* (`schedule.auto_produce`). Saving writes a task of the computer (Task Scheduler, launchd or cron) that runs `newsreel autoproduce` at `produce_at` and the publishing queue every 15 minutes. It makes the episode with the writer of each stage (Model) and **never publishes**: the episode waits for the owner's review and approval in the app. `newsreel autorun-status` / `autorun-sync`.
+- **The full agent routine:** a **Claude Code scheduled task** (desktop app: Scheduled → New task; or `/schedule`), or Windows Task Scheduler / cron calling `claude -p "<prompt>"` at the repository root. Use it when the owner authorized the agent to publish, reply to comments and run the whole guide. Do not turn both on for the same channel: two runs would make two editions.
 
 ## Times (from `config/channel.json` → `schedule`)
 
@@ -8,7 +11,7 @@ The daily routine runs on its own as a **Claude Code scheduled task** (desktop a
 - `publish_episode_at`: the episode is **scheduled** for this time on the platform.
 - `publish_shorts_at`: spaced Shorts times, without notification.
 - `weekly_edition_day`: on this day the edition is the weekly study (`--kind weekly`).
-- These times can also be edited on the Schedule page of `newsreel serve` (validated, with a backup). That page only changes `schedule.*`: it does not create, start or move the scheduled task. If `produce_at` changes, update the task's own time in the Claude app (or Task Scheduler / cron) to match.
+- These times can also be edited on the Schedule page (validated, with a backup). With automatic production on, saving moves the computer's task too; a Claude Code scheduled task is never touched by the page: if `produce_at` changes, update that task's own time in the Claude app (or Task Scheduler / cron) to match.
 - TikTok through the API publishes immediately: to post at a slot, create a second scheduled task at that time that runs `nr publish-tiktok <short.json> --send` ([publish-tiktok.md](publish-tiktok.md)).
 
 ## Task prompt

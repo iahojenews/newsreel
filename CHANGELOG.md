@@ -6,14 +6,30 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
-## [0.3.1] — 2026-12-17
+## [0.3.2] — 2026-12-18
+
+The first stable release after 0.3.0 (0.3.1 was never tagged; its changes are here). Updates now come only from stable releases on main.
+
+### Added
+- Automatic production: Schedule › *Make it on its own at this time* writes a task of the computer (Task Scheduler, launchd or cron) that makes the episode when one is due and sends the publishing queue every 15 minutes, with the app closed; it never publishes (`newsreel autoproduce`, `autorun-sync`, `autorun-status`).
+- Model › *Who does each stage*: research, script, fact check, packaging and Shorts can each run on Claude Code, Codex, the local model, the Claude API or a cloud model (OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral) with the owner's own key, kept in the vault (`llm.stages`).
+- Welcome wizard: Codex and cloud models as writers, checked on this computer (Claude Code installed and signed in, the local model that fits the hardware); the host's voice from a file or recorded with the microphone, with the consent recorded (`voice.consent`); the sources checked for recent news or suggested, or the first topics for channels that are not news; a final test of the voice and the look. A new channel opens its own wizard.
+- Episodes: delete an episode or Short that was never published (it moves to `data/deleted/`).
 
 ### Changed
 - Check for updates finds only stable releases (the vX.Y.Z tags cut from main), a beta build included; the desktop-beta pre-release no longer comes as an update.
+- Claude Code (and Codex) research and write the script only; fact check, review, voice, render, packaging and Shorts run through `make --resume` for every writer, so the review, the stages and the pending items show the same way and long steps never hit the agent's command time limit. Commands the agent's permissions refused are printed.
+- Home: a production that stops says why with *Open the script to fix it* and *Try again from where it stopped*; one that ends with something missing says *finished, with pending items* and lists them.
+- Research warns when it finds few news or reads fewer stories than planned, and falls back to Google News when Bing's news search returns nothing.
+- A post scheduled in Episodes goes out at its time even with the app closed.
+- The app opens in a simple mode made for people who are not technical: a short menu (Home, Episodes, Topics, My channel, Social networks, Results), the channel set up as numbered steps in My channel, a Home that shows one next step at a time, plain progress sentences instead of raw logs (with *Copy the technical report* when something stops), and no tool names, file paths or tuning knobs on the way. Preferences › *Advanced mode* (or Go › Advanced mode) brings back every screen and setting.
 
 ### Fixed
+- Shorts: a pause a little over 3.6 s without action gets a camera accent instead of stopping the render, a Short stopped by a check no longer stops the other Shorts, a scene card never repeats the headline, and the official-photo card fills its edges.
 - Fact check with a local model: a source id written as "[s1]" counts as s1 (every claim was marked unsupported), and "Check again" without a writer chosen uses the main writer instead of failing.
 - Windows: the newsreel icon shows on the taskbar and title bar (the .ico now carries every size from 16 to 256 px; scripts/make_ico.py).
+- The app picks up runs started outside it (the scheduled task, the command line) within a few seconds, so Home no longer keeps showing an old failed run after a newer one finished; messages for a person never show folder paths.
+- Windows: the taskbar shows newsreel's icon instead of a generic one. The shortcuts now carry the app's ID (packaging/windows/set-appid.ps1, also run by the app at start, so an existing install is fixed without reinstalling).
 
 ## [0.3.0] — 2026-12-17
 

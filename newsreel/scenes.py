@@ -28,6 +28,9 @@ Types (number of words in `on`):
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
+  photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
+the whole frame) and two scenes in a row never stand the same way; a new story opens with a full-frame transition.
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
 Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
@@ -47,7 +50,7 @@ CX, CY, BW, BH = 510, 800, 880, 800
 CYAN, GOLD, PINK, MINT, RED, INK, SOFT = '#55CEED', '#F2C66D', '#FF7AD9', '#83DAB2', '#FF8A8A', '#F7F8FC', '#AEBBE0'
 TONE = dict(good=MINT, warn=GOLD, bad=RED, info=CYAN)
 SOUND = dict(counter='rise', merge='thud', replace='thud', device='drop', switches='click', price='flip', phones='chime',
-             split='crack', terminal='click', towers='rise', network='pop', flow='pop', strike='crack', weigh='thud', brand='chime')
+             split='crack', terminal='click', towers='rise', network='pop', flow='pop', strike='crack', weigh='thud', brand='chime', photo='pop')
 
 _NARROW = set("iljtfrI.,:;'!|()[] ")
 _WIDE = set('mwMWQOGD@%')
@@ -66,11 +69,18 @@ def _iconset(prefix):
     return json.loads(f.read_text(encoding='utf-8'))
 
 
+FALLBACK_ICONS = ('sparkles', 'circle-dot', 'circle')  # for a name the writer made up: a neutral icon, not a stop
+
+
 def icon(name, size=64, color='currentColor'):
     prefix, key = name.split(':', 1); s = _iconset(prefix); seen = 0
     while key not in s['icons']:
         alias = s.get('aliases', {}).get(key)
-        if not alias or seen > 5: raise SystemExit(f'Unknown icon: {name}')
+        if not alias or seen > 5:
+            other = next((k for k in FALLBACK_ICONS if k in s['icons']), None)
+            if not other: raise SystemExit(f'Unknown icon: {name}')
+            print(f'[render] Unknown icon {name}: {prefix}:{other} in its place', flush=True)
+            key = other; break
         key = alias['parent']; seen += 1
     ic = s['icons'][key]; w = ic.get('width', s.get('width', 24)); h = ic.get('height', s.get('height', 24))
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{size}" height="{size * h / w:g}">{ic["body"].replace("currentColor", color)}</svg>'
@@ -126,12 +136,54 @@ def gaps(scenes, speech):
 
 # ---------- pieces ----------
 def size(text, avail, base, low=26):
+    """The font size that fits `text` in `avail` px, never below `low` (a text still too long is shortened by fit())."""
     s = base if textw(text, base) <= avail else int(avail / max(textw(text, 1), 1e-6))
-    if s < low: raise SystemExit(f'Text too long for the scene ({s}px < {low}px): {text!r}. Shorten it.')
-    return s
+    return max(s, low)
+
+
+def fit(text, avail, low=26):
+    """`text` as it fits in `avail` px at the smallest size: whole words, then an ellipsis. A scene text a little too
+    long no longer stops the render (it used to raise "Text too long for the scene")."""
+    text = str(text)
+    if textw(text, low) <= avail:
+        return text
+    words = text.split()
+    while len(words) > 1 and textw(' '.join(words) + '…', low) > avail:
+        words.pop()
+    out = ' '.join(words).rstrip(' ,;:.-–—') + '…'
+    while len(out) > 2 and textw(out, low) > avail:  # one long word: cut letters
+        out = out[:-2].rstrip() + '…'
+    print(f'[render] Text shortened to fit the scene: {text!r} -> {out!r}', flush=True)
+    return out
+
+
+def two_lines(text, avail, base, low=26):
+    """(first, second, size) when a text too long for one line fits in two, balanced, at a readable size; else None."""
+    words = str(text).split()
+    if len(words) < 2:
+        return None
+    best = min(((' '.join(words[:k]), ' '.join(words[k:])) for k in range(1, len(words))),
+               key=lambda ab: max(textw(ab[0], 1), textw(ab[1], 1)))
+    s = min(int(avail / max(textw(best[0], 1), textw(best[1], 1), 1e-6)), int(base * .8))  # two lines, not much taller than one
+    return (*best, s) if s >= SMALLEST else None
+
+
+SMALLEST = 18  # px: the smallest type a scene shows before it shortens a text
+EDGE = 28  # px kept free around a text in its box: the width estimate is rough, and a bold word must not touch the border
 
 
 def txt(text, avail, base, style='', cls='', id_='', low=26):
+    avail = max(avail - EDGE, 60)
+    one = base if textw(str(text), base) <= avail else int(avail / max(textw(str(text), 1), 1e-6))
+    two = two_lines(text, avail, base, low) if one < low else None
+    if two:  # better two lines than a cut sentence
+        a, b, fs = two
+        print(f'[render] Text in two lines to fit the scene: {text!r}', flush=True)
+        return (f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{fs}px;{style}">'
+                f'{escape(a)}<br>{escape(b)}</div>')
+    if not two and one >= SMALLEST:  # one word or a few: smaller type rather than a cut word
+        return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{min(one, base)}px;{style}">{escape(str(text))}</div>'
+    text = fit(text, avail, low)
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 
 
@@ -186,9 +238,13 @@ class Js(list):
         return html
 
 
+USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
+
+
 def mk(m, k, t, end):
     """k-th mark; if the script did not give enough marks, fail (no invented timing)."""
     if k >= len(m): raise SystemExit(f'Scene entering at {t:.2f}s needs at least {k + 1} word(s) in "on".')
+    USED.add(round(m[k], 3))
     return m[k]
 
 
@@ -260,8 +316,17 @@ def tile(id_, x, y, w, icon, label, color=INK, cls='card'):
     return box(id_, x, y, w, w, f'<div class="cc">{ico(icon, int(w * .42), color)}{txt(label, w - 40, 42, "margin-top:20px")}</div>', cls)
 
 
+SAFE = 50  # px kept free at each side of the object area: a tilted card grows, and the frame's edge cuts it
+
+
+def row(n, w, gap):
+    """Width, gap and left of `n` cards side by side that fit inside the object area (the frame's safe area)."""
+    room = BW - 2 * SAFE; k = min(1, room / max(n * w + (n - 1) * gap, 1)); w, gap = w * k, gap * k
+    return w, gap, (BW - n * w - (n - 1) * gap) / 2
+
+
 def replace(p, s, t, e, js):
-    it = s['items']; n = len(it); h = ''; w = 330; gap = 70; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e)
+    it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 330, 70); j = mk(s['marks'], n, t, e)
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}i{k}'
         h += tile(q, x0 + k * (w + gap), 60, w, i['icon'], i['label'])
@@ -277,7 +342,7 @@ def device(p, s, t, e, js):
     it = s['items']; n = len(it); h = ''
     h += box(f'{p}lap', 90, 190, 700, 560,
              f'<div class="lid" id="{p}lid"><div class="bar">{ico("lucide:hard-drive", 46, MINT)}{txt(s["name"], 480, 40)}</div><div class="slots">'
-             + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 170, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
+             + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 162, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
              + '</div></div><div class="base"></div>', 'free')
     js.f(f'#{p}lap', dict(rotationY=24, y=60), dict(rotationY=-8, y=0), t, 1.0); js.f(f'#{p}lid', dict(rotationX=-38 if js.first else -88), dict(rotationX=-4), 0 if js.first else t + .05, .75)
     js.to(f'#{p}lap', dict(rotationY=8), t + 1.0, max(e - t - 1.0, .3), '"sine.inOut"')
@@ -315,10 +380,10 @@ def price(p, s, t, e, js):
 
 
 def phones(p, s, t, e, js):
-    it = s['items']; n = len(it); h = ''; w = 270; gap = 110; x0 = (BW - n * w - (n - 1) * gap) / 2; j = mk(s['marks'], n, t, e) if s.get('pct') else None
+    it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 270, 110); j = mk(s['marks'], n, t, e) if s.get('pct') else None
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
-        h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], 120, INK)}{txt(i["label"], 200, 42, "margin-top:22px")}</div>', 'phone')
+        h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], int(min(120, w * .44)), INK)}{txt(i["label"], w - 60, 42, "margin-top:22px")}</div>', 'phone')
         js.f(f'#{q}', dict(opacity=0, y=500, rotationY=50), dict(opacity=1, y=0, rotationY=16 - 32 * k / max(n - 1, 1)), t + .08 * k, .7, 'B')
         js.f(f'#{q}s', dict(opacity=0), dict(opacity=1), a, .25); js.f(f'#{q}c', dict(opacity=.12, scale=.6), dict(opacity=1, scale=1), a, .45, 'B')
         if j: js.to(f'#{q}', dict(z=-420, y=-70, opacity=.14), j - .25, .55)
@@ -351,7 +416,8 @@ def split(p, s, t, e, js):
 def terminal(p, s, t, e, js):
     ls = s['lines']; rows = ''
     for k, l in enumerate(ls):
-        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK); fs = size(l['text'], 660, 46)
+        a = mk(s['marks'], k, t, e); q = f'{p}l{k}'; c = TONE.get(l.get('tone'), INK)
+        l = {**l, 'text': fit(l['text'], 660)}; fs = size(l['text'], 660, 46)
         rows += f'<div class="cmd" style="font-size:{fs}px;color:{c}"><span id="{q}">' + ''.join(f'<span class="ch">{escape(ch) if ch != " " else "&nbsp;"}</span>' for ch in l['text']) + '</span></div>'
         js.append(f'tl.fromTo("#{q} .ch",{{opacity:0}},{{opacity:1,duration:.01,stagger:{min(.03, 1.1 / max(len(l["text"]), 1)):.3f}}},{a - .05:.3f});')
     h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}</div>', 'card win')
@@ -360,10 +426,10 @@ def terminal(p, s, t, e, js):
 
 
 def towers(p, s, t, e, js):
-    it = s['items']; n = len(it); w = min(240, (BW - (n - 1) * 40) / n); x0 = (BW - n * w - (n - 1) * 40) / 2; top = max(number(i['value'])[0] for i in it); h = ''
+    it = s['items']; n = len(it); w, gap, x0 = row(n, 240, 40); top = max(number(i['value'])[0] for i in it); h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}t{k}'; ht = 300 + 400 * number(i['value'])[0] / top; c = [CYAN, PINK, GOLD, MINT][k % 4]
-        h += box(q, x0 + k * (w + 40), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
+        h += box(q, x0 + k * (w + gap), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
         js.f(f'#{q}', dict(scaleY=0, opacity=0, rotationY=30), dict(scaleY=1, opacity=1, rotationY=-8), a - .1 if k else t + .05, .8, 'B'); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
     return h
 
@@ -416,7 +482,26 @@ def weigh(p, s, t, e, js):
     return h
 
 
-SCENES = {f.__name__: f for f in (counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
+def photo(p, s, t, e, js):
+    """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
+    an accent on each action word and the company's credit."""
+    W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
+    if W_ > BW:  # the episode: the frame itself, the headline below the photo
+        x, y, w, h = 300, 100, 1320, 650
+    else:
+        x, y, w, h = 20, 40, BW - 40, BH - 140
+    out = (f'<div class="pbg" id="{p}bg" style="left:-120px;top:-120px;width:{W_ + 240}px;height:{H_ + 240}px;background-image:url(\'{src}\')"></div>'
+           + box(f'{p}c', x, y, w, h, f'<img class="pimb" src="{src}"><img class="pim" id="{p}im" src="{src}">', 'card pcard')
+           + f'<div class="pcr" id="{p}cr" style="left:{x}px;top:{y + h + 14}px;width:{w}px">{escape(i18n.label("image_credit", label=s["credit"]))}</div>')
+    js.f(f'#{p}bg', dict(opacity=0), dict(opacity=1), t, .6)
+    js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
+    js.f(f'#{p}im', dict(scale=1), dict(scale=1.07), t, max(e - t, .8), '"none"')
+    for k in range(len(s['marks'])):
+        js.pulse(f'#{p}c', mk(s['marks'], k, t, e), 1.025)
+    return out
+
+
+SCENES = {f.__name__: f for f in (photo, counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
 
 
 def brand(p, s, t, e, js):
@@ -470,10 +555,10 @@ PIECES_CSS = """
 .row0{display:flex;align-items:center;gap:30px;padding:44px 48px 0}.pill{display:flex;align-items:center;gap:26px;margin:34px 48px 0;padding:14px 34px;border-radius:32px;background:rgba(242,198,109,.13);border:3px solid rgba(242,198,109,.6)}
 .card>.t{padding-left:52px}.rowc{position:absolute;inset:0;display:flex;align-items:center;gap:34px;padding:0 48px}
 .bar{display:flex;align-items:center;gap:18px;height:84px;padding:0 28px;background:rgba(7,11,36,.5)}.bd{padding:26px 30px}
-.tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
+.tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;position:relative;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
 .free{transform-style:preserve-3d}.grp{inset:0;transform-style:preserve-3d}.grp>*{position:absolute}.lid{position:absolute;left:30px;top:0;width:640px;height:430px;border-radius:30px 30px 8px 8px;border:10px solid #8FA4E8;background:linear-gradient(150deg,#27398F,#10184F);transform-origin:50% 100%;overflow:hidden}
 .base{position:absolute;left:-20px;top:430px;width:740px;height:44px;border-radius:8px 8px 40px 40px;background:linear-gradient(#C3D0FA,#6E83CE)}
-.slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;padding:0 14px;box-sizing:border-box;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .sw{margin-left:auto;width:190px;height:98px;border-radius:49px;background:#55CEED;position:relative;flex:none}.sw b{position:absolute;left:100px;top:8px;width:82px;height:82px;border-radius:50%;background:#fff}
 .tag{position:absolute;inset:0;display:flex;align-items:center;gap:40px;padding:0 44px}.hole{width:56px;height:56px;border-radius:50%;background:#070B24;border:5px solid #8FA4E8;flex:none}
 .phone{border-radius:52px;background:#0B1236;border:10px solid #8FA4E8;overflow:hidden;box-shadow:0 50px 90px rgba(2,4,24,.6)}.scr{position:absolute;inset:0;background:linear-gradient(160deg,#0A86D8,#3A1A96 60%,#C2188F)}.notch{position:absolute;left:50%;top:16px;width:90px;height:24px;margin-left:-45px;border-radius:12px;background:#070B24}
@@ -482,6 +567,10 @@ PIECES_CSS = """
 .cut{position:absolute;left:-4%;top:48%;width:108%;height:16px;border-radius:8px;background:#FF8A8A;transform-origin:0 50%}
 .post{left:425px;top:230px;width:30px;height:500px;border-radius:15px;background:linear-gradient(#C3D0FA,#4A5DAE)}.beam{left:100px;top:215px;width:680px;height:26px;border-radius:13px;background:linear-gradient(90deg,#FF7AD9,#55CEED)}
 .blogo{max-width:520px;max-height:200px}
+.pbg{background-size:cover;background-position:center;filter:blur(38px) brightness(.32) saturate(1.2)}
+.pcard{background:#0B1236;padding:0}.pimb{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pcr{text-align:right;font:650 24px/1.2 BODY;color:#AEBBE0}
+#cut{position:absolute;inset:0;z-index:9;visibility:hidden;background:linear-gradient(100deg,#55CEED,#A98BFF 50%,#FF7AD9)}
 """
 
 LAYOUT = {
@@ -498,7 +587,7 @@ LAYOUT = {
     'episode': dict(W=1920, H=1080, hd=dict(width=820, lines=3, base=70), min_types=8, css="""
 #cam{position:absolute;left:1000px;top:150px;width:880px;height:800px;perspective:1500px;transform:scale(.94);transform-origin:50% 0}
 .hd{left:96px;top:300px;width:840px;text-align:left;font-size:70px;line-height:1.1}
-.logo{position:absolute;left:96px;top:72px;height:56px}.src{position:absolute;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
+.logo{position:absolute;left:96px;top:72px;height:56px;z-index:3}.src{position:absolute;z-index:3;left:96px;top:960px;font-size:26px;font-weight:650;color:#AEBBE0;right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
 #disc{position:absolute;left:930px;top:820px;width:1020px;height:250px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.26),rgba(85,206,237,.05) 70%,transparent)}
 #disc i{position:absolute;inset:34px 100px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:70px 230px;border-color:rgba(255,122,217,.5)}
 .cap{position:absolute;left:96px;width:1728px;top:880px;text-align:center;white-space:nowrap;font:700 44px/1.2 DISP;visibility:hidden;opacity:0;text-shadow:0 4px 18px rgba(2,4,24,.9)}
@@ -523,7 +612,7 @@ def fontify(css):
     return css.replace('DISP', f"NRDisplay,'{disp}',sans-serif").replace('BODY', f"NRBody,'{body}',sans-serif")
 
 
-def headline(hid, text, width=900, lines=2, base=72):
+def headline(hid, text, width=900, lines=2, base=72, style=''):
     out = ''
     for k, part in enumerate(text.split('*')):
         for w in part.split():
@@ -532,17 +621,72 @@ def headline(hid, text, width=900, lines=2, base=72):
             out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
     plain = text.replace('*', '')
     if textw(plain, base) > lines * width: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
-    return f'<div class="hd" id="{hid}">{out}</div>'
+    st = f' style="{style}"' if style else ''
+    return f'<div class="hd" id="{hid}"{st}>{out}</div>'
 
 
-def stage(js, scenes, speech, hd):
+# where the object and the headline stand in the episode; a scene without `layout` gets one in turn (never the one before)
+FRAMES = {
+    'right': dict(cam=dict(left=1000, top=150, width=880, height=800, scale=.94), hd='left:96px;top:300px;width:840px;text-align:left',
+                  disc=dict(left=930, top=820, autoAlpha=1), hd_box=dict(width=820, lines=3, base=70)),
+    'left': dict(cam=dict(left=40, top=150, width=880, height=800, scale=.94), hd='left:1000px;top:300px;width:840px;text-align:left',
+                 disc=dict(left=-30, top=820, autoAlpha=1), hd_box=dict(width=820, lines=3, base=70)),
+    'center': dict(cam=dict(left=520, top=330, width=880, height=800, scale=.74), hd='left:160px;top:150px;width:1600px;text-align:center',
+                   disc=dict(left=450, top=850, autoAlpha=1), hd_box=dict(width=1560, lines=2, base=70)),
+    'full': dict(cam=dict(left=0, top=0, width=1920, height=1080, scale=1), hd='left:96px;top:800px;width:1728px;text-align:left;font-size:60px',
+                 disc=dict(autoAlpha=0), hd_box=dict(width=1700, lines=2, base=60)),
+}
+TURN = ('right', 'left', 'center')
+CUTS = ('wipe', 'iris', 'wipe-back')
+
+
+def layouts(scenes):
+    """A layout for each episode scene: a photo takes the whole frame, the brand scene keeps the classic one, the
+    others take turns so that two scenes in a row never stand the same way."""
+    prev, k = None, 0
+    for s in scenes:
+        if s['type'] == 'photo':
+            s['layout'] = 'full'
+        elif s['type'] == 'brand':
+            s.setdefault('layout', 'right')
+        elif s.get('layout') not in FRAMES or s['layout'] == prev:
+            pick = [x for x in TURN if x != prev]
+            s['layout'] = pick[k % len(pick)]; k += 1
+        prev = s['layout']
+    return scenes
+
+
+def cut(js, t, kind, W):
+    """A full-frame transition when the next story starts: a sweep (either way) or a closing circle."""
+    js.append(f'tl.set("#cut",{{autoAlpha:1}},{t - .34:.3f});')
+    if kind == 'iris':
+        js.append(f'tl.fromTo("#cut",{{clipPath:"circle(0% at 50% 50%)",x:0}},{{clipPath:"circle(75% at 50% 50%)",duration:.3,ease:"power2.in"}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{clipPath:"circle(0% at 50% 50%)",duration:.34,ease:"power2.out"}},{t - .02:.3f});')
+    else:
+        a = -W if kind == 'wipe' else W
+        js.append(f'tl.fromTo("#cut",{{x:{a},clipPath:"none"}},{{x:0,duration:.32,ease:"power2.in"}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{x:{-a},duration:.36,ease:"power2.out"}},{t - .02:.3f});')
+    js.append(f'tl.set("#cut",{{autoAlpha:0}},{t + .36:.3f});')
+
+
+def stage(js, scenes, speech, hd, fmt='short', W=W):
     body, heads = '', ''
+    if fmt == 'episode':
+        layouts(scenes)
+    cuts = 0
     for i, s in enumerate(scenes):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0
+        fr = FRAMES[s['layout']] if fmt == 'episode' else None
+        if s['type'] == 'photo':
+            s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
         body += f'<section class="sc" id="{sid}">{SCENES[s["type"]](sid, s, t, end, js)}</section>'
-        heads += headline(hid, s['title'], **hd)
+        heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
+        if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
+            js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
+        if i and s.get('cut'):
+            cut(js, t, CUTS[cuts % len(CUTS)], W); cuts += 1
         js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
@@ -555,6 +699,22 @@ def stage(js, scenes, speech, hd):
             js.to(f'#{sid}', dict(z=-900, rotationX=12, opacity=0), end - .24, .26, '"power2.in"'); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
             js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
     return body, heads
+
+
+def fill_gaps(scenes, speech):
+    """A stretch a little over MAX_GAP without action (a pause, a run of short words the pacing could not use) gets a
+    camera accent in its middle instead of stopping the render: a Short stopped on a gap of 3.74 s. A stretch twice
+    as long is left for the gate (the scene really has too little)."""
+    for _ in range(3):
+        bad = gaps(scenes, speech)
+        if not bad:
+            return
+        for a, n in bad:
+            if n > 2 * MAX_GAP:
+                continue
+            s = next((x for x in reversed(scenes) if x['t'] <= a + .01), scenes[0])
+            s.setdefault('beat_marks', []).append(round(a + n / 2, 3)); s['beat_marks'].sort()
+            print(f'[render] {n:.2f}s without action at {a:.2f}s: a camera accent in its middle', flush=True)
 
 
 def chunks(aligned, longest=18, most=3):
@@ -600,7 +760,9 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     for k, s in enumerate(scenes):
         if g <= 0: break
         if k: put(s['t'] - .12, 'pass', g * .76)
-        for m in s['marks']: put(m, SOUND[s['type']], g)
+        for m in s['marks']:
+            if round(m, 3) in USED:  # a mark with nothing moving on screen stays silent
+                put(m, SOUND[s['type']], g)
     out = project / 'assets' / 'sfx.wav'
     with wave.open(str(out), 'wb') as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
@@ -644,7 +806,10 @@ def hf(project, args, log):
     env = dict(os.environ, HYPERFRAMES_NO_TELEMETRY='1', HYPERFRAMES_SKIP_SKILLS='1', HYPERFRAMES_FFMPEG_PATH=tool('ffmpeg'), HYPERFRAMES_FFPROBE_PATH=tool('ffprobe'))
     r = subprocess.run(hf_cli() + [str(a) for a in args], cwd=project, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
     (project / log).write_text(r.stdout + '\n' + r.stderr, encoding='utf-8')
-    if r.returncode: raise SystemExit(f'HyperFrames {args[0]} falhou; veja {project / log}')
+    if r.returncode:  # the owner reads a plain sentence; the log's place goes to the technical report (the job log)
+        tail = ' | '.join(x.strip() for x in (r.stdout + '\n' + r.stderr).strip().splitlines()[-6:] if x.strip())
+        print(f'[render] HyperFrames {args[0]} failed ({r.returncode}); log: {project / log}; last lines: {tail}', flush=True)
+        raise SystemExit('The video could not be made this time. Try again; if it stops at the same place, copy the technical report.')
     return r
 
 
@@ -659,11 +824,18 @@ def build(unit: Path):
         from .checks import digest
         if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('The script changed after check-speech; run it again.')
     scenes = []
+    story = None
     for t in turns:
-        if t.get('scenes'): scenes += resolve(dict(lines=[t]), [t], aligned, zero_first=False)
+        if t.get('scenes'):
+            got = resolve(dict(lines=[t]), [t], aligned, zero_first=False)
+            key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
+            if key and story is not None and key != story and fmt == 'episode':
+                got[0]['cut'] = True  # the next story starts: a full-frame transition
+            story = key or story; scenes += got
     scenes[0]['t'] = 0.0
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
+    fill_gaps(scenes, speech)
     bad = gaps(scenes, speech)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     types = {s['type'] for s in scenes} - {'brand'}
@@ -683,14 +855,20 @@ def build(unit: Path):
     music = cfg('brand.music'); music = project_path(music) if music else None
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
-    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))
-
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
     for k in range(34):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
-    body, heads = stage(js, scenes, speech, L['hd'])
+    USED.clear()
+    for s in scenes:  # an official photo goes with the project
+        if s['type'] == 'photo':
+            f = (unit.parent / s['image']).resolve()
+            if not f.is_file() or unit.parent.resolve() not in f.parents:
+                raise SystemExit(f'Photo not found in the episode folder: {s["image"]}')
+            (assets / 'photos').mkdir(exist_ok=True); shutil.copy2(f, assets / 'photos' / f.name); s['src'] = f'assets/photos/{f.name}'
+    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
+    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
@@ -730,7 +908,7 @@ def build(unit: Path):
     html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30">'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
-            f'<div id="cam">{body}</div>{heads}{caps}{end}'
+            f'<div id="cam">{body}</div>{heads}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
@@ -746,6 +924,34 @@ def snapshot(project, at, out):
     shutil.copy2(src if src.is_absolute() else project / src, out); return out
 
 
+ROOMY_GB = 15  # free disk for 4 render processes, which keep their frames on disk (an 8-minute episode took ~8.5 GB)
+
+
+def render_workers(project: Path) -> int:
+    """4 processes when the disk has room, else 1 (frames go straight into the video: slower, almost no disk).
+    video.render_workers in the config decides when set."""
+    import tempfile
+    forced = cfg('video.render_workers')
+    if forced:
+        return int(forced)
+    free = min(shutil.disk_usage(project).free, shutil.disk_usage(tempfile.gettempdir()).free)
+    return 4 if free >= ROOMY_GB * 1024 ** 3 else 1
+
+
+def _render(project: Path, args: list, out: Path, log: str):
+    n = render_workers(project)
+    if n == 1:
+        print('[render] Little free disk: rendering with 1 process (slower, frames not kept on disk)', flush=True)
+    try:
+        hf(project, ['render', *args, '--workers', str(n), '-o', str(out)], log)
+    except SystemExit:
+        said = (project / log).read_text(encoding='utf-8', errors='replace').lower() if (project / log).exists() else ''
+        if n == 1 or not any(w in said for w in ('disk', 'space', 'enospc')):
+            raise
+        print('[render] Not enough disk for 4 processes: rendering again with 1', flush=True)
+        hf(project, ['render', *args, '--workers', '1', '-o', str(out)], log)
+
+
 def render(unit: Path, draft=False, preview=False):
     """The MP4 with its master; preview=True is a quick draft in video/preview.mp4 that leaves the real one alone."""
     from .audio import master
@@ -753,9 +959,10 @@ def render(unit: Path, draft=False, preview=False):
     if not (project / 'index.html').exists(): raise SystemExit('Run "newsreel build" first.')
     out = unit.parent / ('video/preview.mp4' if preview else d['outputs']['video']); out.parent.mkdir(parents=True, exist_ok=True)
     if preview:
-        hf(project, ['render', '--quality', 'draft', '--workers', '4', '-o', str(out)], 'render-preview.log')
+        _render(project, ['--quality', 'draft'], out, 'render-preview.log')
         return {'video': str(out)}
     rate = ('8M', '12M') if d.get('format') == 'short' else ('6M', '9M')
-    hf(project, ['render', '--quality', 'draft' if draft else 'delivery', '--workers', '4', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]]), '-o', str(out)], 'render.log')
+    _render(project, ['--quality', 'draft' if draft else 'delivery', *([] if draft else ['--video-bitrate', rate[0], '--max-bitrate', rate[1]])],
+            out, 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')
     return dict(video=str(out), **info)

@@ -45,6 +45,35 @@ class Gui(unittest.TestCase):
     def saved(self):
         return json.loads(self.cfgfile.read_text(encoding='utf-8'))
 
+    def test_production_end_reloads_the_episodes_once(self):
+        from newsreel.gui.production import Production
+        w = Production(); calls = []
+        job = {'state': 'running', 'output': '', 'action': 'first-episode'}
+        prod = {'job': job, 'stages': [], 'step': None, 'elapsed': 0}
+        w.finished.connect(lambda: (calls.append(1), w.refresh()))  # the Episodes screen refreshes the production again
+        with mock.patch.object(appcore, 'production_state', lambda: prod):
+            w.refresh(); job['state'] = 'done'; w.refresh()
+        self.assertEqual(calls, [1])  # one signal, not a loop until the stack overflows
+
+    def test_font_pair_cards_show_their_fonts_under_the_app_style(self):
+        from newsreel.gui.common import Flow, apply_style
+        from newsreel.gui.fonts import PairCard
+        apply_style(self.app)  # its button min-height once squeezed each card to 20 px, labels hidden
+        f = Flow(cell=230, columns=3); c = PairCard('Modern', 'Sora', 'Manrope'); f.add(c); f.resize(800, 300); f.show()
+        self.app.processEvents()
+        self.assertGreaterEqual(c.height(), c.layout().sizeHint().height())
+
+    def test_a_background_call_that_exits_reports_instead_of_hanging(self):
+        from PySide6.QtCore import QThreadPool
+        from newsreel.gui.common import in_background
+        got = []
+
+        def refuse():
+            raise SystemExit('Facebook and Instagram refused the sign-in')
+        in_background(refuse, done=lambda r: got.append(('done', r)), failed=lambda m: got.append(('failed', m)))
+        QThreadPool.globalInstance().waitForDone(5000); self.app.processEvents()
+        self.assertEqual(got, [('failed', 'Facebook and Instagram refused the sign-in')])  # the dialog shows it, not "waiting..."
+
     def test_theme_icons_contrast_and_primary_button(self):
         from PySide6.QtGui import QColor
         from PySide6.QtWidgets import QLabel, QPushButton, QWidget
@@ -165,7 +194,7 @@ class Gui(unittest.TestCase):
                 mock.patch.object(oauth, 'ready', lambda p: p == 'x'), mock.patch.object(oauth, 'own_app', lambda p: {}):
             page = PublishingPage(); page.resize(980, 640)
             box = page.findChild(accounts.AccountsBox); self.assertIsNotNone(box)
-            self.assertEqual(set(box.ats), set(accounts.AccountsBox.AT))
+            self.assertFalse(box.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLineEdit"]).QLineEdit))  # the @ comes from the connected account, never typed here
             for key in ('youtube', 'facebook', 'bluesky'):
                 d = accounts.ConnectDialog(key)
                 if key == 'bluesky':
@@ -240,12 +269,29 @@ class Gui(unittest.TestCase):
             channel.form.edits['name'].setText('Receitas')
             self.assertTrue(channel.validatePage())
             self.assertEqual(self.saved()['channel']['name'], 'Receitas')
-            self.assertTrue(w.page(2).validatePage())
+            ready = {'ok': True, 'installed': True, 'signed_in': True, 'error': None}
+            with mock.patch.object(util, 'claude_ready', lambda *a, **k: ready):
+                self.assertTrue(w.page(2).validatePage())
             self.assertEqual((self.saved().get('llm') or {}).get('mode', 'claude'), 'claude')
+            with mock.patch.object(util, 'claude_ready', lambda *a, **k: {**ready, 'ok': False, 'error': 'not signed in'}):
+                self.assertFalse(w.page(2).validatePage())  # the writer is checked before going on
+            voice = w.page(3)
+            voice.mine.setChecked(True)
+            self.assertFalse(voice.validatePage())  # no recording, no consent
+            voice.model.setChecked(True)
+            self.assertTrue(voice.validatePage())
+            from newsreel import topics
+            with mock.patch.object(topics, 'data_dir', lambda: self.root / 'data'):
+                content = w.page(4); content.initializePage()
+                self.assertFalse(content.news)  # a tutorial channel asks for its first topics
+                content.text.setPlainText('Como fazer pão\nComo fazer bolo\n')
+                self.assertTrue(content.validatePage())
+                self.assertEqual([x['subject'] for x in topics.listing()['topics']], ['Como fazer pão', 'Como fazer bolo'])
             from PySide6.QtWidgets import QDialog, QPushButton
             self.assertFalse([b for b in channel.form.findChildren(QPushButton) if b.isVisibleTo(channel.form)
                               and b.text() == appcore.t('Save')])
-            w.done(QDialog.Accepted)
+            with mock.patch.object(appcore, 'sync_autorun', lambda: {'ok': True}):
+                w.done(QDialog.Accepted)
             self.assertFalse(welcome.needed())
 
     def test_channel_form_saves_the_episode_length_and_the_host(self):
@@ -289,6 +335,35 @@ class Gui(unittest.TestCase):
         f.use_palette('ocean')
         cols = appcore.brand_form_patch(f.fields())['colors']; cols.pop('brand', None)
         self.assertEqual(cols, {k: v.upper() for k, v in onboard.PALETTES['ocean'][1].items()})
+
+    def test_simple_mode_hides_the_technical_screens_and_settings(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QGroupBox
+        from newsreel.gui import simple
+        from newsreel.gui.window import MainWindow
+        before = simple.is_advanced(); self.addCleanup(simple.set_advanced, before)
+        simple.set_advanced(False)
+        with mock.patch('newsreel.desktop.check_update', lambda force=False: {'state': 'current', 'have': '1.0'}):
+            w = MainWindow()
+            shown = [w.nav.item(i).data(Qt.UserRole) for i in range(w.nav.count()) if not w.nav.item(i).isHidden()]
+            self.assertEqual(shown, list(simple.SIMPLE_NAV))
+            w.go('voice')  # a step of My channel: open, with the way back, without the fine-tuning sections
+            self.assertIs(w.stack.currentWidget(), w.pages['voice']); self.assertFalse(w.crumb.isHidden())
+            titles = {b.title(): b.isHidden() for b in w.pages['voice'].findChildren(QGroupBox)}
+            self.assertTrue(titles[appcore.t('Reading')]); self.assertFalse(titles[appcore.t('Hear a sample')])
+            self.assertTrue(w.pages['home'].production.details.isHidden())
+            steps = simple.channel_steps()
+            self.assertEqual(steps[0]['key'], 'channel'); self.assertTrue(steps[0]['ok'])
+            self.assertEqual(steps[-1]['key'], 'setup')
+            w.close()
+            simple.set_advanced(True)
+            w = MainWindow()
+            self.assertFalse(any(w.nav.item(i).isHidden() for i in range(w.nav.count())))
+            w.go('voice'); self.assertTrue(w.crumb.isHidden())
+            w.close()
+        self.assertEqual(simple.no_paths('HyperFrames render failed; see C:\\Users\\a\\AppData\\render.log'), 'HyperFrames render failed')
+        self.assertEqual(simple.no_paths('Could not read /home/ana/x.json.'), 'Could not read.')
+        self.assertEqual(simple.friendly_name('root'), ''); self.assertEqual(simple.friendly_name('Ana'), 'Ana')
 
     def test_every_screen_and_about_open(self):
         from newsreel.gui.about import AboutDialog, update_text
