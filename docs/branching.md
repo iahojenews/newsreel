@@ -40,7 +40,7 @@ feature/<issue>-<slug> ──PR (code owner approves, squash)──► release-b
 7. **Urgent fixes** take the same road: a `fix:` PR into `release-beta`, then merge the release PR right away.
 8. **Production updates only from a tag** (or from `main`, which is the same commit), never from `release-beta` or a feature branch.
 
-To rebuild the installers of a release that exists, run **Actions → Release → Run workflow** with its tag.
+release-please runs on every push to `release-beta`; to open or refresh the release PR without a push, run **Actions → release-please → Run workflow** on `release-beta`. To rebuild the installers of a release that exists, run **Actions → Release → Run workflow** with its tag.
 
 ## Repository settings (once, by an admin)
 

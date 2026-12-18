@@ -16,6 +16,7 @@ name: release-please
 on:
   push:
     branches: [release-beta]
+  workflow_dispatch:  # to open or refresh the release PR by hand (Actions -> release-please -> Run workflow on release-beta)
 
 permissions:
   contents: read
