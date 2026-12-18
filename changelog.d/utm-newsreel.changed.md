@@ -1,0 +1,1 @@
+- Every link the app writes carries utm_source=newsreel.iahoje.news by default (a channel can set its own); on social posts the network goes in utm_medium instead of replacing the source.
