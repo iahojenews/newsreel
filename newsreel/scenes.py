@@ -66,11 +66,18 @@ def _iconset(prefix):
     return json.loads(f.read_text(encoding='utf-8'))
 
 
+FALLBACK_ICONS = ('sparkles', 'circle-dot', 'circle')  # for a name the writer made up: a neutral icon, not a stop
+
+
 def icon(name, size=64, color='currentColor'):
     prefix, key = name.split(':', 1); s = _iconset(prefix); seen = 0
     while key not in s['icons']:
         alias = s.get('aliases', {}).get(key)
-        if not alias or seen > 5: raise SystemExit(f'Unknown icon: {name}')
+        if not alias or seen > 5:
+            other = next((k for k in FALLBACK_ICONS if k in s['icons']), None)
+            if not other: raise SystemExit(f'Unknown icon: {name}')
+            print(f'[render] Unknown icon {name}: {prefix}:{other} in its place', flush=True)
+            key = other; break
         key = alias['parent']; seen += 1
     ic = s['icons'][key]; w = ic.get('width', s.get('width', 24)); h = ic.get('height', s.get('height', 24))
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{size}" height="{size * h / w:g}">{ic["body"].replace("currentColor", color)}</svg>'
@@ -147,7 +154,25 @@ def fit(text, avail, low=26):
     return out
 
 
+def two_lines(text, avail, base, low=26):
+    """(first, second, size) when a text too long for one line fits in two, balanced, at a readable size; else None."""
+    words = str(text).split()
+    if len(words) < 2:
+        return None
+    best = min(((' '.join(words[:k]), ' '.join(words[k:])) for k in range(1, len(words))),
+               key=lambda ab: max(textw(ab[0], 1), textw(ab[1], 1)))
+    s = min(int(avail / max(textw(best[0], 1), textw(best[1], 1), 1e-6)), int(base * .8))  # two lines, not much taller than one
+    return (*best, s) if s >= 18 else None
+
+
 def txt(text, avail, base, style='', cls='', id_='', low=26):
+    one = base if textw(str(text), base) <= avail else int(avail / max(textw(str(text), 1), 1e-6))
+    two = two_lines(text, avail, base, low) if one < low else None
+    if two:  # better two lines than a cut sentence
+        a, b, fs = two
+        print(f'[render] Text in two lines to fit the scene: {text!r}', flush=True)
+        return (f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{fs}px;{style}">'
+                f'{escape(a)}<br>{escape(b)}</div>')
     text = fit(text, avail, low)
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 

@@ -300,4 +300,14 @@ def test_a_scene_text_too_long_is_shortened_not_a_stop():
     assert out.endswith('…') and scenes.textw(out, 26) <= 300 and long.startswith(out[:-1])
     assert scenes.fit('Lightroom', 300) == 'Lightroom'
     assert 'font-size:26px' in scenes.txt(long, 300, 46)
+    two = scenes.txt('Lightroom funções', 170, 30)  # a label in a small box: two lines, not "Lightroom…"
+    assert '<br>' in two and '…' not in two
+    assert '…' not in scenes.txt('Empreendedores testam ideias no Brasil', 240, 42)
     assert scenes.textw(scenes.fit('Supercalifragilisticexpialidocious' * 3, 120), 26) <= 120
+
+
+def test_an_unknown_icon_gets_a_neutral_one(monkeypatch):
+    from newsreel import scenes
+    fake = {'icons': {'sparkles': {'body': '<path d="M0 0"/>'}}, 'width': 24, 'height': 24}
+    monkeypatch.setattr(scenes, '_iconset', lambda prefix: fake)
+    assert '<path d="M0 0"/>' in scenes.icon('lucide:hand-off')
