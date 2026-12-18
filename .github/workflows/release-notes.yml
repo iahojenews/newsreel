@@ -1,0 +1,39 @@
+name: Release notes
+
+# Rewrites the notes of releases that already exist from CHANGELOG.md, grouped by kind of change
+# (scripts/release_notes.py), for releases published before the release workflow wrote them or after
+# a fix to CHANGELOG.md. New releases get their notes from release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Tags to rewrite, separated by spaces (vX.Y.Z), or "all" for every release whose version is in CHANGELOG.md'
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Rewrite the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          if [ "$TAGS" = all ]; then
+            TAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -E '^v[0-9]')
+          fi
+          for tag in $TAGS; do
+            case "$tag" in v[0-9]*) ;; *) echo "skip $tag"; continue ;; esac
+            if ! python3 scripts/release_notes.py "$tag" --output notes.md; then echo "skip $tag: not in CHANGELOG.md"; continue; fi
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+            echo "rewrote $tag"
+          done
