@@ -1,3 +1,5 @@
 # .venv environment: captions and voice check (Whisper), assembly and validation.
 openai-whisper==20250625
+# Apple silicon: the same Whisper on the Mac's GPU (newsreel/audio.py picks it there)
+mlx-whisper==0.4.3; sys_platform == "darwin" and platform_machine == "arm64"
 numpy>=1.26

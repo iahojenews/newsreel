@@ -943,6 +943,9 @@ def render_workers(project: Path) -> int:
 
 
 def _render(project: Path, args: list, out: Path, log: str):
+    from .hardware import gpu_encode
+    if gpu_encode(cfg('video.gpu_encode')):  # VideoToolbox on Apple silicon; HyperFrames uses libx264 when none works
+        args = [*args, '--gpu']
     n = render_workers(project)
     if n == 1:
         print('[render] Little free disk: rendering with 1 process (slower, frames not kept on disk)', flush=True)

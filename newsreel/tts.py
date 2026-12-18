@@ -23,6 +23,9 @@ from pathlib import Path
 from .checks import style_prefix
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")  # Apple GPU: run the few ops MPS lacks on the CPU
+# Apple GPU: stop at the memory macOS gives it (an error, which synthesize answers on the processor) instead of the
+# default 1.7x, which swaps for minutes on one sentence
+os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.0")
 from .util import MODELS, cfg, project_path, read, tool, write
 
 os.environ.setdefault('HF_HOME', str(MODELS / 'hf'))
@@ -48,6 +51,11 @@ def runtime_device(torch) -> str:
     GPU on a Mac with room for it, else the processor. NEWSREEL_TTS_DEVICE overrides it."""
     from .hardware import torch_device
     return torch_device(torch)
+
+
+def out_of_memory(e: BaseException) -> bool:
+    """PyTorch's "MPS backend out of memory" (or CUDA's): the device is full, not the code wrong."""
+    return isinstance(e, RuntimeError) and 'out of memory' in str(e).lower()
 
 
 def _count(done: int, total: int, eta: float | None):
@@ -98,7 +106,26 @@ def synthesize(unit: Path):
     # The pronunciation fixes are spellings of the channel's language: a dub into another language keeps the words.
     pron = {} if d.get('dub_of') else (cfg('voice.pronunciations') or {})
     ovp = out / 'seed-overrides.json'; overrides = read(ovp) if ovp.exists() else {}
-    model, sr, clips = None, 48000, []
+    model, sr, clips, device = None, 48000, [], None
+
+    def load(dev):
+        return VoxCPM.from_pretrained(model_dir(), load_denoiser=False, optimize=False, device=dev)
+
+    def say(kw, seed):
+        """One turn; on Apple's GPU out of memory, the model moves to the processor and the turn is said again."""
+        nonlocal model, device
+        for attempt in (1, 2):
+            try:
+                if model is None:
+                    device = device or runtime_device(torch); model = load(device)
+                torch.manual_seed(seed); np.random.seed(seed)
+                with torch.inference_mode():
+                    return np.asarray(model.generate(**kw), dtype=np.float32)
+            except RuntimeError as e:
+                if attempt == 2 or device != 'mps' or not out_of_memory(e):
+                    raise
+                print("[voice] Apple's GPU ran out of memory: going on with the processor (slower)", flush=True)
+                model = None; gc.collect(); torch.mps.empty_cache(); device = 'cpu'
     made, began = 0, time.time()  # turns synthesized here (not from the cache), for the time left
     for i, t in enumerate(turns):
         seed = int(overrides.get(t['id'], t.get('seed', 1000 + i))); t['seed'] = seed
@@ -112,16 +139,11 @@ def synthesize(unit: Path):
         key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:24]
         raw = out / f'{key}.wav'
         if not raw.exists():
-            if model is None:
-                model = VoxCPM.from_pretrained(model_dir(), load_denoiser=False, optimize=False, device=runtime_device(torch))
-                sr = model.tts_model.sample_rate
-            torch.manual_seed(seed); np.random.seed(seed)
             kw = dict(text=spoken, cfg_value=cfg_v, inference_timesteps=steps, max_len=260, normalize=False, denoise=False,
                       retry_badcase=True, retry_badcase_max_times=1)
             if ref: kw['reference_wav_path'] = str(ref)
             if prompt: kw.update(prompt_wav_path=str(prompt), prompt_text=pt)
-            with torch.inference_mode():
-                audio = np.asarray(model.generate(**kw), dtype=np.float32)
+            audio = say(kw, seed); sr = model.tts_model.sample_rate
             assert len(audio) and np.isfinite(audio).all(), f'Invalid audio in {t["id"]}'
             sf.write(raw, audio, sr); write(out / f'{key}.json', params)
             made += 1

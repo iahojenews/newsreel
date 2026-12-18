@@ -119,6 +119,8 @@ def apply(unit: Path, run=subprocess.run) -> dict:
     w, h = _size(clean); box = int(min(w, h) * s['size']) // 2 * 2; margin = int(min(w, h) * .04)
     tmp = video.with_name(video.stem + '-avatar-tmp.mp4')
     bitrate = '8M' if d.get('format') == 'short' else '6M'
+    from .hardware import h264_args
+    enc = h264_args(tool('ffmpeg'), bitrate, cfg('video.gpu_encode'))  # VideoToolbox on Apple silicon, else libx264
     if s['engine'] == 'command' and s['command']:
         talk = unit.parent / 'video' / 'avatar-talk.mp4'; talk.parent.mkdir(parents=True, exist_ok=True)
         cmd = [x.format(image=str(image), audio=str(wav), out=str(talk)) for x in shlex.split(s['command'], posix=True)]
@@ -131,14 +133,14 @@ def apply(unit: Path, run=subprocess.run) -> dict:
         graph = (f'[1:v]scale={box}:{box}:force_original_aspect_ratio=increase,crop={box}:{box},format=rgba[t];'
                  f'[2:v]format=gray[m];[t][m]alphamerge[a];[0:v][a]overlay={_place(s["position"], margin)}:shortest=0:eof_action=pass[v]')
         args = [tool('ffmpeg'), '-v', 'error', '-y', '-i', str(clean), '-i', str(talk), '-loop', '1', '-i', str(mask),
-                '-filter_complex', graph, '-map', '[v]', '-map', '0:a?', '-c:v', 'libx264', '-b:v', bitrate, '-pix_fmt', 'yuv420p',
+                '-filter_complex', graph, '-map', '[v]', '-map', '0:a?', *enc, '-pix_fmt', 'yuv420p',
                 '-c:a', 'copy', '-shortest', str(tmp)]
         r = run(args, capture_output=True, text=True)
     else:
         env = envelope(wav)  # the voice track starts with the video
         args = [tool('ffmpeg'), '-v', 'error', '-y', '-i', str(clean), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{box}x{box}',
                 '-r', str(FPS), '-i', '-', '-filter_complex', f'[0:v][1:v]overlay={_place(s["position"], margin)}:eof_action=pass[v]',
-                '-map', '[v]', '-map', '0:a?', '-c:v', 'libx264', '-b:v', bitrate, '-pix_fmt', 'yuv420p', '-c:a', 'copy', str(tmp)]
+                '-map', '[v]', '-map', '0:a?', *enc, '-pix_fmt', 'yuv420p', '-c:a', 'copy', str(tmp)]
         p = subprocess.Popen(args, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             for frame in photo_frames(image, env, box):
