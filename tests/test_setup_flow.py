@@ -442,3 +442,18 @@ def test_cards_side_by_side_stay_inside_the_frame():
     for n, w, gap in ((3, 270, 110), (3, 330, 70), (4, 240, 40), (2, 270, 110)):
         cw, cg, x0 = scenes.row(n, w, gap)
         assert x0 >= scenes.SAFE - .01 and x0 + n * cw + (n - 1) * cg <= scenes.BW - scenes.SAFE + .01
+
+
+def test_stories_off_the_channels_subject_are_left_out(monkeypatch):
+    from newsreel import make
+    ans = {'stories': [{'candidate': 0, 'fit': 9, 'title': 'Novo modelo', 'headline': 'h', 'why': 'w', 'summary': 's'},
+                       {'candidate': 1, 'fit': 3, 'title': 'Relógio novo', 'headline': 'h', 'why': 'w', 'summary': 's'},
+                       {'candidate': 2, 'fit': 8, 'title': 'Agente de IA', 'headline': 'h', 'why': 'w', 'summary': 's'}]}
+    monkeypatch.setattr(make, '_ask', lambda *a, **k: json.loads(json.dumps(ans)))
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: 'x')
+    cands = [{'title': f't{k}', 'publisher': 'p', 'published_at': '2026-12-17T10:00', 'coverage': 1, 'snippet': ''} for k in range(3)]
+    out = make.pick(None, cands, None, 2)
+    assert [x['candidate'] for x in out['stories']] == [0, 2] and out['off_beat'] == ['Relógio novo'] and not out.get('few_on_beat')
+    ans['stories'][2]['fit'] = 2  # only one on the subject: the closest of the rest completes the edition, with a warning
+    out = make.pick(None, cands, None, 2)
+    assert [x['candidate'] for x in out['stories']] == [0, 1] and out['few_on_beat']
