@@ -83,6 +83,7 @@ jobs:
           name: windows
           path: |
             dist/*-windows-setup.exe
+            dist/*-files.json
             dist/demo-media.zip
 
   mac:
@@ -124,6 +125,7 @@ jobs:
           files: |
             installers/*-windows-setup.exe
             installers/*-mac.dmg
+            installers/*-files.json
             installers/demo-media.zip
           generate_release_notes: false
           # vX.Y.Z-beta.N tags (cut on the beta branch) are pre-releases: the updater offers them only to beta builds

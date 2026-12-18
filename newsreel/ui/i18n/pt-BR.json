@@ -1458,5 +1458,8 @@
   "Expired: reconnect": "Expirou: reconecte",
   "{n} of {total} turns": "{n} de {total} falas",
   "about {n} min left in this step": "faltam uns {n} min nesta etapa",
-  "this step is almost done": "esta etapa está quase no fim"
+  "this step is almost done": "esta etapa está quase no fim",
+  "Updating newsreel to {tag} (only what changed)...": "Atualizando o newsreel para a {tag} (só o que mudou)...",
+  "newsreel {tag} is installed ({size} downloaded). newsreel opens again now.": "O newsreel {tag} foi instalado ({size} baixados). O newsreel vai abrir de novo agora.",
+  "The quick update did not finish. Download the full installer instead?": "A atualização rápida não terminou. Baixar o instalador completo?"
 }

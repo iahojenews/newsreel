@@ -5,7 +5,8 @@
 It serves on 127.0.0.1 only (port 8765, or a free one when that is taken) with the persisted token, opens a
 window (pywebview; the default browser when no window toolkit is available) and stops the server when the window
 closes. It puts the app's own tools on PATH (a portable Node.js under tools/node, ffmpeg from the static-ffmpeg
-package) and looks for a newer release on GitHub once a day: it only asks, and never updates by itself.
+package) and looks for a newer release on GitHub once a day: it only asks, and never updates by itself. When the
+user says yes, it downloads only the files that changed (newsreel.delta), or the full installer when it cannot.
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ ASSET_ENDS = {'nt': '-windows-setup.exe', 'darwin': '-mac.dmg'}
 
 
 def _asset_version(name: str) -> str | None:
-    m = __import__('re').match(r'newsreel-(.+?)-(windows-setup\.exe|windows\.zip|mac\.dmg)$', name)
+    m = __import__('re').match(r'newsreel-(.+?)-(windows-setup\.exe|windows\.zip|mac\.dmg|files\.json)$', name)
     return m.group(1) if m else None
 
 
@@ -70,7 +71,10 @@ def _newest(releases: list, have: str, platform_key: str) -> dict:
         for a in r.get('assets') or []:
             ver = _asset_version(a.get('name', '')) if a.get('name', '').endswith(end) else None
             if ver and (not best or _num(ver) > _num(best['tag'])):
-                best = {'tag': ver, 'url': a.get('browser_download_url'), 'page': r.get('html_url'), 'size': a.get('size')}
+                files = next((x.get('browser_download_url') for x in r.get('assets') or []
+                              if x.get('name') == f'newsreel-{ver}-files.json'), None)
+                best = {'tag': ver, 'url': a.get('browser_download_url'), 'page': r.get('html_url'), 'size': a.get('size'),
+                        'files_url': files}
         if not r.get('assets') and r.get('tag_name') and not best:
             best = {'tag': r['tag_name'], 'url': None, 'page': r.get('html_url'), 'size': None}
     return best
@@ -87,7 +91,7 @@ def check_update(force=False, opener=urllib.request.urlopen, now=time.time, plat
         last = {}
     have = version()
     platform_key = platform_key or ('darwin' if sys.platform == 'darwin' else os.name)
-    if not force and now() - last.get('at', 0) < 86400 and 'url' in last:
+    if not force and now() - last.get('at', 0) < 86400 and 'files_url' in last:
         found, at = last, last.get('at')
     else:
         try:
@@ -100,11 +104,32 @@ def check_update(force=False, opener=urllib.request.urlopen, now=time.time, plat
         found = _newest(data if isinstance(data, list) else [data], have, platform_key)
         at = now()
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({**found, 'at': at, 'url': found.get('url')}), encoding='utf-8')
+        f.write_text(json.dumps({**found, 'at': at, 'url': found.get('url'), 'files_url': found.get('files_url')}), encoding='utf-8')
     tag = found.get('tag')
     state = 'new' if tag and _num(tag) > _num(have) else 'current'
     return {'state': state, 'tag': tag, 'have': have, 'at': at, 'url': found.get('url'), 'page': found.get('page') or RELEASES,
-            'size': found.get('size')}
+            'size': found.get('size'), 'files_url': found.get('files_url')}
+
+
+def update_in_place(u: dict, progress=None, opener=urllib.request.urlopen, log=print, root: Path | None = None) -> dict | None:
+    """Updates this install by downloading only the files that changed (newsreel.delta). None when the release
+    has no file list or an in-place update is not safe here: the caller then downloads the full installer. Raises
+    OSError when it started and failed (the full installer is the way out then too)."""
+    from . import delta
+    if not u.get('files_url'):
+        return None
+    try:
+        m = delta.fetch_manifest(u['files_url'], opener)
+    except (OSError, ValueError) as e:
+        log(f'update: no file list ({e}); using the installer'); return None
+    if m['version'] != u.get('tag'):
+        log('update: the file list is for another version; using the installer'); return None
+    root = root or ROOT
+    bundle = delta.mac_bundle()
+    p = delta.plan(m, root, bundle=bundle)
+    if not p['ok']:
+        log(f"update: {p['why']}; using the installer"); return None
+    return {**delta.apply(m, p, root, bundle=bundle, progress=progress, opener=opener), 'version': m['version']}
 
 
 def download_update(url: str, progress=None, opener=urllib.request.urlopen) -> Path:
@@ -136,6 +161,12 @@ def run_installer(path: Path) -> None:
                          creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
     else:
         subprocess.Popen(['open', str(path)])
+
+
+def restart_app() -> None:
+    """Opens the app again once this one has closed, after an in-place update."""
+    from . import delta
+    delta.restart()
 
 
 def newer_release(opener=urllib.request.urlopen, now=time.time) -> str | None:
