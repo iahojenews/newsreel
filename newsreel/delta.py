@@ -267,6 +267,21 @@ def windows_version(version: str):
         pass
 
 
+def windows_name():
+    """The name Installed apps shows, written at each start too (desktop.shortcut_app_id): the update to 0.4 runs
+    the updater of the version before it, which only wrote the version."""
+    if os.name != 'nt':
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Uninstall\newsreel',
+                            0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, 'DisplayName', 0, winreg.REG_SZ, 'Newsreel')
+            winreg.SetValueEx(k, 'Publisher', 0, winreg.REG_SZ, 'Newsreel')
+    except OSError:
+        pass
+
+
 def apply(manifest: dict, p: dict, root: Path = ROOT, bundle: Path | None = None, progress=None,
           opener=urllib.request.urlopen, installer=find_installer, run=subprocess.run) -> dict:
     """Downloads and installs what plan() listed. Returns {'files', 'bytes', 'deps'}."""

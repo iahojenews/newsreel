@@ -254,6 +254,8 @@ def shortcut_app_id(os_name=os.name) -> bool:
     script = ROOT / 'packaging' / 'windows' / 'set-appid.ps1'
     if os_name != 'nt' or not script.exists():
         return False
+    from . import delta
+    delta.windows_name()  # Installed apps says Newsreel even after an update made by an older version
     import subprocess
     try:
         subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script),
