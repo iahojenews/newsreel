@@ -149,7 +149,7 @@ T['pt-br'] = dict(
               ('🎧', 'Podcast com IA', 'Cada episódio também vira podcast: áudio, capas, artigo e feed RSS prontos para enviar ao Spotify e ao Apple Podcasts.'),
               ('🌍', 'Seis idiomas e dublagem', 'Canais em português, inglês, espanhol, francês, alemão ou italiano, com dublagem entre eles.'),
               ('📈', 'Aprende com os seus números', 'Lê as suas métricas, testa miniaturas e títulos (A/B) e melhora cada vídeo novo.')],
-    shots_title='Um app de verdade, não um script', shots=[('app-home.png', 'Tela inicial do app newsreel'), ('app-voice.png', 'Tela de clonagem de voz'), ('app-model.png', 'Escolha do modelo de IA local'), ('app-publishing.png', 'Contas e agenda de publicação')],
+    shots_title='Um app de verdade, não um script', shots=[('app-pt-home.png', 'Início do app newsreel, com o próximo episódio'), ('app-pt-mychannel.png', 'Meu canal: os passos para montar o canal'), ('app-pt-voice.png', 'Voz do apresentador, clonada da sua gravação'), ('app-pt-model.png', 'Escolha do modelo de IA local'), ('app-pt-publishing.png', 'Redes sociais e contas conectadas')],
     how_kicker='Como funciona', how_title='Da ideia ao vídeo publicado em quatro passos',
     how=[('Instale', 'Baixe o instalador para Mac ou Windows. Sem senha de administrador e sem cadastro. O app confere o seu computador e instala só o que você escolher.'),
          ('Descreva o canal', 'Tema, idioma, voz, marca, as redes onde postar e os horários. Modelos prontos para notícias, explicações, listas, reviews e podcast.'),
@@ -227,7 +227,7 @@ T['pt-pt'] = dict(
               ('🎧', 'Podcast com IA', 'Cada episódio passa também a podcast: áudio, capas, artigo e feed RSS prontos a enviar para o Spotify e o Apple Podcasts.'),
               ('🌍', 'Seis idiomas e dobragem', 'Canais em português, inglês, espanhol, francês, alemão ou italiano, com dobragem entre eles.'),
               ('📈', 'Aprende com os seus números', 'Lê as suas métricas, testa miniaturas e títulos (A/B) e melhora cada novo vídeo.')],
-    shots_title='Uma aplicação a sério, não um script', shots=[('app-home.png', 'Ecrã inicial da aplicação newsreel'), ('app-voice.png', 'Ecrã de clonagem de voz'), ('app-model.png', 'Escolha do modelo de IA local'), ('app-publishing.png', 'Contas e agenda de publicação')],
+    shots_title='Uma aplicação a sério, não um script', shots=[('app-pt-home.png', 'Início da aplicação newsreel, com o próximo episódio'), ('app-pt-mychannel.png', 'O meu canal: os passos para montar o canal'), ('app-pt-voice.png', 'Voz do apresentador, clonada a partir da sua gravação'), ('app-pt-model.png', 'Escolha do modelo de IA local'), ('app-pt-publishing.png', 'Redes sociais e contas ligadas')],
     how_kicker='Como funciona', how_title='Da ideia ao vídeo publicado em quatro passos',
     how=[('Instale', 'Descarregue o instalador para Mac ou Windows. Sem permissões de administrador e sem registo. A aplicação verifica o seu computador e instala só o que escolher.'),
          ('Descreva o canal', 'Tema, idioma, voz, marca, as redes onde publicar e os horários. Modelos prontos para notícias, explicações, listas, análises e podcasts.'),
@@ -475,7 +475,7 @@ def page(code):
     problem = ''.join(f'<div class="card"><div class="ic" aria-hidden="true">{i}</div><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, h, p in t['problem'])
     feats = ''.join(f'<div class="feat"><div class="ic" aria-hidden="true">{i}</div><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, h, p in t['features'])
     g = x['gallery']
-    shots = ''.join(f'<figure><a class="shot" href="{up}img/{s}" aria-label="{e(g["open"])}: {e(a)}"><img src="{up}img/{s}" alt="{e(a)}" loading="lazy" width="1200" height="800"></a><figcaption>{e(a)}</figcaption></figure>' for s, a in t['shots'])
+    shots = ''.join(f'<figure><a class="shot" href="{up}img/{s}" aria-label="{e(g["open"])}: {e(a)}"><img src="{up}img/{s}" alt="{e(a)}" loading="lazy" width="1920" height="1200"></a><figcaption>{e(a)}</figcaption></figure>' for s, a in t['shots'])
     how = ''.join(f'<li><b>{e(h)}</b><span>{e(p)}</span></li>' for h, p in t['how'])
     uses = ''.join(f'<div class="use"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in t['uses'])
     cols = t['compare_cols']
