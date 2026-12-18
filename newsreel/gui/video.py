@@ -131,6 +131,9 @@ class VideoPlayer(QWidget):
         vw, vh = self.size_ if self.size_ and self.size_[0] and self.size_[1] else (16, 9)
         win = self.window()
         top = self.max_height or max(220, int((win.height() if win is not self else 720) * .45))
+        if win is not self and self.isVisible():  # what is left below it in the window, keeping the controls in view
+            left = win.height() - self.screen.mapTo(win, self.screen.rect().topLeft()).y() - 64
+            top = min(top, max(220, left)) if not self.max_height else top
         w = max(240, self.screen.width())
         h = min(top, int(w * vh / vw))
         return w, h

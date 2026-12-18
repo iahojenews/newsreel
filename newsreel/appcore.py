@@ -144,7 +144,12 @@ def _unit(f: Path, kind: str):
     audio = folder / 'audio' / 'final.wav'
     published = (d.get('youtube') or {}).get('video_id') or (d.get('tiktok') or {}).get('publish_id') or (d.get('tiktok') or {}).get('url')
     ep_folder = folder if kind == 'episode' else folder.parent.parent
-    return {'kind': kind, 'unit': rel(f), 'title': d.get('title'), 'status': d.get('status'), 'date': d.get('coverage_date'),
+    ep = d if kind == 'episode' else (read(ep_folder / 'episode.json') if (ep_folder / 'episode.json').exists() else {})
+    news = d.get('coverage_date') or ep.get('coverage_date')
+    made = d.get('run_date') or ep.get('run_date')
+    goes = d.get('publication_date') or ep.get('publication_date')
+    return {'news_date': news, 'made_date': made, 'publish_date': goes,
+            'kind': kind, 'unit': rel(f), 'title': d.get('title'), 'status': d.get('status'), 'date': news,
             'outputs': outs, 'youtube': (d.get('youtube') or {}).get('video_id'), 'tiktok': (d.get('tiktok') or {}).get('publish_id'),
             'pending': len(d.get('distribution_pending') or []), 'thumb': thumb, 'video': outs.get('video'),
             'audio': rel(audio) if audio.exists() else None, 'has_script': bool(d.get('script_turns')),

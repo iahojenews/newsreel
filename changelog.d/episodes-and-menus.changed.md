@@ -3,3 +3,5 @@
 - In Social networks, a network can only be turned on after its account is connected.
 - The window opens on most of the screen; the sidebar shows newsreel's mark and name, with the open channel under it.
 - Feedback opens the newsreel issue forms on GitHub; the app no longer sends or lists feedback itself.
+- Each episode says which day's news it covers, when it was made and when it is planned to go out.
+- "Publish..." replaces "Schedule publishing...": publish now (asked once more) or at a time, on the accounts connected now, and the episode's Shorts can go with it.

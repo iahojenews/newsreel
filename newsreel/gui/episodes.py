@@ -54,6 +54,38 @@ class ScriptDialog(QDialog):
         box = QDialogButtonBox(QDialogButtonBox.Close); box.rejected.connect(self.reject); lay.addWidget(box)
 
 
+def datetime_now_hhmm():
+    from datetime import datetime
+    return datetime.now().strftime('%H:%M')
+
+
+def _day(iso):
+    return f'{iso[8:10]}/{iso[5:7]}' if iso and len(iso) >= 10 else ''
+
+
+def when_line(u: dict) -> str:
+    """Which day's news, when it was made and when it goes out, said plainly (the folder date alone was ambiguous)."""
+    from ..util import cfg
+    parts = []
+    if u.get('news_date'):
+        parts.append(t('News of {d}', d=_day(u['news_date'])))
+    if u.get('made_date'):
+        parts.append(t('made on {d}', d=_day(u['made_date'])))
+    if u.get('published'):
+        parts.append(t('published'))
+    elif u.get('publish_date'):
+        from datetime import date
+        hhmm = cfg('schedule.publish_episode_at') if u.get('kind') == 'episode' else None
+        late = u['publish_date'][:10] < date.today().isoformat() or (
+            u['publish_date'][:10] == date.today().isoformat() and hhmm and hhmm < datetime_now_hhmm())
+        if late:
+            parts.append(t('was planned for {d}, not published yet', d=_day(u['publish_date'])))
+        else:
+            parts.append(t('planned for {d} at {h}', d=_day(u['publish_date']), h=hhmm) if hhmm
+                         else t('planned for {d}', d=_day(u['publish_date'])))
+    return ' · '.join(parts)
+
+
 def group(rows: list[dict]) -> list[dict]:
     """Each episode with the Shorts made from it (its shorts/ folder) inside it; a Short of no episode stays on its own."""
     eps = {str((ROOT / u['unit']).parent): u for u in rows if u['kind'] == 'episode'}
@@ -112,6 +144,10 @@ class Detail(QWidget):
         self.buttons = QHBoxLayout(); self.buttons.setSpacing(8)
         self.extra = QLabel(); self.extra.setWordWrap(True); self.extra.setProperty('muted', True)
         self.video_slot = QVBoxLayout()
+        for w in (self.title, self.meta, self.summary):
+            self.lay.addWidget(w)
+        self.lay.addLayout(self.buttons)
+        self.lay.addWidget(self.extra)
         self.shorts_head = QLabel(); self.shorts_head.setProperty('muted', True)
         self.lay.addWidget(self.shorts_head)
         self.strip_box = QWidget(); self.strip = QHBoxLayout(self.strip_box); self.strip.setContentsMargins(0, 0, 0, 0); self.strip.setSpacing(8)
@@ -119,11 +155,7 @@ class Detail(QWidget):
         self.strip_area.setFrameShape(QScrollArea.NoFrame); self.strip_area.setFixedHeight(160)
         self.strip_area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.lay.addWidget(self.strip_area)
-        self.lay.addLayout(self.video_slot); self.lay.addWidget(self.preview)
-        for w in (self.meta, self.title, self.summary):
-            self.lay.addWidget(w)
-        self.lay.addLayout(self.buttons)
-        self.lay.addWidget(self.extra); self.lay.addStretch(1)
+        self.lay.addLayout(self.video_slot); self.lay.addWidget(self.preview); self.lay.addStretch(1)
         self.show_unit(None)
 
     def show_unit(self, u: dict | None, keep_strip: bool = False):
@@ -146,7 +178,7 @@ class Detail(QWidget):
         self.preview.setVisible(not pix.isNull())
         kind = t('Short') if u['kind'] == 'short' else t('Episode')
         stories = f" · {t('{n} stories', n=u['stories'])}" if u.get('stories') else ''
-        self.meta.setText(f"{kind} · {u.get('date') or ''}{stories} · {t(u.get('state') or 'Draft')}")
+        self.meta.setText(f"{kind}{stories} · {t(u.get('state') or 'Draft')}\n{when_line(u)}")
         self.title.setText(u.get('title') or t('Untitled'))
         self.summary.setText(u.get('summary') or ''); self.summary.setVisible(bool(u.get('summary')))
         from PySide6.QtWidgets import QMenu
@@ -174,7 +206,10 @@ class Detail(QWidget):
             add(t('Review and approve'), lambda: ReviewDialog(u['unit'], self.window()).exec(), True)
         if u.get('video') and not u.get('published') and not u.get('example'):
             from .accounts import ScheduleDialog
-            add(t('Schedule publishing...'), lambda _c=False, u=u: ScheduleDialog(u['unit'], u['kind'], self.window()).exec(), True, 'calendar')
+            mine = [x['unit'] for x in (self.episode or {}).get('shorts') or [] if not x.get('published')] \
+                if u['kind'] == 'episode' and self.episode and self.episode['unit'] == u['unit'] else []
+            add(t('Publish...'), lambda _c=False, u=u, mine=mine: ScheduleDialog(u['unit'], u['kind'], self, shorts=mine,
+                                                                                  title=u.get('title') or '').exec(), True, 'publishing')
         if u.get('has_script'):
             add(t('Script'), lambda: ScriptDialog(u['unit'], self.window()).exec(), icon='episodes')
         if u.get('state') in ('Stopped', 'Cancelled', 'Draft') and u['kind'] == 'episode' and not u.get('video'):
@@ -332,7 +367,7 @@ class EpisodesPage(Page):
             thumb = path(u.get('thumb'))
             icon = QIcon(str(thumb)) if thumb and thumb.exists() else QIcon()
             n = len(u.get('shorts') or [])
-            label = (f"{u.get('title') or t('Untitled')}\n{u.get('date') or ''} · {t(u['state'])}"
+            label = (f"{u.get('title') or t('Untitled')}\n{t('News of {d}', d=_day(u.get('news_date'))) if u.get('news_date') else ''} · {t(u['state'])}"
                      + (f" · {t('{n} Shorts', n=n)}" if n else ''))
             it = QListWidgetItem(icon, label); it.setData(Qt.UserRole, u); it.setToolTip(u.get('title') or '')
             self.list.addItem(it)
