@@ -92,7 +92,6 @@ T['en'] = dict(
              ('Source code', 'Open (MIT)', 'Closed')],
     dl_kicker='Download', dl_title='Download newsreel for free',
     dl_sub='Latest version:', dl_mac='Open the .dmg and drag newsreel to Applications.', dl_win='Run the setup file. It installs in your user folder, no administrator needed.',
-    dl_src_title='From the source code', dl_src='For Linux, servers and agents: Python 3.10–3.12, Node.js 22.19+ and FFmpeg.', dl_src_btn='Install guide',
     dl_note='The installers are not signed yet. On macOS, allow the app in System Settings › Privacy & Security; on Windows, choose More info › Run anyway.',
     support_kicker='Support the project', support_title='Keep newsreel free and independent',
     support_sub='newsreel is built in the open by a small team. Sponsoring pays for test machines, model hosting for the demos and the time to ship new features.',
@@ -171,7 +170,6 @@ T['pt-br'] = dict(
              ('Código', 'Aberto (MIT)', 'Fechado')],
     dl_kicker='Baixar', dl_title='Baixe o newsreel grátis',
     dl_sub='Versão mais recente:', dl_mac='Abra o .dmg e arraste o newsreel para Aplicativos.', dl_win='Rode o instalador. Ele instala na sua pasta de usuário, sem precisar de administrador.',
-    dl_src_title='Pelo código-fonte', dl_src='Para Linux, servidores e agentes: Python 3.10–3.12, Node.js 22.19+ e FFmpeg.', dl_src_btn='Guia de instalação',
     dl_note='Os instaladores ainda não são assinados. No macOS, libere o app em Ajustes do Sistema › Privacidade e Segurança; no Windows, clique em Mais informações › Executar assim mesmo.',
     support_kicker='Apoie o projeto', support_title='Ajude o newsreel a continuar grátis e independente',
     support_sub='O newsreel é feito em código aberto por uma equipe pequena. O apoio paga máquinas de teste, a hospedagem das demonstrações e o tempo para lançar recursos novos.',
@@ -250,7 +248,6 @@ T['pt-pt'] = dict(
              ('Código', 'Aberto (MIT)', 'Fechado')],
     dl_kicker='Descarregar', dl_title='Descarregue o newsreel gratuitamente',
     dl_sub='Versão mais recente:', dl_mac='Abra o .dmg e arraste o newsreel para Aplicações.', dl_win='Execute o instalador. Instala na sua pasta de utilizador, sem precisar de administrador.',
-    dl_src_title='A partir do código-fonte', dl_src='Para Linux, servidores e agentes: Python 3.10–3.12, Node.js 22.19+ e FFmpeg.', dl_src_btn='Guia de instalação',
     dl_note='Os instaladores ainda não estão assinados. No macOS, autorize a aplicação em Definições do Sistema › Privacidade e Segurança; no Windows, clique em Mais informações › Executar mesmo assim.',
     support_kicker='Apoiar o projeto', support_title='Ajude o newsreel a continuar gratuito e independente',
     support_sub='O newsreel é desenvolvido em código aberto por uma equipa pequena. O apoio paga máquinas de teste, o alojamento das demonstrações e o tempo para lançar novas funcionalidades.',
@@ -426,10 +423,9 @@ def page(code):
   <p class="kicker">{e(t["dl_kicker"])}</p>
   <h2>{e(t["dl_title"])}</h2>
   <p class="sub">{e(t["dl_sub"])} <a data-release href="{RELEASES}">{RELEASES.replace("https://", "")}</a></p>
-  <div class="grid3">
+  <div class="grid2">
     <div class="card dl" id="card-mac"><h3>macOS</h3><p>{e(t["dl_mac"])}</p><a class="btn primary" id="dl-mac" href="{RELEASES}">{e(t["cta_os"]["mac"])}</a></div>
     <div class="card dl" id="card-win"><h3>Windows</h3><p>{e(t["dl_win"])}</p><a class="btn primary" id="dl-win" href="{RELEASES}">{e(t["cta_os"]["win"])}</a></div>
-    <div class="card dl"><h3>{e(t["dl_src_title"])}</h3><p>{e(t["dl_src"])}</p><a class="btn line" href="{REPO}#readme">{e(t["dl_src_btn"])}</a></div>
   </div>
   <p class="note">{e(t["dl_note"])}</p>
 </div></section>
