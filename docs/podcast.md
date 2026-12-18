@@ -1,6 +1,6 @@
 # Podcast: file, feed and distribution check
 
-The podcast is the full episode, delivered through Substack's RSS feed ([substack.md](substack.md) explains why). This page covers what newsreel generates and how to check the result.
+The podcast is the full episode, delivered through Substack's RSS feed ([substack.md](substack.md) explains why). This page covers what Newsreel generates and how to check the result.
 
 ## What is generated
 

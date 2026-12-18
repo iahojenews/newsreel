@@ -1,6 +1,6 @@
 # Configuration
 
-`config/channel.json` holds **only what you changed**; everything else comes from `config/channel.example.json`. newsreel reads the two merged, and re-reads them whenever either file changes.
+`config/channel.json` holds **only what you changed**; everything else comes from `config/channel.example.json`. Newsreel reads the two merged, and re-reads them whenever either file changes.
 
 ## Changing it safely
 

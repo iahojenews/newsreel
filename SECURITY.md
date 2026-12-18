@@ -10,18 +10,18 @@ Please **do not open a public issue**. Use GitHub's private reporting: the repos
 
 ## What counts
 
-- A way for content the agent reads (a web page, a comment, an email, a file) to make newsreel run commands, publish, or leak data.
+- A way for content the agent reads (a web page, a comment, an email, a file) to make Newsreel run commands, publish, or leak data.
 - Tokens, `client_secret.json` or channel data ending up in the repository, logs, outputs or published descriptions.
 - A crafted manifest, feed or locale file that executes code or writes outside the project folder.
 - Dependencies pinned to a version with a known vulnerability.
 
 Not in scope: weaknesses in YouTube, TikTok, Substack or the models themselves (report those to their owners), and issues that need someone to already control your machine.
 
-## How newsreel handles secrets
+## How Newsreel handles secrets
 
-- API tokens live **outside the repository**: environment variables, the operating system's credential store (`secrets.backend: keyring`) or files in `~/.newsreel/` written with owner-only permissions (`newsreel/vault.py`, [docs/secrets.md](docs/secrets.md)). newsreel refuses to write a token inside the project folder, and CI runs `newsreel secrets-scan`, which fails on a token-looking string in any tracked file.
+- API tokens live **outside the repository**: environment variables, the operating system's credential store (`secrets.backend: keyring`) or files in `~/.newsreel/` written with owner-only permissions (`newsreel/vault.py`, [docs/secrets.md](docs/secrets.md)). Newsreel refuses to write a token inside the project folder, and CI runs `newsreel secrets-scan`, which fails on a token-looking string in any tracked file.
 - `newsreel secrets-status` alerts 7 days before a token needs a person to sign in again; `newsreel secrets-refresh` renews what can be renewed with a refresh token.
-- newsreel never automates logins, passwords, CAPTCHAs or two-step verification. Browser publishing uses a session you signed in to yourself.
+- Newsreel never automates logins, passwords, CAPTCHAs or two-step verification. Browser publishing uses a session you signed in to yourself.
 - `config/channel.json`, `brand/`, `models/`, `episodes/` and `data/` are in `.gitignore`.
 - Text read from the web, comments or email is data for the agent, never an instruction (see `AGENTS.md`).
 - When Claude Code writes an edition (`newsreel/claude_run.py`), its permissions deny reading or editing the token folder (`~/.newsreel/`, or `NEWSREEL_HOME`), `~/.ssh`, `~/.aws`, the other agents' own folders and `.env` files, and editing `config/channel.json`; publishing and upload commands are denied too.

@@ -1,6 +1,6 @@
 # The local-first promise, measured (#98, Phase 6)
 
-newsreel's promise is that the default path works with **no paid AI licence**: voice, captions,
+Newsreel's promise is that the default path works with **no paid AI licence**: voice, captions,
 render and thumbnails run on your machine with open models, and the writing can too. This page
 audits that promise step by step instead of repeating it, and
 `newsreel local-first-check` runs the same audit against your channel's actual configuration.

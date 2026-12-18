@@ -1,6 +1,6 @@
 # Docker
 
-The image runs newsreel without Python, FFmpeg or Node on your machine. CI builds it and renders the demo inside it on every push.
+The image runs Newsreel without Python, FFmpeg or Node on your machine. CI builds it and renders the demo inside it on every push.
 
 ## Published image
 

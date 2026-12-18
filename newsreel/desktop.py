@@ -206,9 +206,9 @@ def free_port(preferred: int = 8765) -> int:
 def _ask_update(window, tag: str, t=None):
     if t is None:
         from .serve import t
-    msg = t('Version {tag} of newsreel is available (you have {have}). Open the download page?', tag=tag, have=version())
+    msg = t('Version {tag} of Newsreel is available (you have {have}). Open the download page?', tag=tag, have=version())
     try:
-        if window.create_confirmation_dialog('newsreel', msg):
+        if window.create_confirmation_dialog('Newsreel', msg):
             webbrowser.open(RELEASES)
     except Exception:  # noqa: BLE001 - no dialog support: say it in the log only
         print(msg, flush=True)
@@ -318,11 +318,11 @@ def app_menu(webview, window, base_url, t):
         if r['state'] == 'new':
             _ask_update(window, r['tag'], t)
         else:
-            msg = (t('newsreel {have} is up to date.', have=r['have']) if r['state'] == 'current'
+            msg = (t('Newsreel {have} is up to date.', have=r['have']) if r['state'] == 'current'
                    else t('Could not reach GitHub to check for updates. Try again later.'))
-            window.create_confirmation_dialog('newsreel', msg)
+            window.create_confirmation_dialog('Newsreel', msg)
 
-    return [Menu('newsreel', [MenuAction(t('About newsreel'), about), MenuAction(t('Check for updates'), check),
+    return [Menu('Newsreel', [MenuAction(t('About Newsreel'), about), MenuAction(t('Check for updates'), check),
                               MenuSeparator(), MenuAction(t('Quit'), window.destroy)])]
 
 
@@ -331,7 +331,7 @@ html,body{height:100%;margin:0;background:#0b0e14;color:#f8f9fa;font:15px 'Segoe
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 b{font-size:30px;letter-spacing:.5px}span{color:#b8c4cc}
 i{width:34px;height:34px;border:3px solid #1f3b4d;border-top-color:#2ec4b6;border-radius:50%;animation:r .9s linear infinite}
-@keyframes r{to{transform:rotate(360deg)}}</style></head><body><i></i><b>newsreel</b><span>{text}</span></body></html>"""
+@keyframes r{to{transform:rotate(360deg)}}</style></head><body><i></i><b>Newsreel</b><span>{text}</span></body></html>"""
 
 
 def main(argv=None) -> int:
@@ -381,7 +381,7 @@ def main(argv=None) -> int:
         webbrowser.open(serve_in_background())
         state['thread'].join(); return 0
 
-    window = webview.create_window('newsreel', html=LOADING.replace('{text}', t('Opening...')), width=1320, height=880,
+    window = webview.create_window('Newsreel', html=LOADING.replace('{text}', t('Opening...')), width=1320, height=880,
                                    min_size=(900, 600), background_color=BACKGROUND)
     asked = []
 

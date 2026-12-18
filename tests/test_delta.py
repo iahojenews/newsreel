@@ -149,3 +149,38 @@ def test_a_file_list_from_another_repository_or_ref_is_refused():
     for bad in ({**good, 'repo': 'someone/else'}, {**good, 'commit': 'main'}, {**good, 'commit': '../../x/y/main'}):
         with pytest.raises(ValueError):
             delta.fetch_manifest('https://x/files.json', op(bad))
+
+
+def test_mac_update_also_replaces_the_bundle_icon_and_name(installed, tmp_path):
+    """The launcher only copies Resources/app: an in-place update brings the bundle's own icon, launcher and
+    Info.plist too, and tells macOS (Launch Services, the Dock) to read the bundle again."""
+    import plistlib
+    app, new = installed
+    _tree(new, {'packaging/mac/newsreel.icns': 'new icon', 'packaging/mac/launcher.sh': '#!/bin/bash\n# new\n'})
+    names = [*NEW, 'packaging/mac/newsreel.icns', 'packaging/mac/launcher.sh']
+    contents = tmp_path / 'newsreel.app' / 'Contents'
+    bundle = _tree(contents / 'Resources' / 'app', OLD)
+    (bundle / 'VERSION').write_text('0.3.4\n')
+    _tree(contents, {'Resources/newsreel.icns': 'old green icon', 'MacOS/newsreel': '#!/bin/bash\n# old\n'})
+    (contents / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleName': 'newsreel', 'CFBundleVersion': '0.3.4', 'Other': 1}))
+    m = _manifest(new, names)
+    calls = []
+    p = delta.plan(m, app, bundle=bundle, installer=lambda _r: None)
+    delta.apply(m, p, app, bundle=bundle, opener=_raw_opener(new, []), installer=lambda _r: None,
+                run=lambda cmd, **_k: calls.append(cmd))
+    assert (contents / 'Resources' / 'newsreel.icns').read_text() == 'new icon'
+    assert (contents / 'MacOS' / 'newsreel').read_text().endswith('# new\n')
+    info = plistlib.loads((contents / 'Info.plist').read_bytes())
+    assert info['CFBundleName'] == info['CFBundleDisplayName'] == 'Newsreel' and info['CFBundleVersion'] == '0.4.0'
+    assert info['Other'] == 1  # keys the app did not write are kept
+    assert any(c[0].endswith('lsregister') and c[1] == '-f' for c in calls) and ['killall', 'Dock'] in calls
+    calls.clear()
+    assert delta.mac_refresh(app, bundle, '0.4.0', run=lambda cmd, **_k: calls.append(cmd)) == [] and calls == []
+
+
+def test_the_installer_and_an_update_write_the_same_info_plist():
+    info = delta.mac_info_plist('0.4.0.post3+gabc')
+    assert info['CFBundleName'] == 'Newsreel' and info['CFBundleShortVersionString'] == '0.4.0.post3'
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / 'packaging' / 'build_installers.py').read_text(encoding='utf-8')
+    assert 'mac_info_plist(ver)' in src and "'Newsreel.app'" in src

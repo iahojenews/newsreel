@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -70,11 +71,69 @@ def mac_bundle(env=os.environ) -> Path | None:
     the two VERSION files differ, so an in-place update must update it too or the next start would undo it."""
     if sys.platform != 'darwin':
         return None
-    for c in (env.get('NEWSREEL_BUNDLE_APP'), '/Applications/newsreel.app/Contents/Resources/app',
-              str(Path.home() / 'Applications/newsreel.app/Contents/Resources/app')):
+    for c in (env.get('NEWSREEL_BUNDLE_APP'), *(f'{top}/{name}.app/Contents/Resources/app' for top in
+                                                ('/Applications', str(Path.home() / 'Applications')) for name in ('Newsreel', 'newsreel'))):
         if c and (Path(c) / 'VERSION').exists():
             return Path(c)
     return None
+
+
+def mac_info_plist(version: str) -> dict:
+    """The Info.plist of Newsreel.app. packaging/build_installers.py writes it into a new bundle and an in-place
+    update writes it over the installed one (mac_refresh), so both say the same name and version."""
+    return {'CFBundleName': 'Newsreel', 'CFBundleDisplayName': 'Newsreel', 'CFBundleIdentifier': 'org.newsreel.app',
+            'CFBundleVersion': version, 'CFBundleShortVersionString': version.split('+')[0], 'CFBundleExecutable': 'newsreel',
+            'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'newsreel.icns', 'LSMinimumSystemVersion': '12.0',
+            'NSHighResolutionCapable': True, 'NSMicrophoneUsageDescription': 'To record the host\'s voice samples.'}
+
+
+LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+
+def mac_refresh(root: Path, bundle: Path, version: str, run=subprocess.run) -> list[str]:
+    """The rest of the Mac app bundle, which mirror() does not cover: its icon, its launcher and its Info.plist come
+    from the app folder that was just updated. Then the bundle is named Newsreel.app (it was newsreel.app before
+    0.4) and, when anything changed, macOS is told to read it again: the bundle is touched, registered with Launch
+    Services and the Dock restarted, or Finder and the Dock keep showing the old icon. Returns what changed."""
+    contents = bundle.parent.parent  # <name>.app/Contents/Resources/app -> Contents
+    if contents.name != 'Contents' or not contents.parent.name.lower().endswith('.app'):
+        return []
+    changed = []
+    for src, dst, mode in ((root / 'packaging' / 'mac' / 'newsreel.icns', contents / 'Resources' / 'newsreel.icns', None),
+                           (root / 'packaging' / 'mac' / 'launcher.sh', contents / 'MacOS' / 'newsreel', 0o755)):
+        if src.is_file() and not (dst.is_file() and sha256(dst) == sha256(src)):
+            _put(src, dst)
+            if mode:
+                os.chmod(dst, mode)
+            changed.append(dst.name)
+    info = contents / 'Info.plist'
+    try:
+        old = plistlib.loads(info.read_bytes())
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        old = {}
+    new = {**old, **mac_info_plist(version)}
+    if new != old:
+        tmp = info.with_name(info.name + '.newsreel-update')
+        tmp.write_bytes(plistlib.dumps(new)); os.replace(tmp, info)
+        changed.append('Info.plist')
+    app = contents.parent
+    if app.name == 'newsreel.app':
+        target = app.with_name('Newsreel.app')
+        # only on a case-insensitive disk (the default on macOS), where the old path still finds the renamed bundle,
+        # so NEWSREEL_BUNDLE_APP and the Dock keep working until the next start
+        if target.exists() and target.samefile(app):
+            try:
+                os.rename(app, target); app = target; changed.append('Newsreel.app')
+            except OSError:
+                pass
+    if changed:
+        os.utime(app)
+        for cmd in ([LSREGISTER, '-f', str(app)], ['killall', 'Dock']):
+            try:
+                run(cmd, capture_output=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return changed
 
 
 def find_installer(root: Path = ROOT) -> list[str] | None:
@@ -193,7 +252,8 @@ def reinstall_packages(root: Path, version: str, installer=find_installer, run=s
 
 
 def windows_version(version: str):
-    """The version Windows shows in Installed apps (the setup .exe writes it the first time)."""
+    """The version and name Windows shows in Installed apps (the setup .exe writes them the first time; an install
+    made before 0.4 still says "newsreel")."""
     if os.name != 'nt':
         return
     try:
@@ -201,6 +261,8 @@ def windows_version(version: str):
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Uninstall\newsreel',
                             0, winreg.KEY_SET_VALUE) as k:
             winreg.SetValueEx(k, 'DisplayVersion', 0, winreg.REG_SZ, version)
+            winreg.SetValueEx(k, 'DisplayName', 0, winreg.REG_SZ, 'Newsreel')
+            winreg.SetValueEx(k, 'Publisher', 0, winreg.REG_SZ, 'Newsreel')
     except OSError:
         pass
 
@@ -214,6 +276,7 @@ def apply(manifest: dict, p: dict, root: Path = ROOT, bundle: Path | None = None
         install_into(root, manifest, p, staged)
     if bundle is not None:
         mirror(root, bundle, manifest)
+        mac_refresh(root, bundle, manifest['version'], run)
     if p['deps']:
         reinstall_packages(root, manifest['version'], installer, run)
     windows_version(manifest['version'])

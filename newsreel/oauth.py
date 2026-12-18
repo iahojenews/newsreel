@@ -288,8 +288,8 @@ class _Answer(http.server.BaseHTTPRequestHandler):
             self.send_response(404); self.end_headers(); return
         type(self).got.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()})
         ok = 'code' in type(self).got
-        page = ('<h2>newsreel</h2><p>' + ('Account connected. You can close this tab and go back to newsreel.' if ok
-                                          else 'The sign-in did not finish. Go back to newsreel and try again.') + '</p>')
+        page = ('<h2>Newsreel</h2><p>' + ('Account connected. You can close this tab and go back to Newsreel.' if ok
+                                          else 'The sign-in did not finish. Go back to Newsreel and try again.') + '</p>')
         self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
         self.wfile.write(f'<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;margin:3em">{page}'.encode())
         threading.Thread(target=self.server.shutdown, daemon=True).start()

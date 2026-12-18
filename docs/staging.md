@@ -1,6 +1,6 @@
 # Staging (homologation) on your own machine
 
-Staging is a second copy of newsreel, on the same computer as production, that runs the `release-beta` branch. Use it to try what is about to be released with your real channel settings, without touching the channel.
+Staging is a second copy of Newsreel, on the same computer as production, that runs the `release-beta` branch. Use it to try what is about to be released with your real channel settings, without touching the channel.
 
 | | Production | Staging |
 |---|---|---|

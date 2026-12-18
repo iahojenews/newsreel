@@ -51,7 +51,7 @@ class Preferences(QDialog):
         for code, label in LANGS:
             self.lang.addItem(t(label) if not code else label, code)
         self.lang.setCurrentIndex(max(0, self.lang.findData(s.value('lang') or '')))
-        form.addRow(t('Language of newsreel'), self.lang)
+        form.addRow(t('Language of Newsreel'), self.lang)
         self.look = QComboBox()
         for code, label in LOOKS:
             self.look.addItem(t(label), code)

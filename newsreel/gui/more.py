@@ -911,7 +911,7 @@ class ModelPage(Page):
         self.submit()
         if not self.n_on.isChecked():
             self.result.bad(t('Turn the notices on first.')); return
-        in_background(notify.send, 'newsreel test', t('It works: notices from newsreel arrive here.'),
+        in_background(notify.send, 'Newsreel test', t('It works: notices from Newsreel arrive here.'),
                       done=lambda r: self.result.ok(t('Test sent. It should arrive on the phone in a few seconds.')) if r.get('ok')
                       else self.result.bad(r.get('error') or r.get('skipped') or str(r)), failed=self.result.bad)
 
@@ -950,7 +950,7 @@ class PublishingPage(Page):
         self.p_explicit = QCheckBox(t('Explicit content'))
         pf.addRow(t('Podcast name'), self.p_title); pf.addRow(t('Author'), self.p_author)
         pf.addRow(t('Address of the files'), self.p_base); pf.addRow(t('Category'), self.p_cat); pf.addRow('', self.p_explicit)
-        pf.addRow('', _muted(t('newsreel makes the audio of each finished episode, the covers and feed.xml in a folder. Upload that folder '
+        pf.addRow('', _muted(t('Newsreel makes the audio of each finished episode, the covers and feed.xml in a folder. Upload that folder '
                                'to the address above (your site or storage); podcast apps read feed.xml from there.')))
         make_feed, open_feed = QPushButton(t('Make the feed')), QPushButton(t('Open the folder'))
         make_feed.clicked.connect(self.make_feed); open_feed.clicked.connect(self.open_feed)

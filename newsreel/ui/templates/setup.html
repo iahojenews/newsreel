@@ -8,14 +8,14 @@
 <h2>{{ t(names[step]) }}</h2>
 
 {% if step == 'machine' %}
-<p>{{ t('newsreel checks what is installed and what this computer can run. Nothing is changed in this step.') }}</p>
+<p>{{ t('Newsreel checks what is installed and what this computer can run. Nothing is changed in this step.') }}</p>
 <table>
 <tr><th>{{ t('System') }}</th><td>{{ hw.os }} ({{ hw.arch }}) · {{ hw.cores }} {{ t('cores') }}</td></tr>
 <tr><th>{{ t('Memory (RAM)') }}</th><td>{{ hw.ram_bytes | gb }}</td></tr>
 <tr><th>{{ t('Graphics card') }}</th><td>{% for g in hw.gpus %}{{ g.name }}{% if g.vram_bytes %} · {{ g.vram_bytes | gb }}{% endif %}<br>{% else %}{{ t('none found (models run on the CPU, slower)') }}{% endfor %}</td></tr>
 <tr><th>{{ t('Free disk') }}</th><td>{{ hw.disk_free_bytes | gb }}</td></tr>
 </table>
-<h3>{{ t('What newsreel needs') }}</h3>
+<h3>{{ t('What Newsreel needs') }}</h3>
 <p class="mut">{{ t('Everything installs from here, with the progress below. Nothing to type in a terminal.') }}</p>
 {% include '_welcome_parts.html' %}
 {% include '_jobs.html' %}
@@ -89,7 +89,7 @@
 <p>{{ t('Each platform is connected through its official API with your own developer app. Passwords are never typed here; tokens stay in ~/.newsreel or the system vault.') }}</p>
 {% set docs = 'https://github.com/iahojenews/newsreel/blob/main/docs/' %}
 <ul><li>YouTube: <a href="{{ docs }}youtube.md" target="_blank" rel="noopener">{{ t('step-by-step guide') }}</a></li><li>TikTok: <a href="{{ docs }}tiktok.md" target="_blank" rel="noopener">{{ t('step-by-step guide') }}</a></li></ul>
-<p class="mut">{{ t('For the platforms below, create the token as the guide explains, paste it here and press Connect. newsreel checks who the token belongs to and turns the platform on for this channel. Nothing is published.') }}</p>
+<p class="mut">{{ t('For the platforms below, create the token as the guide explains, paste it here and press Connect. Newsreel checks who the token belongs to and turns the platform on for this channel. Nothing is published.') }}</p>
 {% for p in social %}
 <details class="card"><summary><strong>{{ p.label }}</strong> {% if p.found %}<span class="ok">· {{ t('token saved') }}</span>{% endif %}{% if p.enabled %}<span class="ok"> · {{ t('on for this channel') }}</span>{% endif %}</summary>
 <form class="stack" hx-post="/setup/accounts/{{ p.name }}" hx-target="#res-{{ p.name }}" autocomplete="off">

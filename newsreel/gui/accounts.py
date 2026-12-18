@@ -284,8 +284,8 @@ class ScheduleDialog(QDialog):
     def _labels(self, *_):
         now = self.now_r.isChecked()
         self.ok.setText(t('Publish now') if now else t('Schedule'))
-        self.note.setText(t('It goes out in a moment, while newsreel is open. You confirm once more before.') if now else
-                          t('It goes out at this time if newsreel is open (or the computer runs the scheduled task). Until then '
+        self.note.setText(t('It goes out in a moment, while Newsreel is open. You confirm once more before.') if now else
+                          t('It goes out at this time if Newsreel is open (or the computer runs the scheduled task). Until then '
                             'you can cancel it in Social networks > Publishing queue.'))
 
     def picked(self):

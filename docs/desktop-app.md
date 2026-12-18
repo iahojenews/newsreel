@@ -1,6 +1,6 @@
 # The desktop app
 
-newsreel ships as an app for macOS and Windows. It is the same project as the clone, with a native interface (Qt, in each system's own look, light and dark) instead of the terminal: `newsreel app`. The architecture decision is ADR-003 in [architecture.md](architecture.md).
+Newsreel ships as an app for macOS and Windows. It is the same project as the clone, with a native interface (Qt, in each system's own look, light and dark) instead of the terminal: `newsreel app`. The architecture decision is ADR-003 in [architecture.md](architecture.md).
 
 ## Install
 
@@ -8,7 +8,7 @@ Download the installer from the [website](https://newsreel.iahoje.news/) or the 
 
 | System | File | Where it installs |
 |---|---|---|
-| macOS | `newsreel-<version>-mac.dmg`: drag newsreel to Applications | `~/Library/Application Support/Newsreel` |
+| macOS | `newsreel-<version>-mac.dmg`: drag Newsreel to Applications | `~/Library/Application Support/Newsreel` |
 | Windows | `newsreel-<version>-windows-setup.exe` | `%LOCALAPPDATA%\Newsreel`, with shortcuts in the Start menu and on the desktop |
 
 Both install in your own user folder, with no administrator rights. The first start (and the first start after an update) copies the app there, keeps the channel's data, and builds its Python environment with [uv](https://docs.astral.sh/uv/); it takes a few minutes once. When uv is missing, the installer downloads one fixed version of it from uv's GitHub release (`UV_VERSION` in `packaging/mac/launcher.sh`, `$UvVersion` in `packaging/windows/install.ps1`; keep both equal). The macOS log is `~/Library/Application Support/Newsreel/launcher.log`; on Windows, `data/desktop.log` in the app folder.
@@ -44,7 +44,7 @@ When something stops, Home says why in plain words, with *Open the script to fix
 
 ## Publishing accounts
 
-Publishing › Accounts lists each platform with **Connect**. Connect opens the platform's own sign-in page (OAuth); newsreel never sees a password. The @ of each network comes from the account connected (YouTube, TikTok, Instagram, Threads, X, Bluesky) and is not typed by hand; disconnecting removes it.
+Publishing › Accounts lists each platform with **Connect**. Connect opens the platform's own sign-in page (OAuth); Newsreel never sees a password. The @ of each network comes from the account connected (YouTube, TikTok, Instagram, Threads, X, Bluesky) and is not typed by hand; disconnecting removes it.
 
 - **YouTube, TikTok, X, LinkedIn:** the answer comes back to the app at `http://127.0.0.1:8765/callback`.
 - **Facebook, Instagram, Threads:** Meta only answers to https addresses, so the answer goes to the project's page [`oauth/callback.html`](oauth/callback.html) on GitHub Pages, which hands it to the same local address. One Meta sign-in fills the Facebook Page and the Instagram professional account linked to it.
@@ -58,7 +58,7 @@ Episodes › Schedule publishing queues a finished video on the connected accoun
 
 Each `vX.Y.Z` tag on `main` builds the Windows setup `.exe` and the Mac `.dmg` in CI and attaches them to its GitHub release, with `newsreel-<version>-files.json` (every file of the app with its size and SHA-256, and the commit it came from); that is where the app looks. Once a day the app looks for a newer release on GitHub and only asks. Your channel's configuration, episodes and data are kept.
 
-When you say yes, the app downloads **only the files that changed** (`newsreel/delta.py`): it hashes its own files, fetches the ones that differ from that commit on `raw.githubusercontent.com`, checks each against the list, removes the files the new version no longer has, reinstalls the Python packages only when `pyproject.toml` changed, and opens again. A typical update is a few hundred kilobytes. Nothing in the app folder changes until every file has arrived and passed its check. On a Mac it also updates the copy inside `newsreel.app`, so the launcher does not copy the old version back. When this cannot be done safely (a release without the file list, a clone of the repository, a changed file that is not in Git, a hash that does not match, no `uv` or `pip` for new packages, an app bundle it cannot write), the app downloads and runs the full installer as before.
+When you say yes, the app downloads **only the files that changed** (`newsreel/delta.py`): it hashes its own files, fetches the ones that differ from that commit on `raw.githubusercontent.com`, checks each against the list, removes the files the new version no longer has, reinstalls the Python packages only when `pyproject.toml` changed, and opens again. A typical update is a few hundred kilobytes. Nothing in the app folder changes until every file has arrived and passed its check. On a Mac it also updates the copy inside `Newsreel.app`, so the launcher does not copy the old version back, and the rest of the bundle (`delta.mac_refresh`): its icon, its launcher and its `Info.plist`; an app installed before 0.4 is renamed from `newsreel.app` to `Newsreel.app`. When any of that changed, it registers the bundle again with Launch Services and restarts the Dock, so Finder and the Dock show the new icon. On Windows, each start names the shortcuts `Newsreel.lnk` and points them at the current icon (`packaging/windows/set-appid.ps1`), and an update writes the name and version shown in Installed apps. When this cannot be done safely (a release without the file list, a clone of the repository, a changed file that is not in Git, a hash that does not match, no `uv` or `pip` for new packages, an app bundle it cannot write), the app downloads and runs the full installer as before.
 
 ## The web interface
 

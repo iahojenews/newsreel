@@ -1,4 +1,4 @@
-# Publishing newsreel to PyPI
+# Publishing Newsreel to PyPI
 
 **Stopped since 0.3.0 (decision of 2026-12-17):** the desktop app is the product, so a `v*` tag publishes only the app's installers on the GitHub release (`.github/workflows/release.yml`). The versions already on PyPI stay there, the last being 0.2.1. The rest of this page records how publishing worked, in case it comes back.
 
@@ -14,7 +14,7 @@
 | Claude Code skill (`.claude/skills/newsreel`) | `newsreel init-project <folder>` copies the skill, the channel example and `AGENTS.md` | in the clone |
 | Examples and demo media | `newsreel demo-media` downloads them from the GitHub release | in the clone |
 
-newsreel is a project the agent operates inside a folder, not a library someone imports. The clone (or the Docker image) is the honest distribution today; PyPI makes the Python part installable anywhere.
+Newsreel is a project the agent operates inside a folder, not a library someone imports. The clone (or the Docker image) is the honest distribution today; PyPI makes the Python part installable anywhere.
 
 ## How the pieces fit together
 

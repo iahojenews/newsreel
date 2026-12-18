@@ -1,6 +1,6 @@
 # Local and hybrid LLM (Phase 3)
 
-newsreel can write the script draft with Claude (the default), through the Anthropic API, or with a model on your own machine. Which steps of the whole pipeline still assume a paid licence is audited by `newsreel local-first-check` ([local-first.md](local-first.md), #98). Every option goes through one interface, `newsreel/llm.py`, so you switch by configuration only (#55).
+Newsreel can write the script draft with Claude (the default), through the Anthropic API, or with a model on your own machine. Which steps of the whole pipeline still assume a paid licence is audited by `newsreel local-first-check` ([local-first.md](local-first.md), #98). Every option goes through one interface, `newsreel/llm.py`, so you switch by configuration only (#55).
 
 ## Providers
 
@@ -58,7 +58,7 @@ provider, over every golden case, for 2-3 candidate models at a time.
 
 1. Have a golden set (`golden-check` passes): past episodes in each delivery language you use (pt-BR, en, es) and the adversarial cases.
 2. `newsreel llm-poc --plan` shows the default shortlist for the reference target (6 GB VRAM, 32 GB RAM: `qwen3:8b` and `granite4.2:8b` fit tightly, most layers on the GPU and the rest in RAM; `qwen3:4b` fits fully; a 14B does not fit and is skipped, never silently run from RAM). Pass `--model` (repeatable) for your own candidates; a model outside the shipped catalog is marked `unknown`, its size is not guessed.
-3. Pull the candidates yourself (`ollama pull <model>`; newsreel downloads nothing), then `newsreel llm-poc --model <a> --model <b> --model <c>`. A candidate that is not installed, or whose pinned digest differs, is a skipped row with the reason, not a half-finished run. The report (`data/golden/results/poc-poc.md` + `.json`) has, per candidate: fit and memory need, cases drafted/failed, median and total wall time, input/output tokens and output tokens/second, the VRAM Ollama reports, golden pass rate, fact recall, forbidden/ungrounded hits, speech/voice checks passed and $. Candidate scripts land in `candidates/poc-<model>.json`, so `golden-eval`, `golden-blind` (style) and `golden-locale-report` (#58) work on them unchanged. `golden-draft <label> --model <model>` remains the one-model version.
+3. Pull the candidates yourself (`ollama pull <model>`; Newsreel downloads nothing), then `newsreel llm-poc --model <a> --model <b> --model <c>`. A candidate that is not installed, or whose pinned digest differs, is a skipped row with the reason, not a half-finished run. The report (`data/golden/results/poc-poc.md` + `.json`) has, per candidate: fit and memory need, cases drafted/failed, median and total wall time, input/output tokens and output tokens/second, the VRAM Ollama reports, golden pass rate, fact recall, forbidden/ungrounded hits, speech/voice checks passed and $. Candidate scripts land in `candidates/poc-<model>.json`, so `golden-eval`, `golden-blind` (style) and `golden-locale-report` (#58) work on them unchanged. `golden-draft <label> --model <model>` remains the one-model version.
 4. `newsreel golden-locale-report <label>...` breaks each candidate down by delivery locale (pt-BR, en, es): golden pass (fact, date, source rules), fact recall, forbidden/ungrounded hits, and that locale's own natural-speech and voice-text checks (`check-speech` / `check-voice-text` rules: written connectives, sentence length, voice coverage, numbers and names preserved). Quality is never averaged across languages: a model that writes clean English but breaks Portuguese voice rules shows it in the pt-BR row. A locale with no golden case for a label is reported as pending measurement, not as zero and not as a pass, so the set needs cases in every locale the channel delivers in before a candidate can be adopted for that locale.
 5. Record the numbers in the issue. LLM and voice steps run one after the other: on a 6 GB GPU the LLM and VoxCPM2 do not fit together. A candidate is not adopted from the PoC table alone: the gates are in the decision record below (#63).
 
@@ -79,7 +79,7 @@ Set `llm.local.digest` to the digest `ollama list` shows (or `llm-check` prints)
 
 ## Agent harness (#62)
 
-The pipeline's LLM steps are bounded (dossier in, JSON out), so newsreel uses its own small orchestrator (`llm.chat` + JSON Schema) instead of a general agent harness. OpenCode, Aider and Cline were considered. They are built to edit code with tools and add a dependency and a second configuration without making these steps better. Research and the review stay with Claude Code, which runs the routine. Revisit if a local model has to browse sources by itself.
+The pipeline's LLM steps are bounded (dossier in, JSON out), so Newsreel uses its own small orchestrator (`llm.chat` + JSON Schema) instead of a general agent harness. OpenCode, Aider and Cline were considered. They are built to edit code with tools and add a dependency and a second configuration without making these steps better. Research and the review stay with Claude Code, which runs the routine. Revisit if a local model has to browse sources by itself.
 
 ## Guardrails that survive any provider swap (#64)
 

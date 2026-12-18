@@ -74,7 +74,7 @@ class CommandPalette(QDialog):
         super().__init__(window)
         from . import theme
         self.win = window
-        self.setWindowTitle(t('Search newsreel')); self.setModal(True); self.resize(620, 440)
+        self.setWindowTitle(t('Search Newsreel')); self.setModal(True); self.resize(620, 440)
         lay = QVBoxLayout(self); lay.setContentsMargins(14, 14, 14, 14)
         self.q = QLineEdit(); self.q.setPlaceholderText(t('Type a screen, a setting, an episode or a topic...'))
         self.q.addAction(theme.icon('search'), QLineEdit.LeadingPosition); self.q.setClearButtonEnabled(True)

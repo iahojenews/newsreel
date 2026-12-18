@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block title %}{{ t('Home') }}{% endblock %}
 {% block main %}{% set L = learn %}
 <div class="home">
-<header class="home-head"><h2>{{ channel_name or 'newsreel' }}</h2><p class="mut">{{ summary }}</p></header>
+<header class="home-head"><h2>{{ channel_name or 'Newsreel' }}</h2><p class="mut">{{ summary }}</p></header>
 
 <section class="card home-main">
 {% if producing %}<h3>{{ t('Producing an episode now') }}</h3>{% with prod=producing %}{% include '_production.html' %}{% endwith %}

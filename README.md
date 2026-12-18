@@ -1,4 +1,4 @@
-# newsreel: open-source AI video generator for YouTube, Shorts, TikTok and podcasts, running on your own computer
+# Newsreel: open-source AI video generator for YouTube, Shorts, TikTok and podcasts, running on your own computer
 
 [![Latest release](https://img.shields.io/github/v/release/iahojenews/newsreel?label=download)](https://github.com/iahojenews/newsreel/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/iahojenews/newsreel/total.svg)](https://github.com/iahojenews/newsreel/releases)
@@ -8,13 +8,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky (some still waiting on each platform's app review: see [publishing status](#publishing-status)). No subscription, no cloud of ours, no paid AI licence required.**
+**Newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky (some still waiting on each platform's app review: see [publishing status](#publishing-status)). No subscription, no cloud of ours, no paid AI licence required.**
 
 **[Download for macOS or Windows](https://github.com/iahojenews/newsreel/releases/latest)** · [Website](https://newsreel.iahoje.news/) · [Documentation](docs/README.md) · [FAQ](#faq) · [Em português](#em-português)
 
 <img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
 
-You describe a channel — what it covers, in which language, with which voice and brand, how often it publishes, and where — and newsreel runs the production line on your computer: research with verified sources, a script, narration in your voice, animated scenes, a 16:9 episode or a chaptered long-form video, vertical Shorts, thumbnails for A/B testing, an article and podcast feed, and publication through the platforms' official APIs (YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X, LinkedIn). A daily news channel is one configuration of it, not the product: the setup wizard also starts long-form video and audio-podcast channels, and existing channels can import their history so learning does not start from zero.
+You describe a channel — what it covers, in which language, with which voice and brand, how often it publishes, and where — and Newsreel runs the production line on your computer: research with verified sources, a script, narration in your voice, animated scenes, a 16:9 episode or a chaptered long-form video, vertical Shorts, thumbnails for A/B testing, an article and podcast feed, and publication through the platforms' official APIs (YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X, LinkedIn). A daily news channel is one configuration of it, not the product: the setup wizard also starts long-form video and audio-podcast channels, and existing channels can import their history so learning does not start from zero.
 
 The `newsreel` package does the mechanical work and **blocks** what usually goes wrong: a fact outside its date, a word the synthetic voice garbled, a scene that sits still, text outside its frame, a link without a source. An agent does the editorial work today (Claude Code, following the bundled skill); the writing itself can run on a local model instead, and `newsreel local-first-check` audits, step by step, exactly which parts of your configuration still assume a paid licence and which are already free ([docs/local-first.md](docs/local-first.md)).
 
@@ -38,7 +38,7 @@ Everything runs locally, with open tools:
 Download the installer for your system from the [website](https://newsreel.iahoje.news/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest): `newsreel-<version>-mac.dmg` for macOS, `newsreel-<version>-windows-setup.exe` for Windows. It installs in your own user folder, with no administrator rights, and opens the app.
 
 - **Welcome wizard.** The first start asks what the channel makes, its name and language, who writes (a local model, Claude, or both), the look and the schedule, and installs the missing parts (voice, render engine, fonts, a local model that fits your hardware) with a button and a progress bar each.
-- **Ready examples.** The Episodes screen opens finished example videos at once, so you see what newsreel makes before producing anything.
+- **Ready examples.** The Episodes screen opens finished example videos at once, so you see what Newsreel makes before producing anything.
 - **Production in the app.** Home starts and follows production; the script is reviewed before the voice, turn by turn, with the fact check of each claim against its sources; titles, thumbnails, Shorts, SEO and a podcast feed come out of each episode.
 - **Publishing accounts.** Publishing › Accounts › **Connect** signs in on the platform's own page (OAuth): YouTube, TikTok, X and LinkedIn answer straight to the app on 127.0.0.1; Facebook, Instagram and Threads go through the project's https page, and one Meta sign-in fills the Page and its linked Instagram. Bluesky uses an app password. It is one button: the app carries the project's official apps (public IDs only), and your own developer app is an advanced option. Not every platform has finished its app review yet: see [publishing status](#publishing-status). Tokens stay on your computer, and nothing is posted without your approval.
 - **Updates.** The app checks for a new release once a day and only asks; your channel's data is kept on an update.
@@ -47,9 +47,9 @@ More in [docs/desktop-app.md](docs/desktop-app.md).
 
 | Home | Voice |
 |---|---|
-| <img src="docs/img/app-home.png" alt="newsreel desktop app: the Home screen with the next episode, what waits for approval and the setup checklist" width="400"> | <img src="docs/img/app-voice.png" alt="newsreel desktop app: the Voice screen, where you record or choose the reference for voice cloning" width="400"> |
+| <img src="docs/img/app-home.png" alt="Newsreel desktop app: the Home screen with the next episode, what waits for approval and the setup checklist" width="400"> | <img src="docs/img/app-voice.png" alt="Newsreel desktop app: the Voice screen, where you record or choose the reference for voice cloning" width="400"> |
 | **Model** | **Publishing** |
-| <img src="docs/img/app-model.png" alt="newsreel desktop app: the Model screen, choosing Claude Code, a local LLM or both to write the scripts" width="400"> | <img src="docs/img/app-publishing.png" alt="newsreel desktop app: the Publishing screen with one-click Connect for YouTube, TikTok, Instagram, Threads and more" width="400"> |
+| <img src="docs/img/app-model.png" alt="Newsreel desktop app: the Model screen, choosing Claude Code, a local LLM or both to write the scripts" width="400"> | <img src="docs/img/app-publishing.png" alt="Newsreel desktop app: the Publishing screen with one-click Connect for YouTube, TikTok, Instagram, Threads and more" width="400"> |
 
 ## Features
 
@@ -64,7 +64,7 @@ More in [docs/desktop-app.md](docs/desktop-app.md).
 
 ## How it compares
 
-| | newsreel | Cloud AI video generators | Scheduling tools | Editing by hand |
+| | Newsreel | Cloud AI video generators | Scheduling tools | Editing by hand |
 |---|---|---|---|---|
 | Price | free, open source (MIT) | monthly subscription, per-minute credits | monthly subscription | your time |
 | Where it runs | your computer | their servers | their servers | your computer |
@@ -188,11 +188,11 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 ## FAQ
 
-**Is newsreel free?** Yes. The app and the code are free and open source under the MIT license, and the models it installs are open. You can run the whole pipeline with a local LLM and pay nothing; Claude is optional.
+**Is Newsreel free?** Yes. The app and the code are free and open source under the MIT license, and the models it installs are open. You can run the whole pipeline with a local LLM and pay nothing; Claude is optional.
 
 **Does it need a GPU or the cloud?** No. It runs on a regular Mac or Windows PC; an NVIDIA GPU or Apple Silicon only makes the voice faster. Nothing is uploaded except what you choose to publish.
 
-**Can it make faceless YouTube channels and TikTok videos automatically?** It produces the episode, the Shorts, thumbnails, titles, descriptions and tags, and publishes on your schedule after you approve. It is built for consistent, sourced channels, not for spam: platforms require the AI label, and newsreel sets it.
+**Can it make faceless YouTube channels and TikTok videos automatically?** It produces the episode, the Shorts, thumbnails, titles, descriptions and tags, and publishes on your schedule after you approve. It is built for consistent, sourced channels, not for spam: platforms require the AI label, and Newsreel sets it.
 
 **Which languages?** The app is in English and Brazilian Portuguese; channels deliver in English, Portuguese, Spanish, French, German or Italian.
 
@@ -202,7 +202,7 @@ More answers in [docs/faq.md](docs/faq.md).
 
 ## Em português
 
-O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais (algumas ainda aguardam a análise de cada plataforma; veja o [status de publicação](#publishing-status)). Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://newsreel.iahoje.news/).
+O **Newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais (algumas ainda aguardam a análise de cada plataforma; veja o [status de publicação](#publishing-status)). Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://newsreel.iahoje.news/).
 
 ## Responsibility
 
@@ -212,7 +212,7 @@ O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** q
 
 ## Credits
 
-newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)).
+Newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)).
 
 ## Contributing, security and license
 

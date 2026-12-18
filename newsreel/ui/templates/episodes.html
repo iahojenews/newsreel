@@ -12,6 +12,6 @@
 {% include '_library.html' %}
 {% set examples = (units.data or []) | selectattr('example') | list %}
 
-{% if examples %}<details class="dev-only lib-examples"><summary>{{ t('Examples that come with newsreel') }} ({{ examples | length }})</summary>
+{% if examples %}<details class="dev-only lib-examples"><summary>{{ t('Examples that come with Newsreel') }} ({{ examples | length }})</summary>
 <div class="lib-grid">{% for u in examples %}{% include '_unit_card.html' %}{% endfor %}</div></details>{% endif %}
 </div>{% endblock %}
