@@ -56,6 +56,22 @@ def current(name: str) -> dict:
             'music': b.get('music') or '', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain')}
 
 
+def active() -> str | None:
+    """The id of the style the channel's look is now: every color, font and the music of the style match the config.
+    None after a change by hand. The owner's own styles win over a built-in one with the same look."""
+    b = cfg('brand') or {}
+    colors, fonts, music = b.get('colors') or {}, b.get('fonts') or {}, b.get('music') or ''
+
+    def same(want: dict, have: dict) -> bool:
+        return all(str(have.get(k) or '').lower() == str(v or '').lower() for k, v in want.items())
+
+    for x in sorted(all_styles(), key=lambda x: not x['own']):
+        if x.get('colors') and same(x['colors'], colors) and same(x.get('fonts') or {}, fonts) \
+                and (x.get('music') or '') == music:
+            return x['id']
+    return None
+
+
 def save_current(name: str) -> dict:
     if not name.strip():
         raise SystemExit('Give the style a name.')

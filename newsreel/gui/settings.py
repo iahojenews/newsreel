@@ -501,8 +501,8 @@ class BrandForm(QWidget):
         mg, sg = b.get('music_gain'), b.get('sfx_gain')
         self.music_level.setValue(round(100 * (.18 if mg is None else float(mg))))
         self.sfx_level.setValue(round(100 * (.17 if sg is None else float(sg))))
-        if self.style_box.count() == 0:
-            self.fill_styles()
+        from .. import styles
+        self.fill_styles(styles.active())  # the style in use stays chosen after the app opens again
         self._match_pair()
         self.result.clear_msg()
 
