@@ -567,3 +567,13 @@ def test_a_short_stopped_by_a_gate_does_not_stop_the_others(monkeypatch, tmp_pat
     monkeypatch.setattr(make, 'finish', finish)
     out = shorts_local.make_all(tmp_path / 'episode.json', None, progress=lambda m: None)
     assert len(calls) == 2 and 'Stretches' in out[0]['error']
+
+
+def test_turns_without_ids_get_their_own_and_the_voice_is_made_again(tmp_path):
+    from newsreel import make
+    unit = tmp_path / 'short.json'; (tmp_path / 'audio').mkdir()
+    (tmp_path / 'audio' / 'final.wav').write_bytes(b'x'); (tmp_path / 'audio' / 'voice-check.json').write_text('{}')
+    util.write(unit, {'script_turns': [{'id': '', 'text': 'Um.'}, {'id': '', 'text': 'Dois.'}]})
+    make.tidy_turns(unit)
+    assert [t['id'] for t in util.read(unit)['script_turns']] == ['t1', 't2'] and not (tmp_path / 'audio' / 'final.wav').exists()
+    assert not make.unique_ids([{'id': 'a'}, {'id': 'b'}])

@@ -6,6 +6,11 @@ Sections used in each version: **Added**, **Changed**, **Deprecated**, **Removed
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-18
+
+### Fixed
+- Shorts: when the writer leaves the lines of a Short without ids (or repeats them), each line gets its own (t1, t2...) and the voice is made again, so the voice check listens to every line instead of the first one for all of them; this stopped a Short in 0.3.2.
+
 ## [0.3.2] — 2026-12-18
 
 The first stable release after 0.3.0 (0.3.1 was never tagged; its changes are here). Updates now come only from stable releases on main.
