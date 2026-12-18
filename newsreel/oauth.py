@@ -105,6 +105,18 @@ PROVIDERS = {
                   'Add your Threads account as a Threads tester and accept the invitation in Threads.'],
         'review': 'Until Meta reviews the app, only its testers can connect. The sign-in lasts 60 days.'},
 }
+# Read scopes that let a connected account's past posts teach the channel more than views and likes
+# (channel_import.py). The project's own apps have them turned on, so a sign-in with them asks for them; a sign-in
+# with the person's own developer app asks for them only with learning.history_scopes: true, because a platform
+# refuses a sign-in that asks for a scope its app does not have (false never asks). Meta's Facebook Login for
+# Business takes its permissions from the configuration (config_id): add instagram_manage_insights there.
+HISTORY_SCOPES = {'tiktok': ['video.list'], 'meta': ['instagram_manage_insights'], 'threads': ['threads_manage_insights']}
+
+
+def history_scopes(platform, app: dict) -> list[str]:
+    from .util import cfg
+    want = cfg('learning.history_scopes', None)
+    return HISTORY_SCOPES.get(provider(platform), []) if (want is True or (want is None and app.get('official'))) else []
 OF = {'facebook': 'meta', 'instagram': 'meta'}  # one Meta sign-in fills both
 PASTE = {  # what to type instead of signing in, and where to get it
     'threads': 'Meta for Developers > your app > Threads API > generate a token for your account.',
@@ -185,8 +197,9 @@ def save_app(platform, form: dict):
 
 def authorize_url(platform, app: dict, state: str, challenge: str | None):
     platform = provider(platform); p = PROVIDERS[platform]
+    scopes = p['scopes'] + history_scopes(platform, app)
     q = {p.get('id_name', 'client_id'): app[p['fields'][0]], 'response_type': 'code', 'redirect_uri': redirect_of(platform),
-         'scope': p.get('sep', ' ').join(p['scopes']), 'state': state, **p.get('extra', {})}
+         'scope': p.get('sep', ' ').join(scopes), 'state': state, **p.get('extra', {})}
     if app.get('config_id'):  # Facebook Login for Business: the configuration carries the permissions
         q.pop('scope'); q['config_id'] = app['config_id']
     if challenge:
@@ -321,12 +334,26 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
     if platform == 'linkedin':
         value['person_urn'] = _linkedin_urn(value['access_token'])
     if platform == 'meta':
-        return meta_pages(app, value['access_token'], asked)
+        r = meta_pages(app, value['access_token'], asked)
+        _learn(*r['account'])
+        return r
     if platform == 'threads' and not app.get('broker'):
         value = threads_long(app, value)
     saved = vault.save(platform, value)
     remember_handle(asked)
+    _learn(asked)
     return {'ok': True, 'platform': asked, 'saved_to': saved, 'account': account(asked)}
+
+
+def _learn(*platforms):
+    """A channel that already existed should not start learning from zero: import the past posts of the account just
+    connected, in the background (newsreel/channel_import.py, after_connect). Never stops the sign-in."""
+    from . import channel_import
+    for p in platforms:
+        try:
+            channel_import.after_connect(p)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _get(url, params: dict):

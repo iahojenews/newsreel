@@ -1,0 +1,1 @@
+- Connecting an account imports its past posts (YouTube, TikTok, Instagram, Facebook, Threads, Bluesky; X when allowed) and the channel learns from them from the first edition: what went with more reach against posts of the same age feeds the script and title prompts, the topic suggestions and the Results screen (`nr learn`, `nr channel-import --all`).

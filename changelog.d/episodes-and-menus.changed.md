@@ -6,3 +6,6 @@
 - Each episode says which day's news it covers, when it was made and when it is planned to go out.
 - "Publish..." replaces "Schedule publishing...": publish now (asked once more) or at a time, on the accounts connected now, and the episode's Shorts can go with it.
 - Results: "Read again" shows that it is reading and says what it found, with the time.
+- Results: "Read again" reads every connected network again (past posts and numbers) and says, per network, how many posts it read or why it could not.
+- Social networks no longer lists Substack.
+- The installers add the Google API libraries, so YouTube's past videos and numbers can be read.

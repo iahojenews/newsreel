@@ -1,27 +1,52 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2B3BFF">
 <title>newsreel: back to the app</title>
-<style>body{font-family:system-ui,sans-serif;max-width:34em;margin:4em auto;padding:0 1em;line-height:1.5;color:#1a1b1f}code{background:#eee;padding:.1em .3em}</style>
-<h2>newsreel</h2>
-<p id="msg">Handing the sign-in back to the newsreel app on this computer...</p>
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/home.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../" aria-label="newsreel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="120" fill="#FFF7F0"/><path d="M112 400 V196 a84 84 0 0 1 84 -84 H316 a84 84 0 0 1 84 84 V400 H316 V236 a40 40 0 0 0 -40 -40 H236 a40 40 0 0 0 -40 40 V400 Z" fill="#2B3BFF"/><circle cx="352" cy="160" r="22" fill="#FFB39C"/></svg><span>newsreel</span></a>
+</div></header>
+<main id="main" class="doc relay">
+<div class="summary"><p id="msg">Handing the sign-in back to the newsreel app on this computer...</p></div>
+</main>
 <script>
 // Meta (Facebook, Instagram, Threads) only answers to https addresses. This page does nothing with the answer:
 // it hands it, as it came, to the newsreel app listening on this same computer (127.0.0.1), which checks the
 // "state" it sent and trades the code for the token. Nothing is stored or sent anywhere else.
 (function () {
+  var l = (navigator.language || 'en').toLowerCase();
+  var M = l === 'pt-pt' || l.indexOf('pt-pt') === 0 ? 1 : l.indexOf('pt') === 0 ? 2 : 0;
+  var T = [
+    ['Handing the sign-in back to the newsreel app on this computer...',
+     'This page only finishes a sign-in started in the newsreel app.',
+     'If nothing happened, go back to the newsreel app and press <b>Connect</b> again: the app must be open while you sign in.'],
+    ['A devolver o início de sessão à aplicação newsreel neste computador...',
+     'Esta página só conclui um início de sessão começado na aplicação newsreel.',
+     'Se nada aconteceu, volte à aplicação newsreel e clique de novo em <b>Conectar</b>: a aplicação tem de estar aberta durante o início de sessão.'],
+    ['Devolvendo o login para o app newsreel neste computador...',
+     'Esta página só conclui um login iniciado no app newsreel.',
+     'Se nada aconteceu, volte ao app newsreel e clique em <b>Conectar</b> de novo: o app precisa estar aberto durante o login.']][M];
+  var msg = document.getElementById('msg');
+  msg.textContent = T[0];
   var q = window.location.search || '';
   if (!q && window.location.hash) q = '?' + window.location.hash.slice(1);
   if (!/[?&](code|error)=/.test(q)) {
-    document.getElementById('msg').textContent = 'This page only finishes a sign-in started in the newsreel app.';
+    msg.textContent = T[1];
     return;
   }
   window.location.replace('http://127.0.0.1:8765/callback' + q);
   setTimeout(function () {
-    document.getElementById('msg').innerHTML = 'If nothing happened, go back to the newsreel app and press <b>Sign in</b> again: the app must be open while you sign in.';
+    msg.innerHTML = T[2];
   }, 4000);
 })();
 </script>
+</body>
 </html>

@@ -278,6 +278,11 @@
       "channels": {}
     }
   },
+  "learning": {
+    "import_on_connect": true,
+    "include_x": false,
+    "history_scopes": null
+  },
   "secrets": {
     "backend": "file",
     "alert_days": 7

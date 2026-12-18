@@ -255,6 +255,13 @@ class Distribution(Section):
 SOCIAL = ('threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
 
 
+class Learning(Section):
+    """Learning from the channel's past posts (newsreel/channel_import.py, newsreel/learn.py)."""
+    import_on_connect: bool = True   # import an account's past posts as soon as it is connected
+    include_x: bool = False          # X bills every post read under pay-per-use
+    history_scopes: Optional[bool] = None  # read scopes of oauth.HISTORY_SCOPES: None = only with the project's apps, True = always, False = never
+
+
 class Config(Section):
     environment: Literal['production', 'staging'] = 'production'
     content: Content = Content()
@@ -267,6 +274,7 @@ class Config(Section):
     paths: Paths = Paths()
     experiments: Experiments = Experiments()
     distribution: Distribution = Distribution()
+    learning: Learning = Learning()
     platforms: dict = {}
 
     @field_validator('platforms')

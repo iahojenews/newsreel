@@ -917,7 +917,7 @@ class ModelPage(Page):
 
 
 # ------------------------------------------------------------------ Publishing
-PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'substack': 'Substack', 'instagram': 'Instagram', 'threads': 'Threads',
+PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'threads': 'Threads',
                   'facebook': 'Facebook', 'bluesky': 'Bluesky', 'x': 'X', 'linkedin': 'LinkedIn'}
 
 
@@ -982,7 +982,7 @@ class PublishingPage(Page):
         except Exception:  # noqa: BLE001 - the page shows what it can
             st = {}
         for k, c in self.checks.items():
-            ready = k not in st or st[k]['connected']  # Substack has no account to connect here
+            ready = k not in st or st[k]['connected']
             c.setEnabled(ready)
             c.setChecked(ready and bool((plats.get(k) or {}).get('enabled')))
             c.setToolTip('' if ready else t('Connect the account first, in Accounts below.'))

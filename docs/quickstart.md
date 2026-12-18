@@ -2,7 +2,7 @@
 
 From clone to your first episode. Budget an afternoon: most of it is downloads and recording your voice.
 
-The easiest start is the **desktop app** for macOS or Windows: download the installer from the [website](https://iahojenews.github.io/newsreel/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest), and its welcome wizard does the steps below for you ([desktop-app.md](desktop-app.md)). This page is the path from a clone, for agents, servers and anyone who prefers the terminal.
+The easiest start is the **desktop app** for macOS or Windows: download the installer from the [website](https://newsreel.iahoje.news/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest), and its welcome wizard does the steps below for you ([desktop-app.md](desktop-app.md)). This page is the path from a clone, for agents, servers and anyone who prefers the terminal.
 
 ## 1. Install
 
