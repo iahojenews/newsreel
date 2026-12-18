@@ -59,11 +59,35 @@ def owner(url: str, names: list[str], outlets: set[str]) -> str | None:
         return None
     labels = host.split('.')
     site = '.'.join(labels[:-2] if len(labels) > 2 and len(labels[-2]) <= 3 else labels[:-1])  # amazon.com.br -> amazon
+    parts = [x.replace('-', '') for x in site.split('.')]
     for n in names:
         k = _key(n)
-        if len(k) >= 4 and k in site.replace('-', ''):
+        # the name itself (samsung.com, news.samsung.com) or with a press word around it (aboutamazon.com), never a name
+        # that only contains it (pocketoption.com is not Pocket)
+        if len(k) >= 3 and any(x == k or x in {a + k for a in AFFIX} | {k + a for a in AFFIX} for x in parts):
             return n
     return None
+
+
+AFFIX = ('about', 'news', 'press', 'newsroom', 'blog', 'media', 'corp', 'inc', 'group', 'global', 'hq')
+GENERIC = re.compile(r'logo|social[-_]?preview|default|placeholder|favicon|fallback|og[-_]?image\.|share[-_]?image\.', re.I)
+STOP = set('para pelo pela com sem sobre mais como quando onde agora novo nova novos novas from with that this have will into about '
+           'their your more than what when after before para los las una unos'.split())
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r'[a-z0-9]+', _fold(text)) if len(w) >= 4 and w not in STOP}
+
+
+def about_story(html: str, page: str, story: dict, names: list[str], need: int) -> bool:
+    """The page speaks of this story: its title and address share `need` words with the story (the company's own
+    name does not count). A product page found by a loose search ("Acrobat PDF reader" for a story about Photoshop)
+    shares none."""
+    head = ' '.join(re.findall(r'<title[^>]*>([^<]*)', html, re.I)[:1] + re.findall(
+        r'<meta\s[^>]*(?:og:title|og:description|name=["\']description)[^>]*content=["\']([^"\']*)', html, re.I)[:3])
+    page_words = _words(unescape(head) + ' ' + urllib.parse.unquote(urllib.parse.urlsplit(page).path).replace('-', ' ').replace('/', ' '))
+    story_words = _words((story.get('title') or '') + ' ' + (story.get('summary') or '')) - {_key(n) for n in names} - _words(' '.join(names))
+    return len(page_words & story_words) >= need
 
 
 def links(html: str, base: str) -> list[str]:
@@ -130,7 +154,7 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
     names = companies(story, ' '.join(s.get('excerpt') or '' for s in sources))
     if not names:
         return None
-    cands: list[tuple[str, str]] = []
+    cands: list[tuple[str, str, int]] = []  # page, company, words it must share with the story
     for s in sources:  # the links of the article that point to the company's own site
         try:
             html = get(s['url']).decode('utf-8', 'replace')
@@ -139,14 +163,14 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
         for u in links(html, s['url']):
             who = owner(u, names, outlets)
             if who:
-                cands.append((u, who))
+                cands.append((u, who, 1))  # the outlet linked it: one shared word is enough
     if not cands:
         for n in names[:2]:
-            cands += [(u, n) for u in _search(n, story, get) if owner(u, [n], outlets)]
+            cands += [(u, n, 2) for u in _search(n, story, get) if owner(u, [n], outlets)]  # a search: two
     cands.sort(key=lambda c: (not any(p in urllib.parse.urlsplit(c[0]).path.lower() for p in OFFICIAL_PATH),
                               urllib.parse.urlsplit(c[0]).path in ('', '/')))
     seen = set()
-    for page, who in cands[:6]:
+    for page, who, need in cands[:8]:
         if page in seen:
             continue
         seen.add(page)
@@ -154,9 +178,18 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
             html = get(page).decode('utf-8', 'replace')
         except Exception:  # noqa: BLE001
             continue
+        if not about_story(html, page, story, [who], need):
+            continue
         img = share_image(html, page)
-        if img and img.startswith('https://'):
-            return {'page': page, 'image': img, 'credit': who}
+        if not img or not img.startswith('https://') or GENERIC.search(img):
+            continue
+        try:  # the site's own share image on every page (its logo card) says nothing about the story
+            home = share_image(get(f'https://{urllib.parse.urlsplit(page).netloc}/').decode('utf-8', 'replace'), page)
+        except Exception:  # noqa: BLE001
+            home = None
+        if home and home == img:
+            continue
+        return {'page': page, 'image': img, 'credit': who}
     return None
 
 

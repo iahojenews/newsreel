@@ -494,6 +494,11 @@ def test_official_photo_comes_from_the_companys_own_page(tmp_path):
     assert d['stories'][1].get('photo') is None and d['stories'][1]['photo_checked']
     assert photos.owner('https://techcrunch.com/x', ['TechCrunch'], {'techcrunch.com'}) is None  # the outlet is never official
     assert photos.size(png(1600, 900)) == (1600, 900)
+    assert photos.owner('https://pocketoption.com/x', ['Pocket'], set()) is None  # a name that only contains it
+    assert photos.owner('https://news.samsung.com/br/x', ['Samsung'], set()) == 'Samsung'
+    acrobat = '<title>Adobe Acrobat Reader: leitor de PDF gratuito</title>'  # a loose search hit, not the story's page
+    assert not photos.about_story(acrobat, 'https://www.adobe.com/br/acrobat/pdf-reader.html',
+                                  {'title': 'Photoshop e Lightroom desativam a IA generativa'}, ['Adobe'], 2)
 
 
 def test_a_story_with_an_official_photo_opens_on_it():
