@@ -888,8 +888,9 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         marks = [w for i, w in enumerate(ws) if i % 6 == 0 and len(w) > 2][:5] or ws[:1]
         labels = distinct(labels)
         names = set(entities(t.get('text') or ''))
-        if not labels:  # no written cards: one scene of the headline alone (a counter of words would make no sense)
-            labels = [head]
+        labels = [lb for lb in labels if _fold(lb) != _fold(head)]  # a card never repeats the headline
+        if not labels:  # no written cards: a short label of the turn's own words, not the headline again
+            labels = [_label(ws)] if ws and _fold(_label(ws)) not in _fold(head) else [head]
         sid = next(iter(t.get('story_ids') or []), None) or t.get('story_id')
         starts, story = sid is not None and sid != story, sid or story
         if k == len(turns) - 1 and k:  # the sign-off closes on the brand scene too

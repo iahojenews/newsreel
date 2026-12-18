@@ -93,6 +93,6 @@ def make_all(episode: Path, spec, progress=print) -> list[dict]:
                 except (SystemExit, OSError, ValueError):
                     pass
             out.append({'short': str(path), **res})
-        except Exception as e:  # noqa: BLE001 - one Short failing never stops the others nor the episode
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - one Short failing (a gate's SystemExit too) never stops the others nor the episode
             out.append({'story': story.get('id'), 'ok': False, 'error': str(e)[:300]})
     return out

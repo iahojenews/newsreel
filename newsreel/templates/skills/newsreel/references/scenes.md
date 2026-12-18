@@ -40,7 +40,7 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 
 ## Rules the build checks
 
-- At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`.
+- At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`. A stretch up to twice that (a pause) gets a camera accent in its middle (`scenes.fill_gaps`); a longer one still fails.
 - Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail.
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
 - Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.

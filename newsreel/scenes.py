@@ -491,7 +491,7 @@ def photo(p, s, t, e, js):
     else:
         x, y, w, h = 20, 40, BW - 40, BH - 140
     out = (f'<div class="pbg" id="{p}bg" style="left:-120px;top:-120px;width:{W_ + 240}px;height:{H_ + 240}px;background-image:url(\'{src}\')"></div>'
-           + box(f'{p}c', x, y, w, h, f'<img class="pim" id="{p}im" src="{src}">', 'card pcard')
+           + box(f'{p}c', x, y, w, h, f'<img class="pimb" src="{src}"><img class="pim" id="{p}im" src="{src}">', 'card pcard')
            + f'<div class="pcr" id="{p}cr" style="left:{x}px;top:{y + h + 14}px;width:{w}px">{escape(i18n.label("image_credit", label=s["credit"]))}</div>')
     js.f(f'#{p}bg', dict(opacity=0), dict(opacity=1), t, .6)
     js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
@@ -568,7 +568,7 @@ PIECES_CSS = """
 .post{left:425px;top:230px;width:30px;height:500px;border-radius:15px;background:linear-gradient(#C3D0FA,#4A5DAE)}.beam{left:100px;top:215px;width:680px;height:26px;border-radius:13px;background:linear-gradient(90deg,#FF7AD9,#55CEED)}
 .blogo{max-width:520px;max-height:200px}
 .pbg{background-size:cover;background-position:center;filter:blur(38px) brightness(.32) saturate(1.2)}
-.pcard{background:rgba(11,18,54,.45);padding:0}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pcard{background:#0B1236;padding:0}.pimb{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .pcr{text-align:right;font:650 24px/1.2 BODY;color:#AEBBE0}
 #cut{position:absolute;inset:0;z-index:9;visibility:hidden;background:linear-gradient(100deg,#55CEED,#A98BFF 50%,#FF7AD9)}
 """
@@ -701,6 +701,22 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
     return body, heads
 
 
+def fill_gaps(scenes, speech):
+    """A stretch a little over MAX_GAP without action (a pause, a run of short words the pacing could not use) gets a
+    camera accent in its middle instead of stopping the render: a Short stopped on a gap of 3.74 s. A stretch twice
+    as long is left for the gate (the scene really has too little)."""
+    for _ in range(3):
+        bad = gaps(scenes, speech)
+        if not bad:
+            return
+        for a, n in bad:
+            if n > 2 * MAX_GAP:
+                continue
+            s = next((x for x in reversed(scenes) if x['t'] <= a + .01), scenes[0])
+            s.setdefault('beat_marks', []).append(round(a + n / 2, 3)); s['beat_marks'].sort()
+            print(f'[render] {n:.2f}s without action at {a:.2f}s: a camera accent in its middle', flush=True)
+
+
 def chunks(aligned, longest=18, most=3):
     out = []
     for c in aligned:
@@ -819,6 +835,7 @@ def build(unit: Path):
     scenes[0]['t'] = 0.0
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
+    fill_gaps(scenes, speech)
     bad = gaps(scenes, speech)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     types = {s['type'] for s in scenes} - {'brand'}

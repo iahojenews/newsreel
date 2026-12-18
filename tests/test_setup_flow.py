@@ -528,3 +528,42 @@ def test_a_chapter_title_is_cut_at_a_word():
     t = 'Samsung mostra o Galaxy com IA que resume chamadas antes de transbordar a caixa de entrada'
     out = packaging._short(t)
     assert len(out) <= 60 and t.startswith(out) and out.split()[-1] not in ('de', 'antes') and not out.endswith('transbo')
+
+
+def test_a_short_stretch_without_action_gets_a_camera_accent():
+    from newsreel import scenes
+    sc = [{'type': 'flow', 't': 0.0, 'marks': [1.0, 3.0], 'beat_marks': []}, {'type': 'terminal', 't': 6.74, 'marks': [8.0], 'beat_marks': []}]
+    scenes.fill_gaps(sc, 9.0)  # 3.0 -> 6.74 is 3.74 s without action
+    assert scenes.gaps(sc, 9.0) == [] and sc[0]['beat_marks'] == [4.87]
+    long = [{'type': 'flow', 't': 0.0, 'marks': [1.0], 'beat_marks': []}]
+    scenes.fill_gaps(long, 12.0)  # 11 s: the scene really has too little, the gate still says so
+    assert scenes.gaps(long, 12.0)
+
+
+def test_a_card_never_repeats_the_headline():
+    from newsreel import make
+    turns = [{'id': 't0', 'text': 'Abertura do programa de hoje com as notícias.'},
+             {'id': 't1', 'text': 'Empreendedores testam ideias no Brasil com a nova plataforma da empresa.'},
+             {'id': 't2', 'text': 'Até amanhã.'}]
+    out = make.auto_scenes(turns, 'T', {'t1': {'title': 'Empreendedores testam ideias no Brasil', 'labels': ['Empreendedores testam ideias no Brasil']}})
+    sc = out[1]['scenes'][0]
+    labels = [i['label'] for i in sc.get('items') or []] + [x['text'] for x in sc.get('lines') or []] + [sc.get('name') or '']
+    assert 'Empreendedores testam ideias no Brasil' not in labels
+
+
+def test_a_short_stopped_by_a_gate_does_not_stop_the_others(monkeypatch, tmp_path):
+    from newsreel import make, manifest, shorts_local
+    monkeypatch.setattr(shorts_local, 'plan', lambda ep: [{'id': 'st1'}, {'id': 'st2'}])
+    monkeypatch.setattr(manifest, 'init_short', lambda ep, slug, ids: {'short': str(tmp_path / f'{slug}.json')})
+    for k in (1, 2):
+        util.write(tmp_path / f'{k}-st{k}.json', {'script_turns': [{'id': 't1', 'text': 'x'}]})
+    calls = []
+
+    def finish(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise SystemExit('Stretches over 3.6s without action')
+        return {'ok': False, 'stop': 'test'}
+    monkeypatch.setattr(make, 'finish', finish)
+    out = shorts_local.make_all(tmp_path / 'episode.json', None, progress=lambda m: None)
+    assert len(calls) == 2 and 'Stretches' in out[0]['error']

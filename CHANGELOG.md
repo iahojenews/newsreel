@@ -25,6 +25,7 @@ The first stable release after 0.3.0 (0.3.1 was never tagged; its changes are he
 - The app opens in a simple mode made for people who are not technical: a short menu (Home, Episodes, Topics, My channel, Social networks, Results), the channel set up as numbered steps in My channel, a Home that shows one next step at a time, plain progress sentences instead of raw logs (with *Copy the technical report* when something stops), and no tool names, file paths or tuning knobs on the way. Preferences › *Advanced mode* (or Go › Advanced mode) brings back every screen and setting.
 
 ### Fixed
+- Shorts: a pause a little over 3.6 s without action gets a camera accent instead of stopping the render, a Short stopped by a check no longer stops the other Shorts, a scene card never repeats the headline, and the official-photo card fills its edges.
 - Fact check with a local model: a source id written as "[s1]" counts as s1 (every claim was marked unsupported), and "Check again" without a writer chosen uses the main writer instead of failing.
 - Windows: the newsreel icon shows on the taskbar and title bar (the .ico now carries every size from 16 to 256 px; scripts/make_ico.py).
 - The app picks up runs started outside it (the scheduled task, the command line) within a few seconds, so Home no longer keeps showing an old failed run after a newer one finished; messages for a person never show folder paths.
