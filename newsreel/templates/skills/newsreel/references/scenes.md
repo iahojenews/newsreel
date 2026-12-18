@@ -12,7 +12,7 @@ No text slides: each turn shows an object that does what the sentence says, and 
 - `at`: word where the scene enters (default: start of the turn). `on`: words, in order, that trigger each action. `beats`: up to 2 words with a camera accent.
 - A word that is not spoken (according to the transcript) fails the build. Use words the transcript spells the same way as the script.
 - A turn without `scenes` keeps the previous scene. The first turn needs a scene.
-- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode).
+- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode). A title a little longer gets smaller type, down to 70% of the base size; past that the build fails with "Scene title too long".
 - The turn's `source_ids` become the on-screen credit (the locale's "Source: ..." label) until the source changes. Every turn about an important story has a source.
 - Numbers in `to`, `value` and `pct` use the delivery language's separators (`1,300` and `$8.90` in English; `1.300` and `R$ 8,90` in pt-BR).
 
@@ -41,7 +41,7 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 ## Rules the build checks
 
 - At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`. A stretch up to twice that (a pause) gets a camera accent in its middle (`scenes.fill_gaps`); a longer one still fails.
-- Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail.
+- Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail. The automatic scenes (`make.auto_scenes` with `need`) swap a repeated type for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build.
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
 - Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.
 
