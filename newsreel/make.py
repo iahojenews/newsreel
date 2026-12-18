@@ -1152,11 +1152,17 @@ def faithful(orig: str, new: str) -> str | None:
                   (spelled[_fold(m.group())][:1].upper() + spelled[_fold(m.group())][1:]), new)
 
 
-def speakable(text: str) -> str:
-    """Takes out what the voice does not say (parentheses, brackets, semicolons, a/b, etc., vs.) without losing words."""
+def speakable(text: str, lang: str = '') -> str:
+    """Takes out what the voice does not say (parentheses, brackets, semicolons, a/b, etc., vs.) without changing a
+    fact, in the edition's language (locales: speech.or_word, speech.per_word). A unit after a number (60 km/h) reads
+    "per"; two words (sim/não) read "or"; a fraction or date (1/2, 12/03) is left for the checks to report."""
+    from . import i18n
+    sp = i18n.load(lang or cfg('channel.language') or 'en').get('speech') or {}
+    or_w, per_w = sp.get('or_word', 'or'), sp.get('per_word', 'per')
     t = re.sub(r'\s*[(\[]\s*', ', ', text); t = re.sub(r'\s*[)\]]', ',', t)
     t = re.sub(r'\s*;\s*', '. ', t)
-    t = re.sub(r'\b(\w+)/(\w+)\b', r'\1 ou \2' if (cfg('channel.language') or '').startswith('pt') else r'\1 or \2', t)
+    t = re.sub(r'(\d\s*)([^\W\d_]{1,3})/([^\W\d_]{1,3})\b', lambda m: f'{m.group(1)}{m.group(2)} {per_w} {m.group(3)}', t)
+    t = re.sub(r'\b([^\W\d_]+)/([^\W\d_]+)\b', lambda m: f'{m.group(1)} {or_w} {m.group(2)}', t)
     t = re.sub(r',?\s*\betc\b\.?', '.', t, flags=re.I); t = re.sub(r'\bvs\.?\s', 'versus ', t, flags=re.I)
     t = re.sub(r',\s*([.,!?])', r'\1', t); t = re.sub(r'\.\s*\.', '.', t); t = re.sub(r'\s{2,}', ' ', t).strip()
     return re.sub(r'(?<=[.!?] )(\w)', lambda m: m.group(1).upper(), t)
@@ -1178,7 +1184,7 @@ def mend_speech(unit: Path, s=None) -> tuple[dict, list]:
         d = read(unit)
         for t in d['script_turns']:
             if t.get('id') in per:
-                new = split_long(speakable(t.get('text') or ''), 20)
+                new = split_long(speakable(t.get('text') or '', d.get('language') or ''), 20)
                 t['text'] = t['voice_text'] = new
         write(unit, d)
         per, general = _problems(unit)
@@ -1364,6 +1370,11 @@ def resume(unit: Path, preview: bool = False) -> dict:
             research(unit, (topic or {}).get('subject'))
     if not st['script']:
         script(unit, reuse_draft=bool((read(unit).get('script_draft') or {}).get('script_turns')))
+    if st['script'] and not st['factcheck'] and not st['voice']:
+        per, general = _problems(unit)  # the speech is mended before the facts are checked: the check sees the final text
+        if per or general:
+            progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
+            mend_speech(unit, _spec('script'))
     if not st['factcheck'] and cfg('review.fact_check', True) and read(unit).get('sources'):
         from . import factcheck
         progress('script', 'Checking each fact against the sources')
@@ -1422,7 +1433,22 @@ def finish(unit: Path, preview: bool = False) -> dict:
     per, general = _problems(unit)
     if (per or general) and not st['voice']:
         progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
+        before = [t.get('text') for t in read(unit).get('script_turns') or []]
         per, general = mend_speech(unit, _spec('script'))
+        if before != [t.get('text') for t in read(unit).get('script_turns') or []] and cfg('review.fact_check', True) \
+                and read(unit).get('sources'):  # a rewrite may change a claim: the facts are checked again
+            from . import factcheck
+            progress('script', 'Checking each fact against the sources')
+            try:
+                fc = factcheck.check(unit, _spec('factcheck'))
+                if not fc['ok'] and cfg('review.fact_fix', True):
+                    factcheck.fix(unit, _spec('factcheck'))
+            except (llm.LLMError, SystemExit) as e:
+                progress('script', 'Fact check could not run', detail=str(e)[:200])
+            if not (factcheck.load(unit) or {}).get('ok'):
+                progress('script', 'Stopped: the rewritten script has claims without a source', ok=False, stop='facts', unit=str(unit))
+                return {'ok': False, 'unit': str(unit), 'stop': 'facts'}
+            per, general = _problems(unit)
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     bare = unaccented(' '.join(t['voice_text'] for t in d['script_turns']), lang)
     if bare:  # the voice reads a word as written: "graduacao" is not "graduação"

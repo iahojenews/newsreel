@@ -109,7 +109,9 @@
       ]
     },
     "adverb_suffix": "mente",
-    "enclitic": "(?!)"
+    "enclitic": "(?!)",
+    "or_word": "o",
+    "per_word": "per"
   },
   "voice": {
     "fillers": [

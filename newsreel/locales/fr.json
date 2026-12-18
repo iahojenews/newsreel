@@ -102,7 +102,9 @@
       ]
     },
     "adverb_suffix": "ment",
-    "enclitic": "\\b\\w+-(moi|toi|lui|leur|nous|vous|le|la|les|en|y)\\b"
+    "enclitic": "\\b\\w+-(moi|toi|lui|leur|nous|vous|le|la|les|en|y)\\b",
+    "or_word": "ou",
+    "per_word": "par"
   },
   "voice": {
     "fillers": [

@@ -114,7 +114,9 @@
       ]
     },
     "adverb_suffix": "mente",
-    "enclitic": "\\b\\w+-(se|lo|la|los|las|le|les|me|te|nos|os)\\b"
+    "enclitic": "\\b\\w+-(se|lo|la|los|las|le|les|me|te|nos|os)\\b",
+    "or_word": "o",
+    "per_word": "por"
   },
   "voice": {
     "fillers": [

@@ -27,7 +27,7 @@ A short tour then points out the sidebar, the Home cards, Start production, sear
 |---|---|
 | Home | next episode, what waits for you, the last episode and the topic queue; starts and follows production with Pause and Continue |
 | Episodes | finished videos with thumbnails, a player inside the app, the script with its sources, files, Shorts, Schedule publishing and dubbing into another language; the **ready examples** open at once |
-| Review the script | from Episodes, before the voice: every turn editable, with the fact check of each claim against its sources; approve to make the video |
+| Review the script | from Episodes, before the voice: every turn editable, with the fact check of each claim against its sources; approve to make the video. It stops for this only when both "I review and approve every script before the voice" and "I approve each episode before it is published" are on: with the second off, the edition runs on its own to the end, and the AI fixes the facts and the sentences the voice would not say well |
 | Topics, Calendar, Results | the topic queue, what went out and what is planned, numbers per episode with cost and production time |
 | Channel, Brand, Voice, Schedule, Sources, Series, Shorts | the channel's settings, validated before saving (the same rules as `config/channel.json`) |
 | Model, Publishing, Learning, Tools, Backups | who writes, accounts and the publishing queue, experiments, installs and checks, configuration backups |

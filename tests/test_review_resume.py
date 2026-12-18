@@ -121,9 +121,10 @@ def test_no_script_review_when_the_owner_does_not_approve_episodes(monkeypatch):
 
 
 def test_speakable_and_split_without_joiners(monkeypatch):
-    monkeypatch.setattr(make, 'cfg', lambda k, d=None: 'pt-BR' if k == 'channel.language' else d)
-    assert make.speakable('O Muse, agente de inteligência artificial (IA) da Meta; chega hoje.') == \
+    assert make.speakable('O Muse, agente de inteligência artificial (IA) da Meta; chega hoje.', 'pt-BR') == \
         'O Muse, agente de inteligência artificial, IA, da Meta. Chega hoje.'
+    assert make.speakable('Vai a 60 km/h, sim/não, em 1/2 hora.', 'pt-BR') == 'Vai a 60 km por h, sim ou não, em 1/2 hora.'
+    assert make.speakable('yes/no', 'es') == 'yes o no'
     long = ' '.join(f'palavra{i}' for i in range(28)) + '.'
     assert all(len(p.split()) <= 20 for p in make.split_long(long, 20).split('. '))
 
