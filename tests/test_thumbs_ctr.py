@@ -159,3 +159,12 @@ def test_cover_words_not_in_the_short_fall_back_to_the_title(tmp_path):
         label = 't'
     with pytest.raises(SystemExit):
         packaging.cover_plan(short, Spec(), chat=lambda *a, **k: {'data': {'thumb_words': 'agente no cartol', 'highlight': '', 'icon': ''}})
+
+
+def test_the_subject_name_is_on_a_and_on_the_cover():
+    assert packaging.subject_name('Adobe permite desativar a IA no Photoshop') == 'PHOTOSHOP'
+    assert packaging.subject_name('Instagram vai limitar uso diário de adolescentes') == 'INSTAGRAM'
+    assert packaging.with_name(['PS', 'SEM', 'IA'], 'PHOTOSHOP', 3) == ['PHOTOSHOP', 'SEM', 'IA']
+    assert packaging.with_name(['2', 'HORAS', 'SÓ'], 'INSTAGRAM', 3) == ['INSTAGRAM', '2', 'HORAS']
+    a = packaging.thumb_spec(_opt(thumb_words='sem algoritmos', highlight='sem'), 0, 3, name='PHOTOSHOP')
+    assert a['lines'][0].startswith('PHOTOSHOP')

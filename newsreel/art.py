@@ -224,7 +224,7 @@ font:900 220px/1 DISP;transform:rotate(10deg);box-shadow:0 20px 40px rgba(0,0,0,
 font:900 130px/1 DISP;border:12px solid #fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .vs-sub{position:absolute;left:80px;top:700px;width:1400px;display:flex;justify-content:center}
 /* the Short cover */
-.cv{position:absolute;left:70px;width:940px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}"""
+.cv .tl{line-height:1.16}.cv{position:absolute;left:70px;width:940px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}"""
 
 
 PODCAST_CSS = """.tl{font:800 100px/1.02 DISP;letter-spacing:-.04em;text-transform:uppercase;white-space:nowrap;text-shadow:0 10px 40px rgba(2,4,24,.8)}
