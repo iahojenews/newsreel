@@ -1,0 +1,1 @@
+- The speech checks no longer stop production: the AI rewrites the flagged sentences, and what is left is mended by rule (symbols out, long sentences split).

@@ -1089,8 +1089,10 @@ def split_long(text: str, limit: int = 16) -> str:
                 cuts = [(abs(m.start() - mid), m) for j in tier for m in re.finditer(re.escape(j), p) if 0.2 < m.start() / len(p) < 0.8]
                 if cuts:
                     break
-            if not cuts:
-                break
+            if not cuts:  # no comma or conjunction: cut at the space nearest the middle
+                cuts = [(abs(m.start() - mid), m) for m in re.finditer(' ', p) if 0.3 < m.start() / len(p) < 0.7]
+                if not cuts:
+                    break
             m = min(cuts, key=lambda c: c[0])[1]
             a = p[:m.start()].rstrip(' ,;'); b = p[m.end():].strip() if m.group() in (',', ';') else p[m.start():].strip()
             if b.split()[0].lower() in ('e', 'and', 'y'):
@@ -1115,6 +1117,39 @@ def faithful(orig: str, new: str) -> str | None:
     return re.sub(r"[\w'-]+", lambda m: spelled.get(_fold(m.group()), m.group())
                   if m.group()[:1].islower() == spelled.get(_fold(m.group()), m.group())[:1].islower() else
                   (spelled[_fold(m.group())][:1].upper() + spelled[_fold(m.group())][1:]), new)
+
+
+def speakable(text: str) -> str:
+    """Takes out what the voice does not say (parentheses, brackets, semicolons, a/b, etc., vs.) without losing words."""
+    t = re.sub(r'\s*[(\[]\s*', ', ', text); t = re.sub(r'\s*[)\]]', ',', t)
+    t = re.sub(r'\s*;\s*', '. ', t)
+    t = re.sub(r'\b(\w+)/(\w+)\b', r'\1 ou \2' if (cfg('channel.language') or '').startswith('pt') else r'\1 or \2', t)
+    t = re.sub(r',?\s*\betc\b\.?', '.', t, flags=re.I); t = re.sub(r'\bvs\.?\s', 'versus ', t, flags=re.I)
+    t = re.sub(r',\s*([.,!?])', r'\1', t); t = re.sub(r'\.\s*\.', '.', t); t = re.sub(r'\s{2,}', ' ', t).strip()
+    return re.sub(r'(?<=[.!?] )(\w)', lambda m: m.group(1).upper(), t)
+
+
+def mend_speech(unit: Path, s=None) -> tuple[dict, list]:
+    """Fixes the turns the speech checks flag without a person (18/12): the model rewrites them (revise), then
+    whatever is left is mended by rule (symbols out, long sentences split at the middle). Returns the problems left."""
+    per, general = _problems(unit)
+    if not per and not general:
+        return per, general
+    if s is not None:
+        try:
+            revise(unit, s, rounds=2)
+        except Exception as e:  # noqa: BLE001 - the rule-based pass below still runs
+            print(f'  rewrite skipped: {e}', flush=True)
+        per, general = _problems(unit)
+    if per:
+        d = read(unit)
+        for t in d['script_turns']:
+            if t.get('id') in per:
+                new = split_long(speakable(t.get('text') or ''), 20)
+                t['text'] = t['voice_text'] = new
+        write(unit, d)
+        per, general = _problems(unit)
+    return per, general
 
 
 def revise(unit: Path, s, rounds: int = 3) -> bool:
@@ -1335,6 +1370,9 @@ def finish(unit: Path, preview: bool = False) -> dict:
     util.reload_config()
     tidy_turns(unit); st = state(unit)  # an edition written before this fix goes on too (turns given ids again: voice again)
     per, general = _problems(unit)
+    if (per or general) and not st['voice']:
+        progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
+        per, general = mend_speech(unit, _spec('script'))
     d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
     bare = unaccented(' '.join(t['voice_text'] for t in d['script_turns']), lang)
     if bare:  # the voice reads a word as written: "graduacao" is not "graduação"

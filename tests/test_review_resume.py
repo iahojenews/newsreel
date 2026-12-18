@@ -118,3 +118,11 @@ def test_no_script_review_when_the_owner_does_not_approve_episodes(monkeypatch):
     assert not make.needs_review()
     conf['schedule.approve_before_publishing'] = True
     assert make.needs_review()
+
+
+def test_speakable_and_split_without_joiners(monkeypatch):
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: 'pt-BR' if k == 'channel.language' else d)
+    assert make.speakable('O Muse, agente de inteligência artificial (IA) da Meta; chega hoje.') == \
+        'O Muse, agente de inteligência artificial, IA, da Meta. Chega hoje.'
+    long = ' '.join(f'palavra{i}' for i in range(28)) + '.'
+    assert all(len(p.split()) <= 20 for p in make.split_long(long, 20).split('. '))
