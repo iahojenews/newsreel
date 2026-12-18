@@ -71,6 +71,7 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -.025em; line-height: 1.0
 .block h2 { font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 800; margin: 0 0 2.2rem; max-width: 22em; }
 .block h2.mt { margin-top: 4.5rem; }
 .sub { color: var(--muted); margin: -1.2rem 0 2.2rem; max-width: 44em; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.2rem; max-width: 46rem; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.2rem; }
 .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.2rem; }
 .card, .feat, .use { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.6rem; }
