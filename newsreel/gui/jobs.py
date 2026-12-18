@@ -27,6 +27,22 @@ def job_label(j: dict) -> str:
     return f"{STATE_MARKS.get(j['state'], '')} {name}\n     {state} · {when}"
 
 
+def plain_status(j: dict | None) -> str:
+    """What a job is doing, in one plain sentence (simple mode shows this instead of the raw output)."""
+    if not j:
+        return ''
+    if j['state'] == 'running':
+        mins = max(0, int((time.time() - (j.get('started') or time.time())) // 60))
+        return t('Working on it · {n} min so far.', n=mins)
+    if j['state'] == 'done':
+        return '✓ ' + t('Done.')
+    if j['state'] == 'cancelled':
+        return t('Stopped.')
+    from .forms import explain
+    what, todo = explain(((j.get('output') or '').strip().split('\n', 1)[0])[:300])
+    return t('It stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else '')
+
+
 def start(action: str, parent=None, **kw) -> dict | None:
     """Starts an allowlisted action; a clear message instead of a crash when it cannot."""
     try:
@@ -57,6 +73,13 @@ class JobsView(QWidget):
         rl.addWidget(self.bar); rl.addWidget(self.output, 1); rl.addLayout(row)
         split.addWidget(self.list); split.addWidget(right); split.setStretchFactor(1, 1); split.setSizes([340, 600])
         lay.addWidget(split)
+        # Simple mode: one sentence and a bar instead of the job list and the raw output (shown in advanced mode).
+        self.status = QLabel(); self.status.setWordWrap(True); self.status.setProperty('simple', True)
+        self.sbar = QProgressBar(); self.sbar.setRange(0, 0); self.sbar.setTextVisible(False); self.sbar.setMaximumHeight(6)
+        self.sbar.hide()
+        lay.addWidget(self.sbar); lay.addWidget(self.status)
+        from .simple import advanced_only, simple_only
+        advanced_only(split); simple_only(self.status)
         self.list.currentItemChanged.connect(lambda *_: self.show_current())
         self.stop.clicked.connect(self.stop_current)
         self.timer = QTimer(self); self.timer.setInterval(1000); self.timer.timeout.connect(self.reload)
@@ -99,6 +122,11 @@ class JobsView(QWidget):
         text = (j or {}).get('output') or ''
         if self.output.toPlainText() != text:
             self.output.setPlainText(text)
+        self.status.setText(plain_status(j))
+        from .simple import is_advanced
+        self.sbar.setVisible(running and not is_advanced())
+        if not is_advanced():
+            self.setMinimumHeight(0)
 
     def stop_current(self):
         j = self.current()

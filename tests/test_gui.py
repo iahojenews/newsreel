@@ -336,6 +336,33 @@ class Gui(unittest.TestCase):
         cols = appcore.brand_form_patch(f.fields())['colors']; cols.pop('brand', None)
         self.assertEqual(cols, {k: v.upper() for k, v in onboard.PALETTES['ocean'][1].items()})
 
+    def test_simple_mode_hides_the_technical_screens_and_settings(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QGroupBox
+        from newsreel.gui import simple
+        from newsreel.gui.window import MainWindow
+        before = simple.is_advanced(); self.addCleanup(simple.set_advanced, before)
+        simple.set_advanced(False)
+        with mock.patch('newsreel.desktop.check_update', lambda force=False: {'state': 'current', 'have': '1.0'}):
+            w = MainWindow()
+            shown = [w.nav.item(i).data(Qt.UserRole) for i in range(w.nav.count()) if not w.nav.item(i).isHidden()]
+            self.assertEqual(shown, list(simple.SIMPLE_NAV))
+            w.go('voice')  # a step of My channel: open, with the way back, without the fine-tuning sections
+            self.assertIs(w.stack.currentWidget(), w.pages['voice']); self.assertFalse(w.crumb.isHidden())
+            titles = {b.title(): b.isHidden() for b in w.pages['voice'].findChildren(QGroupBox)}
+            self.assertTrue(titles[appcore.t('Reading')]); self.assertFalse(titles[appcore.t('Hear a sample')])
+            self.assertTrue(w.pages['home'].production.details.isHidden())
+            steps = simple.channel_steps()
+            self.assertEqual(steps[0]['key'], 'channel'); self.assertTrue(steps[0]['ok'])
+            self.assertEqual(steps[-1]['key'], 'setup')
+            w.close()
+            simple.set_advanced(True)
+            w = MainWindow()
+            self.assertFalse(any(w.nav.item(i).isHidden() for i in range(w.nav.count())))
+            w.go('voice'); self.assertTrue(w.crumb.isHidden())
+            w.close()
+        self.assertEqual(simple.friendly_name('root'), ''); self.assertEqual(simple.friendly_name('Ana'), 'Ana')
+
     def test_every_screen_and_about_open(self):
         from newsreel.gui.about import AboutDialog, update_text
         from newsreel.gui.window import MainWindow

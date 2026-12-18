@@ -58,10 +58,23 @@ class HomePage(Page):
         self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setProperty('muted', True)
         self.body.addWidget(self.name); self.body.addWidget(self.summary)
         self.summary.hide()  # the Next episode card says it
-        self.cards = Flow(cell=230, columns=4, spacing=12)
+        self.hero = QFrame(); self.hero.setObjectName('card'); hl = QHBoxLayout(self.hero); hl.setContentsMargins(22, 20, 22, 20)
+        hc = QVBoxLayout(); hc.setSpacing(4)
+        self.hero_kicker = QLabel(); self.hero_kicker.setProperty('muted', True)
+        self.hero_title = QLabel(); f = self.hero_title.font(); f.setPointSizeF(f.pointSizeF() * 1.35); f.setBold(True)
+        self.hero_title.setFont(f); self.hero_title.setWordWrap(True)
+        self.hero_line = QLabel(); self.hero_line.setWordWrap(True); self.hero_line.setProperty('muted', True)
+        hc.addWidget(self.hero_kicker); hc.addWidget(self.hero_title); hc.addWidget(self.hero_line)
+        self.hero_go = QPushButton(); self.hero_go.setDefault(True); self.hero_go.setProperty('primary', True)
+        self.hero_go.setMinimumHeight(40); self.hero_go.setMinimumWidth(150); self.hero_go.setCursor(Qt.PointingHandCursor)
+        self.hero_go.clicked.connect(lambda: self.go(self.hero_target) if self.hero_target else None); self.hero_target = None
+        hl.addLayout(hc, 1); hl.addWidget(self.hero_go, 0, Qt.AlignVCenter)
+        self.body.addWidget(self.hero)
+        from .simple import is_advanced
+        self.cards = Flow(cell=230, columns=4 if is_advanced() else 3, spacing=12)
         self.c_next, self.c_wait = Card('calendar', 'Next episode'), Card('check', 'Waiting for you')
         self.c_last, self.c_queue = Card('episodes', 'Last episode'), Card('topics', 'Topics in the queue')
-        for c in (self.c_next, self.c_wait, self.c_last, self.c_queue):
+        for c in (self.c_next, self.c_wait, self.c_last) + ((self.c_queue,) if is_advanced() or not appcore.is_news_channel() else ()):
             self.cards.add(c)
         self.body.addWidget(self.cards)
         box = QGroupBox(); bl = QVBoxLayout(box); self.production = Production(); bl.addWidget(self.production)
@@ -101,10 +114,40 @@ class HomePage(Page):
         self.c_queue.fill(str(len(queued)), queued[0].get('subject', '') if queued else t('Add topics you want covered.'),
                           t('See the topics'), lambda: self.go('topics'))
 
+    def fill_hero(self):
+        """One next step at a time: an episode to review, else the next step of setting up the channel."""
+        from .simple import channel_steps
+        try:
+            prod = appcore.production_state(); rows = appcore.section(appcore.units).get('data') or []
+        except Exception:  # noqa: BLE001 - the dashboard shows what it can
+            prod, rows = None, []
+        running = bool(prod and prod['job']['state'] == 'running')
+        waiting = [u for u in rows if u.get('kind') == 'episode' and not u.get('example')
+                   and appcore.unit_state(u, prod) in ('Waiting for your review', 'Waiting for approval')]
+        steps = channel_steps(); left = [s for s in steps if not s['ok']]
+        if waiting and not running:
+            kicker, title, line, button, target = (t('Your turn'), t('An episode is waiting for you'),
+                                                   (waiting[0].get('title') or '') + ' · ' + t('Watch it and approve it to publish.'),
+                                                   t('Review now'), 'episodes')
+        elif left and not running:
+            nxt = left[0]
+            kicker = t('Setting up your channel · {done} of {total} steps', done=len(steps) - len(left), total=len(steps))
+            title, line, button, target = t(nxt['title']), nxt['line'], t('Continue'), nxt['key']
+        else:
+            self.hero.hide(); return
+        self.hero_kicker.setText(kicker); self.hero_title.setText(title); self.hero_line.setText(line)
+        self.hero_go.setText(button); self.hero_target = target; self.hero.show()
+
     def refresh(self):
-        self.name.setText(cfg('channel.name') or 'newsreel')
+        from . import simple
+        adv = simple.is_advanced()
+        hour = __import__('datetime').datetime.now().hour
+        hello = t('Good morning') if 5 <= hour < 12 else t('Good afternoon') if 12 <= hour < 18 else t('Good evening')
+        who = simple.friendly_name((cfg('owner.name') or '').split(' ')[0] or _first_name())
+        self.name.setText(f'{hello}, {who}!' if who else f'{hello}!')
         self.summary.setText(appcore.schedule_summary())
-        self.parts_box.setVisible(bool(self.parts.missing()))
+        self.parts_box.setVisible(adv and bool(self.parts.missing()))  # simple mode: the next step says it
+        self.fill_hero()
         self.fill_cards()
         while self.checklist.count():
             w = self.checklist.takeAt(0).widget()
@@ -114,7 +157,7 @@ class HomePage(Page):
         left = [i for i in items if not i['ok']]
         self.check_box.setTitle(t('Getting the channel ready') + ' · ' + t('{done} of {total} done', done=len(items) - len(left), total=len(items))
                                 if left else t('Everything is set'))
-        self.check_box.setVisible(bool(left))  # once everything is set, the list gives its room to the rest
+        self.check_box.setVisible(bool(left) and simple.is_advanced())  # simple mode: the next step and My channel say it
         self.check_bar.setRange(0, len(items)); self.check_bar.setValue(len(items) - len(left))
         targets = {'/channel': 'channel', '/brand': 'brand', '/schedule': 'schedule', '/voice': 'voice', '/publishing': 'publishing'}
         for item in items:
@@ -172,11 +215,12 @@ def _first_name() -> str:
 
 class MainWindow(QMainWindow):
     # Day to day first, then what is set once (the channel), then how it is made.
-    GROUPS = (('', (('home', 'Home'), ('episodes', 'Episodes'), ('topics', 'Topics'), ('calendar', 'Calendar'), ('results', 'Results'))),
+    GROUPS = (('', (('home', 'Home'), ('episodes', 'Episodes'), ('topics', 'Topics'), ('mychannel', 'My channel'),
+                    ('publishing', 'Social networks'), ('calendar', 'Calendar'), ('results', 'Results'))),
               ('Channel settings', (('channel', 'Channel'), ('brand', 'Brand'), ('voice', 'Voice'), ('schedule', 'Schedule'),
                                     ('sources', 'Sources'), ('series', 'Series'), ('shorts', 'Shorts'))),
-              ('How it is made', (('model', 'Model'), ('publishing', 'Publishing'), ('learning', 'Learning'), ('tools', 'Tools'),
-                                  ('backups', 'Backups'))))
+              ('How it is made', (('setup', 'Prepare this computer'), ('model', 'Artificial intelligence'), ('learning', 'Learning'),
+                                  ('tools', 'Tools'), ('backups', 'Backups'))))
 
     def __init__(self):
         super().__init__()
@@ -205,12 +249,15 @@ class MainWindow(QMainWindow):
                          learning=LearningPage, backups=BackupsPage, series=SeriesPage, shorts=ShortsPage)
         from .results import CalendarPage, ResultsPage
         factories.update(calendar=CalendarPage, results=ResultsPage)
+        from .simple import MyChannelPage, SetupPage
+        factories.update(mychannel=lambda: MyChannelPage(self.go), setup=SetupPage)
         for group, items in self.GROUPS:
             if group:
                 head = QListWidgetItem(t(group)); head.setFlags(Qt.NoItemFlags)
                 f = head.font(); f.setPointSizeF(f.pointSizeF() * 0.86); f.setWeight(QFont.DemiBold); head.setFont(f)
                 head.setSizeHint(QSize(0, 34)); head.setTextAlignment(Qt.AlignLeft | Qt.AlignBottom)
                 head.setForeground(self.palette().color(self.palette().ColorRole.PlaceholderText))
+                head.setData(Qt.UserRole + 3, 'group')
                 self.nav.addItem(head)
             for key, label in items:
                 page = factories[key](); self.pages[key] = page; self.stack.addWidget(page)
@@ -232,16 +279,25 @@ class MainWindow(QMainWindow):
             sl.addWidget(b)
         sl.addSpacing(6); sl.addWidget(self._side_look())
         central = QWidget(); cl = QHBoxLayout(central); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
-        cl.addWidget(side); cl.addWidget(self.stack, 1)
+        right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(0, 0, 0, 0); rl.setSpacing(0)
+        self.crumb = QPushButton('‹  ' + t('Back to My channel')); self.crumb.setFlat(True); self.crumb.setCursor(Qt.PointingHandCursor)
+        self.crumb.setStyleSheet('QPushButton{color: palette(link); text-align:left; padding:14px 34px 0 34px; border:none;'
+                                 ' background:transparent;}')
+        self.crumb.clicked.connect(lambda: self.go('mychannel')); self.crumb.hide()
+        rl.addWidget(self.crumb); rl.addWidget(self.stack, 1)
+        cl.addWidget(side); cl.addWidget(right, 1)
         self.setCentralWidget(central)
         from .forms import Toast
         self.toast_host = Toast(central)
         self._menus()
+        self.apply_mode()
         self.settings = QSettings('newsreel', 'newsreel')
         geo = self.settings.value('geometry')
         if geo:
             self.restoreGeometry(geo)
-        self.go(self.settings.value(f'page/{util.CHANNEL or "default"}') or self.settings.value('page') or 'home')
+        first = self.settings.value(f'page/{util.CHANNEL or "default"}') or self.settings.value('page') or 'home'
+        from .simple import CHANNEL_STEPS, SIMPLE_NAV, is_advanced
+        self.go(first if is_advanced() or first in SIMPLE_NAV + CHANNEL_STEPS else 'home')
         from PySide6.QtCore import QTimer
         QTimer.singleShot(4000, self.daily_update_check)
         self.approvals = QTimer(self); self.approvals.timeout.connect(self.check_phone); self.approvals.start(60_000)
@@ -297,7 +353,9 @@ class MainWindow(QMainWindow):
         name = cfg('channel.name') or 'newsreel'
         self.side_name.setText(name)
         who = (cfg('owner.name') or '').split(' ')[0] or _first_name() or getpass.getuser().split('.')[0].capitalize()
-        self.side_hello.setText(t('Hi, {name}', name=who))
+        from .simple import friendly_name
+        who = friendly_name(who)
+        self.side_hello.setText(t('Hi, {name}', name=who) if who else (cfg('channel.handle') or ''))
         logo = None
         for ext in ('png', 'svg', 'jpg'):
             f = util.ROOT / 'brand' / f'logo.{ext}'
@@ -385,7 +443,8 @@ class MainWindow(QMainWindow):
             if it.data(Qt.UserRole):
                 it.setText('' if on else label)
             else:
-                it.setHidden(on and bool(label))
+                from .simple import is_advanced
+                it.setHidden((on and bool(label)) or not is_advanced())
         for b in (self.feedback_button, self.prefs_button, self.version_button):
             b.setText('' if on else '  ' + b.property('label'))
         if hasattr(self, 'compact_action'):
@@ -521,11 +580,15 @@ class MainWindow(QMainWindow):
         go.addAction(new)
         self.compact_action = QAction(t('Compact sidebar'), self); self.compact_action.setCheckable(True)
         self.compact_action.setShortcut(QKeySequence('Ctrl+B')); self.compact_action.toggled.connect(self.set_compact)
-        go.addAction(self.compact_action); go.addSeparator()
-        n = 0
+        go.addAction(self.compact_action)
+        self.advanced_action = QAction(t('Advanced mode (every screen and setting)'), self); self.advanced_action.setCheckable(True)
+        self.advanced_action.toggled.connect(self.set_advanced); go.addAction(self.advanced_action)
+        go.addSeparator()
+        n = 0; self.go_actions = {}
         for group, items in self.GROUPS:
             for key, label in items:
                 a = QAction(theme_icon(key), t(label), self); a.triggered.connect(lambda _c=False, k=key: self.go(k))
+                self.go_actions[key] = a
                 if not group:
                     n += 1; a.setShortcut(QKeySequence(f'Ctrl+{n}'))
                 go.addAction(a)
@@ -595,8 +658,35 @@ class MainWindow(QMainWindow):
             if ch is not None:
                 ch.loading = False; ch.clean()
         self.stack.setCurrentWidget(page)
-        from . import theme
+        from . import simple, theme
+        simple.apply_sections(key, page)
+        self.crumb.setVisible(not simple.is_advanced() and key in simple.CHANNEL_STEPS)
         theme.fade_in(page.viewport())
+
+    def apply_mode(self):
+        """Simple mode: the short menu, no group titles; advanced mode: every screen, as before."""
+        from . import simple
+        adv = simple.is_advanced()
+        for i in range(self.nav.count()):
+            it = self.nav.item(i); key = it.data(Qt.UserRole)
+            if it.data(Qt.UserRole + 3) == 'group':
+                it.setHidden(not adv)
+            elif key:
+                it.setHidden(not adv and key not in simple.SIMPLE_NAV)
+        for key, a in getattr(self, 'go_actions', {}).items():
+            a.setVisible(adv or key in simple.SIMPLE_NAV)
+        if getattr(self, 'advanced_action', None) is not None:
+            self.advanced_action.blockSignals(True); self.advanced_action.setChecked(adv); self.advanced_action.blockSignals(False)
+        cur = self.stack.currentWidget()
+        key = next((k for k, p in self.pages.items() if p is cur), None)
+        if key:
+            simple.apply_sections(key, cur)
+            self.crumb.setVisible(not adv and key in simple.CHANNEL_STEPS)
+
+    def set_advanced(self, on: bool):
+        from . import simple
+        simple.set_advanced(on)
+        self.rebuild()  # every screen is drawn again in the new mode
 
     def rebuild(self):
         self.closeEvent_save()

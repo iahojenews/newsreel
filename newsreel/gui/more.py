@@ -922,8 +922,8 @@ PLATFORM_NAMES = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'substack': 'Substac
 
 
 class PublishingPage(Page):
-    title = 'Publishing'
-    about = 'Where the channel publishes, and the publishing queue. Nothing is published from this screen.'
+    title = 'Social networks'
+    about = 'Where the channel publishes. Connect each account once; nothing is published without your approval.'
 
     def build(self):
         box = QGroupBox(t('Platforms')); self.grid = QVBoxLayout(box); self.checks = {}
@@ -931,9 +931,12 @@ class PublishingPage(Page):
             c = QCheckBox(name); self.checks[k] = c; self.grid.addWidget(c)
         self.via_app = QCheckBox(t('Publish YouTube and TikTok from the app, through the accounts connected below'))
         self.grid.addWidget(self.via_app)
-        self.grid.addWidget(_muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
+        self.via_note = _muted(t('Off: the app prepares each video and you publish it in YouTube Studio and TikTok yourself. On: what you '
                                      'schedule in Episodes goes out at its time, even with the app closed (sent as private until each '
-                                     'platform reviews your developer app). The other networks always publish from the app.')))
+                                     'platform reviews your developer app). The other networks always publish from the app.'))
+        self.grid.addWidget(self.via_note)
+        from .simple import advanced_only
+        advanced_only(self.via_app, self.via_note)  # the developer-app detail is for whoever set those apps up
         self.body.addWidget(box)
         save = QPushButton(t('Save')); save.clicked.connect(self.submit)
         self.body.addLayout(_row(save)); self.result = Result(); self.body.addWidget(self.result)
