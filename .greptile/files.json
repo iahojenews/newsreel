@@ -1,0 +1,45 @@
+{
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "description": "Repository rules for agents and contributors"
+    },
+    {
+      "path": ".claude/skills/newsreel/SKILL.md",
+      "description": "What the project does and the rules that always apply (facts with sources, publishing only when authorized, staging never publishes)"
+    },
+    {
+      "path": "docs/architecture.md",
+      "description": "System architecture"
+    },
+    {
+      "path": "docs/branching.md",
+      "description": "Branch and release flow"
+    },
+    {
+      "path": "docs/secrets.md",
+      "description": "Where tokens and secrets live",
+      "scope": [
+        "newsreel/social/**",
+        "newsreel/oauth.py",
+        "newsreel/vault.py",
+        "broker/**"
+      ]
+    },
+    {
+      "path": "docs/staging.md",
+      "description": "Staging mode: nothing is published",
+      "scope": [
+        "newsreel/**"
+      ]
+    },
+    {
+      "path": "docs/ui-security.md",
+      "description": "Security model of the local web UI",
+      "scope": [
+        "newsreel/ui/**",
+        "newsreel/serve.py"
+      ]
+    }
+  ]
+}

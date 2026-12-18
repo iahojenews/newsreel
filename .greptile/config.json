@@ -1,0 +1,11 @@
+{
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax", "style"],
+  "autoReview": ["open", "push"],
+  "includeBranches": ["main", "beta", "release-beta"],
+  "excludeAuthors": ["dependabot[bot]", "release-please[bot]", "github-actions[bot]"],
+  "ignorePatterns": "**/package-lock.json\n**/*.min.js\nCHANGELOG.md\nchangelog.d/**\ndocs/assets/**\ndocs/img/**\ndocs/*.html\ndocs/pt-br/**\ndocs/pt-pt/**\ndocs/oauth/**\ndocs/*.txt\ndocs/sitemap.xml\nexamples/**/audio/**\nspikes/**",
+  "statusCheck": true,
+  "includeConfidenceScore": true,
+  "shouldUpdateDescription": false
+}
