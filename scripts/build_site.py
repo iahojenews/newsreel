@@ -1,12 +1,14 @@
 """Builds the project website's home pages (GitHub Pages, served from docs/ on main) in three languages.
 
-    python scripts/build_site.py          # writes docs/index.html, docs/pt-br/index.html, docs/pt-pt/index.html, docs/sitemap.xml
+    python scripts/build_site.py          # writes the pages under docs/ (home, about, legal, 404) and docs/sitemap.xml
     python scripts/build_site.py --check  # fails if the files on disk differ from what this script writes (CI / tests)
 
 One template, one content table per language, so the three pages never drift apart. Each page carries its own
 title, description, canonical URL, hreflang alternates, Open Graph locale and JSON-LD (SoftwareApplication,
-Organization, WebSite, FAQPage), written for the searches people make in that language. The legal pages
-(privacy.html, terms.html, oauth/) are hand-written and not touched here.
+Organization, WebSite, FAQPage), written for the searches people make in that language. It also writes the About
+pages, the privacy policy and terms (English at privacy.html / terms.html, the addresses the platforms know, and
+Brazilian Portuguese under pt-br/; their text lives in scripts/site/) and the 404 page, all in the same layout.
+docs/oauth/ (the sign-in relay and the data deletion page the platforms point at) is hand-written and left alone.
 
 Brand: the "Estúdio" identity (the n drawn as a screen with its recording light; Klein blue, peach, cream).
 Colours and fonts live in docs/assets/home.css; the mark is docs/assets/logo.svg, inlined in each page.
@@ -20,7 +22,7 @@ import sys
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
-BASE = 'https://iahojenews.github.io/newsreel/'
+BASE = 'https://newsreel.iahoje.news/'  # custom domain (docs/CNAME); github.io/newsreel/ redirects here
 REPO = 'https://github.com/iahojenews/newsreel'
 RELEASES = REPO + '/releases/latest'
 SPONSORS = None  # e.g. 'https://github.com/sponsors/iahojenews' once the Sponsors profile is approved
@@ -273,8 +275,166 @@ ICON = (DOCS / 'assets' / 'logo.svg').read_text(encoding='utf-8').strip() if (DO
 NAV_IDS = ['features', 'how', 'download', 'support', 'faq']
 
 
+E = html.escape
+
+
 def url(code):
     return BASE + LANGS[code][0]
+
+
+
+X = {  # labels for the pages other than the home page, and the home page's newer parts
+    'en': dict(
+        about_nav='About', privacy_nav='Privacy', terms_nav='Terms',
+        faq_more='Found a bug or have an idea?', faq_more_link='Open an issue on GitHub',
+        gallery=dict(close='Close', prev='Previous', next='Next', open='Open larger'),
+        about_title='About newsreel: who makes it', about_desc='newsreel is free, open-source software created by Felipe Venturini, with the help and support of Sioux.',
+        about_h1='About newsreel',
+        about_lead='newsreel is free, open-source software (MIT licence) for making and publishing videos with AI on your own computer. '
+                   'It was created by Felipe Venturini, with the help and support of Sioux, and it is built in the open on GitHub.',
+        about_people=[('Felipe Venturini', 'Creator and maintainer of newsreel.', 'https://felipe.venturini.me', 'felipe.venturini.me'),
+                      ('Sioux', 'Helps and supports the development of newsreel.', 'https://sioux.ag', 'sioux.ag')],
+        about_open_title='Built in the open',
+        about_open='Anyone can read the code, report a bug, suggest an improvement or send a pull request. Questions and ideas go to the issues on GitHub.',
+        about_open_btn='See the code on GitHub', about_issue_btn='Open an issue',
+        privacy_title='newsreel: privacy policy', privacy_desc='Privacy policy of newsreel and of this website: what the app keeps on your computer, the sign-in broker and Google Analytics with consent.',
+        terms_title='newsreel: terms of use', terms_desc='Terms of use of newsreel, open-source software that runs on your own computer and publishes to your own accounts.',
+        legal_note='',
+        deauth_title='newsreel: delete your data and remove access',
+        notfound_title='newsreel: page not found',
+    ),
+    'pt-br': dict(
+        about_nav='Sobre', privacy_nav='Privacidade', terms_nav='Termos',
+        faq_more='Encontrou um erro ou tem uma ideia?', faq_more_link='Abra uma issue no GitHub',
+        gallery=dict(close='Fechar', prev='Anterior', next='Próxima', open='Abrir maior'),
+        about_title='Sobre o newsreel: quem faz', about_desc='O newsreel é um software gratuito e de código aberto criado por Felipe Venturini, com a ajuda e o apoio da Sioux.',
+        about_h1='Sobre o newsreel',
+        about_lead='O newsreel é um software gratuito e de código aberto (licença MIT) para criar e publicar vídeos com IA no seu próprio computador. '
+                   'Foi criado por Felipe Venturini, com a ajuda e o apoio da Sioux, e é desenvolvido de forma aberta no GitHub.',
+        about_people=[('Felipe Venturini', 'Criador e mantenedor do newsreel.', 'https://felipe.venturini.me', 'felipe.venturini.me'),
+                      ('Sioux', 'Ajuda e apoia o desenvolvimento do newsreel.', 'https://sioux.ag', 'sioux.ag')],
+        about_open_title='Feito de forma aberta',
+        about_open='Qualquer pessoa pode ler o código, relatar um erro, sugerir uma melhoria ou enviar um pull request. Dúvidas e ideias vão para as issues no GitHub.',
+        about_open_btn='Ver o código no GitHub', about_issue_btn='Abrir uma issue',
+        privacy_title='newsreel: política de privacidade', privacy_desc='Política de privacidade do newsreel e deste site: o que o app guarda no seu computador, o intermediário de login e o Google Analytics com consentimento.',
+        terms_title='newsreel: termos de uso', terms_desc='Termos de uso do newsreel, software de código aberto que roda no seu computador e publica nas suas próprias contas.',
+        legal_note='',
+        deauth_title='newsreel: excluir seus dados e remover o acesso',
+        notfound_title='newsreel: página não encontrada',
+    ),
+    'pt-pt': dict(
+        about_nav='Sobre', privacy_nav='Privacidade', terms_nav='Termos',
+        faq_more='Encontrou um erro ou tem uma ideia?', faq_more_link='Abra uma issue no GitHub',
+        gallery=dict(close='Fechar', prev='Anterior', next='Seguinte', open='Abrir em grande'),
+        about_title='Sobre o newsreel: quem o faz', about_desc='O newsreel é um software gratuito e de código aberto criado por Felipe Venturini, com a ajuda e o apoio da Sioux.',
+        about_h1='Sobre o newsreel',
+        about_lead='O newsreel é um software gratuito e de código aberto (licença MIT) para criar e publicar vídeos com IA no seu próprio computador. '
+                   'Foi criado por Felipe Venturini, com a ajuda e o apoio da Sioux, e é desenvolvido de forma aberta no GitHub.',
+        about_people=[('Felipe Venturini', 'Criador e responsável pela manutenção do newsreel.', 'https://felipe.venturini.me', 'felipe.venturini.me'),
+                      ('Sioux', 'Ajuda e apoia o desenvolvimento do newsreel.', 'https://sioux.ag', 'sioux.ag')],
+        about_open_title='Feito de forma aberta',
+        about_open='Qualquer pessoa pode ler o código, comunicar um erro, sugerir uma melhoria ou enviar um pull request. Dúvidas e ideias vão para as issues no GitHub.',
+        about_open_btn='Ver o código no GitHub', about_issue_btn='Abrir uma issue',
+        legal_note='Os textos legais estão em português do Brasil.',
+    ),
+}
+LEGAL_LANG = {'en': 'en', 'pt-br': 'pt-br', 'pt-pt': 'pt-br'}  # privacy and terms exist in English and Brazilian Portuguese
+PERSON = {'@type': 'Person', '@id': BASE + '#felipe', 'name': 'Felipe Venturini', 'url': 'https://felipe.venturini.me',
+          'sameAs': ['https://felipe.venturini.me', 'https://github.com/felipe-venturini']}
+SIOUX = {'@type': 'Organization', '@id': BASE + '#sioux', 'name': 'Sioux', 'url': 'https://sioux.ag', 'sameAs': ['https://sioux.ag']}
+
+
+def home_href(code, up):
+    return up + LANGS[code][0] if (up or LANGS[code][0]) else './'
+
+
+def langs_html(links, current, up):
+    """links: {code: path from the site root}."""
+    return ''.join(f'<a href="{up}{links[c] or "./"}" hreflang="{LANGS[c][1]}" lang="{LANGS[c][3]}" aria-label="{E(T[c]["lang_label"])}"'
+                   + (' aria-current="true"' if c == current else '')
+                   + f'><span class="long">{E(T[c]["lang_label"])}</span><span class="short">{LANGS[c][3].upper()}</span></a>'
+                   for c in links)
+
+
+def head(code, up, title, desc, canonical, alternates, *, analytics=True, extra='', robots='index, follow, max-image-preview:large', og_type='website'):
+    t = T[code]
+    alts = ''.join(f'<link rel="alternate" hreflang="{LANGS[c][1]}" href="{BASE}{p}">\n' for c, p in alternates.items())
+    if 'en' in alternates and len(alternates) > 1:
+        alts += f'<link rel="alternate" hreflang="x-default" href="{BASE}{alternates["en"]}">\n'
+    og_alt = ''.join(f'<meta property="og:locale:alternate" content="{LANGS[c][2]}">\n' for c in alternates if c != code)
+    return f'''<!doctype html>
+<html lang="{LANGS[code][3]}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{E(title)}</title>
+<meta name="description" content="{E(desc)}">
+<meta name="robots" content="{robots}">
+<meta name="theme-color" content="#2B3BFF">
+<link rel="canonical" href="{canonical}">
+{alts}<meta property="og:type" content="{og_type}">
+<meta property="og:site_name" content="newsreel">
+<meta property="og:title" content="{E(title)}">
+<meta property="og:description" content="{E(desc)}">
+<meta property="og:url" content="{canonical}">
+<meta property="og:image" content="{BASE}img/og-{code}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{E(t["og_title"])}">
+<meta property="og:locale" content="{LANGS[code][2]}">
+{og_alt}<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{E(title)}">
+<meta name="twitter:description" content="{E(desc)}">
+<meta name="twitter:image" content="{BASE}img/og-{code}.png">
+''' + (f'<script src="{up}assets/analytics.js"></script>\n' if analytics else '') + f'''<link rel="icon" href="{up}assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{up}assets/logo-512.png">
+<link rel="preload" href="{up}assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{up}assets/home.css">
+{extra}</head>
+<body>
+<a class="skip" href="#main">{E(t["skip"])}</a>
+'''
+
+
+def top(code, up, langs, *, home=False, current=''):
+    t, x = T[code], X[code]
+    h = '' if home else home_href(code, up)
+    legal = up + (LANGS[LEGAL_LANG[code]][0])
+    items = [(f'{h}#{i}', n, '') for i, n in zip(NAV_IDS, t['nav'])]
+    items.append((f'{up}{LANGS[code][0]}about.html', x['about_nav'], 'about'))
+    nav = ''.join(f'<a href="{href}"' + (' aria-current="page"' if key and key == current else '') + f'>{E(n)}</a>' for href, n, key in items)
+    return f'''<header class="top"><div class="wrap">
+  <a class="brand" href="{home_href(code, up)}" aria-label="newsreel">{ICON}<span>newsreel</span></a>
+  <nav class="nav" aria-label="Site">{nav}</nav>
+  <div class="langs" aria-label="Language">{langs}</div>
+</div></header>
+''', legal
+
+
+def bottom(code, up, langs, *, analytics=True):
+    t = T[code]
+    legal = up + LANGS[LEGAL_LANG[code]][0]
+    links = []
+    for h, x in t['footer']:
+        if h == '#cookies':
+            if analytics:
+                links.append(f'<li><a href="#cookies" data-consent-open>{E(x)}</a></li>')
+        elif h.startswith('http'):
+            links.append(f'<li><a href="{h}">{E(x)}</a></li>')
+        elif h in ('privacy.html', 'terms.html'):
+            links.append(f'<li><a href="{legal}{h}">{E(x)}</a></li>')
+        else:
+            links.append(f'<li><a href="{up}{h}">{E(x)}</a></li>')
+    links.insert(0, f'<li><a href="{up}{LANGS[code][0]}about.html">{E(X[code]["about_nav"])}</a></li>')
+    return f'''<footer class="foot"><div class="wrap">
+  <div><a class="brand" href="{home_href(code, up)}">{ICON}<span>newsreel</span></a><p>{E(t["footer_tag"])}</p></div>
+  <ul>{''.join(links)}</ul>
+  <div class="langs">{langs}</div>
+</div></footer>
+</body>
+</html>
+'''
+
 
 
 def jsonld(code, t):
@@ -288,9 +448,10 @@ def jsonld(code, t):
          'screenshot': [BASE + 'img/' + s for s, _ in t['shots']],
          'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
          'featureList': [f[1] for f in t['features']], 'keywords': t['keywords'],
-         'author': {'@id': BASE + '#org'}, 'publisher': {'@id': BASE + '#org'}},
+         'author': {'@id': BASE + '#felipe'}, 'publisher': {'@id': BASE + '#org'}},
         {'@type': 'Organization', '@id': BASE + '#org', 'name': 'newsreel', 'url': BASE, 'logo': BASE + 'assets/logo-512.png',
-         'sameAs': [REPO], 'founder': {'@type': 'Person', 'name': 'Felipe Venturini', 'url': 'https://github.com/felipe-venturini'}},
+         'sameAs': [REPO], 'founder': {'@id': BASE + '#felipe'}, 'sponsor': {'@id': BASE + '#sioux'}},
+        PERSON, SIOUX,
         {'@type': 'WebSite', '@id': url(code) + '#site', 'url': url(code), 'name': 'newsreel', 'inLanguage': LANGS[code][1],
          'publisher': {'@id': BASE + '#org'}},
         {'@type': 'FAQPage', 'inLanguage': LANGS[code][1], 'mainEntity': [
@@ -299,77 +460,36 @@ def jsonld(code, t):
     return json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=False, indent=1)
 
 
+def home_links():
+    return {c: LANGS[c][0] for c in LANGS}
+
+
 def page(code):
-    t = T[code]
+    t, x = T[code], X[code]
     up = '../' if LANGS[code][0] else ''
-    e = html.escape
-    alts = ''.join(f'<link rel="alternate" hreflang="{LANGS[c][1]}" href="{url(c)}">\n' for c in LANGS)
-    alts += f'<link rel="alternate" hreflang="x-default" href="{url("en")}">\n'
-    og_alt = ''.join(f'<meta property="og:locale:alternate" content="{LANGS[c][2]}">\n' for c in LANGS if c != code)
-    langs = ''.join(f'<a href="{up}{LANGS[c][0] or "./"}" hreflang="{LANGS[c][1]}" lang="{LANGS[c][3]}" aria-label="{e(T[c]["lang_label"])}"'
-                    + (' aria-current="true"' if c == code else '')
-                    + f'><span class="long">{e(T[c]["lang_label"])}</span><span class="short">{LANGS[c][3].upper()}</span></a>'
-                    for c in LANGS)
-    nav = ''.join(f'<a href="#{i}">{e(n)}</a>' for i, n in zip(NAV_IDS, t['nav']))
-    trust = ''.join(f'<li>{e(x)}</li>' for x in t['trust'])
+    e = E
+    alternates = home_links()
+    langs = langs_html(alternates, code, up)
+    trust = ''.join(f'<li>{e(v)}</li>' for v in t['trust'])
     plats = ''.join(f'<li>{e(p)}</li>' for p in PLATFORMS)
     problem = ''.join(f'<div class="card"><div class="ic" aria-hidden="true">{i}</div><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, h, p in t['problem'])
     feats = ''.join(f'<div class="feat"><div class="ic" aria-hidden="true">{i}</div><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, h, p in t['features'])
-    shots = ''.join(f'<figure><img src="{up}img/{s}" alt="{e(a)}" loading="lazy" width="1200" height="800"><figcaption>{e(a)}</figcaption></figure>' for s, a in t['shots'])
+    g = x['gallery']
+    shots = ''.join(f'<figure><a class="shot" href="{up}img/{s}" aria-label="{e(g["open"])}: {e(a)}"><img src="{up}img/{s}" alt="{e(a)}" loading="lazy" width="1200" height="800"></a><figcaption>{e(a)}</figcaption></figure>' for s, a in t['shots'])
     how = ''.join(f'<li><b>{e(h)}</b><span>{e(p)}</span></li>' for h, p in t['how'])
     uses = ''.join(f'<div class="use"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in t['uses'])
     cols = t['compare_cols']
     comp = ''.join(f'<tr><th scope="row">{e(a)}</th><td class="us">{e(b)}</td><td>{e(c)}</td></tr>' for a, b, c in t['compare'])
     faq = ''.join(f'<details><summary><h3>{e(q)}</h3></summary><p>{e(a)}</p></details>' for q, a in t['faq'])
-    foot = ''.join(f'<li><a href="#cookies" data-consent-open>{e(x)}</a></li>' if h == '#cookies'
-                   else f'<li><a href="{h if h.startswith("http") else up + h}">{e(x)}</a></li>' for h, x in t['footer'])
     sponsors = (f'<div class="card support-card"><h3>{e(t["sponsors_title"])}</h3><p>{e(t["sponsors_text"])}</p>'
                 f'<a class="btn primary" href="{SPONSORS}">♥ {e(t["sponsors_btn"])}</a></div>') if SPONSORS else ''
-    return f'''<!doctype html>
-<html lang="{LANGS[code][3]}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(t["title"])}</title>
-<meta name="description" content="{e(t["description"])}">
-<meta name="keywords" content="{e(t["keywords"])}">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="theme-color" content="#2B3BFF">
-<link rel="canonical" href="{url(code)}">
-{alts}<link rel="alternate" type="text/plain" href="{up}llms.txt" title="llms.txt">
-<link rel="sitemap" type="application/xml" href="{up}sitemap.xml">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="newsreel">
-<meta property="og:title" content="{e(t["og_title"])}">
-<meta property="og:description" content="{e(t["description"])}">
-<meta property="og:url" content="{url(code)}">
-<meta property="og:image" content="{BASE}img/og-{code}.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="{e(t["og_title"])}">
-<meta property="og:locale" content="{LANGS[code][2]}">
-{og_alt}<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{e(t["og_title"])}">
-<meta name="twitter:description" content="{e(t["description"])}">
-<meta name="twitter:image" content="{BASE}img/og-{code}.png">
-<script src="{up}assets/analytics.js"></script>
-<link rel="icon" href="{up}assets/logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="{up}assets/logo-512.png">
-<link rel="preload" href="{up}assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{up}assets/home.css">
-<script type="application/ld+json">
-{jsonld(code, t)}
-</script>
-<script src="{up}assets/home.js" defer></script>
-</head>
-<body>
-<a class="skip" href="#main">{e(t["skip"])}</a>
-<header class="top"><div class="wrap">
-  <a class="brand" href="{up}{LANGS[code][0] or "./"}" aria-label="newsreel">{ICON}<span>newsreel</span></a>
-  <nav class="nav" aria-label="Site">{nav}</nav>
-  <div class="langs" aria-label="Language">{langs}</div>
-</div></header>
-
+    extra = (f'<meta name="keywords" content="{e(t["keywords"])}">\n'
+             f'<link rel="alternate" type="text/plain" href="{up}llms.txt" title="llms.txt">\n'
+             f'<link rel="sitemap" type="application/xml" href="{up}sitemap.xml">\n'
+             f'<script type="application/ld+json">\n{jsonld(code, t)}\n</script>\n'
+             f'<script src="{up}assets/home.js" defer></script>\n')
+    header, _ = top(code, up, langs, home=True)
+    return head(code, up, t['title'], t['description'], url(code), alternates, extra=extra) + header + f'''
 <main id="main">
 <section class="hero"><div class="wrap">
   <div class="hero-text">
@@ -402,7 +522,7 @@ def page(code):
   <h2>{e(t["features_title"])}</h2>
   <div class="grid4">{feats}</div>
   <h2 class="mt">{e(t["shots_title"])}</h2>
-  <div class="shots">{shots}</div>
+  <div class="shots" data-close="{e(g["close"])}" data-prev="{e(g["prev"])}" data-next="{e(g["next"])}">{shots}</div>
 </div></section>
 
 <section class="block" id="how"><div class="wrap">
@@ -447,6 +567,7 @@ def page(code):
   <p class="kicker">{e(t["faq_kicker"])}</p>
   <h2>{e(t["faq_title"])}</h2>
   <div class="faq">{faq}</div>
+  <p class="faq-more">{e(x["faq_more"])} <a class="btn line" href="{REPO}/issues/new/choose">{e(x["faq_more_link"])}</a></p>
 </div></section>
 
 <section class="final"><div class="wrap">
@@ -456,14 +577,81 @@ def page(code):
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap">
-  <div><a class="brand" href="{up}{LANGS[code][0] or "./"}">{ICON}<span>newsreel</span></a><p>{e(t["footer_tag"])}</p></div>
-  <ul>{foot}</ul>
-  <div class="langs">{langs}</div>
-</div></footer>
-</body>
-</html>
-'''
+''' + bottom(code, up, langs)
+
+
+def about(code):
+    x = X[code]
+    up = '../' if LANGS[code][0] else ''
+    alternates = {c: LANGS[c][0] + 'about.html' for c in LANGS}
+    langs = langs_html(alternates, code, up)
+    people = ''.join(f'<div class="card person"><h3>{E(n)}</h3><p>{E(d)}</p><a class="btn line" href="{h}">{E(label)} ↗</a></div>'
+                     for n, d, h, label in x['about_people'])
+    ld = json.dumps({'@context': 'https://schema.org', '@graph': [
+        {'@type': 'AboutPage', '@id': BASE + alternates[code], 'url': BASE + alternates[code], 'name': x['about_title'],
+         'inLanguage': LANGS[code][1], 'about': {'@id': BASE + '#app'}, 'isPartOf': {'@id': url(code) + '#site'}},
+        {'@type': 'SoftwareApplication', '@id': BASE + '#app', 'name': 'newsreel', 'url': BASE,
+         'author': {'@id': BASE + '#felipe'}, 'sponsor': {'@id': BASE + '#sioux'}},
+        PERSON, SIOUX]}, ensure_ascii=False, indent=1)
+    header, _ = top(code, up, langs, current='about')
+    return head(code, up, x['about_title'], x['about_desc'], BASE + alternates[code], alternates,
+                extra=f'<script type="application/ld+json">\n{ld}\n</script>\n') + header + f'''
+<main id="main">
+<section class="block"><div class="wrap narrow">
+  <h1 class="page-title">{E(x["about_h1"])}</h1>
+  <p class="lead">{E(x["about_lead"])}</p>
+  <div class="grid2 people">{people}</div>
+  <h2 class="mt">{E(x["about_open_title"])}</h2>
+  <p>{E(x["about_open"])}</p>
+  <div class="row"><a class="btn primary" href="{REPO}">★ {E(x["about_open_btn"])}</a> <a class="btn line" href="{REPO}/issues/new/choose">{E(x["about_issue_btn"])}</a></div>
+</div></section>
+</main>
+
+''' + bottom(code, up, langs)
+
+
+SITE_SRC = Path(__file__).resolve().parent / 'site'
+
+
+def legal(name, code):
+    """privacy.html / terms.html in English (the addresses the platforms know) and pt-br/; pt-pt links to pt-br."""
+    x = X[code]
+    up = '../' if LANGS[code][0] else ''
+    alternates = {'en': name + '.html', 'pt-br': 'pt-br/' + name + '.html'}
+    langs = langs_html(alternates, code, up)
+    body = (SITE_SRC / f'{name}.{"en" if code == "en" else "pt"}.html').read_text(encoding='utf-8').replace('{R}', up)
+    header, _ = top(code, up, langs, current=name)
+    return head(code, up, x[name + '_title'], x[name + '_desc'], BASE + alternates[code], alternates, og_type='article') + header + f'''
+<main id="main" class="doc">
+{body}
+</main>
+
+''' + bottom(code, up, langs)
+
+
+def stacked(title, desc, body_en, body_pt, up, *, canonical, robots='index, follow'):
+    """A page reached at one fixed address (the 404 page): English and Portuguese on the same page."""
+    langs = ''
+    header, _ = top('en', up, langs)
+    return head('en', up, title, desc, canonical, {}, analytics=False, robots=robots) + header + f'''
+<main id="main" class="doc">
+<div lang="en">
+{body_en}
+</div>
+<hr>
+<div lang="pt-BR">
+{body_pt}
+</div>
+</main>
+
+''' + bottom('en', up, langs, analytics=False)
+
+
+def notfound():
+    up = '/'  # served for any missing path, at any depth
+    en = '<h1>Page not found</h1>\n<p><a href="/">Go to the newsreel home page</a></p>'
+    pt = '<h1>Página não encontrada</h1>\n<p><a href="/pt-br/">Ir para o início do newsreel</a></p>'
+    return stacked(X['en']['notfound_title'], 'Page not found.', en, pt, up, canonical=BASE, robots='noindex')
 
 
 def sitemap():
@@ -472,7 +660,14 @@ def sitemap():
         alts = ''.join(f'<xhtml:link rel="alternate" hreflang="{LANGS[a][1]}" href="{url(a)}"/>' for a in LANGS)
         alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{url("en")}"/>'
         rows.append(f'  <url><loc>{url(c)}</loc>{alts}<changefreq>weekly</changefreq><priority>1.0</priority></url>')
-    for p, pr in (('privacy.html', '0.3'), ('terms.html', '0.3'), ('oauth/deauthorize.html', '0.2'), ('llms.txt', '0.5')):
+    groups = [({c: LANGS[c][0] + 'about.html' for c in LANGS}, '0.6')]
+    groups += [({'en': f'{n}.html', 'pt-br': f'pt-br/{n}.html'}, '0.3') for n in ('privacy', 'terms')]
+    for links, pr in groups:
+        alts = ''.join(f'<xhtml:link rel="alternate" hreflang="{LANGS[a][1]}" href="{BASE}{p}"/>' for a, p in links.items())
+        alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{BASE}{links["en"]}"/>'
+        for p in links.values():
+            rows.append(f'  <url><loc>{BASE}{p}</loc>{alts}<changefreq>monthly</changefreq><priority>{pr}</priority></url>')
+    for p, pr in (('oauth/deauthorize.html', '0.2'), ('llms.txt', '0.5')):
         rows.append(f'  <url><loc>{BASE}{p}</loc><changefreq>monthly</changefreq><priority>{pr}</priority></url>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
@@ -481,6 +676,11 @@ def sitemap():
 
 def outputs():
     out = {DOCS / LANGS[c][0] / 'index.html': page(c) for c in LANGS}
+    out.update({DOCS / LANGS[c][0] / 'about.html': about(c) for c in LANGS})
+    for name in ('privacy', 'terms'):
+        out[DOCS / f'{name}.html'] = legal(name, 'en')
+        out[DOCS / 'pt-br' / f'{name}.html'] = legal(name, 'pt-br')
+    out[DOCS / '404.html'] = notfound()
     out[DOCS / 'sitemap.xml'] = sitemap()
     return out
 

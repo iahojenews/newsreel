@@ -9,7 +9,7 @@
 
 **newsreel is a free, local-first desktop app that turns a channel idea into finished videos, Shorts and podcasts: it researches with verified sources, writes the script, narrates in your own cloned voice, animates the scenes, renders the video and publishes it through the official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky (some still waiting on each platform's app review: see [publishing status](#publishing-status)). No subscription, no cloud of ours, no paid AI licence required.**
 
-**[Download for macOS or Windows](https://github.com/iahojenews/newsreel/releases/latest)** · [Website](https://iahojenews.github.io/newsreel/) · [Documentation](docs/README.md) · [FAQ](#faq) · [Em português](#em-português)
+**[Download for macOS or Windows](https://github.com/iahojenews/newsreel/releases/latest)** · [Website](https://newsreel.iahoje.news/) · [Documentation](docs/README.md) · [FAQ](#faq) · [Em português](#em-português)
 
 <img src="docs/demo.gif" alt="A Short made with newsreel" width="270" align="right">
 
@@ -34,7 +34,7 @@ Everything runs locally, with open tools:
 
 ## Install the app
 
-Download the installer for your system from the [website](https://iahojenews.github.io/newsreel/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest): `newsreel-<version>-mac.dmg` for macOS, `newsreel-<version>-windows-setup.exe` for Windows. It installs in your own user folder, with no administrator rights, and opens the app.
+Download the installer for your system from the [website](https://newsreel.iahoje.news/) or the [latest release](https://github.com/iahojenews/newsreel/releases/latest): `newsreel-<version>-mac.dmg` for macOS, `newsreel-<version>-windows-setup.exe` for Windows. It installs in your own user folder, with no administrator rights, and opens the app.
 
 - **Welcome wizard.** The first start asks what the channel makes, its name and language, who writes (a local model, Claude, or both), the look and the schedule, and installs the missing parts (voice, render engine, fonts, a local model that fits your hardware) with a button and a progress bar each.
 - **Ready examples.** The Episodes screen opens finished example videos at once, so you see what newsreel makes before producing anything.
@@ -183,7 +183,7 @@ Experiments and measurement: `newsreel windows`, `experiment-new`, `experiment-s
 
 ## Documentation
 
-[Website](https://iahojenews.github.io/newsreel/) · [Desktop app](docs/desktop-app.md) · [Quickstart](docs/quickstart.md) · [Setup wizard](docs/setup-wizard.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
+[Website](https://newsreel.iahoje.news/) · [Desktop app](docs/desktop-app.md) · [Quickstart](docs/quickstart.md) · [Setup wizard](docs/setup-wizard.md) · [Demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Docker](docs/docker.md) · [YouTube](docs/youtube.md) · [TikTok](docs/tiktok.md) · [Other platforms](docs/distribution.md) · [Several channels](docs/channels.md) · [Podcast](docs/podcast.md) · [FAQ](docs/faq.md) · [Branches and releases](docs/branching.md) · [Configuration](docs/configuration.md) · [Staging](docs/staging.md) · [Local UI security](docs/ui-security.md) · [Local and hybrid LLM](docs/local-llm.md) · [LLM decision record](docs/llm-decision.md) · [LoRA preparation](docs/lora.md) · [Roadmap](docs/roadmap.md) · [Local-first audit](docs/local-first.md) · [Long-form video](docs/long-form.md) · [Thumbnail bandit and OPE](docs/bandit.md) · [Third-party scheduler decision](docs/scheduler-decision.md)
 
 ## FAQ
 
@@ -201,7 +201,7 @@ More answers in [docs/faq.md](docs/faq.md).
 
 ## Em português
 
-O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais (algumas ainda aguardam a análise de cada plataforma; veja o [status de publicação](#publishing-status)). Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://iahojenews.github.io/newsreel/).
+O **newsreel** é um app gratuito e de código aberto para **macOS e Windows** que cria vídeos, Shorts e podcasts com IA no seu próprio computador: pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz clonada, anima as cenas, renderiza e publica no YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais (algumas ainda aguardam a análise de cada plataforma; veja o [status de publicação](#publishing-status)). Funciona com modelo de IA local (Ollama, llama.cpp, LM Studio) ou com o Claude, sem assinatura. O app e o site estão em português; [baixe o instalador](https://github.com/iahojenews/newsreel/releases/latest) ou veja o [site](https://newsreel.iahoje.news/).
 
 ## Responsibility
 
@@ -215,4 +215,4 @@ newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github
 
 ## Contributing, security and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md); for LLMs and agents, [llms.txt](llms.txt); the [privacy policy](https://iahojenews.github.io/newsreel/privacy.html) and [terms](https://iahojenews.github.io/newsreel/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md); for LLMs and agents, [llms.txt](llms.txt); the [privacy policy](https://newsreel.iahoje.news/privacy.html) and [terms](https://newsreel.iahoje.news/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
