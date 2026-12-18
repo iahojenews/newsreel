@@ -130,10 +130,24 @@ def _subject(arch: dict, pal: dict, assets: dict, icon_html: str) -> str:
         return f'<div class="photo"><img src="assets/{escape(assets.get("face_file", ""))}"></div>'
     if comp == 'official_photo':
         return f'<div class="photo"><img src="assets/{escape(assets.get("photo_file", ""))}"></div>'
-    disc = f'<div class="disc" style="background:{pal["stroke"]}33;box-shadow:0 0 0 22px {pal["stroke"]}22">{icon_html}</div>'
+    disc = (f'<div class="disc" style="background:{pal["background2"]};border:12px solid {pal["accent"]};'
+            f'box-shadow:0 0 140px {pal["accent"]}88,0 40px 80px rgba(0,0,0,.45)">{icon_html}</div>'
+            if arch.get('colour') == 'brand_dark' else
+            f'<div class="disc" style="background:{pal["stroke"]}33;box-shadow:0 0 0 22px {pal["stroke"]}22">{icon_html}</div>')
     if comp == 'question':
         disc += f'<div class="qm" style="background:{pal["box"]};color:{pal["box_text"]}">?</div>'
     return disc
+
+
+def _background(arch: dict, pal: dict) -> str:
+    """The channel's dark background keeps its look (a radial light and two soft glows in its own colours);
+    a coloured background gets a gradient and faint rays for energy."""
+    if arch.get('colour') == 'brand_dark' or (not pal.get('brand') and archetypes.luminance(pal['background']) < .05):
+        return (f'<div class="bgx" style="background:radial-gradient(80% 90% at 72% 45%,{pal["background2"]} 0%,{pal["background"]} 75%)"></div>'
+                f'<div class="blob" style="left:1100px;top:-260px;background:radial-gradient(closest-side,{pal["accent"]}66,transparent)"></div>'
+                f'<div class="blob" style="left:-300px;top:500px;background:radial-gradient(closest-side,{pal["highlight"]}33,transparent)"></div>')
+    return (f'<div class="bgx" style="background:linear-gradient(115deg,{pal["background"]} 0%,{pal["background"]} 45%,'
+            f'{pal["background2"]} 100%)"></div><div class="rays"></div>')
 
 
 def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: str = '') -> str:
@@ -150,13 +164,12 @@ def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: s
     lines = spec.get('lines') or []
     sup = spec.get('support') or ''
     layout = arch['layout']
-    bg = (f'<div class="bgx" style="background:linear-gradient(115deg,{pal["background"]} 0%,{pal["background"]} 42%,'
-          f'{pal["background2"]} 100%)"></div><div class="rays"></div>')
+    bg = _background(arch, pal)
     credit = (f'<div class="cr" style="color:{pal["text"]}">{escape(i18n.label("image_credit", label=arch["credit"]))}</div>'
               if arch.get('composition') == 'official_photo' and arch.get('credit') else '')
     if layout == 'versus_split':
         left, right = [x.strip() for x in str(arch.get('versus', '|')).split('|', 1)]
-        other = archetypes.palette({'colour': 'neon_dark' if arch.get('colour') != 'neon_dark' else 'electric_blue'})
+        other = archetypes.palette({'colour': 'brand_dark' if arch.get('colour') != 'brand_dark' else 'brand_primary'})
         fs = min(sc.size(left, 760 / 1.12, 230, 1), sc.size(right, 760 / 1.12, 230, 1))  # both sides the same size
         side = lambda txt, x, p: (f'<div class="vs-side" style="left:{x}px"><div class="tl" style="font-size:{fs}px;'
                                   f'color:{p["text"]};--st:{p["stroke"]}">{escape(txt)}</div></div>')
@@ -180,7 +193,7 @@ def thumb_inner(spec: dict, arch: dict, assets: dict | None = None, icon_html: s
 
 
 THUMB_CSS = """.bgx,.rays{position:absolute;inset:0}.rays{background:repeating-conic-gradient(from 0deg at 78% 45%,rgba(255,255,255,.07) 0 6deg,transparent 6deg 18deg)}
-.glow{display:none}
+.glow{display:none}.blob{position:absolute;width:1100px;height:1100px;border-radius:50%}
 .tw2{position:absolute;top:70px;height:820px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .tl{font:900 200px/.98 DISP;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap;
 -webkit-text-stroke:14px var(--st);paint-order:stroke fill;filter:drop-shadow(0 14px 0 rgba(0,0,0,.35))}
@@ -270,7 +283,7 @@ def short_cover(short: Path):
     y=1440, inside the profile grid's 3:4 crop and away from the platforms' buttons, captions and top bar."""
     short = short.resolve(); d = read(short); c = d.get('cover') or {}
     lines = c.get('lines') or [d.get('title', '')[:24]]
-    arch = archetypes.normalize({'archetype': 'subject_hero', 'colour': c.get('colour') or 'punch_yellow'}, config())
+    arch = archetypes.normalize({'archetype': 'subject_hero', 'colour': c.get('colour') or 'brand_primary'}, config())
     pal = archetypes.palette(arch)
     words, _ = _words_html(lines[:3], 900, pal, 190, 90)
     inner = (f'<div class="bgx" style="background:linear-gradient(180deg,{pal["background"]} 0%,{pal["background"]} 55%,{pal["background2"]} 100%)"></div>'

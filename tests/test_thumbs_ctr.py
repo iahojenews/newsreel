@@ -72,3 +72,15 @@ def test_another_archetype_does_not_inherit_a_photo():
     base = {'archetype': {'archetype': 'official_photo_hero', 'photo_file': 'p.png', 'credit': 'X'}}
     spec = art._archetype_spec(base, {'archetype': {'archetype': 'question_hook', 'colour': 'electric_blue'}})
     assert 'photo_file' not in spec
+
+
+def test_brand_palettes_follow_the_channel_colours():
+    brand = {'background': '#0E1116', 'surface': '#1F3B4D', 'primary': '#2EC4B6', 'accent': '#FF9F1C',
+             'highlight': '#FFD166', 'ink': '#F8F9FA'}
+    dark, primary, accent = (ar.palette({'colour': n}, brand) for n in ar.BRAND_PALETTES)
+    assert dark['background'] == '#0E1116' and dark['text'] == '#F8F9FA' and dark['box'] == '#FFD166'
+    assert primary['background'] == '#2EC4B6' and accent['background'] == '#FF9F1C'
+    for p in (dark, primary, accent):
+        assert ar.contrast(p['text'], p['background']) >= art.MIN_CONTRAST
+        assert ar.contrast(p['box_text'], p['box']) >= art.MIN_CONTRAST
+    assert ar.VARIANT_PALETTES == ar.BRAND_PALETTES

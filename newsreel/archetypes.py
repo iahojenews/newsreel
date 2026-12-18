@@ -54,7 +54,13 @@ COLOURS = {
 }
 # Palettes the packaging rotates through, one per variant, so A, B and C differ in colour as well as in
 # words (an A/B test of three look-alike images measures almost nothing).
-VARIANT_PALETTES = ('punch_yellow', 'electric_blue', 'alert_red')
+# The default rotation comes from the channel's own colours (brand.colors in config/channel.json), so the
+# thumbnails stay in the channel's identity: its dark background, its main colour and its accent, each as the
+# background of one variant. The fixed palettes above remain for a spec that names one.
+BRAND_PALETTES = ('brand_dark', 'brand_primary', 'brand_accent')
+VARIANT_PALETTES = BRAND_PALETTES
+DEFAULT_BRAND = {'background': '#070B24', 'surface': '#1B2A86', 'primary': '#55CEED', 'accent': '#FF7AD9',
+                 'highlight': '#F2C66D', 'ink': '#F7F8FC', 'soft': '#AEBBE0'}
 # The visual concept of a variant (what the writer picks) -> its archetype and the bandit arm it feeds.
 CONCEPTS = {'subject': ('subject_hero', 'object'), 'number': ('big_number_hero', 'big-number'),
             'versus': ('versus_split', 'contrast'), 'question': ('question_hook', 'question')}
@@ -89,15 +95,15 @@ ARCHETYPES = {
                         'required': ('brand_name',), 'issue': 79},
     # CTR v2: the recognizable subject, big. The official photo of the story when the episode has one
     # (from the company's own newsroom, with its credit), otherwise the object as a large icon.
-    'subject_hero': {'layout': 'text_left_object_right', 'colour': 'punch_yellow',
+    'subject_hero': {'layout': 'text_left_object_right', 'colour': 'brand_dark',
                      'composition': 'single_object', 'required': (), 'issue': 80},
-    'official_photo_hero': {'layout': 'text_left_object_right', 'colour': 'punch_yellow',
+    'official_photo_hero': {'layout': 'text_left_object_right', 'colour': 'brand_dark',
                             'composition': 'official_photo', 'required': ('photo_file', 'credit'), 'issue': 80},
     # Two sides in conflict ("A vs B"), split diagonally. `versus` is "LEFT|RIGHT".
-    'versus_split': {'layout': 'versus_split', 'colour': 'alert_red', 'composition': 'versus',
+    'versus_split': {'layout': 'versus_split', 'colour': 'brand_accent', 'composition': 'versus',
                      'required': ('versus',), 'issue': 80},
     # The viewer's own question, with a big question mark on the object.
-    'question_hook': {'layout': 'text_left_object_right', 'colour': 'electric_blue',
+    'question_hook': {'layout': 'text_left_object_right', 'colour': 'brand_primary',
                       'composition': 'question', 'required': (), 'issue': 80},
 }
 
@@ -136,8 +142,8 @@ def problems(spec, config: dict | None = None, root: Path | None = None) -> list
     if spec.get('composition', base['composition']) not in COMPOSITIONS:
         out.append(f'composition must be one of {COMPOSITIONS}')
     colour = spec.get('colour', base['colour'])
-    if colour not in COLOURS:
-        out.append(f'colour must be one of {sorted(COLOURS)}')
+    if colour not in COLOURS and colour not in BRAND_PALETTES:
+        out.append(f'colour must be one of {sorted(COLOURS) + list(BRAND_PALETTES)}')
     if spec.get('accent') and not HEX.match(str(spec['accent'])):
         out.append('accent must be #RRGGBB')
     for key in base['required']:
@@ -191,9 +197,35 @@ def normalize(spec, config: dict | None = None, root: Path | None = None) -> dic
     return out
 
 
-def palette(spec: dict) -> dict:
+def _best(on: str, *choices: str) -> str:
+    """The choice that reads best on `on`."""
+    return max(choices, key=lambda c: contrast(c, on))
+
+
+def brand_palette(name: str, brand: dict | None = None) -> dict:
+    """A thumbnail palette made from the channel's colours: `brand_dark` (its background), `brand_primary`
+    (its main colour) or `brand_accent` (its accent) as the background; words in whichever of its ink or
+    background reads best there; the boxed word in its highlight (or the colour that contrasts most)."""
+    if brand is None:
+        from .util import cfg
+        brand = cfg('brand.colors') or {}
+    c = {**DEFAULT_BRAND, **{k: v for k, v in (brand or {}).items() if isinstance(v, str) and HEX.match(v)}}
+    dark, ink = c['background'], c['ink']
+    bg, bg2 = {'brand_dark': (dark, c['surface']), 'brand_primary': (c['primary'], c['surface']),
+               'brand_accent': (c['accent'], c['primary'])}[name]
+    text = _best(bg, ink, dark)
+    box = _best(bg, c['highlight'], dark, ink) if name != 'brand_dark' else c['highlight']
+    if contrast(box, bg) < 1.6:
+        box = _best(bg, dark, ink)
+    return {'background': bg, 'background2': bg2, 'accent': c['primary'] if name != 'brand_primary' else c['highlight'],
+            'text': text, 'highlight': c['highlight'], 'box': box, 'box_text': _best(box, dark, ink),
+            'stroke': dark if text == ink else ink, 'brand': True}
+
+
+def palette(spec: dict, brand: dict | None = None) -> dict:
     """Resolved colours for a normalized spec (accent override wins)."""
-    colours = dict(COLOURS[spec.get('colour', 'channel_dark')])
+    name = spec.get('colour', 'channel_dark')
+    colours = brand_palette(name, brand) if name in BRAND_PALETTES else dict(COLOURS[name])
     if spec.get('accent'):
         colours['accent'] = spec['accent']
     colours.setdefault('background2', colours['background'])
