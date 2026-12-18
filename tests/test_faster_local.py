@@ -29,3 +29,9 @@ def test_short_draft_gets_new_turns_in_place(tmp_path, monkeypatch):
     assert make._add_turns(unit, None, 100)
     got = [t['text'] for t in json.loads(unit.read_text(encoding='utf-8'))['script_draft']['script_turns']]
     assert got == ['Um.', 'Um e meio.', 'Quase dois.', 'Dois.']
+
+
+def test_spread_times_each_word_inside_the_turn():
+    from newsreel import audio
+    w = audio.spread('um dois três', 10.0, 13.0)
+    assert [x['text'] for x in w] == ['um', 'dois', 'três'] and w[0]['start'] == 10.0 and abs(w[-1]['end'] - 13.0) < 1e-9
