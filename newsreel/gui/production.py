@@ -205,9 +205,12 @@ class Production(QWidget):
         self.refresh()
 
     def fill_days(self):
+        days = appcore.edition_days()
+        if [d['label'] for d in days] == [self.day.itemText(i) for i in range(self.day.count())]:
+            return
         keep = self.day.currentData()
         self.day.blockSignals(True); self.day.clear()
-        for d in appcore.edition_days():
+        for d in days:
             self.day.addItem(d['label'], d)
             if (keep and keep['today'] == d['today']) or (not keep and d['default']):
                 self.day.setCurrentIndex(self.day.count() - 1)
@@ -289,8 +292,8 @@ class Production(QWidget):
         self.topic.setVisible(not news and not running)
         for w in (self.day_label, self.day, self.day_note):
             w.setVisible(news and not running)
-        if news and not running and (not self.day.count() or getattr(self, '_days_at', 0) + 600 < time.time()):
-            self._days_at = time.time(); self.fill_days()
+        if news and not running:
+            self.fill_days()  # a few file checks: an episode deleted or made elsewhere shows at once
         self.start.setVisible(not running); self.cancel.setVisible(running); self.bar.setVisible(running and not paused)
         self.pause.setVisible(running); self.pause.setText(t('Continue') if paused else t('Pause'))
         self.stagebar.setVisible(bool(j))
