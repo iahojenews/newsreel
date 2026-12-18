@@ -1,0 +1,1 @@
+- Threads: on a computer or network that Threads refuses (error 429 on every page), Connect says so right away and suggests another computer or network, instead of waiting 5 minutes for a sign-in that cannot happen.

@@ -149,6 +149,8 @@ def voice(text: str | None = None, runner=subprocess.run):
     envv = {**os.environ, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1'}
     t0 = time.monotonic()
     with voice_lock():
+        from .llm import unload_local
+        unload_local()  # the language model leaves memory before the voice loads, as in a real edition
         r = runner([py, '-m', 'newsreel.tts', '--unit', str(unit)], cwd=ROOT, env=envv, capture_output=True, text=True)
     if r.returncode:
         return {'ok': False, 'reason': 'synthesis failed', 'log': (r.stderr or r.stdout)[-2000:]}

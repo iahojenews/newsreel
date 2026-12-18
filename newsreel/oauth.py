@@ -298,11 +298,36 @@ class _Answer(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None = None):
+THREADS_BLOCKED = ('Threads is refusing connections from this computer or network (error 429), so its sign-in page '
+                   'does not open here. Connect Threads on another computer, or on this one over another network '
+                   '(a phone hotspot, for example). Newsreel cannot lift that block.')
+THREADS_TIMEOUT = ('Nobody signed in within 5 minutes. If the Threads page showed error 429 or did not load, Threads is '
+                   'refusing this computer or network.')
+
+
+def threads_refused(opener=None) -> bool:
+    """Does www.threads.com answer this computer with 429? Meta refuses some machines or networks outright (the Windows
+    PC that hit it got 429 on every page, in any browser, while a Mac on another network signed in). The browser would
+    show only the error page and the app would wait 5 minutes for nothing, so this asks first."""
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request('https://www.threads.com/', headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html'})
+    try:
+        (opener or urllib.request.urlopen)(req, timeout=10).close()
+    except urllib.error.HTTPError as e:
+        return e.code == 429
+    except Exception:  # noqa: BLE001 - offline or another error: the browser shows it, the check says nothing
+        return False
+    return False
+
+
+def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None = None, refused=threads_refused):
     """Opens the sign-in page, waits for the answer and saves the token. Returns {'ok', 'account', 'saved_to'}."""
     asked = platform; platform = provider(platform); p = PROVIDERS[platform]; app = app_of(platform)
     if not app.get(p['fields'][0]):
         raise SystemExit(f'Save the {p["label"]} developer app first.')
+    if platform == 'threads' and refused():
+        raise SystemExit(THREADS_BLOCKED)
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce(p['pkce']) if p.get('pkce') else (None, None)
     handler = type('Answer', (_Answer,), {'got': {}})
@@ -325,7 +350,9 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
         server.server_close()
     got = handler.got
     if not got:
-        raise SystemExit('Cancelled.' if cancel and cancel.is_set() else 'Nobody signed in within 5 minutes.')
+        if cancel and cancel.is_set():
+            raise SystemExit('Cancelled.')
+        raise SystemExit(THREADS_TIMEOUT if platform == 'threads' else 'Nobody signed in within 5 minutes.')
     if got.get('state') != state:
         raise SystemExit('The answer did not match this sign-in (state). Try again.')
     if 'code' not in got:

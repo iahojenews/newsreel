@@ -13,6 +13,9 @@ from .common import t
 # ------------------------------------------------------------------ errors in plain words (#23)
 # (pattern in the technical message, what happened, what to do next)
 ERRORS = (
+    (r'threads is refusing connections', 'Threads is refusing connections from this computer or network (error 429).',
+     'Connect Threads on another computer, or on this one over another network (a phone hotspot, for example). '
+     'Newsreel cannot lift the block.'),
     (r'no space left|winerror 112|disk full', 'The disk is full.', 'Free some space and try again.'),
     (r'memoryerror|0xc0000005|winerror 1455|paging file', 'The computer ran out of memory.',
      'Close other programs (browser tabs too) and try again.'),

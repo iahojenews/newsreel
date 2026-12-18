@@ -130,15 +130,38 @@ def gpu_encode(setting=None, system=None, machine=None) -> bool:
     return apple_silicon(system, machine)
 
 
+# VideoToolbox's average-bitrate mode spends far less than asked on motion graphics: a final render asked for 6 Mb/s
+# came out at 39 MB where libx264 at the same 6 Mb/s gave 91 MB (about 2.6 Mb/s). It is also a less efficient encoder
+# than libx264 at the same bitrate. So it is asked for twice libx264's rate, and the render measures what it got
+# (scenes.render falls back to libx264 below VT_FLOOR of libx264's rate). docs/configuration.md explains the choice.
+VT_BOOST = 2
+VT_FLOOR = 0.9
+
+
+def scale_rate(rate: str, k: float) -> str:
+    """'6M' scaled by k, in ffmpeg's notation: scale_rate('6M', 2) == '12M'."""
+    unit = rate[-1] if rate[-1] in 'kKmM' else ''
+    value = float(rate[:-1] if unit else rate) * k
+    return f'{value:g}{unit}'
+
+
+def rate_bps(rate: str) -> float:
+    """'6M' -> 6000000.0"""
+    mult = {'k': 1e3, 'K': 1e3, 'm': 1e6, 'M': 1e6}.get(rate[-1], 1)
+    return float(rate[:-1] if mult != 1 else rate) * mult
+
+
 def h264_args(ffmpeg, bitrate, setting=None, system=None, machine=None, probe=_encodes) -> list[str]:
-    """ffmpeg's H.264 encoder arguments at this bitrate: VideoToolbox when gpu_encode() and this ffmpeg can use it,
-    else libx264."""
+    """ffmpeg's H.264 encoder arguments at libx264's `bitrate`: VideoToolbox when gpu_encode() and this ffmpeg can
+    use it (asked for VT_BOOST times the rate, which it undershoots), else libx264."""
     if gpu_encode(setting, system, machine):
         key = (ffmpeg, 'h264_videotoolbox')
         if key not in _HW:
             _HW[key] = probe(ffmpeg, 'h264_videotoolbox')
         if _HW[key]:
-            return ['-c:v', 'h264_videotoolbox', '-b:v', bitrate, '-allow_sw', '1']
+            return ['-c:v', 'h264_videotoolbox', '-b:v', scale_rate(bitrate, VT_BOOST),
+                    '-maxrate', scale_rate(bitrate, VT_BOOST * 1.5), '-bufsize', scale_rate(bitrate, VT_BOOST * 3),
+                    '-allow_sw', '1']
     return ['-c:v', 'libx264', '-b:v', bitrate]
 
 
