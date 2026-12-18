@@ -1097,7 +1097,12 @@ def pace(unit: Path, every: float = 2.4) -> int:
         sc = (t.get('scenes') or [None])[-1]
         if not words or not sc or sc['type'] == 'brand':
             continue
-        start = scenes.find(words, sc['at'], words[0]['start'], t['id']) if sc.get('at') else words[0]['start']
+        start = words[0]['start']
+        if sc.get('at'):
+            try:
+                start = scenes.find(words, sc['at'], start, t['id'])
+            except SystemExit:  # the turn no longer says the scene's first word (its text was fixed): the scene starts with the turn
+                sc.pop('at', None); changed += 1
         cand = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words if w['start'] > start + .01 and scenes.norm(w['text'])]
         cand = [c for c in cand if len(c[1]) > 1]
         spoken = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words]
