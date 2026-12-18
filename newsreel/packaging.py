@@ -116,7 +116,7 @@ def _clean_tags(tags: list[str], most: int = 500) -> list[str]:
     return out
 
 
-THUMB_KEYS = ('lines', 'support', 'icon', 'archetype')
+THUMB_KEYS = ('lines', 'support', 'icon', 'archetype', 'named')
 
 
 def known_words(*texts) -> set:
@@ -135,22 +135,25 @@ def grounded(words: list[str], known: set | None) -> bool:
 
 
 def subject_name(title: str) -> str:
-    """The recognizable name of a headline: a capitalized word after the first ("Photoshop" in "Adobe permite
-    desativar a IA no Photoshop"), else the first word ("Instagram vai limitar..."). Acronyms of 2 letters are skipped."""
+    """The recognizable name of a headline: the first capitalized word after the first ("Photoshop" in "Adobe permite
+    desativar a IA no Photoshop e Lightroom"), else the first word ("Instagram vai limitar..."). Acronyms of 2 letters are skipped."""
     ws = [w.strip('.,:;!?"\'()') for w in (title or '').split()]
     later = [w for w in ws[1:] if len(w) >= 3 and w[:1].isupper()]
-    return (later[-1] if later else (ws[0] if ws and len(ws[0]) >= 3 else '')).upper()
+    return (later[0] if later else (ws[0] if ws and len(ws[0]) >= 3 else '')).upper()
 
 
-def with_name(words: list[str], name: str, maxw: int) -> list[str]:
-    """The words with the subject's name in them: added in front, or in place of the first word when full
-    (a small model wrote "PS SEM IA" and "SEM ALGORITMOS" without saying which product)."""
+def with_name(words: list[str], name: str, known: set | None = None) -> list[str]:
+    """The words with the subject's name in front (a small model wrote "PS SEM IA" and "SEM ALGORITMOS" without
+    saying which product). The name is extra: it never pushes out the number or the hook ("INSTAGRAM SÓ 2H"). A short
+    word that starts like the name and is not in the story is its abbreviation ("PS") and goes."""
     if not name or any(re.sub(r'\W', '', w) == re.sub(r'\W', '', name) for w in words):
         return words
-    if len(words) >= maxw:  # full: the shortest word that is not a number makes room ("PS", "SÓ")
-        drop = min((k for k, w in enumerate(words) if not re.search(r'\d', w)), key=lambda k: len(words[k].strip('*?!')), default=0)
-        words = words[:drop] + words[drop + 1:]
-    return [name] + words
+    from .make import _fold
+
+    def abbrev(w):
+        w = re.sub(r'\W', '', w)
+        return 2 <= len(w) <= 3 and w[0] == name[0] and known is not None and _fold(w) not in known
+    return [name] + [w for w in words if not abbrev(w)]
 
 
 def _from_title(title: str, maxw: int, known: set | None) -> list[str]:
@@ -189,8 +192,9 @@ def thumb_spec(o: dict, k: int, maxw: int, photo=None, known: set | None = None,
     if not words or not grounded(words, known):
         words = _from_title(o.get('title') or '', maxw, known)
     concept = 'subject' if k == 0 else (o.get('concept') or 'subject')
-    if k == 0 and name:  # A is the subject: its name is on it
-        words = with_name(words, name, maxw)
+    named = False
+    if k == 0 and name:  # A is the subject: its name is on it, on top of the words
+        before = words; words = with_name(words, name, known); named = words != before
     number = (o.get('number') or '').strip().upper()
     versus = [x.split() for x in re.split(r'\||\s+(?:VS\.?|X|VERSUS|CONTRA)\s+', (o.get('versus') or '').strip().upper())]
     versus = [' '.join(x[:2]) if len(' '.join(x[:2])) <= 10 else (x[0] if x else '') for x in versus]  # big enough to read
@@ -217,7 +221,15 @@ def thumb_spec(o: dict, k: int, maxw: int, photo=None, known: set | None = None,
         arch['versus'] = '|'.join(versus)
     elif concept == 'subject' and photo:
         arch.update(archetype='official_photo_hero', photo_file=photo[0], credit=photo[1])
-    return {'lines': _lines(words, o.get('highlight') or '') if words else [], 'support': (o.get('support') or '').strip().upper()[:28],
+    lines = _lines(words, o.get('highlight') or '') if words else []
+    spec = ar.normalize(arch, {})
+    keep = {name, number, *(versus or [])}
+    while lines and len(words) > 1 and not art.legibility(lines, spec)['ok']:  # too long for a phone: the longest
+        drop = max((w for w in words if w not in keep and not re.search(r'\d', w)), key=len, default=None)  # other word goes
+        if drop is None:
+            break
+        words = [w for w in words if w != drop]; lines = _lines(words, o.get('highlight') or '')
+    return {'lines': lines, 'named': named, 'support': (o.get('support') or '').strip().upper()[:28],
             'icon': o.get('icon') if art.icon_ok(o.get('icon')) else (icon or 'lucide:sparkles'), 'archetype': arch}
 
 
@@ -297,11 +309,11 @@ def cover_plan(short: Path, spec=None, chat=None) -> dict:
         ans = (chat or llm.chat)(spec, [{'role': 'user', 'content': ask}], schema=COVER_SCHEMA, max_tokens=400)
         o = ans.get('data') or {}
         words = (o.get('thumb_words') or '').upper().split()[:maxw]
-        if words and grounded(words, known):
+        if len(words) >= 2 and grounded(words, known):  # a name alone is not a hook
             break
     else:  # the caller then wraps the title instead
         raise SystemExit(f'The cover words {" ".join(words)!r} are not in the Short; the title is used.')
-    words = with_name(words, subject_name(d.get('title') or ''), maxw)  # the cover says who: "INSTAGRAM SÓ 2H"
+    words = with_name(words, subject_name(d.get('title') or ''), known)  # the cover says who: "INSTAGRAM SÓ 2H"
     d['cover'] = {**(d.get('cover') or {}), 'lines': _lines(words, o.get('highlight') or '')}
     from . import art
     if art.icon_ok(o.get('icon')):  # without one, the cover takes the first icon of the Short's scenes

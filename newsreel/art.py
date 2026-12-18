@@ -259,8 +259,9 @@ def thumbs(episode: Path):
         lines = spec.get('lines') or []
         words = sum(len(l.split()) for l in lines)
         arch = archetypes.normalize(_archetype_spec(base, v), config(), root=folder)
-        if (not lines and arch['layout'] != 'versus_split') or words > maxw:  # a versus carries its two sides
-            raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {maxw}).')
+        most = maxw + (1 if spec.get('named') else 0)  # the subject's name, added to A, does not count
+        if (not lines and arch['layout'] != 'versus_split') or words > most:  # a versus carries its two sides
+            raise SystemExit(f'Thumbnail {vid}: {words} words (1 to {most}).')
         assets, asset_names = {}, {}
         for key in ('logo_file', 'face_file', 'photo_file'):
             if arch.get(key):
@@ -298,8 +299,17 @@ def icon_ok(name) -> bool:
 
 
 def scene_icon(d: dict):
-    """The first existing icon of the unit's scenes."""
-    return next((x['icon'] for t in d.get('script_turns') or [] for x in t.get('scenes') or [] if icon_ok(x.get('icon'))), None)
+    """The first existing icon of the unit's scenes, at any depth (a scene's items carry icons too)."""
+    def icons(x):
+        if isinstance(x, dict):
+            if isinstance(x.get('icon'), str):
+                yield x['icon']
+            for v in x.values():
+                yield from icons(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from icons(v)
+    return next((i for i in icons([t.get('scenes') for t in d.get('script_turns') or []]) if icon_ok(i)), None)
 
 
 def cover_lines(lines, most=4, width=11):

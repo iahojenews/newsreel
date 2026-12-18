@@ -444,7 +444,7 @@ def main(argv=None):
     if c == 'thumbs':
         from . import art; return out(art.thumbs(x.unit))
     if c == 'package':
-        from . import packaging; return out(packaging.make(x.unit.resolve()))
+        from . import packaging; r = packaging.make(x.unit.resolve()); return out(r, not r['problems'])  # a failed drawing is not a pass
     if c == 'cover':
         from . import art
         if not x.podcast and not (read(x.unit).get('cover') or {}).get('lines'):

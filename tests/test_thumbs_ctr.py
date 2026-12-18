@@ -137,7 +137,7 @@ def test_words_not_in_the_story_are_refused():
     assert packaging.grounded(['AGENTE', 'NO', 'TRABALHO'], known)
     assert not packaging.grounded(['AGENTE', 'NO', 'CARTOL'], known)
     t = packaging.thumb_spec(_opt(thumb_words='ia vs diretas', title='Pocket prepara agente'), 0, 3, known=known)
-    assert t['lines'] == ['POCKET', 'PREPARA AGENTE']  # the title's own words instead
+    assert t['lines'][0] == 'POCKET' and set(' '.join(t['lines']).split()) <= {'POCKET', 'PREPARA', 'AGENTE'}  # the title's words
     v = packaging.thumb_spec(_opt(concept='versus', versus='IA|DIRETAS'), 2, 3, known=known)
     assert v['archetype']['archetype'] == 'subject_hero'
 
@@ -164,7 +164,11 @@ def test_cover_words_not_in_the_short_fall_back_to_the_title(tmp_path):
 def test_the_subject_name_is_on_a_and_on_the_cover():
     assert packaging.subject_name('Adobe permite desativar a IA no Photoshop') == 'PHOTOSHOP'
     assert packaging.subject_name('Instagram vai limitar uso diário de adolescentes') == 'INSTAGRAM'
-    assert packaging.with_name(['PS', 'SEM', 'IA'], 'PHOTOSHOP', 3) == ['PHOTOSHOP', 'SEM', 'IA']
-    assert packaging.with_name(['2', 'HORAS', 'SÓ'], 'INSTAGRAM', 3) == ['INSTAGRAM', '2', 'HORAS']
-    a = packaging.thumb_spec(_opt(thumb_words='sem algoritmos', highlight='sem'), 0, 3, name='PHOTOSHOP')
-    assert a['lines'][0].startswith('PHOTOSHOP')
+    known = packaging.known_words('Adobe permite desativar a IA no Photoshop e Lightroom sem')
+    assert packaging.subject_name('Adobe permite desativar a IA no Photoshop e Lightroom') == 'PHOTOSHOP'
+    assert packaging.with_name(['PS', 'SEM', 'IA'], 'PHOTOSHOP', known) == ['PHOTOSHOP', 'SEM', 'IA']
+    assert packaging.with_name(['SÓ', '2H'], 'INSTAGRAM') == ['INSTAGRAM', 'SÓ', '2H']  # nothing pushed out
+    a = packaging.thumb_spec(_opt(thumb_words='sem ia', highlight='ia'), 0, 3, name='PHOTOSHOP')
+    assert a['lines'] == ['PHOTOSHOP', 'SEM *IA*'] and a['named']
+    long = packaging.thumb_spec(_opt(thumb_words='sem algoritmos agora', highlight='sem'), 0, 3, name='PHOTOSHOP')
+    assert long['lines'][0] == 'PHOTOSHOP' and 'ALGORITMOS' not in ' '.join(long['lines'])  # too long for a phone: it goes
