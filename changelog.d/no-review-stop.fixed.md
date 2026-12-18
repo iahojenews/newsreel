@@ -1,0 +1,1 @@
+- Unticking "I approve each episode before it is published" now means the edition goes on its own until publishing: it no longer stops for the script review before the voice.

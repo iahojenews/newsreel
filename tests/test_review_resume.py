@@ -110,3 +110,11 @@ def test_unsupported_claim_is_fixed_by_the_ai_and_goes_on(tmp_path, monkeypatch)
     monkeypatch.setattr(factcheck, 'fix', fix)
     monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
     assert make.resume(unit)['went_on']
+
+
+def test_no_script_review_when_the_owner_does_not_approve_episodes(monkeypatch):
+    conf = {'review.before_voice': True, 'schedule.approve_before_publishing': False}
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: conf.get(k, d))
+    assert not make.needs_review()
+    conf['schedule.approve_before_publishing'] = True
+    assert make.needs_review()

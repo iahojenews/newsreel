@@ -1246,7 +1246,9 @@ def state(unit: Path) -> dict:
 
 
 def needs_review() -> bool:
-    return bool(cfg('review.before_voice'))
+    """A person reads the script before the voice only when they asked for it AND they approve each episode: unticking
+    "I approve each episode before it is published" means the edition goes on its own until publishing (18/12)."""
+    return bool(cfg('review.before_voice')) and cfg('schedule.approve_before_publishing') is not False
 
 
 def approve(unit: Path, note: str = '') -> dict:
