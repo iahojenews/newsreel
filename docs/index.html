@@ -1,53 +1,68 @@
 <!doctype html>
-<html lang="en" data-lang="en" data-title-en="newsreel: free open-source AI video generator for YouTube, Shorts, TikTok and podcasts" data-title-pt="newsreel: gerador de vídeos com IA, gratuito e open source, para YouTube, Shorts, TikTok e podcasts">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>newsreel: free open-source AI video generator for YouTube, Shorts, TikTok and podcasts</title>
-<meta name="description" content="newsreel is a free, open-source desktop app for macOS and Windows that researches, writes, narrates in your cloned voice, animates and publishes videos, YouTube Shorts, TikToks and podcasts on your own computer. Local LLM or Claude, no subscription.">
-<meta name="keywords" content="AI video generator, YouTube automation, YouTube Shorts generator, TikTok automation, text to video, AI voice cloning, local LLM, Ollama, podcast generator, open source, local-first, gerador de vídeo com IA, automação de YouTube, vídeos com IA">
-<meta name="author" content="Felipe Venturini">
-<meta name="robots" content="index, follow">
+<meta name="description" content="Create videos with AI on your own computer, free. newsreel researches, writes the script, narrates in your cloned voice, animates and publishes YouTube videos, Shorts, TikToks, Reels and podcasts. Open source, macOS and Windows, no subscription.">
+<meta name="keywords" content="AI video generator, free AI video generator, open source AI video generator, faceless YouTube channel, YouTube automation, AI voice cloning, text to video, YouTube Shorts generator, TikTok automation, AI podcast generator, local AI, Ollama">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#2B3BFF">
 <link rel="canonical" href="https://iahojenews.github.io/newsreel/">
+<link rel="alternate" hreflang="en" href="https://iahojenews.github.io/newsreel/">
+<link rel="alternate" hreflang="pt-BR" href="https://iahojenews.github.io/newsreel/pt-br/">
+<link rel="alternate" hreflang="pt-PT" href="https://iahojenews.github.io/newsreel/pt-pt/">
+<link rel="alternate" hreflang="x-default" href="https://iahojenews.github.io/newsreel/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <link rel="sitemap" type="application/xml" href="sitemap.xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="newsreel">
-<meta property="og:title" content="newsreel: open-source AI video generator that runs on your computer">
-<meta property="og:description" content="Videos, Shorts and podcasts researched, narrated in your voice, animated and published from your own Mac or PC. Free, MIT, local-first.">
-<meta property="og:image" content="https://iahojenews.github.io/newsreel/img/social-preview.png">
-<meta property="og:image:alt" content="newsreel: your own content channel, made on your computer">
+<meta property="og:title" content="newsreel: the free, open-source AI video generator that runs on your computer">
+<meta property="og:description" content="Create videos with AI on your own computer, free. newsreel researches, writes the script, narrates in your cloned voice, animates and publishes YouTube videos, Shorts, TikToks, Reels and podcasts. Open source, macOS and Windows, no subscription.">
 <meta property="og:url" content="https://iahojenews.github.io/newsreel/">
+<meta property="og:image" content="https://iahojenews.github.io/newsreel/img/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="newsreel: the free, open-source AI video generator that runs on your computer">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="pt_PT">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="newsreel: open-source AI video generator that runs on your computer">
-<meta name="twitter:description" content="Videos, Shorts and podcasts researched, narrated in your voice, animated and published from your own Mac or PC. Free and open source.">
-<meta name="twitter:image" content="https://iahojenews.github.io/newsreel/img/social-preview.png">
+<meta name="twitter:title" content="newsreel: the free, open-source AI video generator that runs on your computer">
+<meta name="twitter:description" content="Create videos with AI on your own computer, free. newsreel researches, writes the script, narrates in your cloned voice, animates and publishes YouTube videos, Shorts, TikToks, Reels and podcasts. Open source, macOS and Windows, no subscription.">
+<meta name="twitter:image" content="https://iahojenews.github.io/newsreel/img/og-en.png">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/logo-512.png">
+<link rel="preload" href="assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/home.css">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
  "@graph": [
   {
    "@type": "SoftwareApplication",
+   "@id": "https://iahojenews.github.io/newsreel/#app",
    "name": "newsreel",
-   "alternateName": "newsreel app",
-   "description": "Free, open-source, local-first desktop app that researches, writes, narrates with a cloned voice, animates, renders and publishes videos, YouTube Shorts, TikToks and podcasts on your own computer.",
+   "description": "Create videos with AI on your own computer, free. newsreel researches, writes the script, narrates in your cloned voice, animates and publishes YouTube videos, Shorts, TikToks, Reels and podcasts. Open source, macOS and Windows, no subscription.",
    "applicationCategory": "MultimediaApplication",
    "applicationSubCategory": "AI video generator",
    "operatingSystem": "macOS 12+, Windows 10+",
    "url": "https://iahojenews.github.io/newsreel/",
    "downloadUrl": "https://github.com/iahojenews/newsreel/releases/latest",
-   "codeRepository": "https://github.com/iahojenews/newsreel",
+   "installUrl": "https://github.com/iahojenews/newsreel/releases/latest",
+   "softwareHelp": "https://github.com/iahojenews/newsreel/blob/main/docs/desktop-app.md",
    "license": "https://opensource.org/licenses/MIT",
    "isAccessibleForFree": true,
    "inLanguage": [
     "en",
-    "pt-BR"
+    "pt-BR",
+    "pt-PT"
    ],
-   "image": "https://iahojenews.github.io/newsreel/img/social-preview.png",
+   "image": "https://iahojenews.github.io/newsreel/img/og-en.png",
    "screenshot": [
     "https://iahojenews.github.io/newsreel/img/app-home.png",
+    "https://iahojenews.github.io/newsreel/img/app-voice.png",
+    "https://iahojenews.github.io/newsreel/img/app-model.png",
     "https://iahojenews.github.io/newsreel/img/app-publishing.png"
    ],
    "offers": {
@@ -55,46 +70,115 @@
     "price": "0",
     "priceCurrency": "USD"
    },
+   "featureList": [
+    "Research with real sources",
+    "AI script writer",
+    "AI voice cloning",
+    "Text to video, animated",
+    "Auto-post to every network",
+    "AI podcast generator",
+    "Six languages and dubbing",
+    "Learns what works"
+   ],
+   "keywords": "AI video generator, free AI video generator, open source AI video generator, faceless YouTube channel, YouTube automation, AI voice cloning, text to video, YouTube Shorts generator, TikTok automation, AI podcast generator, local AI, Ollama",
    "author": {
+    "@id": "https://iahojenews.github.io/newsreel/#org"
+   },
+   "publisher": {
+    "@id": "https://iahojenews.github.io/newsreel/#org"
+   }
+  },
+  {
+   "@type": "Organization",
+   "@id": "https://iahojenews.github.io/newsreel/#org",
+   "name": "newsreel",
+   "url": "https://iahojenews.github.io/newsreel/",
+   "logo": "https://iahojenews.github.io/newsreel/assets/logo-512.png",
+   "sameAs": [
+    "https://github.com/iahojenews/newsreel"
+   ],
+   "founder": {
     "@type": "Person",
     "name": "Felipe Venturini",
     "url": "https://github.com/felipe-venturini"
-   },
-   "keywords": "AI video generator, YouTube automation, YouTube Shorts generator, TikTok automation, text to video, AI voice cloning, text to speech, local LLM, Ollama, podcast generator, faceless channel, open source, local-first"
+   }
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://iahojenews.github.io/newsreel/#site",
+   "url": "https://iahojenews.github.io/newsreel/",
+   "name": "newsreel",
+   "inLanguage": "en",
+   "publisher": {
+    "@id": "https://iahojenews.github.io/newsreel/#org"
+   }
   },
   {
    "@type": "FAQPage",
+   "inLanguage": "en",
    "mainEntity": [
     {
      "@type": "Question",
-     "name": "Is newsreel free?",
+     "name": "Is newsreel really free?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. The app and its code are free and open source under the MIT license, and the models it installs are open. With a local LLM the whole pipeline costs nothing; Claude is optional."
+      "text": "Yes. The app and its code are free and open source under the MIT licence, and the AI models it installs are open. With a local model the whole pipeline costs nothing; Claude is optional."
      }
     },
     {
      "@type": "Question",
-     "name": "Does newsreel need a GPU or the cloud?",
+     "name": "What is the best free AI video generator for YouTube?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No. It runs on a regular Mac or Windows PC; a GPU only makes the voice faster. Nothing is uploaded except what you choose to publish."
+      "text": "For a channel that publishes often, newsreel is built for it: it researches, writes, narrates in your voice, animates and posts, all free and on your own computer, without per-minute limits."
      }
     },
     {
      "@type": "Question",
-     "name": "Which platforms can newsreel publish to?",
+     "name": "Can I make a faceless YouTube channel with newsreel?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky through their official APIs, and Substack for the podcast feed. Nothing is posted without your approval."
+      "text": "Yes. Narration uses your cloned voice or a synthetic one, and scenes are animated, so you never need to appear on camera."
      }
     },
     {
      "@type": "Question",
-     "name": "Which languages does newsreel support?",
+     "name": "Does it need a GPU or the cloud?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "The app is in English and Brazilian Portuguese. Channels deliver in English, Portuguese, Spanish, French, German or Italian, with dubbing between them."
+      "text": "No. It runs on a regular Mac or Windows PC; a GPU only makes the voice faster. Nothing is uploaded except what you decide to publish."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which platforms can it post to?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky through their official APIs, and Substack for the podcast feed. Nothing is posted without your approval."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is AI voice cloning allowed?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Only with consent: clone your own voice or that of someone who agreed in writing. newsreel labels the content as AI-generated on each platform."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which languages does it support?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The app is in English and Portuguese. Channels deliver in English, Portuguese, Spanish, French, German or Italian, with dubbing between them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is my data safe?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "There is no newsreel server. Account tokens stay in your system keychain and every post goes straight from your computer to the platform. See the privacy policy."
      }
     }
    ]
@@ -102,170 +186,106 @@
  ]
 }
 </script>
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/site.js"></script>
+<script src="assets/home.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main"><span data-l="en">Skip to content</span><span data-l="pt">Pular para o conteúdo</span></a>
+<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./"><img src="assets/icon.svg" alt="">newsreel</a>
-  <nav class="nav" aria-label="Site">
-    <a href="#features"><span data-l="en">Features</span><span data-l="pt">Recursos</span></a>
-    <a href="#download"><span data-l="en">Download</span><span data-l="pt">Baixar</span></a>
-    <a href="#faq"><span data-l="en">FAQ</span><span data-l="pt">Perguntas</span></a>
-    <a href="privacy.html"><span data-l="en">Privacy</span><span data-l="pt">Privacidade</span></a>
-    <a href="terms.html"><span data-l="en">Terms</span><span data-l="pt">Termos</span></a>
-    <a href="https://github.com/iahojenews/newsreel">GitHub</a>
-    <button class="lang" id="lang" type="button" aria-label="Change language / Mudar idioma"><span data-l="en">Português</span><span data-l="pt">English</span></button>
-  </nav>
+  <a class="brand" href="./" aria-label="newsreel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="120" fill="#FFF7F0"/><path d="M112 400 V196 a84 84 0 0 1 84 -84 H316 a84 84 0 0 1 84 84 V400 H316 V236 a40 40 0 0 0 -40 -40 H236 a40 40 0 0 0 -40 40 V400 Z" fill="#2B3BFF"/><circle cx="352" cy="160" r="22" fill="#FFB39C"/></svg><span>newsreel</span></a>
+  <nav class="nav" aria-label="Site"><a href="#features">Features</a><a href="#how">How it works</a><a href="#download">Download</a><a href="#support">Support</a><a href="#faq">FAQ</a></nav>
+  <div class="langs" aria-label="Language"><a href="./" hreflang="en" lang="en" aria-label="English" aria-current="true"><span class="long">English</span><span class="short">EN</span></a><a href="pt-br/" hreflang="pt-BR" lang="pt-BR" aria-label="Português (Brasil)"><span class="long">Português (Brasil)</span><span class="short">PT-BR</span></a><a href="pt-pt/" hreflang="pt-PT" lang="pt-PT" aria-label="Português (Portugal)"><span class="long">Português (Portugal)</span><span class="short">PT-PT</span></a></div>
 </div></header>
 
 <main id="main">
 <section class="hero"><div class="wrap">
-  <div>
-    <span class="badge"><span data-l="en">Free and open source · MIT</span><span data-l="pt">Gratuito e open source · MIT</span></span>
-    <h1 data-l="en">Your own content channel, <em>made on your computer</em>.</h1>
-    <h1 data-l="pt">Seu canal de conteúdo, <em>feito no seu computador</em>.</h1>
-    <p class="lead" data-l="en">Tell newsreel what your channel covers, in which language and how often. It researches with verified sources, writes the script, narrates in your voice, animates the scenes and renders the episode, the Shorts and the podcast. Then it publishes through each platform's official API, when you say so.</p>
-    <p class="lead" data-l="pt">Diga ao newsreel o que o seu canal cobre, em que idioma e com que frequência. Ele pesquisa com fontes verificadas, escreve o roteiro, narra com a sua voz, anima as cenas e renderiza o episódio, os Shorts e o podcast. Depois publica pela API oficial de cada plataforma, quando você mandar.</p>
+  <div class="hero-text">
+    <span class="badge">Free · Open source · macOS and Windows</span>
+    <h1>The free AI video generator that runs <span class="grad">on your computer</span></h1>
+    <p class="lead">Pick a topic, a language and how often to publish. newsreel researches with real sources, writes the script, narrates in your own cloned voice, animates every scene and publishes your YouTube videos, Shorts, TikToks, Reels and podcasts. No subscription, no editing, no showing your face.</p>
     <div class="cta">
-      <a class="btn primary" href="#download"><span data-l="en">Download the app</span><span data-l="pt">Baixar o app</span></a>
-      <a class="btn ghost" href="https://github.com/iahojenews/newsreel"><span data-l="en">See the code</span><span data-l="pt">Ver o código</span></a>
+      <a class="btn primary big" href="https://github.com/iahojenews/newsreel/releases/latest" data-dl data-mac="Download for Mac" data-win="Download for Windows">⬇ <span>Download free</span></a>
+      <a class="btn ghost big" href="https://github.com/iahojenews/newsreel">★ Star on GitHub</a>
     </div>
-    <p class="small" data-l="en">No account with us, no server of ours, no paid AI licence required. Your tokens and files stay on your machine.</p>
-    <p class="small" data-l="pt">Sem conta conosco, sem servidor nosso, sem licença paga de IA obrigatória. Seus tokens e arquivos ficam na sua máquina.</p>
+    <ul class="trust"><li>No subscription</li><li>No account</li><li>Open source (MIT)</li><li>Your data stays on your PC</li></ul>
   </div>
-  <img class="shot" src="demo.gif" alt="A vertical Short made with newsreel" width="270" height="480">
+  <div class="phone"><img src="demo.gif" alt="A vertical Short made with newsreel" width="270" height="480"></div>
 </div></section>
 
-<section class="block" id="features"><div class="wrap">
-  <h2 data-l="en">What it does</h2><h2 data-l="pt">O que ele faz</h2>
-  <p class="sub" data-l="en">A daily news channel is one configuration, not the product: newsreel also runs long-form video and audio-podcast channels.</p>
-  <p class="sub" data-l="pt">Um canal diário de notícias é uma configuração, não o produto: o newsreel também toca canais de vídeo longo e de podcast em áudio.</p>
-  <div class="grid">
-    <div class="card"><div class="ic">🔎</div>
-      <h3 data-l="en">Research with sources</h3><h3 data-l="pt">Pesquisa com fontes</h3>
-      <p data-l="en">Every fact carries a source and a date. A fact outside the edition's day is blocked, and a short edition beats an invented one.</p>
-      <p data-l="pt">Cada fato tem fonte e data. Fato fora do dia da edição é barrado, e uma edição curta vale mais que uma inventada.</p></div>
-    <div class="card"><div class="ic">🎙️</div>
-      <h3 data-l="en">Narration in your voice</h3><h3 data-l="pt">Narração com a sua voz</h3>
-      <p data-l="en">Voice cloned from your own consented reference with VoxCPM2, checked word by word with Whisper before anything ships.</p>
-      <p data-l="pt">Voz clonada da sua própria referência, com consentimento, pelo VoxCPM2, e conferida palavra por palavra com o Whisper antes de sair.</p></div>
-    <div class="card"><div class="ic">🎬</div>
-      <h3 data-l="en">Animated scenes and render</h3><h3 data-l="pt">Cenas animadas e render</h3>
-      <p data-l="en">16:9 episode, chaptered long-form video and vertical Shorts, with your brand, captions and a −14 LUFS audio master.</p>
-      <p data-l="pt">Episódio 16:9, vídeo longo com capítulos e Shorts verticais, com a sua marca, legendas e master de áudio em −14 LUFS.</p></div>
-    <div class="card"><div class="ic">📣</div>
-      <h3 data-l="en">Publishing on your schedule</h3><h3 data-l="pt">Publicação no seu horário</h3>
-      <p data-l="en">Official APIs of YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky, plus Substack for the podcast feed.</p>
-      <p data-l="pt">APIs oficiais de YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky, e o Substack para o feed do podcast.</p></div>
-    <div class="card"><div class="ic">🧠</div>
-      <h3 data-l="en">Local or hosted AI, your pick</h3><h3 data-l="pt">IA local ou na nuvem, você escolhe</h3>
-      <p data-l="en">Write with a local model (Ollama, llama.cpp, LM Studio), with Claude, or both. The app recommends a model for your hardware.</p>
-      <p data-l="pt">Escreva com um modelo local (Ollama, llama.cpp, LM Studio), com o Claude, ou os dois. O app recomenda um modelo para o seu hardware.</p></div>
-    <div class="card"><div class="ic">📈</div>
-      <h3 data-l="en">Learns from your numbers</h3><h3 data-l="pt">Aprende com os seus números</h3>
-      <p data-l="en">Reads the metrics of your own posts, runs experiments and A/B tests thumbnails, so each edition improves on the last.</p>
-      <p data-l="pt">Lê as métricas dos seus próprios posts, roda experimentos e testes A/B de miniaturas, para cada edição melhorar a anterior.</p></div>
-  </div>
-  <div class="chips" aria-label="Platforms">
-    <span>YouTube</span><span>TikTok</span><span>Instagram</span><span>Facebook</span><span>Threads</span><span>X</span><span>LinkedIn</span><span>Bluesky</span><span>Substack</span>
-  </div>
+<section class="platforms"><div class="wrap">
+  <p>Publishes through the official APIs of</p>
+  <ul><li>YouTube</li><li>YouTube Shorts</li><li>TikTok</li><li>Instagram Reels</li><li>Facebook</li><li>Threads</li><li>X</li><li>LinkedIn</li><li>Bluesky</li><li>Substack</li></ul>
 </div></section>
 
-<section class="block alt" id="how"><div class="wrap">
-  <h2 data-l="en">How it works</h2><h2 data-l="pt">Como funciona</h2>
-  <p class="sub" data-l="en">The app does the mechanical work and blocks what usually goes wrong. You stay the editor.</p>
-  <p class="sub" data-l="pt">O app faz o trabalho mecânico e barra o que costuma dar errado. Você continua sendo o editor.</p>
-  <ol class="steps">
-    <li><b data-l="en">Install</b><b data-l="pt">Instale</b>
-      <span data-l="en">The installer sets up the minimum and opens the app, which checks your computer and installs only what you pick.</span>
-      <span data-l="pt">O instalador põe o mínimo e abre o app, que confere o seu computador e instala só o que você escolher.</span></li>
-    <li><b data-l="en">Describe your channel</b><b data-l="pt">Descreva o canal</b>
-      <span data-l="en">Subject, language, voice, brand, the accounts to publish to and the times to publish.</span>
-      <span data-l="pt">Assunto, idioma, voz, marca, as contas onde publicar e os horários.</span></li>
-    <li><b data-l="en">Produce</b><b data-l="pt">Produza</b>
-      <span data-l="en">Research, script, voice, scenes and render, each step checked before the next.</span>
-      <span data-l="pt">Pesquisa, roteiro, voz, cenas e render, cada etapa conferida antes da próxima.</span></li>
-    <li><b data-l="en">Publish</b><b data-l="pt">Publique</b>
-      <span data-l="en">Straight from your computer to the platforms you connected, only after the release check passes.</span>
-      <span data-l="pt">Direto do seu computador para as plataformas que você conectou, só depois que a checagem final passa.</span></li>
-  </ol>
+<section class="block"><div class="wrap">
+  <p class="kicker">Why newsreel</p>
+  <h2>A whole content channel, without a team</h2>
+  <div class="grid3"><div class="card"><div class="ic" aria-hidden="true">⏱️</div><h3>Hours become minutes</h3><p>Research, script, voice-over, editing and posting usually take a day per video. newsreel does it while you do something else.</p></div><div class="card"><div class="ic" aria-hidden="true">💸</div><h3>No monthly bill</h3><p>Cloud AI video tools charge per minute of video. newsreel runs on your Mac or PC with open models, so making more costs nothing.</p></div><div class="card"><div class="ic" aria-hidden="true">🔒</div><h3>Private by design</h3><p>Your voice, your scripts and your account tokens never leave your computer. There is no newsreel server.</p></div></div>
+</div></section>
+
+<section class="block alt" id="features"><div class="wrap">
+  <p class="kicker">Features</p>
+  <h2>Everything a video channel needs, in one free app</h2>
+  <div class="grid4"><div class="feat"><div class="ic" aria-hidden="true">🔎</div><h3>Research with real sources</h3><p>Every fact needs a source and a date. Out-of-date or unsourced claims are blocked before they reach the script.</p></div><div class="feat"><div class="ic" aria-hidden="true">✍️</div><h3>AI script writer</h3><p>Scripts tuned for retention, written by a local model (Ollama, LM Studio, llama.cpp) or by Claude, your choice.</p></div><div class="feat"><div class="ic" aria-hidden="true">🎙️</div><h3>AI voice cloning</h3><p>Narration in your own voice from a short sample, checked word by word so nothing is mispronounced.</p></div><div class="feat"><div class="ic" aria-hidden="true">🎬</div><h3>Text to video, animated</h3><p>Animated scenes, captions, brand colours and music. 16:9 episodes, long videos with chapters and vertical Shorts.</p></div><div class="feat"><div class="ic" aria-hidden="true">📲</div><h3>Auto-post to every network</h3><p>Schedule YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn and Bluesky from one queue.</p></div><div class="feat"><div class="ic" aria-hidden="true">🎧</div><h3>AI podcast generator</h3><p>Each episode also becomes a podcast with its article and RSS feed, listed on Spotify and Apple Podcasts.</p></div><div class="feat"><div class="ic" aria-hidden="true">🌍</div><h3>Six languages and dubbing</h3><p>Channels in English, Portuguese, Spanish, French, German or Italian, with dubbing between them.</p></div><div class="feat"><div class="ic" aria-hidden="true">📈</div><h3>Learns what works</h3><p>Reads your own metrics, A/B tests thumbnails and titles, and improves each new video.</p></div></div>
+  <h2 class="mt">A real desktop app, not a script</h2>
+  <div class="shots"><figure><img src="img/app-home.png" alt="Home screen of the newsreel app" loading="lazy" width="1200" height="800"><figcaption>Home screen of the newsreel app</figcaption></figure><figure><img src="img/app-voice.png" alt="Voice cloning screen" loading="lazy" width="1200" height="800"><figcaption>Voice cloning screen</figcaption></figure><figure><img src="img/app-model.png" alt="Choosing a local AI model" loading="lazy" width="1200" height="800"><figcaption>Choosing a local AI model</figcaption></figure><figure><img src="img/app-publishing.png" alt="Publishing accounts and schedule" loading="lazy" width="1200" height="800"><figcaption>Publishing accounts and schedule</figcaption></figure></div>
+</div></section>
+
+<section class="block" id="how"><div class="wrap">
+  <p class="kicker">How it works</p>
+  <h2>From idea to published video in four steps</h2>
+  <ol class="steps"><li><b>Install</b><span>Download the installer for Mac or Windows. No admin rights, no account. The app checks your computer and installs only what you pick.</span></li><li><b>Describe your channel</b><span>Topic, language, voice, brand, the networks to post to and when. Templates for news, explainers, lists, reviews and podcasts.</span></li><li><b>Produce</b><span>newsreel researches, writes, narrates, animates and renders. Every step is checked before the next one starts.</span></li><li><b>Approve and publish</b><span>Review the video, then post it everywhere at once, or let the daily routine run on its own schedule.</span></li></ol>
+</div></section>
+
+<section class="block alt"><div class="wrap">
+  <p class="kicker">Use cases</p>
+  <h2>What people make with newsreel</h2>
+  <div class="grid3"><div class="use"><h3>Faceless YouTube channel</h3><p>Grow a channel without showing your face or recording your voice every day.</p></div><div class="use"><h3>Daily news channel</h3><p>A news episode and Shorts every day on your niche: AI, tech, finance, sports, games.</p></div><div class="use"><h3>YouTube Shorts, TikTok and Reels</h3><p>Vertical clips cut from each episode, captioned and posted on their own schedule.</p></div><div class="use"><h3>Podcast with AI</h3><p>An audio show with its own feed, made from the same research and script.</p></div><div class="use"><h3>Explainers and long videos</h3><p>Chaptered videos that explain one topic in depth, with their own thumbnails.</p></div><div class="use"><h3>One channel, many languages</h3><p>Dub the same content into other languages and reach new audiences.</p></div></div>
+  <h2 class="mt">newsreel vs. cloud AI video tools</h2>
+  <div class="table"><table><thead><tr><th scope="col"></th><th scope="col" class="us">newsreel</th><th scope="col">Typical cloud tool</th></tr></thead><tbody><tr><th scope="row">Price</th><td class="us">Free, forever</td><td>Monthly plan, per-minute limits</td></tr><tr><th scope="row">Where it runs</th><td class="us">Your Mac or PC</td><td>Their servers</td></tr><tr><th scope="row">Your voice and data</th><td class="us">Stay on your computer</td><td>Uploaded to the vendor</td></tr><tr><th scope="row">Fact checking</th><td class="us">Source and date for every fact</td><td>Rarely</td></tr><tr><th scope="row">Publishing</th><td class="us">9 networks, scheduled</td><td>Export a file and post by hand</td></tr><tr><th scope="row">Source code</th><td class="us">Open (MIT)</td><td>Closed</td></tr></tbody></table></div>
 </div></section>
 
 <section class="block" id="download"><div class="wrap">
-  <h2 data-l="en">Download</h2><h2 data-l="pt">Baixar</h2>
-  <p class="sub"><span data-l="en">Desktop app for macOS and Windows. Latest release:</span><span data-l="pt">App desktop para macOS e Windows. Versão mais recente:</span>
-    <a data-release href="https://github.com/iahojenews/newsreel/releases">github.com/iahojenews/newsreel/releases</a></p>
-  <div class="dl">
-    <div class="card" id="card-mac">
-      <h3>macOS</h3>
-      <p data-l="en">Open the .dmg and drag newsreel to Applications.</p>
-      <p data-l="pt">Abra o .dmg e arraste o newsreel para Aplicativos.</p>
-      <a class="btn dark" id="dl-mac" href="https://github.com/iahojenews/newsreel/releases"><span data-l="en">Download for Mac</span><span data-l="pt">Baixar para Mac</span></a>
-    </div>
-    <div class="card" id="card-win">
-      <h3>Windows</h3>
-      <p data-l="en">Run the setup file and follow the steps.</p>
-      <p data-l="pt">Rode o instalador e siga os passos.</p>
-      <a class="btn dark" id="dl-win" href="https://github.com/iahojenews/newsreel/releases"><span data-l="en">Download for Windows</span><span data-l="pt">Baixar para Windows</span></a>
-    </div>
-    <div class="card" id="card-src">
-      <h3 data-l="en">From the source</h3><h3 data-l="pt">Pelo código-fonte</h3>
-      <p data-l="en">Linux, servers and agents. Python 3.10–3.12, Node.js 22.19+ and FFmpeg.</p>
-      <p data-l="pt">Linux, servidores e agentes. Python 3.10–3.12, Node.js 22.19+ e FFmpeg.</p>
-      <a class="btn line" href="https://github.com/iahojenews/newsreel#for-developers"><span data-l="en">Install guide</span><span data-l="pt">Guia de instalação</span></a>
-    </div>
+  <p class="kicker">Download</p>
+  <h2>Download newsreel for free</h2>
+  <p class="sub">Latest version: <a data-release href="https://github.com/iahojenews/newsreel/releases/latest">github.com/iahojenews/newsreel/releases/latest</a></p>
+  <div class="grid3">
+    <div class="card dl" id="card-mac"><h3>macOS</h3><p>Open the .dmg and drag newsreel to Applications.</p><a class="btn primary" id="dl-mac" href="https://github.com/iahojenews/newsreel/releases/latest">Download for Mac</a></div>
+    <div class="card dl" id="card-win"><h3>Windows</h3><p>Run the setup file. It installs in your user folder, no administrator needed.</p><a class="btn primary" id="dl-win" href="https://github.com/iahojenews/newsreel/releases/latest">Download for Windows</a></div>
+    <div class="card dl"><h3>From the source code</h3><p>For Linux, servers and agents: Python 3.10–3.12, Node.js 22.19+ and FFmpeg.</p><a class="btn line" href="https://github.com/iahojenews/newsreel#readme">Install guide</a></div>
   </div>
-  <p class="note" data-l="en">Found a rough edge? Report it in the issues. The installers are not signed yet, so macOS may ask you to open the app from System Settings &gt; Privacy &amp; Security, and Windows SmartScreen may ask you to confirm (More info &gt; Run anyway).</p>
-  <p class="note" data-l="pt">Achou algo estranho? Conte para a gente nas issues. Os instaladores ainda não são assinados, então o macOS pode pedir para abrir o app em Ajustes do Sistema &gt; Privacidade e Segurança, e o SmartScreen do Windows pode pedir confirmação (Mais informações &gt; Executar assim mesmo).</p>
+  <p class="note">The installers are not signed yet. On macOS, allow the app in System Settings › Privacy &amp; Security; on Windows, choose More info › Run anyway.</p>
 </div></section>
 
-<section class="block" id="faq"><div class="wrap">
-  <h2 data-l="en">Questions</h2><h2 data-l="pt">Perguntas</h2>
-  <div class="grid">
-    <div class="card"><h3 data-l="en">Is newsreel free?</h3><h3 data-l="pt">O newsreel é gratuito?</h3>
-      <p data-l="en">Yes. The app and its code are free and open source under the MIT license, and the models it installs are open. With a local LLM the whole pipeline costs nothing; Claude is optional.</p>
-      <p data-l="pt">Sim. O app e o código são gratuitos e open source (licença MIT), e os modelos que ele instala são abertos. Com um modelo local o processo inteiro não custa nada; o Claude é opcional.</p></div>
-    <div class="card"><h3 data-l="en">Does it need a GPU or the cloud?</h3><h3 data-l="pt">Precisa de GPU ou de nuvem?</h3>
-      <p data-l="en">No. It runs on a regular Mac or Windows PC; a GPU only makes the voice faster. Nothing is uploaded except what you choose to publish.</p>
-      <p data-l="pt">Não. Roda num Mac ou PC com Windows comum; uma GPU só deixa a voz mais rápida. Nada sai do computador além do que você decide publicar.</p></div>
-    <div class="card"><h3 data-l="en">Which platforms can it publish to?</h3><h3 data-l="pt">Em quais plataformas ele publica?</h3>
-      <p data-l="en">YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn and Bluesky through their official APIs, and Substack for the podcast feed. Nothing is posted without your approval.</p>
-      <p data-l="pt">YouTube, TikTok, Instagram, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais, e o Substack para o feed do podcast. Nada é postado sem a sua aprovação.</p></div>
-    <div class="card"><h3 data-l="en">Which languages?</h3><h3 data-l="pt">Quais idiomas?</h3>
-      <p data-l="en">The app is in English and Brazilian Portuguese. Channels deliver in English, Portuguese, Spanish, French, German or Italian, with dubbing between them.</p>
-      <p data-l="pt">O app está em inglês e português do Brasil. Os canais saem em inglês, português, espanhol, francês, alemão ou italiano, com dublagem entre eles.</p></div>
+<section class="block support" id="support"><div class="wrap">
+  <p class="kicker">Support the project</p>
+  <h2>Keep newsreel free and independent</h2>
+  <p class="sub">newsreel is built in the open by a small team. Sponsoring pays for test machines, model hosting for the demos and the time to ship new features.</p>
+  <div class="grid3">
+    <div class="card support-card"><h3>Pix (Brazil)</h3><p>Send any amount with the Pix key below.</p>
+      <code class="pix" id="pix">954c5198-a5f7-41cf-a831-5b6c46c175e1</code>
+      <button class="btn primary" type="button" data-copy="954c5198-a5f7-41cf-a831-5b6c46c175e1" data-done="Copied">Copy Pix key</button></div>
+    <div class="card support-card"><h3>Free ways to help</h3><p>Star the repository, report bugs, translate, or send a pull request.</p>
+      <div class="row"><a class="btn line" href="https://github.com/iahojenews/newsreel">★ Star on GitHub</a> <a class="btn line" href="https://github.com/iahojenews/newsreel/blob/main/CONTRIBUTING.md">How to contribute</a></div></div>
   </div>
 </div></section>
 
-<section class="block alt" id="community"><div class="wrap">
-  <h2 data-l="en">Get involved</h2><h2 data-l="pt">Participe</h2>
-  <div class="grid">
-    <div class="card"><h3 data-l="en">Report a problem or ask for a feature</h3><h3 data-l="pt">Relate um problema ou peça um recurso</h3>
-      <p><a href="https://github.com/iahojenews/newsreel/issues"><span data-l="en">Open an issue on GitHub</span><span data-l="pt">Abra uma issue no GitHub</span></a></p></div>
-    <div class="card"><h3 data-l="en">Read the docs</h3><h3 data-l="pt">Leia a documentação</h3>
-      <p><a href="https://github.com/iahojenews/newsreel/blob/main/docs/quickstart.md">Quickstart</a> ·
-         <a href="https://github.com/iahojenews/newsreel/blob/main/docs/faq.md">FAQ</a> ·
-         <a href="https://github.com/iahojenews/newsreel/tree/main/docs"><span data-l="en">all guides</span><span data-l="pt">todos os guias</span></a></p></div>
-    <div class="card"><h3 data-l="en">Contribute</h3><h3 data-l="pt">Contribua</h3>
-      <p><a href="https://github.com/iahojenews/newsreel/blob/main/CONTRIBUTING.md"><span data-l="en">How to contribute</span><span data-l="pt">Como contribuir</span></a> ·
-         <a href="https://github.com/iahojenews/newsreel/security/policy"><span data-l="en">Security policy</span><span data-l="pt">Política de segurança</span></a></p></div>
-  </div>
+<section class="block alt" id="faq"><div class="wrap narrow">
+  <p class="kicker">FAQ</p>
+  <h2>Frequently asked questions</h2>
+  <div class="faq"><details><summary><h3>Is newsreel really free?</h3></summary><p>Yes. The app and its code are free and open source under the MIT licence, and the AI models it installs are open. With a local model the whole pipeline costs nothing; Claude is optional.</p></details><details><summary><h3>What is the best free AI video generator for YouTube?</h3></summary><p>For a channel that publishes often, newsreel is built for it: it researches, writes, narrates in your voice, animates and posts, all free and on your own computer, without per-minute limits.</p></details><details><summary><h3>Can I make a faceless YouTube channel with newsreel?</h3></summary><p>Yes. Narration uses your cloned voice or a synthetic one, and scenes are animated, so you never need to appear on camera.</p></details><details><summary><h3>Does it need a GPU or the cloud?</h3></summary><p>No. It runs on a regular Mac or Windows PC; a GPU only makes the voice faster. Nothing is uploaded except what you decide to publish.</p></details><details><summary><h3>Which platforms can it post to?</h3></summary><p>YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky through their official APIs, and Substack for the podcast feed. Nothing is posted without your approval.</p></details><details><summary><h3>Is AI voice cloning allowed?</h3></summary><p>Only with consent: clone your own voice or that of someone who agreed in writing. newsreel labels the content as AI-generated on each platform.</p></details><details><summary><h3>Which languages does it support?</h3></summary><p>The app is in English and Portuguese. Channels deliver in English, Portuguese, Spanish, French, German or Italian, with dubbing between them.</p></details><details><summary><h3>Is my data safe?</h3></summary><p>There is no newsreel server. Account tokens stay in your system keychain and every post goes straight from your computer to the platform. See the privacy policy.</p></details></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Your next video can be ready tonight</h2>
+  <p>Download newsreel, describe your channel and let it make the first episode.</p>
+  <a class="btn primary big" href="https://github.com/iahojenews/newsreel/releases/latest" data-dl data-mac="Download for Mac" data-win="Download for Windows">⬇ <span>Download free</span></a>
 </div></section>
 </main>
 
 <footer class="foot"><div class="wrap">
-  <div><strong style="color:#fff">newsreel</strong><br>
-    <span data-l="en">Open-source software under the MIT license.</span><span data-l="pt">Software open source sob a licença MIT.</span></div>
-  <ul>
-    <li><a href="privacy.html"><span data-l="en">Privacy policy</span><span data-l="pt">Política de privacidade</span></a></li>
-    <li><a href="terms.html"><span data-l="en">Terms of use</span><span data-l="pt">Termos de uso</span></a></li>
-    <li><a href="oauth/deauthorize.html"><span data-l="en">Delete your data</span><span data-l="pt">Excluir seus dados</span></a></li>
-    <li><a href="https://github.com/iahojenews/newsreel/issues"><span data-l="en">Contact</span><span data-l="pt">Contato</span></a></li>
-    <li><a href="https://github.com/iahojenews/newsreel">GitHub</a></li>
-  </ul>
+  <div><a class="brand" href="./"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="120" fill="#FFF7F0"/><path d="M112 400 V196 a84 84 0 0 1 84 -84 H316 a84 84 0 0 1 84 84 V400 H316 V236 a40 40 0 0 0 -40 -40 H236 a40 40 0 0 0 -40 40 V400 Z" fill="#2B3BFF"/><circle cx="352" cy="160" r="22" fill="#FFB39C"/></svg><span>newsreel</span></a><p>Free, open-source AI video generator. MIT licence.</p></div>
+  <ul><li><a href="privacy.html">Privacy policy</a></li><li><a href="terms.html">Terms of use</a></li><li><a href="oauth/deauthorize.html">Delete your data</a></li><li><a href="https://github.com/iahojenews/newsreel/issues">Contact</a></li><li><a href="https://github.com/iahojenews/newsreel">GitHub</a></li></ul>
+  <div class="langs"><a href="./" hreflang="en" lang="en" aria-label="English" aria-current="true"><span class="long">English</span><span class="short">EN</span></a><a href="pt-br/" hreflang="pt-BR" lang="pt-BR" aria-label="Português (Brasil)"><span class="long">Português (Brasil)</span><span class="short">PT-BR</span></a><a href="pt-pt/" hreflang="pt-PT" lang="pt-PT" aria-label="Português (Portugal)"><span class="long">Português (Portugal)</span><span class="short">PT-PT</span></a></div>
 </div></footer>
 </body>
 </html>
