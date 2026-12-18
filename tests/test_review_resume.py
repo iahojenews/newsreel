@@ -168,5 +168,10 @@ def test_speech_fix_after_approval_asks_again(tmp_path, monkeypatch):
         d = json.loads(u.read_text(encoding='utf-8')); d['script_turns'][0]['text'] = 'Outro texto.'
         u.write_text(json.dumps(d), encoding='utf-8'); return {}, []
     monkeypatch.setattr(make, 'mend_speech', mend)
+    (unit.parent / 'script').mkdir(exist_ok=True); (unit.parent / 'script' / 'factcheck.json').write_text('{"ok": true}', encoding='utf-8')
+    from newsreel import notify
+    sent = []
+    monkeypatch.setattr(notify, 'send', lambda *a, **k: sent.append(a))
     assert make.finish(unit)['stop'] == 'review'
     assert not json.loads(unit.read_text(encoding='utf-8'))['review']['approved']
+    assert not (unit.parent / 'script' / 'factcheck.json').exists() and sent  # checked again on resume; the owner is told

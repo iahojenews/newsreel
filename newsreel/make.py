@@ -1443,8 +1443,14 @@ def finish(unit: Path, preview: bool = False) -> dict:
         changed = before != [t.get('text') for t in read(unit).get('script_turns') or []]
         if changed and st['approved'] and needs_review():  # the owner approved other words: they read the new ones first
             d = read(unit); d['review'] = {**(d.get('review') or {}), 'approved': False}; d['status'] = 'awaiting-review'; write(unit, d)
+            (unit.parent / 'script' / 'factcheck.json').unlink(missing_ok=True)  # the old check was of other words
             why = 'Waiting for your review: the script changed after your approval'
             progress('review', why, ok=True, waiting=True, unit=str(unit))
+            try:
+                from . import notify
+                notify.send(why, unit.parent.name, unit=unit)
+            except Exception:  # noqa: BLE001 - a notice failing never stops the edition
+                pass
             return {'ok': True, 'unit': str(unit), 'stop': 'review'}
         if changed and cfg('review.fact_check', True) \
                 and read(unit).get('sources'):  # a rewrite may change a claim: the facts are checked again
