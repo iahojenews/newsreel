@@ -444,9 +444,16 @@ def main(argv=None):
     if c == 'thumbs':
         from . import art; return out(art.thumbs(x.unit))
     if c == 'package':
-        from . import packaging; return out(packaging.make(x.unit.resolve()))
+        from . import packaging; r = packaging.make(x.unit.resolve()); return out(r, not r['problems'])  # a failed drawing is not a pass
     if c == 'cover':
-        from . import art; return out({'cover': str(art.podcast_cover(x.unit) if x.podcast else art.short_cover(x.unit))})
+        from . import art
+        if not x.podcast and not (read(x.unit).get('cover') or {}).get('lines'):
+            from . import packaging
+            try:  # a Short without cover words: the packaging model writes them (the title is the fallback)
+                packaging.cover_plan(x.unit)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                print(f'[cover] no cover words ({e}); the title is used', flush=True)
+        return out({'cover': str(art.podcast_cover(x.unit) if x.podcast else art.short_cover(x.unit))})
     if c == 'description': return out(m.description(x.unit.resolve()))
     if c == 'article':
         from . import article; r = article.build(x.unit); return out(r, r['ok'])

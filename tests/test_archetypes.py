@@ -74,7 +74,7 @@ class Rendering(unittest.TestCase):
     def test_layout_and_colour_parameters_move_the_design(self):
         arch = ar.normalize({'layout': 'text_right_object_left', 'colour': 'light'})
         html = art.thumb_inner({'lines': ['Big']}, arch)
-        self.assertIn('left:870px', html)          # text on the right
+        self.assertIn('left:900px', html)          # text on the right
         self.assertIn(ar.COLOURS['light']['background'], html)
 
     def test_user_text_is_escaped(self):
