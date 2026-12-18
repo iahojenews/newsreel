@@ -20,19 +20,19 @@ CREDITS = (('Voice', 'VoxCPM2 (OpenBMB)'), ('Captions and the voice check', 'Whi
 
 def update_text(u: dict) -> str:
     if u.get('state') == 'new':
-        return t('Version {tag} of newsreel is available (you have {have}).', tag=u['tag'], have=u['have'])
+        return t('Version {tag} of Newsreel is available (you have {have}).', tag=u['tag'], have=u['have'])
     if u.get('state') == 'current':
-        return t('newsreel {have} is up to date.', have=u['have'])
+        return t('Newsreel {have} is up to date.', have=u['have'])
     return t('Could not reach GitHub to check for updates. Try again later.')
 
 
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(t('About newsreel'))
+        self.setWindowTitle(t('About Newsreel'))
         self.setMinimumWidth(520)
         lay = QVBoxLayout(self)
-        head = QLabel('newsreel'); from .theme import head_font; head.setFont(head_font(head.font(), 1.8))
+        head = QLabel('Newsreel'); from .theme import head_font; head.setFont(head_font(head.font(), 1.8))
         lay.addWidget(head)
         sub = QLabel(t('Posts, videos and podcasts made on your own computer, with no paid AI licence required.'))
         sub.setWordWrap(True); lay.addWidget(sub)
@@ -49,11 +49,11 @@ class AboutDialog(QDialog):
         self.u = {}
         lay.addWidget(self.download)
         repo = f'https://github.com/{desktop.REPO}'
-        by = QLabel(f"<b>{t('Created by')}</b><br>{t('Created by Felipe Venturini and kept by the newsreel contributors.')}"
+        by = QLabel(f"<b>{t('Created by')}</b><br>{t('Created by Felipe Venturini and kept by the Newsreel contributors.')}"
                     f'<br><a href="{repo}">{repo}</a> · {t("MIT licence")}')
         by.setWordWrap(True); by.setOpenExternalLinks(True); lay.addWidget(by)
         items = ''.join(f'<li>{t(k)}: {v}</li>' for k, v in CREDITS)
-        cred = QLabel(f"<b>{t('Credits')}</b><br>{t('newsreel stands on these open projects. Each one keeps its own licence.')}<ul>{items}</ul>")
+        cred = QLabel(f"<b>{t('Credits')}</b><br>{t('Newsreel stands on these open projects. Each one keeps its own licence.')}<ul>{items}</ul>")
         cred.setWordWrap(True); lay.addWidget(cred)
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         self.check = buttons.addButton(t('Check for updates'), QDialogButtonBox.ActionRole)
@@ -80,7 +80,7 @@ def install_update(parent, u: dict):
     here (or fails), it falls back to the full installer (install_full)."""
     if not u.get('files_url'):
         install_full(parent, u); return
-    dlg = QProgressDialog(t('Updating newsreel to {tag} (only what changed)...', tag=u['tag']), t('Cancel'), 0, 100, parent)
+    dlg = QProgressDialog(t('Updating Newsreel to {tag} (only what changed)...', tag=u['tag']), t('Cancel'), 0, 100, parent)
     dlg.setWindowTitle(t('Update')); dlg.setWindowModality(Qt.WindowModal); dlg.setMinimumDuration(0); dlg.setValue(0)
     bridge = _Progress(); bridge.step.connect(lambda done, total: dlg.setValue(int(done * 100 / total)) if total else None)
     stop = []
@@ -96,7 +96,7 @@ def install_update(parent, u: dict):
         if r is None:  # not possible here: the full installer, as before
             install_full(parent, u); return
         size = f"{r['bytes'] / 1e6:.1f} MB" if r['bytes'] >= 1e5 else f"{max(1, round(r['bytes'] / 1e3))} KB"
-        QMessageBox.information(parent, t('Update'), t('newsreel {tag} is installed ({size} downloaded). newsreel opens again now.',
+        QMessageBox.information(parent, t('Update'), t('Newsreel {tag} is installed ({size} downloaded). Newsreel opens again now.',
                                                        tag=u['tag'], size=size))
         desktop.restart_app()
         QApplication.quit()
@@ -116,7 +116,7 @@ def install_full(parent, u: dict):
     again (on macOS the disk image opens). Without an installer for this system, the download page opens."""
     if not u.get('url'):
         QDesktopServices.openUrl(QUrl(u.get('page') or desktop.RELEASES)); return
-    dlg = QProgressDialog(t('Downloading newsreel {tag}...', tag=u['tag']), t('Cancel'), 0, 100, parent)
+    dlg = QProgressDialog(t('Downloading Newsreel {tag}...', tag=u['tag']), t('Cancel'), 0, 100, parent)
     dlg.setWindowTitle(t('Update')); dlg.setWindowModality(Qt.WindowModal); dlg.setMinimumDuration(0); dlg.setValue(0)
     bridge = _Progress(); bridge.step.connect(lambda done, total: dlg.setValue(int(done * 100 / total)) if total else None)
     stop = []
@@ -129,7 +129,7 @@ def install_full(parent, u: dict):
 
     def done(path):
         dlg.close()
-        if QMessageBox.question(parent, t('Update'), t('newsreel {tag} was downloaded. Install it now? newsreel closes and opens again by itself.', tag=u['tag'])) \
+        if QMessageBox.question(parent, t('Update'), t('Newsreel {tag} was downloaded. Install it now? Newsreel closes and opens again by itself.', tag=u['tag'])) \
                 == QMessageBox.Yes:
             desktop.run_installer(path)
             QApplication.quit()

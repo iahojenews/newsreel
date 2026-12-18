@@ -504,7 +504,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
         """The last welcome screen again: what is left to install and the button that starts production."""
         writer = cfg('llm.mode') or 'claude'
         model = cfg('llm.local.model') if writer in ('local', 'hybrid') else None
-        return page(request, 'finish.html', channel_name=cfg('channel.name') or 'newsreel', parts=_parts(model), actions=ACTIONS, writer=writer,
+        return page(request, 'finish.html', channel_name=cfg('channel.name') or 'Newsreel', parts=_parts(model), actions=ACTIONS, writer=writer,
                     news=is_news_channel())
 
     @app.get('/episodes', response_class=HTMLResponse)

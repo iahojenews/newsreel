@@ -46,9 +46,9 @@ def strings() -> set[str]:
             m = re.search(s + r' = (\{.*?\}) %', f.read_text(encoding='utf-8'), re.S)
             if m:
                 out |= set(ast.literal_eval(m.group(1)).values())
-    out |= {'Quit', 'About newsreel', 'Check for updates', 'newsreel {have} is up to date.',  # desktop menu and dialogs
+    out |= {'Quit', 'About Newsreel', 'Check for updates', 'Newsreel {have} is up to date.',  # desktop menu and dialogs
             'Could not reach GitHub to check for updates. Try again later.',
-            'Version {tag} of newsreel is available (you have {have}). Open the download page?'}
+            'Version {tag} of Newsreel is available (you have {have}). Open the download page?'}
     for tp in onboard.TEMPLATES.values():
         out |= {tp['label'], tp['about']}
     cat = hardware.catalog()
@@ -59,9 +59,9 @@ def strings() -> set[str]:
     from newsreel import results
     out |= {x for pair in results.TESTS.values() for x in pair}  # results.next_tests, shown by the native Results page
     out |= {'Waiting for your review of the script', 'Waiting for your review: some claims have no source', 'Episode ready',
-            'Approve', 'newsreel test'}  # make.resume / notify: the notice on the phone
+            'Approve', 'Newsreel test'}  # make.resume / notify: the notice on the phone
     out |= {'Translating the script'}  # dub.make progress step
-    out |= {'newsreel is already open.', 'newsreel on GitHub'}  # native app, lower-case on purpose
+    out |= {'Newsreel is already open.', 'Newsreel on GitHub'}  # native app
     return {s for s in out if re.search('[A-Za-z]', s) and not re.fullmatch(r'[a-z_]+(\.[a-z_]+)+.*', s)}  # config keys stay as they are
 
 

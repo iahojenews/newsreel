@@ -24,6 +24,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / 'packaging'
 DIST = ROOT / 'dist'
+sys.path.insert(0, str(ROOT))
+from newsreel.delta import mac_info_plist  # noqa: E402 - the same Info.plist an in-place update writes
+
 NEVER = ('config/backups/', 'channels/', 'dist/', 'build/')  # channel data or outputs that .gitignore may not list
 
 
@@ -91,7 +94,7 @@ def write_file_list(dest: Path, names: list[str], ver: str) -> Path:
 
 def mac(ver: str) -> Path:
     work = DIST / 'mac'; shutil.rmtree(work, ignore_errors=True)
-    app = work / 'newsreel.app' / 'Contents'
+    app = work / 'Newsreel.app' / 'Contents'
     (app / 'MacOS').mkdir(parents=True); (app / 'Resources').mkdir()
     n = snapshot(app / 'Resources' / 'app', ver)
     shutil.copy2(PKG / 'mac' / 'launcher.sh', app / 'MacOS' / 'newsreel'); os.chmod(app / 'MacOS' / 'newsreel', 0o755)
@@ -100,15 +103,11 @@ def mac(ver: str) -> Path:
     icon = PKG / 'mac' / 'newsreel.icns'
     if icon.exists():
         shutil.copy2(icon, app / 'Resources' / 'newsreel.icns')
-    plistlib.dump({'CFBundleName': 'newsreel', 'CFBundleDisplayName': 'newsreel', 'CFBundleIdentifier': 'org.newsreel.app',
-                   'CFBundleVersion': ver, 'CFBundleShortVersionString': ver.split('+')[0], 'CFBundleExecutable': 'newsreel',
-                   'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'newsreel.icns', 'LSMinimumSystemVersion': '12.0',
-                   'NSHighResolutionCapable': True, 'NSMicrophoneUsageDescription': 'To record the host\'s voice samples.'},
-                  (app / 'Info.plist').open('wb'))
+    plistlib.dump(mac_info_plist(ver), (app / 'Info.plist').open('wb'))
     (work / 'Applications').symlink_to('/Applications')
     out = DIST / f'newsreel-{ver}-mac.dmg'
     out.unlink(missing_ok=True)
-    subprocess.run(['hdiutil', 'create', '-volname', 'newsreel', '-srcfolder', str(work), '-ov', '-format', 'UDZO', str(out)],
+    subprocess.run(['hdiutil', 'create', '-volname', 'Newsreel', '-srcfolder', str(work), '-ov', '-format', 'UDZO', str(out)],
                    check=True, capture_output=True)
     print(f'{out} ({n} files, {out.stat().st_size / 1e6:.1f} MB)')
     return out
@@ -118,7 +117,7 @@ def windows(ver: str) -> Path:
     work = DIST / 'windows'; shutil.rmtree(work, ignore_errors=True)
     top = work / 'newsreel'
     n = snapshot(top / 'app', ver)
-    for f in ('install.ps1', 'Instalar newsreel.cmd'):
+    for f in ('install.ps1', 'Instalar Newsreel.cmd'):
         shutil.copy2(PKG / 'windows' / f, top / f)
     shutil.copy2(PKG / 'keep.txt', top / 'keep.txt')
     out = DIST / f'newsreel-{ver}-windows.zip'

@@ -206,9 +206,9 @@ def free_port(preferred: int = 8765) -> int:
 def _ask_update(window, tag: str, t=None):
     if t is None:
         from .serve import t
-    msg = t('Version {tag} of newsreel is available (you have {have}). Open the download page?', tag=tag, have=version())
+    msg = t('Version {tag} of Newsreel is available (you have {have}). Open the download page?', tag=tag, have=version())
     try:
-        if window.create_confirmation_dialog('newsreel', msg):
+        if window.create_confirmation_dialog('Newsreel', msg):
             webbrowser.open(RELEASES)
     except Exception:  # noqa: BLE001 - no dialog support: say it in the log only
         print(msg, flush=True)
@@ -254,6 +254,8 @@ def shortcut_app_id(os_name=os.name) -> bool:
     script = ROOT / 'packaging' / 'windows' / 'set-appid.ps1'
     if os_name != 'nt' or not script.exists():
         return False
+    from . import delta
+    delta.windows_name()  # Installed apps says Newsreel even after an update made by an older version
     import subprocess
     try:
         subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script),
@@ -261,6 +263,27 @@ def shortcut_app_id(os_name=os.name) -> bool:
     except Exception:  # noqa: BLE001 - only the taskbar icon is at stake
         return False
     return True
+
+
+def mac_bundle_refresh(platform=sys.platform) -> list[str]:
+    """Brings the Mac app bundle's icon, launcher and Info.plist up to date (delta.mac_refresh), in the background at
+    each start. The update that installs a version is still run by the version before it, so the first update to
+    0.4 only replaces the app folder; the next start finishes the bundle. Nothing happens once it matches."""
+    if platform != 'darwin':
+        return []
+    from . import delta
+    try:
+        # only the copy that the bundle's own launcher opened: a clone or a staging folder on the same Mac must never
+        # write its files into the installed app
+        given = os.environ.get('NEWSREEL_BUNDLE_APP')
+        if not given or (ROOT / '.git').exists() or not (ROOT / 'VERSION').is_file():
+            return []
+        bundle = Path(given)
+        if not (bundle / 'VERSION').is_file() or not os.access(bundle, os.W_OK):
+            return []
+        return delta.mac_refresh(ROOT, bundle, (ROOT / 'VERSION').read_text(encoding='utf-8').strip() or version())
+    except Exception:  # noqa: BLE001 - only the icon and the name in Finder are at stake
+        return []
 
 
 def mac_language() -> str:
@@ -318,11 +341,11 @@ def app_menu(webview, window, base_url, t):
         if r['state'] == 'new':
             _ask_update(window, r['tag'], t)
         else:
-            msg = (t('newsreel {have} is up to date.', have=r['have']) if r['state'] == 'current'
+            msg = (t('Newsreel {have} is up to date.', have=r['have']) if r['state'] == 'current'
                    else t('Could not reach GitHub to check for updates. Try again later.'))
-            window.create_confirmation_dialog('newsreel', msg)
+            window.create_confirmation_dialog('Newsreel', msg)
 
-    return [Menu('newsreel', [MenuAction(t('About newsreel'), about), MenuAction(t('Check for updates'), check),
+    return [Menu('Newsreel', [MenuAction(t('About Newsreel'), about), MenuAction(t('Check for updates'), check),
                               MenuSeparator(), MenuAction(t('Quit'), window.destroy)])]
 
 
@@ -331,7 +354,7 @@ html,body{height:100%;margin:0;background:#0b0e14;color:#f8f9fa;font:15px 'Segoe
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 b{font-size:30px;letter-spacing:.5px}span{color:#b8c4cc}
 i{width:34px;height:34px;border:3px solid #1f3b4d;border-top-color:#2ec4b6;border-radius:50%;animation:r .9s linear infinite}
-@keyframes r{to{transform:rotate(360deg)}}</style></head><body><i></i><b>newsreel</b><span>{text}</span></body></html>"""
+@keyframes r{to{transform:rotate(360deg)}}</style></head><body><i></i><b>Newsreel</b><span>{text}</span></body></html>"""
 
 
 def main(argv=None) -> int:
@@ -363,6 +386,7 @@ def main(argv=None) -> int:
         from . import serve
         serve._LANG.set(lang)
         threading.Thread(target=tools_on_path, daemon=True).start()  # ffmpeg may be downloaded: never blocks
+        threading.Thread(target=mac_bundle_refresh, daemon=True).start()
         port = free_port()
         token = serve.serve_token('127.0.0.1')
         url = f'http://127.0.0.1:{port}/?token={token}'
@@ -381,7 +405,7 @@ def main(argv=None) -> int:
         webbrowser.open(serve_in_background())
         state['thread'].join(); return 0
 
-    window = webview.create_window('newsreel', html=LOADING.replace('{text}', t('Opening...')), width=1320, height=880,
+    window = webview.create_window('Newsreel', html=LOADING.replace('{text}', t('Opening...')), width=1320, height=880,
                                    min_size=(900, 600), background_color=BACKGROUND)
     asked = []
 

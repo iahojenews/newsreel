@@ -238,8 +238,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        from .. import channels
-        self.setWindowTitle(f"{channels.label(util.CHANNEL)} · newsreel")
+        self.setWindowTitle('Newsreel')  # the product name only: the channel is in the sidebar
         self.setMinimumSize(QSize(980, 640))
         self.pages: dict[str, Page] = {}
         self.stack = QStackedWidget()
@@ -286,9 +285,9 @@ class MainWindow(QMainWindow):
         sl.addWidget(self._side_head())
         sl.addSpacing(4); sl.addWidget(self._side_search()); sl.addSpacing(4)
         sl.addWidget(self.nav, 1)
-        fbk = self.feedback_button = self._side_row('chat', t('Feedback'), self.show_feedback, t('Opens the newsreel issues on GitHub, to report a problem or suggest an improvement'))
+        fbk = self.feedback_button = self._side_row('chat', t('Feedback'), self.show_feedback, t('Opens the Newsreel issues on GitHub, to report a problem or suggest an improvement'))
         prefs = self.prefs_button = self._side_row('settings', t('Preferences'), self.show_preferences)
-        about = self.version_button = self._side_row('info', t('About'), self.show_about, t('About newsreel'))
+        about = self.version_button = self._side_row('info', t('About'), self.show_about, t('About Newsreel'))
         for b in (fbk, prefs, about):
             sl.addWidget(b)
         sl.addSpacing(6); sl.addWidget(self._side_look())
@@ -523,7 +522,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl(self.FEEDBACK_URL))
 
     def show_shortcuts(self):
-        rows = [('Ctrl+K', 'Search newsreel'), ('Ctrl+S', 'Save the screen'), ('Ctrl+N', 'Start production'),
+        rows = [('Ctrl+K', 'Search Newsreel'), ('Ctrl+S', 'Save the screen'), ('Ctrl+N', 'Start production'),
                 ('Ctrl+1 … Ctrl+5', 'Home, Episodes, Topics, Calendar, Results'), ('Ctrl+B', 'Compact sidebar'),
                 ('Ctrl+,', 'Preferences...'), ('Tab / Shift+Tab', 'Move between fields')]
         html = '<table cellspacing="8">' + ''.join(f'<tr><td><b>{k}</b></td><td>{t(v)}</td></tr>' for k, v in rows) + '</table>'
@@ -588,7 +587,7 @@ class MainWindow(QMainWindow):
         quit_.triggered.connect(self.close); app_menu.addAction(quit_)
         go = bar.addMenu(t('Go'))
         go.addAction(settings_); go.addSeparator()
-        find = QAction(t('Search newsreel'), self); find.setShortcuts([QKeySequence('Ctrl+K'), QKeySequence.Find])
+        find = QAction(t('Search Newsreel'), self); find.setShortcuts([QKeySequence('Ctrl+K'), QKeySequence.Find])
         find.triggered.connect(self.open_palette); go.addAction(find)
         save = QAction(t('Save the screen'), self); save.setShortcut(QKeySequence.Save); save.triggered.connect(self.save_current)
         go.addAction(save)
@@ -611,7 +610,7 @@ class MainWindow(QMainWindow):
                 go.addAction(a)
             go.addSeparator()
         help_ = bar.addMenu(t('Help'))
-        about = QAction(t('About newsreel'), self); about.setMenuRole(QAction.AboutRole); about.triggered.connect(self.show_about)
+        about = QAction(t('About Newsreel'), self); about.setMenuRole(QAction.AboutRole); about.triggered.connect(self.show_about)
         upd = QAction(t('Check for updates'), self); upd.setMenuRole(QAction.ApplicationSpecificRole)
         upd.triggered.connect(lambda: check_for_updates(self))
         wiz = QAction(t('Welcome wizard...'), self); wiz.triggered.connect(self.show_welcome)
@@ -619,8 +618,8 @@ class MainWindow(QMainWindow):
         fb_ = QAction(t('Feedback on GitHub'), self); fb_.triggered.connect(self.show_feedback)
         tour = QAction(t('Quick tour'), self); tour.triggered.connect(self.show_tour)
         from .support import Invite
-        star_ = QAction(t('Star newsreel on GitHub...'), self); star_.triggered.connect(lambda: Invite('star', self).exec())
-        sponsor = QAction(t('Support newsreel...'), self); sponsor.triggered.connect(lambda: Invite('sponsor', self).exec())
+        star_ = QAction(t('Star Newsreel on GitHub...'), self); star_.triggered.connect(lambda: Invite('star', self).exec())
+        sponsor = QAction(t('Support Newsreel...'), self); sponsor.triggered.connect(lambda: Invite('sponsor', self).exec())
         help_.addAction(fb_); help_.addAction(tour); help_.addAction(wiz); help_.addAction(keys); help_.addAction(upd); help_.addSeparator()
         help_.addAction(star_); help_.addAction(sponsor); help_.addSeparator(); help_.addAction(about)
 
@@ -744,7 +743,7 @@ class MainWindow(QMainWindow):
     def import_template(self):
         from PySide6.QtWidgets import QFileDialog, QInputDialog
         from .. import channels
-        f, _ = QFileDialog.getOpenFileName(self, t('New channel from a template...'), '', 'newsreel (*.zip)')
+        f, _ = QFileDialog.getOpenFileName(self, t('New channel from a template...'), '', 'Newsreel (*.zip)')
         if not f:
             return
         try:
@@ -761,7 +760,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QFileDialog
         from .. import channels
         f, _ = QFileDialog.getSaveFileName(self, t('Export this channel as a template...'), f"{channels.slug(channels.label(util.CHANNEL))}-template.zip",
-                                           'newsreel (*.zip)')
+                                           'Newsreel (*.zip)')
         if not f:
             return
         voice = QMessageBox.question(self, t('Channel'), t('Include the voice reference? Only share it if the voice is yours to share.'),
@@ -772,7 +771,7 @@ class MainWindow(QMainWindow):
     def replace_with_template(self):
         from PySide6.QtWidgets import QFileDialog
         from .. import channels
-        f, _ = QFileDialog.getOpenFileName(self, t('Replace this channel with a template...'), '', 'newsreel (*.zip)')
+        f, _ = QFileDialog.getOpenFileName(self, t('Replace this channel with a template...'), '', 'Newsreel (*.zip)')
         if not f or QMessageBox.question(self, t('Channel'), t('Replace the settings of this channel? A backup is kept, and the accounts stay.')) != QMessageBox.Yes:
             return
         try:

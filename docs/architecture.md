@@ -1,6 +1,6 @@
 # Architecture
 
-newsreel is a local-first content platform — subject, theme and frequency are configuration, and the same pipeline makes a daily news episode, a chaptered long-form video, an audio podcast and the social posts around them. It splits the work in two:
+Newsreel is a local-first content platform — subject, theme and frequency are configuration, and the same pipeline makes a daily news episode, a chaptered long-form video, an audio podcast and the social posts around them. It splits the work in two:
 
 - **The agent** (Claude Code, following the skill in `.claude/skills/newsreel/`) does what needs judgment: finding facts, choosing stories, writing the script and the scenes, reading the checks' reports, operating the browser to publish.
 - **The `newsreel` Python package** does what must be mechanical and repeatable, and **fails loudly** when something is wrong: a fact outside the coverage day, a turn the synthetic voice garbled, an idle scene, text that does not fit, a link without a source.

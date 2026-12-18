@@ -1,6 +1,6 @@
 # Tokens and secrets
 
-newsreel publishes and reads metrics through official APIs, which need OAuth tokens. They never go into the repository (`newsreel/vault.py`).
+Newsreel publishes and reads metrics through official APIs, which need OAuth tokens. They never go into the repository (`newsreel/vault.py`).
 
 ## Where a token lives
 
@@ -8,7 +8,7 @@ In this order of precedence:
 
 1. **Environment variable**: `NEWSREEL_TIKTOK_TOKEN` (TikTok access token), `NEWSREEL_TIKTOK_CLIENT_KEY` + `NEWSREEL_TIKTOK_CLIENT_SECRET` (TikTok app), `NEWSREEL_YOUTUBE_TOKEN_FILE`, `NEWSREEL_YOUTUBE_ANALYTICS_TOKEN_FILE`, `NEWSREEL_GOOGLE_CLIENT_SECRETS` (paths to the files).
 2. **Operating system credential store**, with `"secrets": {"backend": "keyring"}` in `config/channel.json` and `pip install -e ".[vault]"`: Windows Credential Manager, macOS Keychain or Secret Service, under the service name `newsreel`.
-3. **A file outside the repository** (default `~/.newsreel/`, `~/.newsreel-staging/` in staging), written with owner-only permissions. newsreel refuses to write a token inside the project folder.
+3. **A file outside the repository** (default `~/.newsreel/`, `~/.newsreel-staging/` in staging), written with owner-only permissions. Newsreel refuses to write a token inside the project folder.
 
 | Secret | Default file | Renewal |
 |---|---|---|
@@ -23,7 +23,7 @@ In this order of precedence:
 - `newsreel secrets-status` lists each secret, where it was found and when its parts expire, and **fails 7 days before** (`secrets.alert_days`) something needs a person to sign in again. The daily routine runs it in Step 0 and reports the alert.
 - `newsreel secrets-refresh [tiktok|youtube|youtube_analytics]` renews now what can be renewed without a person.
 - A Google Cloud OAuth app in **Testing** status issues refresh tokens that expire after 7 days. Publish the app (or set `platforms.youtube.api.app_in_testing: true` so `secrets-status` counts the 7 days from the sign-in).
-- Signing in again is always done by the person, in the browser; newsreel never automates logins.
+- Signing in again is always done by the person, in the browser; Newsreel never automates logins.
 
 ## Keeping them out of Git
 

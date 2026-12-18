@@ -50,7 +50,7 @@ def run(argv=None) -> int:
     winproc.hide_consoles()
     desktop.window_icon()  # the taskbar groups the window as newsreel, not as python
     app = QApplication(sys.argv if argv is None else ['newsreel', *argv])
-    app.setApplicationName('newsreel'); app.setApplicationDisplayName('newsreel')
+    app.setApplicationName('newsreel'); app.setApplicationDisplayName('Newsreel')
     app.setOrganizationName('newsreel'); app.setApplicationVersion(desktop.version())
     app.setDesktopFileName('newsreel')
     ico = icon_path()
@@ -62,11 +62,12 @@ def run(argv=None) -> int:
 
     lock = QLockFile(os.path.join(QDir.tempPath(), 'newsreel-app.lock'))
     if not lock.tryLock(100):
-        QMessageBox.information(None, 'newsreel', appcore.t('newsreel is already open.'))
+        QMessageBox.information(None, 'Newsreel', appcore.t('Newsreel is already open.'))
         return 0
     s = splash(app)
 
     threading.Thread(target=desktop.tools_on_path, daemon=True).start()  # ffmpeg download never blocks the window
+    threading.Thread(target=desktop.mac_bundle_refresh, daemon=True).start()  # the Dock shows the current icon and name
     threading.Thread(target=desktop.shortcut_app_id, daemon=True).start()  # the taskbar shows newsreel's icon, not pythonw's
 
     from PySide6.QtCore import QSettings

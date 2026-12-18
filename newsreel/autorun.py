@@ -147,7 +147,7 @@ def windows_xml(kind: str, cmd: list[str], hh: int = 23, mm: int = 0) -> str:
                    f'</Repetition><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled></TimeTrigger>')
     return ('<?xml version="1.0" encoding="UTF-16"?>\n'
             '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
-            f'<RegistrationInfo><Description>{escape(task_name(kind))}: newsreel, from the channel schedule</Description></RegistrationInfo>'
+            f'<RegistrationInfo><Description>{escape(task_name(kind))}: Newsreel, from the channel schedule</Description></RegistrationInfo>'
             f'<Triggers>{trigger}</Triggers>'
             '<Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>'
             '<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>'

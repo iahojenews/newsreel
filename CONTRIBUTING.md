@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest. newsreel is a local video pipeline driven by an agent; good contributions are usually a new check that prevents a real mistake, a scene type, a publisher, or a new delivery language. Issues labeled **good first issue** are a good start ([roadmap](docs/roadmap.md)).
+Thanks for your interest. Newsreel is a local video pipeline driven by an agent; good contributions are usually a new check that prevents a real mistake, a scene type, a publisher, or a new delivery language. Issues labeled **good first issue** are a good start ([roadmap](docs/roadmap.md)).
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -33,7 +33,7 @@ Pull requests to `release-beta` and `main` get an automatic review from Greptile
 
 ## Credits
 
-newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)). Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
+Newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)). Contributors are listed in the [GitHub contributors graph](https://github.com/iahojenews/newsreel/graphs/contributors).
 
 ## Reporting problems
 

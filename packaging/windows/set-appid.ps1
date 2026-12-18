@@ -1,6 +1,7 @@
-# Writes newsreel's AppUserModelID into its shortcuts (Start menu and Desktop). The app declares the same ID
-# (desktop.APP_ID); with it on the shortcut, the taskbar button takes the shortcut's icon and pinning pins newsreel,
-# not pythonw.exe. It also points them at the current icon. Safe to run again.
+# Writes Newsreel's AppUserModelID into its shortcuts (Start menu and Desktop). The app declares the same ID
+# (desktop.APP_ID); with it on the shortcut, the taskbar button takes the shortcut's icon and pinning pins Newsreel,
+# not pythonw.exe. It also points them at the current icon and names them Newsreel.lnk (the Start menu shows the
+# file name; before 0.4 it was newsreel.lnk). Safe to run again.
 param([string]$AppId = 'newsreel.desktop')
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -50,8 +51,11 @@ if (Test-Path $src) {
 $shell = New-Object -ComObject WScript.Shell
 $changed = $false
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = Join-Path $dir 'newsreel.lnk'
+  $lnk = Join-Path $dir 'Newsreel.lnk'
   if (-not (Test-Path $lnk)) { continue }
+  if ((Get-ChildItem $dir -Filter 'Newsreel.lnk').Name -cne 'Newsreel.lnk') {  # as on disk; a case-only rename needs a temporary name
+    $tmp = "$lnk.renaming"; [IO.File]::Move($lnk, $tmp); [IO.File]::Move($tmp, $lnk); $changed = $true
+  }
   if ($icon) {
     $s = $shell.CreateShortcut($lnk)
     if ($s.IconLocation -ne "$icon,0") { $s.IconLocation = "$icon,0"; $s.Save(); $changed = $true }

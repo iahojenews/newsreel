@@ -1,6 +1,6 @@
 # Branches, reviews and releases
 
-newsreel keeps what runs the channel apart from what is still being tried, and nothing reaches either without the maintainer's review. Every change is a pull request; [release-please](https://github.com/googleapis/release-please) collects the approved ones into a release PR, and only merging that PR makes a version.
+Newsreel keeps what runs the channel apart from what is still being tried, and nothing reaches either without the maintainer's review. Every change is a pull request; [release-please](https://github.com/googleapis/release-please) collects the approved ones into a release PR, and only merging that PR makes a version.
 
 ```
 feature/<issue>-<slug> ──PR (code owner approves, squash)──► release-beta

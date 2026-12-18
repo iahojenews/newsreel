@@ -78,13 +78,13 @@ class Invite(QDialog):
         super().__init__(parent)
         from . import theme
         self.kind = kind; self.s = QSettings('newsreel', 'newsreel')
-        self.setWindowTitle(t('Star newsreel') if kind == 'star' else t('Support newsreel'))
+        self.setWindowTitle(t('Star Newsreel') if kind == 'star' else t('Support Newsreel'))
         lay = QVBoxLayout(self); lay.setContentsMargins(22, 20, 22, 16); lay.setSpacing(10)
-        head = QLabel(t('Enjoying newsreel?') if kind == 'star' else t('Help newsreel keep going'))
+        head = QLabel(t('Enjoying Newsreel?') if kind == 'star' else t('Help Newsreel keep going'))
         f = head.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() * 1.3); head.setFont(f)
-        body = QLabel(t('newsreel is free and open. A star on GitHub helps other creators find it, and takes one click.')
+        body = QLabel(t('Newsreel is free and open. A star on GitHub helps other creators find it, and takes one click.')
                       if kind == 'star' else
-                      t('newsreel is made in the open and free to use. If it saves you time, you can support its development '
+                      t('Newsreel is made in the open and free to use. If it saves you time, you can support its development '
                         'through GitHub Sponsors: any amount helps pay for new features and fixes.'))
         body.setWordWrap(True); body.setFixedWidth(400)
         lay.addWidget(head); lay.addWidget(body)
@@ -114,7 +114,7 @@ class Invite(QDialog):
         from .. import feedback
         tok = feedback.token()
         if tok and star(tok):
-            QMessageBox.information(self, t('Star newsreel'), t('Thank you! newsreel got your star.'))
+            QMessageBox.information(self, t('Star Newsreel'), t('Thank you! Newsreel got your star.'))
             self.close_with('done'); return
         # no GitHub token in the app (or it may not star): the star is given on the project page
         QDesktopServices.openUrl(QUrl(REPO_URL)); self.close_with('done')

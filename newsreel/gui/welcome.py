@@ -349,9 +349,9 @@ class Welcome(QWizard):
     def __init__(self, parent=None):
         super().__init__(parent)
         from .settings import BrandForm, ChannelForm, ScheduleForm
-        self.setWindowTitle(t('Welcome to newsreel')); self.setWizardStyle(QWizard.ModernStyle)
+        self.setWindowTitle(t('Welcome to Newsreel')); self.setWizardStyle(QWizard.ModernStyle)
         self.setOption(QWizard.NoBackButtonOnStartPage); self.resize(900, 760)
-        self.setButtonText(QWizard.FinishButton, t('Start using newsreel')); self.setButtonText(QWizard.NextButton, t('Next'))
+        self.setButtonText(QWizard.FinishButton, t('Start using Newsreel')); self.setButtonText(QWizard.NextButton, t('Next'))
         self.setButtonText(QWizard.BackButton, t('Back')); self.setButtonText(QWizard.CancelButton, t('Later'))
         self.addPage(KindPage())
         self.addPage(FormPage('Your channel', 'Its name, who it is for, the language of the videos and the host.', ChannelForm(), _channel_patch))

@@ -44,7 +44,7 @@ def comments(number: int, opener=urllib.request.urlopen) -> list[dict]:
 
 
 def details() -> str:
-    return f'newsreel {version()} · {platform.system()} {platform.release()} · Python {platform.python_version()}'
+    return f'Newsreel {version()} · {platform.system()} {platform.release()} · Python {platform.python_version()}'
 
 
 def compose(kind: str, title: str, text: str, include_details=True) -> dict:
