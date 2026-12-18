@@ -219,18 +219,21 @@ YT_ANALYTICS_KEYS = ('views', 'estimated_minutes_watched', 'average_view_duratio
 YT_DETAILS = 50  # newest videos that also get their audience retention curve and traffic sources (two calls each)
 
 
-def youtube_watch(client, end: str, start: str = '2005-04-23'):
-    """{video id: lifetime watch numbers} for the channel's most viewed videos, in one Analytics call per 200 videos.
+def youtube_watch(client, end: str, start: str = '2005-04-23', ids=None):
+    """{video id: lifetime watch numbers}: the 200 most viewed videos in one Analytics call (the top-videos report
+    does not page past 200), then the other ids asked for in calls of 50 filtered by video.
     Optional: an empty dict when the sign-in lacks yt-analytics.readonly."""
     out = {}
-    for page in range(5):  # the API returns at most 200 rows per call
+    r = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics=YT_ANALYTICS, dimensions='video',
+                               sort='-views', maxResults=200).execute()
+    for row in r.get('rows') or []:
+        out[row[0]] = dict(zip(YT_ANALYTICS_KEYS, row[1:]))
+    rest = [i for i in (ids or []) if i and i not in out]
+    for k in range(0, len(rest), 50):
         r = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics=YT_ANALYTICS, dimensions='video',
-                                   sort='-views', maxResults=200, startIndex=1 + 200 * page).execute()
-        rows = r.get('rows') or []
-        for row in rows:
+                                   filters='video==' + ','.join(rest[k:k + 50])).execute()
+        for row in r.get('rows') or []:
             out[row[0]] = dict(zip(YT_ANALYTICS_KEYS, row[1:]))
-        if len(rows) < 200:
-            break
     return out
 
 
@@ -496,7 +499,7 @@ def run(platform, limit=None, now=None, fetch=None, source: Path | None = None, 
             got, det = {}, {}
             try:
                 client = None if watch else _youtube_analytics()
-                got = watch() if watch else youtube_watch(client, now.date().isoformat())
+                got = watch() if watch else youtube_watch(client, now.date().isoformat(), ids=[r.get('id') for r in rows])
                 det = details() if details else youtube_all_details(client, rows, now.date().isoformat()) if client else {}
             except (Exception, SystemExit) as e:  # noqa: BLE001 - the watch numbers are a bonus; the counts stand without them
                 notes.append({'platform': 'youtube', 'missing_scope': 'yt-analytics.readonly', 'message': str(e)[:300]})
