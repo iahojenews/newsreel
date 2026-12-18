@@ -286,10 +286,10 @@ def install_voice(cuda=None, run=None, torch_of=None, accel=None):
     run([str(py), '-m', 'pip', 'install', '--upgrade', 'pip'])
     run([str(py), '-m', 'pip', 'install', '-r', str(ROOT / 'install' / 'requirements-tts.txt')])
     got = torch_of(py); index = hardware.TORCH_INDEX.get(accel)
-    if index and got and got[2] != accel:  # the same versions voxcpm accepted, in the build for this card
-        base = [v.split('+')[0] for v in got[:2]]
-        run([str(py), '-m', 'pip', 'install', '--force-reinstall', '--no-deps', f'torch=={base[0]}', f'torchaudio=={base[1]}',
-             '--index-url', index])
+    if index and got and got[2] != accel:
+        # The newest torch and torchaudio that index builds for this card, a matched pair. Not the same version as PyPI's:
+        # PyPI moves first (2.15.0 on PyPI when the CUDA indexes stopped at 2.14.1), and the pinned install failed.
+        run([str(py), '-m', 'pip', 'install', '--force-reinstall', '--no-deps', 'torch', 'torchaudio', '--index-url', index])
     code = ("from huggingface_hub import snapshot_download; "
             f"snapshot_download('openbmb/VoxCPM2', local_dir={str(ROOT / 'models' / 'voxcpm')!r})")
     run([str(py), '-c', code], env={'HF_HOME': str(ROOT / 'models' / 'hf')})

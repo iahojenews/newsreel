@@ -41,7 +41,7 @@ if (-not $Full) {
 if (-not $SkipTts) {
   if (-not (Test-Path .venv-tts)) { python -m venv .venv-tts }
   .\.venv-tts\Scripts\python.exe -m pip install --upgrade pip
-  if ($Cuda) { .\.venv-tts\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128 }
+  if ($Cuda) { .\.venv-tts\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126 }
   .\.venv-tts\Scripts\python.exe -m pip install -r install\requirements-tts.txt
   .\.venv-tts\Scripts\python.exe -c "import os; os.environ.setdefault('HF_HOME', r'$Root\models\hf'); from huggingface_hub import snapshot_download; snapshot_download('openbmb/VoxCPM2', local_dir=r'$Root\models\voxcpm')"
 }

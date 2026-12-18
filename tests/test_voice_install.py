@@ -16,7 +16,8 @@ def _calls(accel, torch):
 def test_nvidia_gets_the_cuda_build_of_the_same_torch_after_voxcpm_chose_it():
     ran = _calls('cuda', ('2.15.0+cpu', '2.15.0+cpu', 'cpu'))
     fix = [c for c in ran if hardware.TORCH_INDEX['cuda'] in c]
-    assert len(fix) == 1 and {'torch==2.15.0', 'torchaudio==2.15.0', '--force-reinstall'} <= set(fix[0])
+    assert len(fix) == 1 and {'torch', 'torchaudio', '--force-reinstall', '--no-deps'} <= set(fix[0])
+    assert not [a for a in fix[0] if a.startswith('torch==')]  # PyPI's newest is often not built for CUDA yet
     assert ran.index(fix[0]) > next(i for i, c in enumerate(ran) if 'requirements-tts.txt' in ' '.join(c))
 
 

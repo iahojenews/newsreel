@@ -68,7 +68,7 @@ def gpus(run=_run):
 
 
 # Where the local models (voice, captions) run best on this machine, and the PyTorch build that gets there.
-TORCH_INDEX = {'cuda': 'https://download.pytorch.org/whl/cu128',     # NVIDIA, drivers from 570 on (RTX 20xx to 50xx)
+TORCH_INDEX = {'cuda': 'https://download.pytorch.org/whl/cu126',     # NVIDIA, drivers from 560 on; the longest run of torch builds
                'rocm': 'https://download.pytorch.org/whl/rocm6.4',   # AMD on Linux (PyTorch has no ROCm build for Windows)
                'mps': None, 'cpu': None}                             # PyPI's build: Apple's GPU on a Mac, else the processor
 MPS_MIN_RAM = 32 * GB  # below this, Apple's GPU swapped for minutes on one sentence with a language model loaded
