@@ -396,3 +396,21 @@ def test_the_new_video_waits_for_the_old_one_to_be_closed(monkeypatch, tmp_path)
     monkeypatch.setattr(Path, 'replace', flaky)
     audio._swap(src, dst, wait=0)
     assert dst.read_text() == 'new' and len(n) == 3
+
+
+def test_sound_effects_only_where_something_moves(monkeypatch, tmp_path):
+    from newsreel import scenes
+    monkeypatch.setattr(scenes, 'cfg', lambda k, d=None: .2 if k == 'brand.sfx_gain' else d)
+    monkeypatch.setattr(scenes.subprocess, 'run', lambda *a, **k: None)
+    (tmp_path / 'assets').mkdir()
+    scenes.USED.clear()
+    sc = [{'type': 'flow', 't': 0.0, 'marks': [1.0, 3.0, 5.0, 7.0]}]
+    scenes.mk(sc[0]['marks'], 0, 0, 9); scenes.mk(sc[0]['marks'], 1, 0, 9)  # the scene animates two of its four marks
+    scenes.mix(tmp_path, tmp_path / 'voice.wav', sc, 9.0)
+    assert [x['at'] for x in scenes.read(tmp_path / 'sound-log.json')] == [1.0, 3.0]
+
+
+def test_merge_columns_hold_their_own_icon():
+    from newsreel import scenes
+    import inspect
+    assert '.col{flex:1;position:relative' in inspect.getsource(scenes)  # else the three icons pile up in the middle

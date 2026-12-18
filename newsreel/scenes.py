@@ -228,9 +228,13 @@ class Js(list):
         return html
 
 
+USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
+
+
 def mk(m, k, t, end):
     """k-th mark; if the script did not give enough marks, fail (no invented timing)."""
     if k >= len(m): raise SystemExit(f'Scene entering at {t:.2f}s needs at least {k + 1} word(s) in "on".')
+    USED.add(round(m[k], 3))
     return m[k]
 
 
@@ -513,7 +517,7 @@ PIECES_CSS = """
 .row0{display:flex;align-items:center;gap:30px;padding:44px 48px 0}.pill{display:flex;align-items:center;gap:26px;margin:34px 48px 0;padding:14px 34px;border-radius:32px;background:rgba(242,198,109,.13);border:3px solid rgba(242,198,109,.6)}
 .card>.t{padding-left:52px}.rowc{position:absolute;inset:0;display:flex;align-items:center;gap:34px;padding:0 48px}
 .bar{display:flex;align-items:center;gap:18px;height:84px;padding:0 28px;background:rgba(7,11,36,.5)}.bd{padding:26px 30px}
-.tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
+.tabs{display:flex;gap:16px;padding:22px 26px}.tab{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:rgba(85,206,237,.14)}.cols{display:flex;gap:22px;padding:22px 26px}.col{flex:1;position:relative;padding:22px;border-radius:24px;background:rgba(7,11,36,.5);height:270px;display:flex;align-items:center}
 .free{transform-style:preserve-3d}.grp{inset:0;transform-style:preserve-3d}.grp>*{position:absolute}.lid{position:absolute;left:30px;top:0;width:640px;height:430px;border-radius:30px 30px 8px 8px;border:10px solid #8FA4E8;background:linear-gradient(150deg,#27398F,#10184F);transform-origin:50% 100%;overflow:hidden}
 .base{position:absolute;left:-20px;top:430px;width:740px;height:44px;border-radius:8px 8px 40px 40px;background:linear-gradient(#C3D0FA,#6E83CE)}
 .slots{display:flex;justify-content:center;gap:24px;padding:40px 20px}.slot{width:190px;height:220px;border-radius:24px;background:rgba(85,206,237,.15);display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -643,7 +647,9 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     for k, s in enumerate(scenes):
         if g <= 0: break
         if k: put(s['t'] - .12, 'pass', g * .76)
-        for m in s['marks']: put(m, SOUND[s['type']], g)
+        for m in s['marks']:
+            if round(m, 3) in USED:  # a mark with nothing moving on screen stays silent
+                put(m, SOUND[s['type']], g)
     out = project / 'assets' / 'sfx.wav'
     with wave.open(str(out), 'wb') as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
@@ -726,14 +732,14 @@ def build(unit: Path):
     music = cfg('brand.music'); music = project_path(music) if music else None
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
-    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))
-
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
     for k in range(34):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
+    USED.clear()
     body, heads = stage(js, scenes, speech, L['hd'])
+    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
