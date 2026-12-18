@@ -217,6 +217,21 @@ def window_icon(os_name=os.name) -> dict:
     return {'icon': str(ico)} if ico.exists() else {}
 
 
+def shortcut_app_id(os_name=os.name) -> bool:
+    """Writes APP_ID into the Start menu and Desktop shortcuts (packaging/windows/set-appid.ps1), in the background
+    at each start: an install made before the shortcuts carried it gets its taskbar icon without reinstalling."""
+    script = ROOT / 'packaging' / 'windows' / 'set-appid.ps1'
+    if os_name != 'nt' or not script.exists():
+        return False
+    import subprocess
+    try:
+        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script),
+                        '-AppId', APP_ID], capture_output=True, timeout=60, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except Exception:  # noqa: BLE001 - only the taskbar icon is at stake
+        return False
+    return True
+
+
 def desktop_lang(names=None) -> str:
     """The language of the app's own menu and dialogs: the system's (the pages follow the window's)."""
     if names is None:

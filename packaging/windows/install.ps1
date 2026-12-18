@@ -50,6 +50,8 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetF
   $ico = Join-Path $app 'packaging\windows\newsreel.ico'; if (Test-Path $ico) { $lnk.IconLocation = $ico }
   $lnk.Save()
 }
+# the shortcuts carry the app's own ID, so the taskbar shows newsreel's icon and pins newsreel, not pythonw.exe
+try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'packaging\windows\set-appid.ps1') } catch { Write-Host 'Atalhos sem o ID do app (o ícone da barra de tarefas pode sair genérico).' }
 if (-not $NoLaunch) {
   Write-Host 'Pronto. Abrindo o newsreel...'
   Start-Process $pyw -ArgumentList '-m newsreel app' -WorkingDirectory $app
