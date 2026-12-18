@@ -1,11 +1,13 @@
 # newsreel
 
-> newsreel is a free, open-source (MIT), local-first desktop app for macOS and Windows that produces and publishes a content channel on the user's own computer: it researches with verified sources, writes the script (local LLM via Ollama, llama.cpp or LM Studio, or Claude), narrates with a cloned voice (VoxCPM2, checked with Whisper), animates scenes and renders video (HyperFrames, FFmpeg), and publishes through official APIs to YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn, Bluesky and Substack (podcast RSS). Created by Felipe Venturini, with the support of Sioux.
+> newsreel is a free, open-source (MIT), local-first desktop app for macOS and Windows that produces and publishes a content channel on the user's own computer: it researches with verified sources, writes the script (local LLM via Ollama, llama.cpp or LM Studio, or Claude), narrates with a cloned voice (VoxCPM2, checked with Whisper), animates scenes and renders video (HyperFrames, FFmpeg), and publishes through official APIs to YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky. Created by Felipe Venturini, with the support of Sioux.
 
 Key facts:
 - Download: installers for macOS (.dmg) and Windows (setup .exe) on https://github.com/iahojenews/newsreel/releases/latest. No administrator rights, no account, no subscription.
 - Formats: daily news episode, chaptered long-form video, vertical Shorts, explainer, tutorial, list, review, audio podcast, newsletter article.
 - Languages: app in English and Brazilian Portuguese; channels in English, Portuguese, Spanish, French, German and Italian, with dubbing.
+- Publishing status today: YouTube uploads stay private until Google approves the project's app; Instagram, Facebook and Threads work for accounts added as testers until Meta's app review; TikTok and LinkedIn need your own developer app (TikTok posts stay private until TikTok's audit); X needs API credits on your own X developer account; Bluesky works now.
+- Podcast: the app makes the audio, covers, article and an RSS feed file; you upload them to the podcast host of your choice.
 - Safety: facts need a source and date; unsourced or out-of-date claims are blocked; content is labeled as AI-generated; nothing is published without the user's approval; tokens stay on the user's machine.
 - Not a cloud service: there is no newsreel server; OAuth sign-in goes straight to each platform.
 

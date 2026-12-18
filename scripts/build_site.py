@@ -31,14 +31,14 @@ LANGS = {  # code: (path, hreflang, og locale, html lang)
     'pt-br': ('pt-br/', 'pt-BR', 'pt_BR', 'pt-BR'),
     'pt-pt': ('pt-pt/', 'pt-PT', 'pt_PT', 'pt-PT'),
 }
-PLATFORMS = ['YouTube', 'YouTube Shorts', 'TikTok', 'Instagram Reels', 'Facebook', 'Threads', 'X', 'LinkedIn', 'Bluesky', 'Substack']
+PLATFORMS = ['YouTube', 'YouTube Shorts', 'TikTok', 'Instagram Reels', 'Facebook', 'Threads', 'X', 'LinkedIn', 'Bluesky']
 
 T = {}
 
 T['en'] = dict(
     title='newsreel: free open-source AI video generator for YouTube, Shorts, TikTok and podcasts',
     description='Create videos with AI on your own computer, free. newsreel researches, writes the script, narrates in your '
-                'cloned voice, animates and publishes YouTube videos, Shorts, TikToks, Reels and podcasts. Open source, '
+                'cloned voice, animates, publishes YouTube videos, Shorts, TikToks and Reels and prepares podcasts. Open source, '
                 'macOS and Windows, no subscription.',
     keywords='AI video generator, free AI video generator, open source AI video generator, faceless YouTube channel, '
              'YouTube automation, AI voice cloning, text to video, YouTube Shorts generator, TikTok automation, '
@@ -49,23 +49,24 @@ T['en'] = dict(
     badge='Free · Open source · macOS and Windows',
     h1='The free AI video generator that runs <span class="grad">on your computer</span>',
     lead='Pick a topic, a language and how often to publish. newsreel researches with real sources, writes the script, '
-         'narrates in your own cloned voice, animates every scene and publishes your YouTube videos, Shorts, TikToks, '
-         'Reels and podcasts. No subscription, no editing, no showing your face.',
+         'narrates in your own cloned voice, animates every scene and publishes your YouTube videos, Shorts, TikToks '
+         'and Reels, with a podcast from the same episode. No subscription, no editing, no showing your face.',
     cta='Download free', cta_os={'mac': 'Download for Mac', 'win': 'Download for Windows'}, cta2='Star on GitHub',
     trust=['No subscription', 'No account', 'Open source (MIT)', 'Your data stays on your PC'],
     platforms_title='Publishes through the official APIs of',
+    platforms_note='Status today: YouTube uploads stay private until Google approves the app; Instagram, Facebook and Threads work for accounts added as testers until Meta\'s review; TikTok and LinkedIn need your own developer app, and TikTok posts stay private until its audit; X needs API credits on your own X developer account; Bluesky works now.',
     problem_kicker='Why newsreel',
     problem_title='A whole content channel, without a team',
     problem=[('⏱️', 'Hours become minutes', 'Research, script, voice-over, editing and posting usually take a day per video. newsreel does it while you do something else.'),
              ('💸', 'No monthly bill', 'Cloud AI video tools charge per minute of video. newsreel runs on your Mac or PC with open models, so making more costs nothing.'),
-             ('🔒', 'Private by design', 'Your voice, your scripts and your account tokens never leave your computer. There is no newsreel server.')],
+             ('🔒', 'Private by design', 'Your voice, your scripts and your account tokens stay on your computer. No newsreel server keeps your data.')],
     features_kicker='Features', features_title='Everything a video channel needs, in one free app',
     features=[('🔎', 'Research with real sources', 'Every fact needs a source and a date. Out-of-date or unsourced claims are blocked before they reach the script.'),
               ('✍️', 'AI script writer', 'Scripts tuned for retention, written by a local model (Ollama, LM Studio, llama.cpp) or by Claude, your choice.'),
               ('🎙️', 'AI voice cloning', 'Narration in your own voice from a short sample, checked word by word so nothing is mispronounced.'),
               ('🎬', 'Text to video, animated', 'Animated scenes, captions, brand colours and music. 16:9 episodes, long videos with chapters and vertical Shorts.'),
-              ('📲', 'Auto-post to every network', 'Schedule YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn and Bluesky from one queue.'),
-              ('🎧', 'AI podcast generator', 'Each episode also becomes a podcast with its article and RSS feed, listed on Spotify and Apple Podcasts.'),
+              ('📲', 'Auto-post to your networks', 'Schedule YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn and Bluesky from one queue.'),
+              ('🎧', 'AI podcast generator', 'Each episode also becomes a podcast: audio, covers, article and an RSS feed ready to submit to Spotify and Apple Podcasts.'),
               ('🌍', 'Six languages and dubbing', 'Channels in English, Portuguese, Spanish, French, German or Italian, with dubbing between them.'),
               ('📈', 'Learns what works', 'Reads your own metrics, A/B tests thumbnails and titles, and improves each new video.')],
     shots_title='A real desktop app, not a script', shots=[('app-home.png', 'Home screen of the newsreel app'), ('app-voice.png', 'Voice cloning screen'), ('app-model.png', 'Choosing a local AI model'), ('app-publishing.png', 'Publishing accounts and schedule')],
@@ -103,10 +104,10 @@ T['en'] = dict(
          ('What is the best free AI video generator for YouTube?', 'For a channel that publishes often, newsreel is built for it: it researches, writes, narrates in your voice, animates and posts, all free and on your own computer, without per-minute limits.'),
          ('Can I make a faceless YouTube channel with newsreel?', 'Yes. Narration uses your cloned voice or a synthetic one, and scenes are animated, so you never need to appear on camera.'),
          ('Does it need a GPU or the cloud?', 'No. It runs on a regular Mac or Windows PC; a GPU only makes the voice faster. Nothing is uploaded except what you decide to publish.'),
-         ('Which platforms can it post to?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky through their official APIs, and Substack for the podcast feed. Nothing is posted without your approval.'),
+         ('Which platforms can it post to?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn and Bluesky, through their official APIs. Some still depend on each platform\'s app review (see the note under the list of networks). Nothing is posted without your approval.'),
          ('Is AI voice cloning allowed?', 'Only with consent: clone your own voice or that of someone who agreed in writing. newsreel labels the content as AI-generated on each platform.'),
          ('Which languages does it support?', 'The app is in English and Portuguese. Channels deliver in English, Portuguese, Spanish, French, German or Italian, with dubbing between them.'),
-         ('Is my data safe?', 'There is no newsreel server. Account tokens stay in your system keychain and every post goes straight from your computer to the platform. See the privacy policy.')],
+         ('Is my data safe?', 'No newsreel server keeps your data. A small sign-in service only trades the sign-in code for a token on platforms that require it, and stores nothing. Account tokens stay in your system keychain and every post goes straight from your computer to the platform. See the privacy policy.')],
     final_title='Your next video can be ready tonight', final_text='Download newsreel, describe your channel and let it make the first episode.',
     footer_tag='Free, open-source AI video generator. MIT licence.',
     footer=[('privacy.html', 'Privacy policy'), ('terms.html', 'Terms of use'), ('oauth/deauthorize.html', 'Delete your data'), ('#cookies', 'Cookie settings'), (REPO + '/issues', 'Contact'), (REPO, 'GitHub')],
@@ -116,7 +117,7 @@ T['en'] = dict(
 T['pt-br'] = dict(
     title='newsreel: gerador de vídeos com IA grátis e open source para YouTube, Shorts, TikTok e podcast',
     description='Crie vídeos com IA de graça no seu computador. O newsreel pesquisa, escreve o roteiro, narra com a sua '
-                'voz clonada, anima e publica vídeos no YouTube, Shorts, TikTok, Reels e podcasts. Código aberto, '
+                'voz clonada, anima, publica vídeos no YouTube, Shorts, TikTok e Reels e prepara podcasts. Código aberto, '
                 'Mac e Windows, sem assinatura.',
     keywords='criar vídeos com IA, IA para criar vídeos, gerador de vídeo com IA grátis, canal dark, canal dark no YouTube, '
              'automatizar YouTube, clonar voz com IA, narração com IA, IA para YouTube Shorts, vídeos para TikTok com IA, '
@@ -127,23 +128,24 @@ T['pt-br'] = dict(
     badge='Grátis · Código aberto · Mac e Windows',
     h1='Crie vídeos com IA de graça, <span class="grad">no seu computador</span>',
     lead='Escolha o tema, o idioma e a frequência. O newsreel pesquisa em fontes reais, escreve o roteiro, narra com a sua '
-         'voz clonada, anima cada cena e publica seus vídeos no YouTube, Shorts, TikTok, Reels e podcast. Sem assinatura, '
+         'voz clonada, anima cada cena e publica seus vídeos no YouTube, Shorts, TikTok e Reels, com um podcast do mesmo episódio. Sem assinatura, '
          'sem edição e sem precisar aparecer.',
     cta='Baixar grátis', cta_os={'mac': 'Baixar para Mac', 'win': 'Baixar para Windows'}, cta2='Estrela no GitHub',
     trust=['Sem assinatura', 'Sem cadastro', 'Código aberto (MIT)', 'Seus dados ficam no seu PC'],
     platforms_title='Publica pelas APIs oficiais de',
+    platforms_note='Situação hoje: no YouTube os vídeos saem como privados até o Google aprovar o app; Instagram, Facebook e Threads funcionam para contas cadastradas como testadoras até a análise da Meta; TikTok e LinkedIn pedem o seu próprio app de desenvolvedor, e no TikTok os posts saem privados até a auditoria; o X exige créditos de API na sua própria conta de desenvolvedor; o Bluesky já funciona.',
     problem_kicker='Por que o newsreel',
     problem_title='Um canal inteiro, sem precisar de equipe',
     problem=[('⏱️', 'Horas viram minutos', 'Pesquisa, roteiro, locução, edição e postagem costumam levar um dia por vídeo. O newsreel faz tudo enquanto você cuida de outra coisa.'),
              ('💸', 'Sem mensalidade', 'Ferramentas de vídeo com IA na nuvem cobram por minuto. O newsreel roda no seu Mac ou PC com modelos abertos, então fazer mais vídeos não custa nada.'),
-             ('🔒', 'Privacidade de verdade', 'Sua voz, seus roteiros e os acessos às suas contas nunca saem do seu computador. Não existe servidor do newsreel.')],
+             ('🔒', 'Privacidade de verdade', 'Sua voz, seus roteiros e os acessos às suas contas ficam no seu computador. Nenhum servidor do newsreel guarda os seus dados.')],
     features_kicker='Recursos', features_title='Tudo o que um canal de vídeo precisa, num app gratuito',
     features=[('🔎', 'Pesquisa com fontes reais', 'Cada fato precisa de fonte e data. Informação velha ou sem fonte é barrada antes de entrar no roteiro.'),
               ('✍️', 'Roteiro com IA', 'Roteiros pensados para retenção, escritos por um modelo local (Ollama, LM Studio, llama.cpp) ou pelo Claude, como você preferir.'),
               ('🎙️', 'Clonar voz com IA', 'Narração com a sua própria voz a partir de uma amostra curta, conferida palavra por palavra para não errar a pronúncia.'),
               ('🎬', 'Texto em vídeo, animado', 'Cenas animadas, legendas, cores da sua marca e trilha. Episódio 16:9, vídeo longo com capítulos e Shorts verticais.'),
-              ('📲', 'Posta em todas as redes', 'Agende YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn e Bluesky numa fila só.'),
-              ('🎧', 'Podcast com IA', 'Cada episódio também vira podcast, com artigo e feed RSS, listado no Spotify e no Apple Podcasts.'),
+              ('📲', 'Posta nas suas redes', 'Agende YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn e Bluesky numa fila só.'),
+              ('🎧', 'Podcast com IA', 'Cada episódio também vira podcast: áudio, capas, artigo e feed RSS prontos para enviar ao Spotify e ao Apple Podcasts.'),
               ('🌍', 'Seis idiomas e dublagem', 'Canais em português, inglês, espanhol, francês, alemão ou italiano, com dublagem entre eles.'),
               ('📈', 'Aprende com os seus números', 'Lê as suas métricas, testa miniaturas e títulos (A/B) e melhora cada vídeo novo.')],
     shots_title='Um app de verdade, não um script', shots=[('app-home.png', 'Tela inicial do app newsreel'), ('app-voice.png', 'Tela de clonagem de voz'), ('app-model.png', 'Escolha do modelo de IA local'), ('app-publishing.png', 'Contas e agenda de publicação')],
@@ -181,10 +183,10 @@ T['pt-br'] = dict(
          ('Qual a melhor IA grátis para criar vídeos para o YouTube?', 'Para um canal que publica com frequência, o newsreel foi feito para isso: pesquisa, escreve, narra com a sua voz, anima e posta, tudo grátis e no seu computador, sem limite de minutos.'),
          ('Dá para fazer um canal dark com o newsreel?', 'Sim. A narração usa a sua voz clonada ou uma voz sintética, e as cenas são animadas, então você não precisa aparecer em momento nenhum.'),
          ('Precisa de placa de vídeo ou de nuvem?', 'Não. Roda num Mac ou PC com Windows comum; uma placa de vídeo só deixa a narração mais rápida. Nada sai do computador além do que você decide publicar.'),
-         ('Em quais redes ele posta?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn e Bluesky pelas APIs oficiais, e o Substack para o feed do podcast. Nada é postado sem a sua aprovação.'),
+         ('Em quais redes ele posta?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn e Bluesky, pelas APIs oficiais. Algumas ainda dependem da análise do app em cada plataforma (veja a nota abaixo da lista de redes). Nada é postado sem a sua aprovação.'),
          ('Clonar voz com IA é permitido?', 'Só com consentimento: clone a sua própria voz ou a de alguém que autorizou por escrito. O newsreel marca o conteúdo como gerado por IA em cada plataforma.'),
          ('Quais idiomas ele suporta?', 'O app está em português e inglês. Os canais saem em português, inglês, espanhol, francês, alemão ou italiano, com dublagem entre eles.'),
-         ('Meus dados ficam seguros?', 'Não existe servidor do newsreel. Os acessos às suas contas ficam no chaveiro do sistema e cada post vai direto do seu computador para a plataforma. Veja a política de privacidade.')],
+         ('Meus dados ficam seguros?', 'Nenhum servidor do newsreel guarda os seus dados. Um pequeno serviço de login só troca o código de login por um token nas plataformas que exigem isso, e não guarda nada. Os acessos às suas contas ficam no chaveiro do sistema e cada post vai direto do seu computador para a plataforma. Veja a política de privacidade.')],
     final_title='Seu próximo vídeo pode ficar pronto hoje', final_text='Baixe o newsreel, descreva o seu canal e deixe ele fazer o primeiro episódio.',
     footer_tag='Gerador de vídeos com IA, grátis e de código aberto. Licença MIT.',
     footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de uso'), ('oauth/deauthorize.html', 'Excluir seus dados'), ('#cookies', 'Preferências de cookies'), (REPO + '/issues', 'Contato'), (REPO, 'GitHub')],
@@ -194,7 +196,7 @@ T['pt-br'] = dict(
 T['pt-pt'] = dict(
     title='newsreel: gerador de vídeos com IA gratuito e de código aberto para YouTube, Shorts, TikTok e podcasts',
     description='Crie vídeos com inteligência artificial gratuitamente no seu computador. O newsreel pesquisa, escreve o '
-                'guião, narra com a sua voz clonada, anima e publica vídeos no YouTube, Shorts, TikTok, Reels e podcasts. '
+                'guião, narra com a sua voz clonada, anima, publica vídeos no YouTube, Shorts, TikTok e Reels e prepara podcasts. '
                 'Código aberto, Mac e Windows, sem subscrição.',
     keywords='criar vídeos com IA, gerador de vídeos com IA gratuito, inteligência artificial para vídeos, '
              'canal de YouTube sem mostrar a cara, automatizar o YouTube, clonar voz com IA, narração por IA, '
@@ -205,23 +207,24 @@ T['pt-pt'] = dict(
     badge='Gratuito · Código aberto · Mac e Windows',
     h1='Crie vídeos com IA gratuitamente, <span class="grad">no seu computador</span>',
     lead='Escolha o tema, o idioma e a frequência. O newsreel pesquisa em fontes reais, escreve o guião, narra com a sua '
-         'voz clonada, anima cada cena e publica os seus vídeos no YouTube, Shorts, TikTok, Reels e podcasts. Sem '
+         'voz clonada, anima cada cena e publica os seus vídeos no YouTube, Shorts, TikTok e Reels, com um podcast do mesmo episódio. Sem '
          'subscrição, sem edição e sem ter de aparecer.',
     cta='Descarregar grátis', cta_os={'mac': 'Descarregar para Mac', 'win': 'Descarregar para Windows'}, cta2='Estrela no GitHub',
     trust=['Sem subscrição', 'Sem registo', 'Código aberto (MIT)', 'Os seus dados ficam no seu computador'],
     platforms_title='Publica através das APIs oficiais de',
+    platforms_note='Situação atual: no YouTube os vídeos ficam privados até a Google aprovar a aplicação; Instagram, Facebook e Threads funcionam para contas registadas como testadoras até à análise da Meta; TikTok e LinkedIn exigem a sua própria aplicação de programador, e no TikTok as publicações ficam privadas até à auditoria; o X exige créditos de API na sua própria conta de programador; o Bluesky já funciona.',
     problem_kicker='Porquê o newsreel',
     problem_title='Um canal completo, sem precisar de equipa',
     problem=[('⏱️', 'Horas passam a minutos', 'Pesquisa, guião, locução, montagem e publicação costumam levar um dia por vídeo. O newsreel trata de tudo enquanto faz outra coisa.'),
              ('💸', 'Sem mensalidade', 'As ferramentas de vídeo com IA na nuvem cobram ao minuto. O newsreel corre no seu Mac ou PC com modelos abertos, por isso fazer mais vídeos não custa nada.'),
-             ('🔒', 'Privacidade a sério', 'A sua voz, os seus guiões e os acessos às suas contas nunca saem do seu computador. Não existe servidor do newsreel.')],
+             ('🔒', 'Privacidade a sério', 'A sua voz, os seus guiões e os acessos às suas contas ficam no seu computador. Nenhum servidor do newsreel guarda os seus dados.')],
     features_kicker='Funcionalidades', features_title='Tudo o que um canal de vídeo precisa, numa aplicação gratuita',
     features=[('🔎', 'Pesquisa com fontes reais', 'Cada facto precisa de fonte e data. Informação desatualizada ou sem fonte é bloqueada antes de entrar no guião.'),
               ('✍️', 'Guiões com IA', 'Guiões pensados para reter a audiência, escritos por um modelo local (Ollama, LM Studio, llama.cpp) ou pelo Claude, à sua escolha.'),
               ('🎙️', 'Clonar voz com IA', 'Narração com a sua própria voz a partir de uma amostra curta, verificada palavra a palavra para não falhar a pronúncia.'),
               ('🎬', 'Texto em vídeo, animado', 'Cenas animadas, legendas, as cores da sua marca e música. Episódio 16:9, vídeo longo com capítulos e Shorts verticais.'),
-              ('📲', 'Publica em todas as redes', 'Agende YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn e Bluesky numa única fila.'),
-              ('🎧', 'Podcast com IA', 'Cada episódio passa também a podcast, com artigo e feed RSS, disponível no Spotify e no Apple Podcasts.'),
+              ('📲', 'Publica nas suas redes', 'Agende YouTube, Shorts, TikTok, Reels, Facebook, Threads, X, LinkedIn e Bluesky numa única fila.'),
+              ('🎧', 'Podcast com IA', 'Cada episódio passa também a podcast: áudio, capas, artigo e feed RSS prontos a enviar para o Spotify e o Apple Podcasts.'),
               ('🌍', 'Seis idiomas e dobragem', 'Canais em português, inglês, espanhol, francês, alemão ou italiano, com dobragem entre eles.'),
               ('📈', 'Aprende com os seus números', 'Lê as suas métricas, testa miniaturas e títulos (A/B) e melhora cada novo vídeo.')],
     shots_title='Uma aplicação a sério, não um script', shots=[('app-home.png', 'Ecrã inicial da aplicação newsreel'), ('app-voice.png', 'Ecrã de clonagem de voz'), ('app-model.png', 'Escolha do modelo de IA local'), ('app-publishing.png', 'Contas e agenda de publicação')],
@@ -259,10 +262,10 @@ T['pt-pt'] = dict(
          ('Qual é o melhor gerador de vídeos com IA gratuito para o YouTube?', 'Para um canal que publica com frequência, o newsreel foi feito para isso: pesquisa, escreve, narra com a sua voz, anima e publica, tudo gratuitamente e no seu computador, sem limite de minutos.'),
          ('Posso ter um canal de YouTube sem mostrar a cara?', 'Sim. A narração usa a sua voz clonada ou uma voz sintética, e as cenas são animadas, por isso nunca precisa de aparecer.'),
          ('Precisa de placa gráfica ou da nuvem?', 'Não. Corre num Mac ou PC com Windows normal; uma placa gráfica só torna a narração mais rápida. Nada sai do computador além do que decidir publicar.'),
-         ('Em que redes publica?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn e Bluesky através das APIs oficiais, e o Substack para o feed do podcast. Nada é publicado sem a sua aprovação.'),
+         ('Em que redes publica?', 'YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, Threads, X, LinkedIn e Bluesky, através das APIs oficiais. Algumas ainda dependem da análise da aplicação em cada plataforma (veja a nota por baixo da lista de redes). Nada é publicado sem a sua aprovação.'),
          ('Clonar voz com IA é permitido?', 'Só com consentimento: clone a sua própria voz ou a de alguém que autorizou por escrito. O newsreel identifica o conteúdo como gerado por IA em cada plataforma.'),
          ('Que idiomas suporta?', 'A aplicação está em português e inglês. Os canais saem em português, inglês, espanhol, francês, alemão ou italiano, com dobragem entre eles.'),
-         ('Os meus dados estão seguros?', 'Não existe servidor do newsreel. Os acessos às suas contas ficam no porta-chaves do sistema e cada publicação vai diretamente do seu computador para a plataforma. Consulte a política de privacidade.')],
+         ('Os meus dados estão seguros?', 'Nenhum servidor do newsreel guarda os seus dados. Um pequeno serviço de início de sessão apenas troca o código por um token nas plataformas que o exigem, e não guarda nada. Os acessos às suas contas ficam no porta-chaves do sistema e cada publicação vai diretamente do seu computador para a plataforma. Consulte a política de privacidade.')],
     final_title='O seu próximo vídeo pode ficar pronto hoje', final_text='Descarregue o newsreel, descreva o seu canal e deixe-o fazer o primeiro episódio.',
     footer_tag='Gerador de vídeos com IA, gratuito e de código aberto. Licença MIT.',
     footer=[('privacy.html', 'Política de privacidade'), ('terms.html', 'Termos de utilização'), ('oauth/deauthorize.html', 'Eliminar os seus dados'), ('#cookies', 'Preferências de cookies'), (REPO + '/issues', 'Contacto'), (REPO, 'GitHub')],
@@ -388,6 +391,7 @@ def page(code):
 <section class="platforms"><div class="wrap">
   <p>{e(t["platforms_title"])}</p>
   <ul>{plats}</ul>
+  <p class="pnote">{e(t["platforms_note"])}</p>
 </div></section>
 
 <section class="block"><div class="wrap">
