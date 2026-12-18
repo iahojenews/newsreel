@@ -1,0 +1,1 @@
+- Windows: the taskbar shows newsreel's icon instead of a generic one. The shortcuts now carry the app's ID (packaging/windows/set-appid.ps1, also run by the app at start, so an existing install is fixed without reinstalling).

@@ -95,3 +95,12 @@ def test_claude_exe_finds_the_desktop_apps_copy(tmp_path):
     assert util.claude_exe(home=tmp_path, env=env) == str(exe)
     exe.unlink()
     assert util.claude_exe(home=tmp_path, env=env) is None
+
+
+def test_shortcut_app_id_only_on_windows_and_matches_the_script():
+    from newsreel import desktop
+    from newsreel.util import ROOT
+    assert desktop.shortcut_app_id('posix') is False
+    script = (ROOT / 'packaging' / 'windows' / 'set-appid.ps1').read_text(encoding='utf-8')
+    assert f"$AppId = '{desktop.APP_ID}'" in script
+    assert 'set-appid.ps1' in (ROOT / 'packaging' / 'windows' / 'install.ps1').read_text(encoding='utf-8')

@@ -66,7 +66,10 @@ class Parts(QWidget):
             row = self.rows.get(p['key'])
             if row and j and j['state'] == 'running':
                 running = True
-                row['line'].setText(last_line(j.get('output')) or t('Starting...'))
+                from .simple import is_advanced
+                mins = max(0, int((time.time() - (j.get('started') or time.time())) // 60))
+                row['line'].setText(last_line(j.get('output')) or t('Starting...') if is_advanced() else
+                                    t('Downloading and installing · {n} min so far. You can keep using the app.', n=mins))
         self.timer.start(1000 if running else 5000)
 
     def _draw(self, parts, jobs):
@@ -92,7 +95,9 @@ class Parts(QWidget):
                 b.clicked.connect(lambda _c=False, a=p['action'], m=p.get('model'): self.install(a, m))
                 rl.addWidget(b); bar.hide()
                 if j and j['state'] == 'failed':
-                    line.setText(t('The install stopped. See Tools for the details.'))
+                    from .simple import is_advanced
+                    line.setText(t('The install stopped. See Tools for the details.') if is_advanced() else
+                                 t('The install stopped. Check the internet connection and try again.'))
             if not (j and j['state'] == 'running'):
                 bar.hide()
             self.grid.addWidget(mark, i * 2, 0, Qt.AlignTop); self.grid.addWidget(name, i * 2, 1)
@@ -180,6 +185,11 @@ class Production(QWidget):
         self.step = QLabel(); self.step.setWordWrap(True); lay.addWidget(self.step)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMinimumHeight(160)
         self.details = Collapsible(t('Show details'), self.log); lay.addWidget(self.details)  # the technical log, closed
+        from .simple import advanced_only
+        advanced_only(self.details)  # simple mode: the steps say what happens; the log is for support
+        self.copy = QPushButton(t('Copy the technical report')); self.copy.setFlat(True); self.copy.hide()
+        self.copy.setToolTip(t('Copies what the computer recorded, to send to whoever helps you.'))
+        self.copy.clicked.connect(self.copy_report); lay.addWidget(self.copy, 0, Qt.AlignLeft)
         self.result = Result(); lay.addWidget(self.result)
         self.start.clicked.connect(self.go)
         self.cancel.clicked.connect(self.stop)
@@ -194,6 +204,11 @@ class Production(QWidget):
         else:
             self.result.clear_msg()
         self.refresh()
+
+    def copy_report(self):
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(self.log.toPlainText())
+        self.result.ok(t('Report copied. Paste it in a message to whoever helps you.'))
 
     def open_review(self):
         prod = appcore.production_state()
@@ -290,12 +305,16 @@ class Production(QWidget):
             else:
                 from .forms import explain
                 what, todo = explain(prod.get('detail') or last_line(j.get('output')) or '')
+                from .simple import is_advanced
                 self.step.setText(t('Production stopped.') + (f' {what}' if what else '') + ('\n' + t('What to do: {x}', x=todo) if todo else
-                                  '\n' + t('Open "Show details" to see where it stopped, then try again.')))
+                                  '\n' + (t('Open "Show details" to see where it stopped, then try again.') if is_advanced() else
+                                          t('Try again. If it stops at the same place, copy the technical report and send it to whoever helps you.'))))
             if self.log.toPlainText() != (j.get('output') or ''):
                 self.log.setPlainText(j.get('output') or '')
         else:
             self.step.setText('')
+        from .simple import is_advanced
+        self.copy.setVisible(bool(j) and j['state'] == 'failed' and not is_advanced())
         self.review.setVisible(bool(prod and prod.get('waiting') and not running))
         stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
         self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
