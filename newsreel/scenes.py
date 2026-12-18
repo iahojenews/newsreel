@@ -117,11 +117,19 @@ def resolve(spec, turns, aligned, zero_first=True):
         prev = turn['start']
         for sc in line.get('scenes', []):
             where = f'{turn["id"]} / {sc["type"]}'
-            t = find(words, sc['at'], prev, where) if sc.get('at') else prev
+
+            def at(phrase, after):  # a word the turn no longer says (the text was fixed after the scenes): skipped, not fatal
+                try:
+                    return find(words, phrase, after, where)
+                except SystemExit as e:
+                    print(f'[render] {e}: that action is left out', flush=True); return None
+            t = (at(sc['at'], prev) if sc.get('at') else None) or prev
             marks, cur = [], t
             for phrase in sc.get('on', []):
-                cur = find(words, phrase, cur, where); marks.append(round(cur, 3)); cur += .01
-            beats = sorted(round(find(words, ph, t, where), 3) for ph in sc.get('beats', []))  # camera accent on a word
+                hit = at(phrase, cur)
+                if hit is not None:
+                    cur = hit; marks.append(round(cur, 3)); cur += .01
+            beats = sorted(round(b, 3) for b in (at(ph, t) for ph in sc.get('beats', [])) if b is not None)  # camera accent on a word
             if len(beats) > 2: raise SystemExit(f'{where}: at most 2 words in "beats" per scene; use "on" for the object\'s actions.')
             out.append({**{k: v for k, v in sc.items() if k not in ('at', 'on', 'beats')}, 't': round(t, 3), 'marks': marks, 'beat_marks': beats}); prev = max(cur, t + .01)
     if not out: raise SystemExit('The script has no scenes.')

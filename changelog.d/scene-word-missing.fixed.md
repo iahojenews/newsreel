@@ -1,0 +1,1 @@
+- A scene word the turn no longer says (the text was fixed after the scenes were written) is left out with a note instead of stopping the video.
