@@ -1,1 +1,0 @@
-- The new icon shows everywhere: Windows shortcuts point at a copy named after the icon's content, so the taskbar and Start menu stop showing the cached old icon; on macOS the app bundle is registered again after an update, so Finder and the Dock read the new icon.

@@ -1,1 +1,0 @@
-- When production stops at the fact check, Home and Episodes say how many sentences have no source and offer "Check the sentences without a source", apart from the approval to publish.

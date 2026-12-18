@@ -1,1 +1,0 @@
-- Website on its own domain, newsreel.iahoje.news, with About pages (creator and supporter), the privacy policy and terms in the new layout in English and Brazilian Portuguese, a screenshot gallery that opens larger (arrows, swipe, Esc) and an invitation to open an issue under the FAQ.
