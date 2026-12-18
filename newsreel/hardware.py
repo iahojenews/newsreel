@@ -71,7 +71,11 @@ def gpus(run=_run):
 TORCH_INDEX = {'cuda': 'https://download.pytorch.org/whl/cu126',     # NVIDIA, drivers from 560 on; the longest run of torch builds
                'rocm': 'https://download.pytorch.org/whl/rocm6.4',   # AMD on Linux (PyTorch has no ROCm build for Windows)
                'mps': None, 'cpu': None}                             # PyPI's build: Apple's GPU on a Mac, else the processor
-MPS_MIN_RAM = 32 * GB  # below this, Apple's GPU swapped for minutes on one sentence with a language model loaded
+# The voice (VoxCPM2) runs in float32 on Apple's GPU: half precision there glitches its audio (voxcpm's own note).
+# 32 GB came from a test with the language model still loaded beside it; the language model now leaves memory before
+# the voice (llm.unload_local), and tts.py caps Apple's GPU at its own memory (no swap) and finishes on the processor
+# if it runs out.
+MPS_MIN_RAM = 16 * GB
 
 
 def accelerator(g=None, ram=None, system=None, machine=None, run=_run) -> str:
@@ -82,7 +86,7 @@ def accelerator(g=None, ram=None, system=None, machine=None, run=_run) -> str:
         return 'cuda'
     if system == 'Linux' and (shutil.which('rocm-smi') or Path('/opt/rocm').exists()):
         return 'rocm'
-    if system == 'Darwin' and machine == 'arm64':
+    if apple_silicon(system, machine):
         ram = ram_bytes() if ram is None else ram
         return 'mps' if (ram or 0) >= MPS_MIN_RAM else 'cpu'
     return 'cpu'
@@ -99,6 +103,44 @@ def torch_device(torch, accel=None) -> str:
     if mps is not None and mps.is_available() and (accel or accelerator()) == 'mps':
         return 'mps'
     return 'cpu'
+
+
+def apple_silicon(system=None, machine=None) -> bool:
+    return (system or platform.system()) == 'Darwin' and (machine or platform.machine()).lower() == 'arm64'
+
+
+def _encodes(ffmpeg, encoder, run=subprocess.run) -> bool:
+    """Does this ffmpeg encode with `encoder` here? One real frame, not just the build's list: a listed hardware
+    encoder can still refuse to start."""
+    try:
+        r = run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=size=320x240:rate=1:duration=1',
+                 '-frames:v', '1', '-an', '-c:v', encoder, '-b:v', '1M', '-f', 'null', '-'], capture_output=True, timeout=20)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+_HW = {}
+
+
+def gpu_encode(setting=None, system=None, machine=None) -> bool:
+    """Encode the video on the graphics chip? video.gpu_encode in the config decides when set (true or false).
+    Left out: yes on Apple silicon, whose VideoToolbox encoder takes the H.264 off the processor, else no."""
+    if setting is not None:
+        return bool(setting)
+    return apple_silicon(system, machine)
+
+
+def h264_args(ffmpeg, bitrate, setting=None, system=None, machine=None, probe=_encodes) -> list[str]:
+    """ffmpeg's H.264 encoder arguments at this bitrate: VideoToolbox when gpu_encode() and this ffmpeg can use it,
+    else libx264."""
+    if gpu_encode(setting, system, machine):
+        key = (ffmpeg, 'h264_videotoolbox')
+        if key not in _HW:
+            _HW[key] = probe(ffmpeg, 'h264_videotoolbox')
+        if _HW[key]:
+            return ['-c:v', 'h264_videotoolbox', '-b:v', bitrate, '-allow_sw', '1']
+    return ['-c:v', 'libx264', '-b:v', bitrate]
 
 
 def detect(run=_run):

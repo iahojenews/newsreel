@@ -25,7 +25,7 @@ newsreel setup-install ollama-model --model qwen3.5:9b
 newsreel setup-status
 ```
 
-The voice step runs where the machine runs it best (`newsreel hardware` shows it as `accelerator`): an NVIDIA card gets the CUDA build of PyTorch (PyPI's build for Windows runs on the processor only, about 13 times slower: around 5 minutes a turn instead of 20 seconds), an AMD card under Linux gets ROCm, a Mac with Apple silicon and at least 32 GB uses Apple's GPU (with less, a loaded language model made it swap), and anything else the processor. `--cuda` forces CUDA; `NEWSREEL_TTS_DEVICE` forces the device when the voice runs.
+The voice step runs where the machine runs it best (`newsreel hardware` shows it as `accelerator`): an NVIDIA card gets the CUDA build of PyTorch (PyPI's build for Windows runs on the processor only, about 13 times slower: around 5 minutes a turn instead of 20 seconds), an AMD card under Linux gets ROCm, a Mac with Apple silicon and at least 16 GB uses Apple's GPU in float32 (the language model leaves memory first; the GPU is capped at the memory macOS gives it, so it errors instead of swapping, and the voice then goes on with the processor), and anything else the processor. On Apple silicon the captions and voice check use Whisper through MLX (`mlx-whisper`, installed on first use by an older install), and the video is encoded with VideoToolbox. `--cuda` forces CUDA; `NEWSREEL_TTS_DEVICE` forces the device when the voice runs.
 
 ## How the recommendation works
 
