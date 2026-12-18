@@ -4,6 +4,12 @@ All notable changes to this project are documented here, and the project uses [S
 
 From 0.3.7 on, [release-please](https://github.com/googleapis/release-please) writes each version from the titles of the pull requests it contains (New features, Bug fixes, Performance, Security, Dependencies); see [docs/branching.md](docs/branching.md). Earlier versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added, Changed, Deprecated, Removed, Fixed, Security).
 
+## [0.3.6] — 2026-12-18
+
+### Changed
+- The fact check no longer stops production: the AI rewrites the sentences without a source from the sources, checks again, and takes out what still has no source; the review screen lists each change.
+- GitHub release notes come from CHANGELOG.md, grouped into New features, Changes, Bug fixes and Security (`scripts/release_notes.py`); a tag whose version has no section in CHANGELOG.md fails instead of publishing empty notes, and the "Release notes" workflow rewrites the notes of releases already published.
+
 ## [0.3.5] — 2026-12-18
 
 ### Added

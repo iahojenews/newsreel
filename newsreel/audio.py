@@ -41,10 +41,78 @@ def lang():
     return i18n.L().get('whisper') or i18n.L()['code'].split('-')[0]
 
 
+MLX_REPO = 'mlx-community/whisper-{size}-mlx'  # the same OpenAI weights, converted for Apple's MLX
+
+
+class MlxWhisper:
+    """Whisper on Apple's GPU through MLX (mlx-whisper), with openai-whisper's transcribe(): same weights, same text
+    and word timings. Half precision, which MLX runs well on Apple silicon; openai-whisper there stays on the processor,
+    because its sparse word timings do not run on Apple's GPU."""
+
+    def __init__(self, path):
+        self.path = str(path)
+
+    def transcribe(self, audio, **kw):
+        import mlx_whisper
+        kw.pop('fp16', None)
+        return mlx_whisper.transcribe(str(audio), path_or_hf_repo=self.path, **kw)
+
+
+def _mlx_model(size, download=None):
+    """The MLX copy of Whisper `size` in models/whisper-mlx/, downloaded the first time (~0.3 GB for small)."""
+    target = MODELS / 'whisper-mlx' / size
+    if not (target / 'config.json').exists():
+        print(f'[captions] Downloading Whisper {size} for Apple silicon (once)', flush=True)
+        if download is None:
+            from huggingface_hub import snapshot_download as download
+        download(MLX_REPO.format(size=size), local_dir=str(target))
+    return MlxWhisper(target)
+
+
+MLX_WHISPER = 'mlx-whisper==0.4.3'  # the same pin as install/requirements.txt
+
+
+def _install_mlx(run=subprocess.run) -> bool:
+    """An install made before mlx-whisper joined install/requirements.txt gets it the first time it needs captions
+    (an app update does not install the captions step again). One try: a failure is remembered and Whisper stays
+    on the processor."""
+    tried = MODELS / 'whisper-mlx' / 'install-failed'
+    if tried.exists():
+        return False
+    print('[captions] Installing Whisper for Apple silicon (once)', flush=True)
+    r = run([sys.executable, '-m', 'pip', 'install', '--quiet', MLX_WHISPER], capture_output=True, text=True)
+    if r.returncode:
+        tried.parent.mkdir(parents=True, exist_ok=True); tried.write_text((r.stderr or r.stdout or '')[-2000:], encoding='utf-8')
+        return False
+    import importlib
+    importlib.invalidate_caches()
+    return True
+
+
+def whisper_engine(system=None, machine=None, have=None, install=None) -> str:
+    """mlx on Apple silicon, else openai. NEWSREEL_WHISPER=openai or mlx forces it."""
+    forced = os.environ.get('NEWSREEL_WHISPER', '').strip().lower()
+    if forced in ('mlx', 'openai'):
+        return forced
+    from .hardware import apple_silicon
+    if not apple_silicon(system, machine):
+        return 'openai'
+    import importlib.util
+    have = have or (lambda name: importlib.util.find_spec(name) is not None)
+    if have('mlx_whisper') or (install or _install_mlx)():
+        return 'mlx'
+    return 'openai'
+
+
 def whisper_model(size):
     if sys.platform == 'darwin':  # numba's compiled word-timing (DTW) crashes on recent macOS; plain Python is fast enough
         os.environ.setdefault('NUMBA_DISABLE_JIT', '1')
     os.environ['PATH'] = str(Path(tool('ffmpeg')).parent) + os.pathsep + os.environ['PATH']
+    if whisper_engine() == 'mlx':
+        try:
+            return _mlx_model(size)
+        except Exception as e:  # noqa: BLE001 - no download (offline, Hugging Face down): the processor still works
+            print(f'[captions] Whisper for Apple silicon is not available ({e}); using the processor', flush=True)
     import torch
     import whisper
     # CUDA when there is one (NVIDIA, or AMD through ROCm); Whisper's sparse word timings do not run on Apple's GPU
