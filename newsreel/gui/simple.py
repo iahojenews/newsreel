@@ -43,10 +43,11 @@ def apply_sections(key: str, page: QWidget, advanced: bool | None = None):
         if box.title() in titles:
             box.setVisible(adv)
     for w in page.findChildren(QWidget):  # widgets a screen marked as technical (a log, a command line, an address)
-        if w.property('advanced'):
-            w.setVisible(adv)
-        elif w.property('simple'):
-            w.setVisible(not adv)
+        if w.property('advanced') or w.property('simple'):
+            show = adv if w.property('advanced') else not adv
+            # a long checkbox was wrapped into a row with its own label (common.wrap_check): the row goes with it
+            (w.parentWidget() if w.property('wrapped') is not None else w).setVisible(show)
+            w.setVisible(show)
 
 
 def advanced_only(*widgets):
