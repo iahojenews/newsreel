@@ -12,7 +12,8 @@ No text slides: each turn shows an object that does what the sentence says, and 
 - `at`: word where the scene enters (default: start of the turn). `on`: words, in order, that trigger each action. `beats`: up to 2 words with a camera accent.
 - A word that is not spoken (according to the transcript) fails the build. Use words the transcript spells the same way as the script.
 - A turn without `scenes` keeps the previous scene. The first turn needs a scene.
-- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode). A title a little longer gets smaller type, down to 70% of the base size; past that the build fails with "Scene title too long".
+- Title markup: `*part*` gets the gradient highlight; `**part**` gets the stamp treatment (2–3 huge words that hit on their spoken word); numbers and names (`make.entities`) are emphasized on their own. A title is a 3–6 word phrase: more than 6 words prints a warning, more than 9 fails the build and `nr validate` (code `title_words`). A title too wide for its box may shrink to 75% of its size; past that the build fails ("Scene title too long"): use fewer words, never smaller type.
+- `title_style` (optional): how the title behaves, see §Kinetic titles.
 - The turn's `source_ids` become the on-screen credit (the locale's "Source: ..." label) until the source changes. Every turn about an important story has a source.
 - Numbers in `to`, `value` and `pct` use the delivery language's separators (`1,300` and `$8.90` in English; `1.300` and `R$ 8,90` in pt-BR).
 
@@ -38,6 +39,20 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | pros and cons, weight on each side | `weigh` |
 | the stories to come, in quick shots (the loop turn) | `teaser` (`shots: [{label, icon \| img}]`, `images`) |
 | the identification sting, mid-video CTA, legal notice | `brand` (never the opening) |
+
+## Kinetic titles
+
+The title acts with the voice instead of sitting still beside the object (`newsreel/kinetic.py`). Each scene gets one of these, chosen by the build or set with `title_style`:
+
+| `title_style` | What it does |
+|---|---|
+| `half` | the fixed title beside the object (the classic headline). In the episode **at most once per story**, on its first scene; a second one in the same story becomes a `lower-third`. In a Short, the first scene's title above the object (the feed preview) |
+| `lower-third` | small, with a bar, on the side away from the object (episode) or small above it (Short): anchors the topic while the object has the frame. Full-frame photos and clips always use it |
+| `stamp` | 2–3 huge words (the `**part**`, else the highlighted part) that hit on their spoken word with an impact sound (`sound.motion`), then get out of the way: the title stays as a lower third. A `**part**` in the title picks it |
+| `build` | the words arrive on the words being spoken (`audio/captions-aligned.json`); a word said more than 1.5 s after the scene starts lands in sequence. In the episode the phrase then steps down to the lower third |
+| `label` | a tag attached to the object, inside its scene, so it moves with it (never on full-frame media) |
+
+After the story's first scene the build alternates `build`, `label` and `lower-third` (never the same twice in a row). The first scene's title is whole at frame 0, whatever its style. `video/scene-report.json` lists the style of each scene (`titles`) and the text on screen in the first seconds (`screen_text`, read by the mute test in [shorts.md](shorts.md)).
 
 ## The cold open (the first seconds)
 

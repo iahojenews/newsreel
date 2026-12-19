@@ -851,7 +851,7 @@ DANGLING = {'nesta', 'neste', 'nos', 'nas', 'pelo', 'pela', 'mas', 'é', 'seu', 
 def headline(text: str, most: int = 38) -> str:
     """A complete short phrase from a sentence: its first clause, cut at a word and never on a dangling word."""
     first = re.split(r'(?<=[.!?;:])\s+|,\s+', text.strip())[0].rstrip('.!?;:,')
-    ws = first.split()
+    ws = first.split()[:6]  # an on-screen phrase reads at a glance up to 6 words (kinetic.WARN_WORDS)
     while len(ws) > 1 and len(' '.join(ws)) > most:
         ws.pop()
     while len(ws) > 1 and ws[-1].lower().strip(',') in DANGLING:

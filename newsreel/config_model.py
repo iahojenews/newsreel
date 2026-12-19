@@ -142,6 +142,7 @@ class Voice(Section):
     steps: int = Field(20, ge=1, le=200)
     pause_ms: int = Field(110, ge=0, le=2000)
     default_voice: Literal['male', 'female'] = 'male'  # the voice that comes with Newsreel, when no one recorded theirs
+    aligner: Literal['whisper', 'whisperx'] = 'whisper'  # word timings of the captions; whisperx is optional (audio.whisperx_words)
 
 
 PROVIDER = Literal['claude-code', 'codex-cli', 'anthropic-api', 'openai-compatible']

@@ -28,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import master
 from .util import cfg, read, tool, write
 
 # Defaults of config `video.check`. config/channel.example.json carries the same values (a test keeps them equal).
@@ -72,7 +73,7 @@ DEFAULTS = {
     'short': {
         'max_still_seconds': 2.0,
         'shot_median_seconds': [0.8, 6.0],
-        'safe_areas': {'bottom': [0.0, 0.83, 1.0, 1.0], 'right_buttons': [0.86, 0.45, 1.0, 0.83], 'top_bar': [0.0, 0.0, 1.0, 0.045]},
+        'safe_areas': master.safe_union(),  # YouTube Shorts, TikTok and Reels together (master.SAFE_AREAS)
     },
 }
 

@@ -10,7 +10,7 @@ Each script turn may have `scenes`; a turn without `scenes` keeps the previous s
                "icon": "lucide:star", "name": "owner/repo", "to": "80 thousand", "label": "GitHub stars"}]}
 `at` = word where the scene enters (default: start of the turn). `on` = words, in order, that trigger
 each action of the object. `beats` (up to 2) = words with a camera accent. `*part*` in the title is
-highlighted. A word that is not spoken fails the build, and so does more than MAX_GAP seconds without action.
+highlighted, `**part**` stamped; the title acts with the voice (newsreel/kinetic.py: half, lower-third, stamp, build, label). A word that is not spoken fails the build, and so does more than MAX_GAP seconds without action.
 
 Types (number of words in `on`):
   counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  card with a counter
@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import check_edit, i18n, motion
+from . import check_edit, i18n, kinetic, motion
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -622,7 +622,7 @@ LAYOUT = {
 .logo{position:absolute;left:70px;top:112px;height:64px}.src{position:absolute;left:70px;top:186px;font-size:27px;font-weight:650;color:#AEBBE0;right:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
 #disc{position:absolute;left:-90px;top:1010px;width:1200px;height:330px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.28),rgba(85,206,237,.05) 70%,transparent)}
 #disc i{position:absolute;inset:40px 110px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:80px 250px;border-color:rgba(255,122,217,.5)}
-.cap{position:absolute;left:70px;width:940px;top:1268px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}
+.cap{position:absolute;left:80px;width:840px;top:1440px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}
 .cap span{display:inline-block;margin:0 .02em;color:#8E9BCB}
 #end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:50px;visibility:hidden;opacity:0;background:radial-gradient(90% 60% at 50% 45%,#1B2A86,#070B24)}
 #ga{left:-260px;top:300px}#gb{left:480px;top:620px}"""),
@@ -655,20 +655,8 @@ def fontify(css):
 
 
 def headline(hid, text, width=900, lines=2, base=72, style=''):
-    out = ''
-    for k, part in enumerate(text.split('*')):
-        for w in part.split():
-            if re.fullmatch(r'[?!.,:;…]+', w) and out.endswith('</span> '):
-                out = out[:-8] + f'{escape(w)}</span> '; continue
-            out += f'<span class="w{" em" if k % 2 else ""}">{escape(w)}</span> '
-    plain = text.replace('*', '')
-    wide = textw(plain, base)
-    if wide > lines * width:  # a long title gets smaller type (down to 70%) before it fails
-        px = int(base * lines * width / wide * .95)
-        if px < base * .7: raise SystemExit(f'Scene title too long ({lines} lines max): {plain!r}')
-        style = f'{style};font-size:{px}px'.lstrip(';')
-    st = f' style="{style}"' if style else ''
-    return f'<div class="hd" id="{hid}"{st}>{out}</div>'
+    """The classic title element (kinetic.headline: emphasis markup, word limits, sized to its box)."""
+    return kinetic.headline(hid, text, width, lines, base, style)
 
 
 # where the object and the headline stand in the episode; a scene without `layout` gets one in turn (never the one before)
@@ -734,11 +722,16 @@ def families(scenes):
     return scenes
 
 
-def stage(js, scenes, speech, hd, fmt='short', W=W):
+def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False):
+    """The scenes and their titles on the timeline. `spoken`: the edition's words with their times (the kinetic
+    titles land on them); `burned`: captions are on screen (the episode's titles keep clear of them).
+    Sets `js.screen_text`: the text events of the titles ({at, text, kind}), for the mute test."""
     body, heads = '', ''
     if fmt == 'episode':
         layouts(scenes)
     families(scenes)
+    kinetic.variants(scenes, fmt)
+    js.screen_text = []
     cuts = 0
     for i, s in enumerate(scenes):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
@@ -750,8 +743,9 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         html = SCENES[s["type"]](sid, s, t, end, js)
         if s.get('src') and s['type'] in DRESSABLE:  # the story's official photo or video inside the drawn object
             html = _media.dress(html, s, sid)
-        body += f'<section class="sc" id="{sid}">{html}</section>'
-        heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
+        beside, inside, seen = kinetic.title(js, i, s, end, fmt, hd, list(spoken), burned)
+        body += f'<section class="sc" id="{sid}">{html}{inside}</section>'
+        heads += beside; js.screen_text += seen
         first = js.first
         if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
             js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:{motion.ease("enter")}}},0);'); s['_settle'] = True
@@ -763,7 +757,6 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
             js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("enter")}}},{t});')
-        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:{motion.DUR["base"]},stagger:.06,ease:{motion.ease("enter")}}},{t});'))
         for b in s.get('beat_marks', []):
             accent(js, i, b)
         if i + 1 < len(scenes):  # the exit mirrors the scene's entrance family, shorter than it
@@ -819,18 +812,6 @@ def fill_gaps(scenes, speech, holds=()):
             s.setdefault('beat_marks', []).extend(new); s['beat_marks'].sort(); added += [(i, b) for b in new]
             print(f'[render] {n:.2f}s without action at {a:.2f}s: {k - 1} camera accents across it', flush=True)
     return added
-
-
-def chunks(aligned, longest=18, most=3):
-    out = []
-    for c in aligned:
-        cur = []
-        for w in c['words']:
-            if cur and (len(cur) == most or len(' '.join(x['text'] for x in cur + [w])) > longest or re.search(r'[.,?!:;]$', cur[-1]['text'])):
-                out.append(cur); cur = []
-            cur.append(w)
-        if cur: out.append(cur)
-    return out
 
 
 def gaps(scenes, speech, holds=()):
@@ -932,6 +913,8 @@ def build(unit: Path):
             key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
             if key and story is not None and key != story and fmt == 'episode':
                 got[0]['cut'] = True  # the next story starts: a full-frame transition
+            for g in got:
+                g['_story'], g['_turn'] = key or story or (), t.get('id')
             story = key or story; scenes += got
     scenes[0]['t'] = 0.0
     holds(scenes)
@@ -979,7 +962,9 @@ def build(unit: Path):
     music = music if music and music.exists() else None
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
-    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
+    burned = fmt == 'short' or bool(cfg('video.burn_captions_episode', False))
+    spoken = [w for c in aligned for w in c['words']]
+    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd, spoken, burned and fmt == 'episode')
     for i, b in fill_gaps(scenes, speech, js.holds):  # after the scenes: a deliberate hold (js.hold) is not filled
         accent(js, i, b)
     bad = gaps(scenes, speech, js.holds)
@@ -1003,18 +988,13 @@ def build(unit: Path):
             js.append(f'tl.set("#src{i}",{{autoAlpha:1}},{t["start"]:.3f});')
         nxt = next((u['start'] for u in turns[i + 1:] if ' · '.join(dict.fromkeys(pubs[x] for x in (u.get('source_ids') or []) if x in pubs)) != label), duration)
         if label: js.append(f'tl.set("#src{i}",{{autoAlpha:0}},{nxt:.3f});')
-    caps = ''
-    if fmt == 'short' or cfg('video.burn_captions_episode', False):
-        groups = chunks(aligned) if fmt == 'short' else chunks(aligned, 60, 10)
-        cap_w, cap_base, cap_low = (940, 78, 48) if fmt == 'short' else (1700, 44, 30)
-        for i, g in enumerate(groups):
-            a = g[0]['start']; b = min(groups[i + 1][0]['start'], g[-1]['end'] + .5) if i + 1 < len(groups) else speech
-            fs = size(' '.join(w['text'] for w in g), cap_w - 60, cap_base, cap_low)
-            caps += f'<div class="cap" id="c{i}" style="font-size:{fs}px">' + ' '.join(f'<span id="c{i}w{n}">{escape(w["text"])}</span>' for n, w in enumerate(g)) + '</div>'
-            js.append(f'tl.set("#c{i}",{{autoAlpha:1}},{a:.3f});tl.set("#c{i}",{{autoAlpha:0}},{b:.3f});')
-            for n, w in enumerate(g):
-                js.append(f'tl.to("#c{i}w{n}",{{color:"{CYAN}",duration:.05}},{w["start"]:.3f});')
-                if n + 1 < len(g): js.append(f'tl.to("#c{i}w{n}",{{color:"{INK}",duration:.12}},{g[n + 1]["start"]:.3f});')
+    caps, screen = '', list(js.screen_text)
+    from .checks import on_screen
+    screen += [dict(at=s['t'], text=on_screen({k: v for k, v in s.items() if k != 'title' and not k.startswith('_')}), kind='object')
+               for s in scenes if s['t'] < 6]
+    if burned:  # captions v2 (kinetic.captions): the active word pops, key words in the accent colour
+        caps, said = kinetic.captions(js, aligned, turns, fmt, speech)
+        screen += said
     end = ''
     if fmt == 'short':
         follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
@@ -1035,7 +1015,8 @@ def build(unit: Path):
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
-               families=[s.get('_family') for s in scenes],
+               families=[s.get('_family') for s in scenes], titles=[s.get('_title') for s in scenes],
+               screen_text=sorted([x for x in screen if x['at'] < 6 and str(x['text']).strip()], key=lambda x: x['at']),
                timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
@@ -1163,4 +1144,4 @@ from . import scenes_hook as _hook  # noqa: E402
 
 SCENES.update({f.__name__: f for f in _hook.MORE})
 SOUND.update(_hook.SOUND)
-PIECES_CSS += _hook.CSS
+PIECES_CSS += _hook.CSS + kinetic.CSS

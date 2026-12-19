@@ -221,5 +221,53 @@
       "three things",
       "two things"
     ]
+  },
+  "type": {
+    "negations": [
+      "no",
+      "not",
+      "never",
+      "none",
+      "nobody",
+      "nothing",
+      "nor",
+      "without",
+      "isn't",
+      "don't",
+      "doesn't",
+      "didn't",
+      "won't",
+      "can't",
+      "cannot",
+      "aren't",
+      "wasn't",
+      "weren't",
+      "hasn't",
+      "haven't"
+    ],
+    "units": [
+      "%",
+      "percent",
+      "dollars",
+      "dollar",
+      "euros",
+      "reais",
+      "years",
+      "months",
+      "days",
+      "hours",
+      "minutes",
+      "seconds",
+      "times",
+      "points",
+      "people",
+      "users",
+      "stars",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
   }
 }

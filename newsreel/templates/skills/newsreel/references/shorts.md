@@ -31,6 +31,12 @@ In the repository Short, show `github.com/<owner>/<name>` in a `terminal` scene 
 
 The scroll decision takes about 2 s, often with the sound off. The first frame is the feed preview, so it stays legible (the headline and the object are on screen at full opacity), and it moves from frame 1: the first scene starts large (the object fills at least 60% of the width) and settles in 0.9 s while a short riser plays. No fade from black, no logo: the logo is the small one in the corner and the end card. `nr validate` fails a Short whose first scene is `brand`, whose first frame has no headline or no object, whose first text shares no keyword with the title, or whose first motion comes after 0.3 s ([scenes.md](scenes.md) §The cold open).
 
+## Captions and the mute test
+
+Captions are part of the edit (`kinetic.captions`): groups of 1–4 words sized by the speech rate (2 in fast passages, up to 4 in slow ones), never a number split from its unit ("20 mil", "R$ 8,90", "1.3 million dollars"), never a group ending on a little word ("a", "the"). The active word pops (scale 1.12 and colour); numbers, negations (the locale's `type.negations`), names and the turn's key term (the highlighted words of its scene titles, or the turn's `key` field) take the accent colour and make the group heavier. The turn's `emotion` sets the style: `surprised` a larger pop, `suspense` words arrive one at a time, `calm` no pop. The caption box sits on the lower safe line, inside the safe areas of YouTube Shorts, TikTok and Reels (`master.SAFE_AREAS`; the edit check measures the rendered frames against them, code `safe_area`). The episode uses the same captions when `video.burn_captions_episode` is true. Word timings come from Whisper; `voice.aligner: whisperx` uses WhisperX's forced alignment when it is installed (optional, BSD-2), after `audio.compare_timings` shows it is tighter for the language.
+
+**Mute test.** A large share of views start muted. `nr validate --release` fails a Short (code `mute_test`) whose on-screen text in the first 3 s (titles, stamp, object text and captions, from `screen_text` in the scene report) shares no word with its title: the hook has to be readable without the voice.
+
 ## Variety
 
 Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.
