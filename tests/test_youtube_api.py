@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -79,8 +79,9 @@ class Errors(unittest.TestCase):
 
 class Fake:
     """Minimal stand-in for the googleapiclient service object."""
-    def __init__(self, fail_upload=None, fail_thumb=None):
+    def __init__(self, fail_upload=None, fail_thumb=None, chunks=None):
         self.fail_upload, self.fail_thumb, self.calls = fail_upload, fail_thumb, []
+        self.chunks = list(chunks or [])  # answers of next_chunk, in order: an exception or a (status, response) pair
 
     def videos(self): return self
     def thumbnails(self): return self
@@ -93,6 +94,10 @@ class Fake:
 
         class Ins:
             def next_chunk(self_inner):
+                if outer.chunks:
+                    r = outer.chunks.pop(0)
+                    if isinstance(r, Exception): raise r
+                    return r
                 if outer.fail_upload: raise outer.fail_upload
                 return None, {'id': 'VID123'}
 
@@ -132,6 +137,113 @@ class Send(unittest.TestCase):
         res, _ = y.send(Fake(), self.req)
         for p in y.API_LIMITS:
             self.assertIn(p, res['pending_in_browser'])
+
+
+class Progress:
+    def __init__(self, sent): self.resumable_progress = sent
+
+
+class NetworkErrors(unittest.TestCase):  # #200
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); d = Path(self.tmp.name)
+        (d / 'v.mp4').write_bytes(b'x' * (y.CHUNK * 3))  # three chunks
+        self.req = {'body': {'status': {'privacyStatus': 'private'}, 'snippet': {'title': 'T'}}, 'notify': True, 'video': str(d / 'v.mp4'),
+                    'thumbnail': None, 'captions': None, 'caption_language': 'en', 'playlists': [], 'short': True}
+        self.patch = mock.patch.object(y, '_media', lambda *a, **k: object()); self.patch.start()
+        self.waits = []
+
+    def tearDown(self):
+        self.patch.stop(); self.tmp.cleanup()
+
+    def send(self, fake):
+        return y.send(fake, self.req, sleep=self.waits.append)
+
+    def test_connection_drop_is_retried_on_the_same_session(self):
+        fake = Fake(chunks=[(Progress(y.CHUNK), None), ConnectionResetError('reset'), TimeoutError(), (None, {'id': 'V9'})])
+        res, vid = self.send(fake)
+        self.assertEqual(vid, 'V9'); self.assertTrue(res['ok']); self.assertEqual(self.waits, [1, 2])
+        self.assertEqual(fake.calls.count(('insert', 'snippet,status')), 1)  # one upload session
+
+    def test_5xx_is_transient_and_4xx_is_not(self):
+        self.assertTrue(y.transient(FakeHttpError(503, 'backendError')))
+        self.assertFalse(y.transient(FakeHttpError(403, 'forbidden')))
+        self.assertTrue(y.transient(ConnectionResetError()))
+        self.assertFalse(y.transient(FileNotFoundError()))
+
+    def test_failure_early_in_the_upload_is_temporary(self):
+        res, vid = self.send(Fake(chunks=[(Progress(0), None)] + [ConnectionResetError('reset')] * (y.UPLOAD_RETRIES + 1)))
+        self.assertIsNone(vid); self.assertEqual(res['stage'], 'upload'); self.assertTrue(res['error']['retry_later'])
+        from newsreel import pubqueue
+        self.assertEqual(pubqueue.classify(res)[0], 'temporary')
+        self.assertEqual(len(self.waits), y.UPLOAD_RETRIES)
+
+    def test_failure_on_the_last_chunk_is_unknown(self):
+        res, vid = self.send(Fake(chunks=[(Progress(y.CHUNK * 2), None)] + [ConnectionResetError('reset')] * (y.UPLOAD_RETRIES + 1)))
+        self.assertIsNone(vid); self.assertEqual(res['stage'], 'upload_unknown')
+        from newsreel import pubqueue
+        self.assertEqual(pubqueue.classify(res)[0], 'unknown')
+
+    def test_failure_before_the_session_opens_is_temporary(self):
+        fake = Fake(chunks=[ConnectionResetError('reset')] * (y.UPLOAD_RETRIES + 1))
+        real_insert = fake.insert
+
+        def insert(**kw):
+            ins = real_insert(**kw); ins.resumable_uri = None; return ins
+        fake.insert = insert
+        res, _ = self.send(fake)
+        self.assertEqual(res['stage'], 'upload'); self.assertTrue(res['error']['retry_later'])
+
+    def test_permanent_api_error_is_not_retried(self):
+        res, _ = self.send(Fake(fail_upload=FakeHttpError(400, 'invalidTitle')))
+        self.assertEqual(self.waits, []); self.assertFalse(res['error']['retry_later'])
+
+
+class Channel:
+    def __init__(self, items): self.items = items
+    def channels(self): return self
+    def playlistItems(self): return self
+
+    def list(self, **kw):
+        out = {'items': [{'contentDetails': {'relatedPlaylists': {'uploads': 'UU1'}}}]} if kw.get('mine') else {'items': self.items}
+        return type('X', (), {'execute': lambda s: out})()
+
+
+class FindOnChannel(unittest.TestCase):  # #200
+    def test_finds_the_same_title_uploaded_after_the_attempt(self):
+        items = [{'snippet': {'title': 'T', 'publishedAt': '2026-12-19T10:00:00Z', 'resourceId': {'videoId': 'OLD'}}},
+                 {'snippet': {'title': 'T', 'publishedAt': '2026-12-19T12:01:00Z', 'resourceId': {'videoId': 'NEW'}}}]
+        self.assertEqual(y.find_on_channel(Channel(items), 'T', '2026-12-19T12:00:00+00:00'), 'NEW')
+        self.assertIsNone(y.find_on_channel(Channel(items[:1]), 'T', '2026-12-19T12:00:00+00:00'))
+
+
+class Unattended(unittest.TestCase):  # #200
+    @unittest.skipUnless(__import__('importlib').util.find_spec('google_auth_oauthlib'), 'needs the [api] extra')
+    def test_queue_worker_never_opens_a_browser(self):
+        flow = mock.MagicMock()
+        with mock.patch('newsreel.vault.load', return_value=(None, None)), \
+             mock.patch('google_auth_oauthlib.flow.InstalledAppFlow', flow):
+            with self.assertRaises(y.ReconnectNeeded):
+                y.credentials(interactive=False)
+        flow.from_client_secrets_file.assert_not_called()
+
+    def test_reconnect_waits_in_the_queue_and_is_shown(self):
+        from datetime import timezone
+
+        from newsreel import pubqueue as q
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); (root / 'data').mkdir(); unit = root / 'short.json'; unit.write_text('{}')
+            with mock.patch.object(q, 'ROOT', root), mock.patch.object(q, 'data_dir', lambda: root / 'data'):
+                now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+                q.add(unit, 'youtube', now=now)
+                answer = {'ok': False, 'stage': 'auth', 'needs': 'reconnect', 'error': {'reason': 'reconnect', 'retry_later': True, 'hint': y.RECONNECT}}
+                for _ in range(q.MAX_ATTEMPTS + 2):
+                    q.run(now=now, publishers={'youtube': lambda u, p: answer}); now += timedelta(hours=2)
+                job = q.load()['jobs'][0]
+                self.assertEqual(job['state'], 'RETRY'); self.assertEqual(job['needs'], 'reconnect'); self.assertEqual(job['attempts'], 0)
+                self.assertEqual(q.status()['attention'][0]['needs'], 'reconnect')
+                q.run(now=now, publishers={'youtube': lambda u, p: {'ok': True, 'video_id': 'V'}})
+                job = q.load()['jobs'][0]
+                self.assertEqual(job['state'], 'PUBLISHED'); self.assertNotIn('needs', job)
 
 
 if __name__ == '__main__':

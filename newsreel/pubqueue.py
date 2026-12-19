@@ -5,6 +5,7 @@ A job is one unit on one platform (`youtube` or `tiktok`), kept in data/publish-
     PENDING ──run──► RUNNING ──ok──► PUBLISHED
        ▲                │ temporary error (quota, rate limit, 5xx, network)
        └──── RETRY ◄────┘ (backoff 5, 15, 45 min ... up to 6 h; at most `max_attempts`)
+                        │ account must be connected again ──► RETRY every hour, `needs: reconnect`, shown in queue-status
                         │ permanent error (validation, auth, rejected field) ──► FAILED
     RUNNING found by a later run (the worker died mid-call), an exception during the call, or a post the
     platform received but did not confirm ──► NEEDS_CHECK (a person looks in Studio / TikTok)
@@ -39,6 +40,7 @@ STATES = ('PENDING', 'RUNNING', 'RETRY', 'PUBLISHED', 'FAILED', 'NEEDS_CHECK', '
 PLATFORMS = ('youtube', 'tiktok', 'threads', 'instagram', 'facebook', 'bluesky', 'x', 'linkedin')
 BACKOFF_MIN = (5, 15, 45, 135, 360)
 MAX_ATTEMPTS = 5
+RECONNECT_WAIT_MIN = 60  # a job waiting for the owner to connect an account again is tried once an hour
 
 
 def _now():
@@ -151,7 +153,7 @@ def unit_path(job):
 
 
 def classify(result: dict):
-    """('published' | 'temporary' | 'permanent' | 'duplicate' | 'unknown', reason).
+    """('published' | 'temporary' | 'permanent' | 'duplicate' | 'unknown' | 'reconnect', reason).
 
     Temporary means the platform refused the request and said why (quota, rate limit, 5xx): nothing was
     posted, so trying again later is safe. An exception in the middle of a call is 'unknown'."""
@@ -161,6 +163,10 @@ def classify(result: dict):
     err = result.get('error') or {}
     if stage == 'exception':
         return 'unknown', f'{err.get("code")}: {err.get("hint", "")} (the call may have reached the platform)'
+    if stage == 'upload_unknown':
+        return 'unknown', f'{err.get("reason") or err.get("code")}: {err.get("hint", "")}'
+    if result.get('needs') == 'reconnect':
+        return 'reconnect', err.get('hint', '') if isinstance(err, dict) else str(err)
     if stage == 'duplicate':
         return 'duplicate', '; '.join(map(str, result.get('errors') or []))
     if stage in ('validate --release', 'environment'):
@@ -175,7 +181,7 @@ def classify(result: dict):
 def default_publishers():
     def yt(unit, privacy):
         from . import youtube_api
-        return youtube_api.publish(unit, privacy, dry_run=False)
+        return youtube_api.publish(unit, privacy, dry_run=False, interactive=False)  # never a browser sign-in here (#200)
 
     def tt(unit, privacy):
         from . import tiktok_api
@@ -218,8 +224,12 @@ def _due(job, now):
 def _settle(job, now, result, unit):
     """Applies a publisher's answer to the job (already re-read from the file)."""
     kind, why = classify(result)
+    job.pop('needs', None)
     after = published_id(job['platform'], unit) if unit.exists() else None
-    if kind == 'unknown' or (kind not in ('published', 'duplicate') and after and result.get('status') != 'FAILED'):
+    if kind == 'reconnect':  # waits for the owner without using up its attempts; shown in queue-status
+        job['attempts'] -= 1
+        job.update(state='RETRY', needs='reconnect', last_error=why, next_attempt_at=(now + timedelta(minutes=RECONNECT_WAIT_MIN)).isoformat())
+    elif kind == 'unknown' or (kind not in ('published', 'duplicate') and after and result.get('status') != 'FAILED'):
         job.update(state='NEEDS_CHECK', last_error=why or f'the platform has id {after} but did not confirm the post')
     elif kind in ('published', 'duplicate'):
         job.update(state='PUBLISHED', result={'id': after or result.get('video_id') or result.get('publish_id'), 'url': result.get('url')}, last_error=None)
@@ -320,7 +330,8 @@ def status():
     q = load()
     counts = {s: sum(1 for j in q['jobs'] if j['state'] == s) for s in STATES}
     return {'counts': {k: v for k, v in counts.items() if v},
-            'attention': [{k: j.get(k) for k in ('id', 'platform', 'unit', 'state', 'last_error')} for j in q['jobs'] if j['state'] in ('FAILED', 'NEEDS_CHECK')],
+            'attention': [{k: j.get(k) for k in ('id', 'platform', 'unit', 'state', 'needs', 'last_error')} for j in q['jobs']
+                          if j['state'] in ('FAILED', 'NEEDS_CHECK') or j.get('needs')],
             'next': sorted(({k: j.get(k) for k in ('id', 'platform', 'unit', 'state', 'not_before', 'next_attempt_at')} for j in q['jobs']
                             if j['state'] in ('PENDING', 'RETRY')), key=lambda j: j.get('next_attempt_at') or j['not_before'])}
 
