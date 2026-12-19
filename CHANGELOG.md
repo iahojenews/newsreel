@@ -4,6 +4,15 @@ All notable changes to this project are documented here, and the project uses [S
 
 From 0.3.7 on, [release-please](https://github.com/googleapis/release-please) writes each version from the titles of the pull requests it contains (New features, Bug fixes, Performance, Security, Dependencies); see [docs/branching.md](docs/branching.md). Earlier versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added, Changed, Deprecated, Removed, Fixed, Security).
 
+## [0.5.1](https://github.com/iahojenews/newsreel/compare/v0.5.0...v0.5.1) (2026-12-19)
+
+
+### Dependencies
+
+* update google-auth-httplib2 requirement from &gt;=0.2 to &gt;=0.4.4 ([#228](https://github.com/iahojenews/newsreel/issues/228)) ([1a40e96](https://github.com/iahojenews/newsreel/commit/1a40e96601e118553fac0cb9a5ebf3082ff67346))
+* update httpx requirement from &gt;=0.27 to &gt;=0.29.0 ([#227](https://github.com/iahojenews/newsreel/issues/227)) ([f5a02ee](https://github.com/iahojenews/newsreel/commit/f5a02ee310dd6aa87976e826304cd6e217c2d520))
+* update pytest requirement from &gt;=8 to &gt;=9.2.0 ([#226](https://github.com/iahojenews/newsreel/issues/226)) ([cadb400](https://github.com/iahojenews/newsreel/commit/cadb400c391bb058ac6e66415bf58dcd6c491193))
+
 ## [0.5.0](https://github.com/iahojenews/newsreel/compare/v0.4.0...v0.5.0) (2026-12-19)
 
 
