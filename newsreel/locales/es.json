@@ -166,6 +166,7 @@
   ],
   "link_in_description": "descripción",
   "labels": {
+    "story_of": "{n} de {total}",
     "source": "Fuente: {label}",
     "image_credit": "Imagen: {label}",
     "chapters": "Capítulos",

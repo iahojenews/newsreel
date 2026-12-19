@@ -41,7 +41,7 @@ OPENING, OPENING_SHOT, BODY_SHOT, MIN_SHOT = 15.0, 2.2, 3.2, 1.0
 READ = .26  # seconds a word on screen needs (the edit check's seconds_per_word is 0.25): a shot is never shorter
 MAX_SHOTS_PER_TURN = 3
 MEDIA = {'photo', 'clip', 'gallery', 'spotlight', 'compare'}
-EVIDENCE = {'quote', 'browser', 'code', 'terminal', 'chat', 'receipt', 'envelope', 'idcard', 'search'}
+EVIDENCE = {'evidence', 'quote', 'browser', 'code', 'terminal', 'chat', 'receipt', 'envelope', 'idcard', 'search'}
 CHART = {'counter', 'towers', 'price', 'strike', 'bars', 'gauge', 'calendar', 'clock', 'pie', 'linechart', 'thermometer',
          'battery', 'progress', 'scoreboard', 'coin', 'rating'}
 TYPE = {'brand'}

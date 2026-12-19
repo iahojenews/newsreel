@@ -163,6 +163,7 @@
   ],
   "link_in_description": "descrizione",
   "labels": {
+    "story_of": "{n} di {total}",
     "source": "Fonte: {label}",
     "image_credit": "Immagine: {label}",
     "chapters": "Capitoli",

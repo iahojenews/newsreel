@@ -44,7 +44,7 @@ def test_capture_highlights_exactly_the_quoted_words(tmp_path):
     assert sc['type'] == 'evidence' and sc['quote'] == QUOTE and sc['beat'] == 'interrupt' and sc['credit'] == 'Acme'
     assert len(sc['boxes']) == len(QUOTE.split())  # one box list per quoted word
     png = tmp_path / sc['image']
-    a = vision.load_rgb(png); assert a is not None and list(a.shape[1::-1]) == sc['size']
+    a = vision.load_rgb(png); assert a is not None and list(a.shape[1::-1]) == sc['page_size']
     # the ink of the quoted line: from the first quoted word to the last, all inside the highlight's strokes
     strokes = scenes_evidence.lines(sc['boxes'])
     assert len(strokes) == 1  # one line in the fixture
@@ -220,7 +220,7 @@ def _turns():
             {'id': 't4', 'text': 'That is all for today, see you tomorrow.', 'story_ids': ['st1']}]
 
 
-EV = {'image': 'evidence/st1.png', 'size': [1280, 900], 'boxes': [[[1, 1, 2, 2]]], 'quote': 'x', 'credit': 'Acme',
+EV = {'image': 'evidence/st1.png', 'page_size': [1280, 900], 'boxes': [[[1, 1, 2, 2]]], 'quote': 'x', 'credit': 'Acme',
       'page': 'https://www.acme.com/news/a1', 'material': 'paper', 'beat': 'interrupt'}
 
 
@@ -249,7 +249,7 @@ def test_the_repository_page_follows_the_terminal_shot():
 # ------------------------------------------------------------------ the scene itself, in the episode and the Short
 @pytest.mark.parametrize('frame', [(1920, 1080), None])
 def test_the_scene_scrolls_pushes_in_and_highlights_on_the_words(frame):
-    s = {'type': 'evidence', 'src': 'assets/photos/st1.png', 'size': [1280, 900], 'quote': 'a b c d',
+    s = {'type': 'evidence', 'src': 'assets/photos/st1.png', 'page_size': [1280, 900], 'quote': 'a b c d',
          'boxes': [[[100, 500, 40, 20]], [[146, 500, 40, 20]], [[192, 500, 40, 20]], [[100, 530, 60, 20]]],
          'credit': 'Acme', 'page': 'https://www.acme.com/news/a1', 'material': 'browser', 'marks': [2.0, 3.5]}
     if frame:
@@ -273,7 +273,7 @@ def test_the_episode_gives_the_page_the_whole_frame():
 def test_evidence_shots_may_hold_more_words_and_are_interrupt_beats():
     assert 'evidence' in check_edit.DEFAULTS['evidence_kinds']
     tl = check_edit.scene_timeline([{'type': 'evidence', 't': 0, 'title': 'A', 'beat': 'interrupt', 'quote': 'x y', 'material': 'paper',
-                                     'page': 'https://a.b', 'size': [1, 2], 'boxes': [], 'marks': [1, 2]}], 5, 5)
+                                     'page': 'https://a.b', 'page_size': [1, 2], 'boxes': [], 'marks': [1, 2]}], 5, 5)
     assert tl[0]['beat'] == 'interrupt' and tl[0]['words'] == 3  # title + the quote; not 'paper' nor 'interrupt'
 
 

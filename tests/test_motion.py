@@ -27,7 +27,7 @@ def sample(kind):
                 items=_items(), left=side, right={**side, 'n': 2}, before={'value': '100', 'label': 'before'},
                 after={'value': '20', 'label': 'after'}, badge='Badge', then={'value': '7', 'label': 'then'},
                 src='assets/photos/a.jpg', srcs=['assets/photos/a.jpg'] * 3, credit='Acme', shots=[{'label': 'One', 'icon': 'lucide:star'}, {'label': 'Two', 'icon': 'lucide:star'}], marks=[1.0, 1.6, 2.2, 2.8, 3.4], beat_marks=[],
-                size=[1280, 900], boxes=[[[100, 400, 60, 22]], [[166, 400, 80, 22]]], quote='two words', page='https://acme.example/news')
+                page_size=[1280, 900], boxes=[[[100, 400, 60, 22]], [[166, 400, 80, 22]]], quote='two words', page='https://acme.example/news')
 
 
 @pytest.fixture(autouse=True)

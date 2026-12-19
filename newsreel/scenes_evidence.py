@@ -7,7 +7,7 @@ in the page's DOM (`boxes`: for each word, its rectangles in the still's pixels)
 quoted words. Never a stand-in: the scene is only planned when the capture found the words.
 
 Types (number of words in `on`):
-  evidence (2)  image, size: [w, h], boxes, quote, credit, page [, material: paper|browser]
+  evidence (2)  image, page_size: [w, h], boxes, quote, credit, page [, material: paper|browser]
                 the official page, scrolled to the passage and pushed in; the highlight starts on the 1st word of
                 `on` and has covered the quote by the 2nd. "Source: <credit>" stays for the whole shot.
 """
@@ -60,7 +60,7 @@ def evidence(p, s, t, e, js):
     x, y, w, h = (300, 90, 1320, 660) if W_ > BW else (20, 40, BW - 40, BH - 140)  # the episode: the frame itself, as photo()
     browser = s.get('material', 'browser') != 'paper'
     vy = BAR if browser else 0; vw, vh = w, h - vy
-    size = s['size']; strokes = lines(s['boxes'])
+    size = s['page_size']; strokes = lines(s['boxes'])
     ux = min(r[0] for r in strokes); uy = min(r[1] for r in strokes)
     union = [ux, uy, max(r[0] + r[2] for r in strokes) - ux, max(r[1] + r[3] for r in strokes) - uy]
     (x0, y0, s0), (x1, y1, s1) = camera(size, union, (vw, vh))

@@ -46,6 +46,7 @@ TIMING = {'pan': ((.8, 1.1), 'travel'), 'push': ((.8, 1.0), 'travel'), 'pull': (
           'whip': ((.3, .4), 'travel'), 'orbit': ((1.0, 1.2), 'travel'), 'rack': ((.6, .8), 'travel')}
 ROTATION = ('pan', 'push', 'whip', 'pull', 'rack', 'orbit')  # the order the camera takes moves in when nothing asks
 CUT_KINDS = ('brand', 'teaser')  # fixed-length opening shots: hard cuts in and out
+OTHER_KINDS = ('cut', 'match', 'morph', 'wipe-by-object', 'chapter', 'inset')  # transitions.py kinds the camera does not travel
 PUSH_K = .42  # a pushed-to detail is this size of the previous object (a pull: the inverse)
 LEVELS = (-1, 2)  # how far pushes and pulls may nest (pushes minus pulls) before the camera must go the other way
 GAP = 1.12  # a pan lands the next object this many half-widths away: the previous one leaves the frame as it lands
@@ -68,9 +69,10 @@ def frame_of(s: dict, frames: dict | None, box=(880, 800)) -> tuple[float, float
 
 def is_cut(prev: dict, s: dict, enabled: bool = True) -> bool:
     """A scene change the camera does not travel: a story change, the brand sting, the teaser, an inset, an explicit
-    `camera: cut`, or the camera turned off (`video.camera: false`)."""
+    `camera: cut`, a change the transition plan gave another kind (newsreel/transitions.py: match, morph,
+    wipe-by-object, a hard cut, the chapter card), or the camera turned off (`video.camera: false`)."""
     return (not enabled or bool(s.get('cut')) or prev['type'] in CUT_KINDS or s['type'] in CUT_KINDS
-            or s.get('size') == 'insert' or s.get('transition') == 'inset' or s.get('camera') == 'cut')
+            or s.get('size') == 'insert' or s.get('transition') in OTHER_KINDS or s.get('camera') == 'cut')
 
 
 def wish(s: dict) -> str | None:
@@ -157,7 +159,8 @@ def plan(scenes: list[dict], fmt: str = 'short', frames: dict | None = None, ena
             mv = choose(s, prev_move, level, k, room); k += 1
             level += 1 if mv == 'push' else -1 if mv == 'pull' else 0
             sl = slot_after(P, mv, w, h, fmt, n); n += 1 if mv not in ('push', 'pull') else 0
-            s.setdefault('transition', mv)
+            if s.get('transition') in (None, 'move'):  # the transition plan's `move` becomes the camera's move
+                s['transition'] = mv
         if mv == 'cut':
             level = 0 if s.get('cut') else level
         s['_slot'], s['_move'] = sl, mv
@@ -176,7 +179,8 @@ def problems(scenes: list[dict]) -> list[str]:
     """The camera rules, as the scene report states them: inside a story at least 60% of scene changes are camera
     moves, two changes in a row never use the same move, and every scene with 2 or more `on` marks gets a push."""
     out = []
-    changes = [s for i, s in enumerate(scenes) if i and not s.get('cut')]
+    changes = [s for i, s in enumerate(scenes) if i and not s.get('cut') and s.get('transition') not in ('match', 'inset')
+               and not (s.get('transition') == 'cut' and not s.get('_move'))]  # a match and a burst's hard cut say something else
     moves = [s for s in changes if s.get('_move') in MOVES]
     if len(changes) >= 3 and len(moves) / len(changes) < .6:
         out.append(f'only {len(moves)} of {len(changes)} scene changes inside a story are camera moves (60% or more)')

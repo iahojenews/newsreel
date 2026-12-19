@@ -31,7 +31,7 @@ Types (number of words in `on`):
   brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
   photo    (n)   image (in the episode folder), credit, [look]                 the official photo, full screen, with its credit;
                                                                                look: flat|depth|cutout (visual pack, vision.py)
-  evidence (2)   image, size, boxes, quote, credit, page [, material]  the official page, the quote highlighted (scenes_evidence.py)
+  evidence (2)   image, page_size, boxes, quote, credit, page [, material]  the official page, the quote highlighted (scenes_evidence.py)
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   hero     (n)   subject, name, icon, size [, value, label, image, items]  the story's subject at a shot size (scenes_hero.py)
 A scene may carry `size` (wide, medium, close, insert, full-type, evidence, media); with video/shots.json (make.direct,
@@ -39,9 +39,10 @@ director.py) the build draws the shot list: several shots per turn, reframes, an
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
-the whole frame) and two scenes in a row never stand the same way; a new story opens with a full-frame transition.
-The scenes stand on one stage filmed by one camera (newsreel/camera.py): between two scenes of a story the camera moves
-(pan, push, pull, whip, orbit, rack) and FRAMES are the framing presets it lands on; `on` marks get a lens push.
+the whole frame) and two scenes in a row never stand the same way. Each scene change has a kind (cut, move, match,
+morph, wipe-by-object; a new story opens with a chapter card): newsreel/transitions.py.
+The scenes stand on one stage filmed by one camera (newsreel/camera.py): a `move` is the camera travelling (pan, push,
+pull, whip, orbit, rack) and FRAMES are the framing presets it lands on; `on` marks get a lens push.
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
 Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
@@ -55,6 +56,7 @@ import numpy as np
 from . import camera as _camera
 from . import check_edit, i18n, kinetic, motion, rhythm
 from . import director as _director
+from . import transitions as _tx
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -217,7 +219,7 @@ def box(id_, x, y, w, h, inner='', cls='card', style='', shot=None):
 
 
 def ico(name, s=72, color=INK):
-    return f'<span class="ic" style="width:{s}px;height:{s}px">{ml.icon(name, s, color)}</span>'
+    return f'<span class="ic" data-el="icon:{_tx._safe(name)}" style="width:{s}px;height:{s}px">{ml.icon(name, s, color)}</span>'
 
 
 def number(v):
@@ -632,7 +634,7 @@ PIECES_CSS = """
 .pcard{background:#0B1236;padding:0}.pimb{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .pcr{text-align:right;font:650 24px/1.2 BODY;color:#AEBBE0}
 #cut{position:absolute;inset:0;z-index:9;visibility:hidden;background:linear-gradient(100deg,#55CEED,#A98BFF 50%,#FF7AD9)}
-"""
+""" + _tx.CSS
 
 LAYOUT = {
     'short': dict(W=1080, H=1920, hd=dict(width=940, lines=2, base=80), min_types=5, css=''),  # css: scenes_short.layout_css() (#181)
@@ -703,19 +705,6 @@ def layouts(scenes):
     return scenes
 
 
-def cut(js, t, kind, W):
-    """A full-frame transition when the next story starts: a sweep (either way) or a closing circle."""
-    js.append(f'tl.set("#cut",{{autoAlpha:1}},{t - .34:.3f});')
-    if kind == 'iris':
-        js.append(f'tl.fromTo("#cut",{{clipPath:"circle(0% at 50% 50%)",x:0}},{{clipPath:"circle(75% at 50% 50%)",duration:.3,ease:{motion.ease("exit")}}},{t - .34:.3f});'
-                  f'tl.to("#cut",{{clipPath:"circle(0% at 50% 50%)",duration:.34,ease:{motion.ease("enter")}}},{t - .02:.3f});')
-    else:
-        a = -W if kind == 'wipe' else W
-        js.append(f'tl.fromTo("#cut",{{x:{a},clipPath:"none"}},{{x:0,duration:.32,ease:{motion.ease("exit")}}},{t - .34:.3f});'
-                  f'tl.to("#cut",{{x:{-a},duration:.36,ease:{motion.ease("enter")}}},{t - .02:.3f});')
-    js.append(f'tl.set("#cut",{{autoAlpha:0}},{t + .36:.3f});')
-
-
 def accent(js, i, b):
     """A camera accent on a word: the scene leans in and settles, its headline gets a small punch."""
     sid, hid = f's{i}', f'h{i}'
@@ -735,6 +724,15 @@ def families(scenes):
     return scenes
 
 
+def plan_transitions(scenes, fmt='episode', speech=None, camera=None):
+    """The transition kind of each scene change (newsreel/transitions.py): cut, move, match, morph, wipe-by-object,
+    and chapter for a story change. Writes `transition` on each scene from the 2nd on; returns the kinds. `camera`:
+    the camera is on (`video.camera`; None reads it), so a free change is mostly a camera move."""
+    if camera is None:
+        camera = _camera.settings(cfg)[0]
+    return _tx.plan(scenes, fmt, speech, camera=camera)
+
+
 def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig=None):
     """The scenes and their titles on one stage, filmed by one camera (newsreel/camera.py): between two scenes of a
     story the camera moves and the previous object stays in view while it does; a story change, the brand sting and
@@ -752,8 +750,12 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
         on, quality = _camera.settings(cfg)
         rig = _camera.Rig(fmt, quality, (BW, BH)); rig.on = on
     js.rig = rig  # for the rhythm (#184): camera.accent(js, js.rig, t) fills a stretch with a lens accent
+    if any('_asked' not in x for x in scenes[1:]):  # build plans before snapping cuts to the beat; a direct call plans here
+        plan_transitions(scenes, fmt, speech, rig.on)
+    _tx.directions(scenes, fmt)
+    Hf = LAYOUT[fmt if fmt in LAYOUT else 'short']['H']
+    htmls = []
     _camera.plan(scenes, fmt, FRAMES if fmt == 'episode' else None, rig.on)
-    cuts = 0
     for i, s in enumerate(scenes):  # how long each move takes: what fits between the scenes on both sides
         if s['_move'] in _camera.MOVES:
             e = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech
@@ -770,6 +772,7 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
         html = fn(sid, s, t, end, js)
         if s.get('src') and s['type'] in DRESSABLE:  # the story's official photo or video inside the drawn object
             html = _media.dress(html, s, sid)
+        html = _tx.tag_html(html); htmls.append(html)  # numbers and media carry data-el, so a match finds them
         beside, inside, seen = kinetic.title(js, i, s, end, fmt, hd, list(spoken), burned)
         body += _camera.slot_html(i, s['_slot'], f'<section class="sc" id="{sid}">{html}{inside}</section>')
         heads += beside; js.screen_text += seen
@@ -786,19 +789,21 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             if fr and scenes[i - 1].get('layout') != s['layout']:  # the framing preset changes with the move
                 js.to('#cam', fr['cam'], a, d, 'travel'); js.to('#disc', fr['disc'], a, d, 'travel')
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
-        else:
+        else:  # the world does not move: the scene comes in the way its transition kind says (transitions.py)
             if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
                 js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
-            if i and s.get('cut'):
-                cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
             if i == 0:
                 _camera.place(js, rig, s['_slot'], 0)
             elif rig.lens_until > 0:
                 _camera.place(js, rig, s['_slot'], t - .01)
+            if i and s.get('transition') == 'chapter':  # a story change: the chapter card names the next story
+                heads += _tx.chapter(js, i, s, W, Hf, fmt)
+            if i and s.get('transition') == 'match':  # the shared element travels into its place
+                heads += _tx.match(js, i, scenes[i - 1], s, htmls[i - 1], html, fmt)
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
             if not first:
-                js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
-                js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("enter")}}},{t});')
+                s['_prev_sid'] = f'#s{i - 1}'
+                _tx.enter(js, s, f'#{sid}', t)
         for b in s.get('beat_marks', []):
             accent(js, i, b)
         # a shot size inside the scene: the lens pushes to what acts on one of its words, and pulls back after it
@@ -813,9 +818,10 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             if nxt.get('size') == 'insert':  # an inset comes over this shot: it stays, dimmed, until the inset ends
                 js.to(f'#{sid}', dict(opacity=.4), end - .1, .2)
                 end = scenes[i + 2]['t'] if i + 2 < len(scenes) else speech
-            if nxt.get('_move') not in _camera.MOVES:  # a cut: the exit mirrors the entrance family
-                js.leave(f'#{sid}', end - .24, s['_family'], .26); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
-            js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{nxt["t"] - .01:.3f});')
+            if nxt.get('_move') not in _camera.MOVES:  # the exit the next transition asks for (transitions.leave)
+                _tx.leave(js, s, f'#{sid}', f'#{hid}', end, nxt)
+            else:
+                js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{nxt["t"] - .01:.3f});')
     return body, heads
 
 
@@ -915,6 +921,7 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18, loop=False
         ins += ['-i', str(project / 'assets' / 'music.wav')]
     for e in log:
         e.pop('send', None)
+    log += _tx.sound_entries(scenes)  # the kind of every scene change, a silent hard cut included
     write(project / 'sound-log.json', sorted(log, key=lambda e: e['at']))
     subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', *ins, '-filter_complex', sound.mix_filter(duration, bool(music)), '-map', '[o]',
                     '-ac', '2', '-t', str(duration), str(project / 'assets' / 'mix.wav')], check=True)
@@ -954,6 +961,22 @@ def hf(project, args, log):
     return r
 
 
+def _chapters(scenes, turns, d, unit, fmt):
+    """Each story change's chapter: its index among the stories told, how many there are, and its 2-4 word label."""
+    keys = list(dict.fromkeys(tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else [])) for t in turns
+                              if t.get('scenes') and (t.get('story_ids') or t.get('story_id'))))
+    stories = {st.get('id'): st for st in d.get('stories') or []}
+    if not stories and fmt == 'short' and d.get('parent'):
+        try:
+            stories = {st.get('id'): st for st in read((unit.parent / d['parent']).resolve()).get('stories') or []}
+        except (OSError, ValueError):
+            stories = {}
+    for s in scenes:
+        ch = s.get('_chapter')
+        if ch is not None and ch.get('key') in keys:
+            ch.update(n=keys.index(ch['key']) + 1, total=len(keys), label=_tx.label_of(stories.get(ch['key'][0]), s.get('title', '')))
+
+
 def build(unit: Path):
     """HyperFrames project of the unit in <unit>/video/project. Fails idle stretches, unspoken words and oversized text."""
     unit = unit.resolve(); d = read(unit); i18n.use(d); fmt = 'short' if d.get('format') == 'short' else 'episode'
@@ -971,8 +994,9 @@ def build(unit: Path):
         key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
         if t.get('scenes'):
             got = resolve(dict(lines=[t]), [t], aligned, zero_first=False)
-            if key and story is not None and key != story and fmt == 'episode':
-                got[0]['cut'] = True  # the next story starts: a full-frame transition
+            if key and story is not None and key != story:
+                got[0]['cut'] = True  # the next story starts: a chapter card names it (episode and Short)
+                got[0]['_chapter'] = {'key': key}
             for g in got:
                 g['_story'], g['_turn'] = (key[0] if key else None), t.get('id')
             story = key or story; scenes += got
@@ -987,6 +1011,7 @@ def build(unit: Path):
         on = next((x for x in reversed(scenes) if x['t'] <= at), None)
         if on is not None and at > on['t'] + .3:
             on.setdefault('reframes', []).append((at, sz))
+    _chapters(scenes, turns, d, unit, fmt)
     holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
     music = cfg('brand.music'); music = project_path(music) if music else None
@@ -1051,6 +1076,10 @@ def build(unit: Path):
     vision.prepare(scenes, unit.parent, bring, speech)
     if fmt == 'short':
         _short.prepare(scenes, unit.parent)  # the photos' size, for the full-bleed crop
+    if fmt == 'episode':
+        layouts(scenes)
+    families(scenes)
+    plan_transitions(scenes, fmt, speech, cam_on)  # before the beat snap: a hard cut lands on the beat too
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
     burned = fmt == 'short' or bool(cfg('video.burn_captions_episode', False))
@@ -1123,7 +1152,7 @@ def build(unit: Path):
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
-               families=[s.get('_family') for s in scenes],
+               families=[s.get('_family') for s in scenes], transitions=_tx.report(scenes),
                camera=dict(rig.report(), on=cam_on, move_share=_camera.share_of_moves(scenes), problems=_camera.problems(scenes)),
                titles=[s.get('_title') for s in scenes],
                screen_text=sorted([x for x in screen if x['at'] < 6 and str(x['text']).strip()], key=lambda x: x['at']),

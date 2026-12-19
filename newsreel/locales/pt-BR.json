@@ -195,6 +195,7 @@
   ],
   "link_in_description": "descri[çc][ãa]o",
   "labels": {
+    "story_of": "{n} de {total}",
     "source": "Fonte: {label}",
     "image_credit": "Imagem: {label}",
     "chapters": "Capítulos",

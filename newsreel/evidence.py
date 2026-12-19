@@ -205,7 +205,7 @@ def evidence_scene(url: str, folder: Path, name: str, story: dict, quote: str | 
         out.unlink(missing_ok=True)
         return None, 'the quoted passage holds personal data and is never highlighted'
     blur_boxes(out, hide)
-    scene = {'type': 'evidence', 'image': f'{FOLDER}/{out.name}', 'size': got['wh'], 'boxes': boxes,
+    scene = {'type': 'evidence', 'image': f'{FOLDER}/{out.name}', 'page_size': got['wh'], 'boxes': boxes,
              'quote': got.get('text') or quote or '', 'credit': credit, 'page': got.get('final_url') or url,
              'material': material if material in ('browser', 'paper') else 'browser', 'beat': 'interrupt'}
     return scene, ''
@@ -344,6 +344,6 @@ def place(turns: list[dict], evidence: dict) -> list[dict]:
             on = [later[0], later[-1]] if len(later) >= 2 else []
         if len(on) < 2:
             continue
-        fields = {x: ev[x] for x in ('image', 'size', 'boxes', 'quote', 'credit', 'page', 'material', 'beat') if x in ev}
+        fields = {x: ev[x] for x in ('image', 'page_size', 'boxes', 'quote', 'credit', 'page', 'material', 'beat') if x in ev}
         turns[k]['scenes'][-1] = {'type': 'evidence', **fields, 'title': sc.get('title') or '', 'at': sc.get('at'), 'on': on}
     return turns
