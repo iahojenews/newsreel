@@ -648,7 +648,7 @@ SCENE_TEXT = {'type': 'object', 'additionalProperties': False, 'required': ['tur
                   'properties': {'id': {'type': 'string'}, 'title': {'type': 'string'},
                                  'labels': {'type': 'array', 'items': {'type': 'string'}},
                                  'kind': {'type': 'string', 'enum': ['flow', 'terminal', 'merge', 'network', 'switches', 'replace', 'device',
-                                                                     'phones', 'counter', 'towers', 'price', 'strike', 'weigh', 'split']}}}}}}
+                                                                     'phones', 'counter', 'towers', 'price', 'strike', 'weigh', 'split', 'timeline', 'checklist', 'alert', 'chat', 'search', 'globe', 'calendar', 'bars', 'gauge', 'lock', 'stairs', 'deck', 'quote', 'funnel', 'launch', 'orbit', 'podium', 'versus', 'grid', 'clock']}}}}}}
 # the scene each turn shows, picked by what the turn is about (the model's pick, else these word cues), never a fixed order
 KIND_MENU = {'flow': 'steps or a process in order', 'terminal': 'an address, date, version, command or name typed out',
              'merge': 'things that join, integrate or partner', 'network': 'one thing that becomes many, a team or agents working together',
@@ -656,8 +656,35 @@ KIND_MENU = {'flow': 'steps or a process in order', 'terminal': 'an address, dat
              'device': 'files, data or work on a computer', 'phones': 'a phone, an app, WhatsApp or people using it',
              'counter': 'one big number (a label with that number)', 'towers': 'two or three numbers compared (labels with the numbers)',
              'price': 'prices, costs or plans (labels with the values)', 'strike': 'a value that changed from one number to another (two labels: before, after)',
-             'weigh': 'two sides weighed against each other (two labels)', 'split': 'one thing split into two options or paths (two labels)'}
-KIND_CUES = (('price', 'preco precos custo custa reais dolar dolares assinatura gratis gratuito price cost costs dollars free paid precio'),
+             'weigh': 'two sides weighed against each other (two labels)', 'split': 'one thing split into two options or paths (two labels)',
+             'timeline': 'dates or moments in order (history, when things happen)', 'checklist': 'tips or things to check or do',
+             'alert': 'a risk, danger, scam or warning', 'chat': 'a conversation with an assistant or chatbot',
+             'search': 'searching or looking something up', 'globe': 'countries or the world', 'calendar': 'one date or deadline (a label with the day)',
+             'bars': 'two or three amounts compared (labels with the numbers)', 'gauge': 'a percent (a label with %)',
+             'lock': 'security, privacy, passwords or protected data', 'stairs': 'levels or plans that go up, growth',
+             'deck': 'a set of features, tools or options', 'quote': 'what someone said (the first label is who said it)',
+             'funnel': 'many things narrowed or gathered into one', 'launch': 'a launch, release or arrival of a product',
+             'orbit': 'a product and the apps or services around it', 'podium': 'a ranking, who leads (labels in order)',
+             'versus': 'two rivals face to face (two labels)', 'grid': 'several apps or services at once', 'clock': 'time, hours or speed (a label with the time)'}
+KIND_CUES = (('quote', 'disse afirmou afirma declarou segundo said says'),
+             ('alert', 'risco riscos perigo perigoso golpe golpes alerta ameaca vazamento risk danger scam warning threat'),
+             ('lock', 'seguranca privacidade protege proteger protecao senha senhas criptografia security privacy password'),
+             ('launch', 'lanca lancou lancamento lancado estreia chega chegou launch launched release'),
+             ('versus', 'concorrente concorrentes rival rivais compete competicao competitor rivals'),
+             ('podium', 'ranking lider lidera liderar primeiro lugar leader leads'),
+             ('search', 'busca buscar pesquisa pesquisar procura procurar google search'),
+             ('globe', 'pais paises mundo global mundial europa china country countries world'),
+             ('chat', 'conversa conversar chatbot pergunta perguntar responde chat'),
+             ('clock', 'horas minutos segundos hours minutes seconds'),
+             ('calendar', 'janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro prazo deadline'),
+             ('timeline', 'historia historico desde ano anos history since'),
+             ('checklist', 'dica dicas confira verifique revise cuidado cuidados tip tips check'),
+             ('orbit', 'ecossistema integracoes integra plataformas ecosystem integrations'),
+             ('stairs', 'nivel niveis cresce crescimento crescer level levels growth'),
+             ('funnel', 'centraliza reune filtra filtro gathers filter'),
+             ('deck', 'recursos funcoes ferramentas features tools'),
+             ('grid', 'servicos aplicativos apps services'),
+             ('price', 'preco precos custo custa reais dolar dolares assinatura gratis gratuito price cost costs dollars free paid precio'),
              ('strike', 'caiu subiu reduziu aumentou dropped rose fell increased reduced'),
              ('weigh', 'versus comparad comparac against compared'),
              ('split', 'opcao opcoes alternativa escolher option options choose'),
@@ -669,7 +696,9 @@ KIND_CUES = (('price', 'preco precos custo custa reais dolar dolares assinatura 
              ('device', 'computador notebook arquivo dados sistema codigo computer laptop file data system code'),
              ('terminal', 'site endereco versao github comando address version website command'),
              ('flow', 'passo passos etapa etapas processo fluxo fluxos step steps process flow pasos'))
-NUMERIC = {'counter', 'towers', 'price', 'strike'}
+NUMERIC = {'counter', 'towers', 'price', 'strike', 'bars', 'gauge', 'calendar', 'clock'}
+LISTED = {'weigh', 'split', 'timeline', 'checklist', 'alert', 'chat', 'search', 'globe', 'lock', 'stairs', 'deck', 'quote', 'funnel', 'launch',
+          'orbit', 'podium', 'versus', 'grid'}  # built from the cards by _rich_scene
 DANGLING = {'nesta', 'neste', 'nos', 'nas', 'pelo', 'pela', 'mas', 'é', 'seu', 'sua', 'seus', 'suas', 'como', 'quando', 'que', 'de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na', 'para', 'por', 'com', 'um', 'uma',
             'sem', 'ao', 'the', 'of', 'and', 'to', 'in', 'for', 'with', 'a', 'an', 'el', 'la', 'los', 'y', 'del', 'en'}
 
@@ -1047,8 +1076,8 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         else:
             kind = pick_kind(got.get('kind'), t.get('text') or '', labels, prev, k)
             nxt = None
-            if kind in NUMERIC or kind in ('weigh', 'split'):
-                sc = _rich_scene(kind, head, labels, names)
+            if kind in NUMERIC or kind in LISTED:
+                sc = _rich_scene(kind, head, labels, names, t.get('text') or '')
                 if sc:
                     t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
                     prev = sc['type']; used.add(prev); out.append(t)
@@ -1087,7 +1116,7 @@ def _cue_kinds(text: str) -> list[str]:
 def other_kind(text: str, prev: str, k: int) -> str:
     """A drawn kind (not a number scene) the words of the turn point to, else one picked by the turn's place."""
     for kind in _cue_kinds(text):
-        if kind not in NUMERIC and kind not in ('weigh', 'split') and kind != prev:
+        if kind not in NUMERIC and kind not in LISTED and kind != prev:
             return kind
     pool = [x for x in SCENE_ROTATION if x != prev]
     return pool[(k * 5 + len(text)) % len(pool)]
@@ -1106,7 +1135,17 @@ def pick_kind(asked: str | None, text: str, labels: list[str], prev: str, k: int
             return len(digits) >= 2
         if kind == 'price':
             return len(digits) >= 1 and bool(re.search(r'R\$|US\$|\$|€|reais|d[oó]lar', ' '.join(digits), re.I))
-        if kind in ('weigh', 'split'):
+        if kind in ('bars',):
+            return len(digits) >= 2
+        if kind == 'gauge':
+            return any('%' in d for d in digits)
+        if kind == 'calendar':
+            return any(re.match(r'^\d{1,2}\b', d) and int(re.match(r'\d+', d).group()) <= 31 for d in digits)
+        if kind == 'clock':
+            return any(re.search(r'hora|minut|segund|hour|minute|second', d, re.I) for d in digits)
+        if kind in ('launch', 'quote'):
+            return len(labels) >= 1
+        if kind in LISTED:
             return len(labels) >= 2
         return True
     for kind in [asked, *_cue_kinds(text)] + (['counter'] if digits else []):
@@ -1115,11 +1154,44 @@ def pick_kind(asked: str | None, text: str, labels: list[str], prev: str, k: int
     return other_kind(text, prev, k)
 
 
-def _rich_scene(kind: str, head: str, labels: list[str], names: set) -> dict | None:
-    """The number and comparison scenes, built from the turn's cards (None when they do not have what it needs)."""
+def _rich_scene(kind: str, head: str, labels: list[str], names: set, text: str = '') -> dict | None:
+    """The number, comparison and list scenes, built from the turn's cards (None when they do not have what it needs)."""
     from .scenes import number
     digits = [lb for lb in labels if number(lb)]
     words = [lb for lb in labels if lb not in digits]
+    items = [{'icon': topic_icon(lb, names), 'label': headline(lb, 22)} for lb in labels[:3]]
+    short = headline(head, 30)
+    if kind in ('timeline', 'checklist', 'stairs', 'deck', 'grid', 'podium', 'globe', 'chat') and len(items) >= 2:
+        if kind in ('checklist', 'globe', 'chat'):
+            return {'type': kind, 'items': [{'label': i['label']} for i in items]}
+        return {'type': kind, 'items': items}
+    if kind in ('alert', 'search', 'lock') and len(items) >= 2:
+        return {'type': kind, 'name': short, 'items': items}
+    if kind == 'funnel' and len(items) >= 2:
+        return {'type': 'funnel', 'name': short, 'items': [{'label': i['label']} for i in items]}
+    if kind == 'orbit' and len(items) >= 2:
+        return {'type': 'orbit', 'icon': topic_icon(head, names), 'name': headline(labels[0], 14), 'items': items[1:] if len(items) > 2 else items}
+    if kind == 'versus' and len(items) >= 2:
+        return {'type': 'versus', 'left': items[0], 'right': items[1]}
+    if kind == 'launch' and labels:
+        return {'type': 'launch', 'icon': 'lucide:rocket', 'name': headline(labels[0], 16), 'label': headline(labels[1] if len(labels) > 1 else head, 40)}
+    if kind == 'quote' and labels:
+        said = re.split(r'(?<=[.!?])\s+', text.strip())[0].rstrip('.') if text else head
+        return {'type': 'quote', 'text': said, 'name': headline(labels[0], 30)}
+    if kind == 'bars' and len(digits) >= 2:
+        return {'type': 'bars', 'items': [{'value': d, 'label': words[k] if k < len(words) else ''} for k, d in enumerate(digits[:3])]}
+    if kind == 'gauge':
+        pc = next((d for d in digits if '%' in d), None)
+        return {'type': 'gauge', 'pct': pc, 'pct_label': headline(words[0] if words else head, 36)} if pc else None
+    if kind == 'calendar':
+        day = next((d for d in digits if re.match(r'^\d{1,2}\b', d) and int(re.match(r'\d+', d).group()) <= 31), None)
+        if day:
+            num, rest = re.match(r'(\d+)\s*(?:de\s+)?(.*)', day).groups()
+            return {'type': 'calendar', 'to': num, 'name': headline(rest or (words[0] if words else ''), 16), 'label': headline(words[-1] if words else head, 36)}
+        return None
+    if kind == 'clock':
+        tm = next((d for d in digits if re.search(r'hora|minut|segund|hour|minute|second', d, re.I)), None)
+        return {'type': 'clock', 'to': tm, 'label': headline(words[0] if words else head, 36)} if tm else None
     if kind == 'counter' and digits:
         return {'type': 'counter', 'icon': topic_icon(head, names), 'name': headline(words[0] if words else head, 24),
                 'to': digits[0], 'label': headline(words[1] if len(words) > 1 else head, 40), 'reveal': True}
@@ -1208,13 +1280,16 @@ def pace(unit: Path, every: float = 2.4) -> int:
                 pick.append(k); last = at
         key = 'lines' if sc['type'] == 'terminal' else 'items'
         if isinstance(sc.get(key), list):
-            sc[key] = sc[key][:max(1, len(cand) - (sc['type'] in ('merge', 'replace')))]  # no more items than spoken words
-            need = len(sc[key]) + (sc['type'] in ('merge', 'replace'))  # these two have a closing action
+            from .scenes_more import EXTRA_MARK
+            extra = 1 if sc['type'] in ('merge', 'replace') else EXTRA_MARK.get(sc['type'], 0)  # a closing action (or the query)
+            sc[key] = sc[key][:max(1, len(cand) - extra)]  # no more items than spoken words
+            need = len(sc[key]) + extra
             while len(pick) < min(need, len(cand)):  # each item needs its word: add the one farthest from the others
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
-        else:  # counter, strike, weigh, split: a fixed number of actions, each on its own word
-            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2}.get(sc['type'], 0)
+        else:  # counter, strike, weigh, split, calendar...: a fixed number of actions, each on its own word
+            from .scenes_more import FIXED_MARKS
+            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS}.get(sc['type'], 0)
             while len(pick) < min(need, len(cand)):
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))

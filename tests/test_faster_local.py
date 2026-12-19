@@ -121,3 +121,13 @@ def test_scene_kind_follows_the_turn():
     assert make.pick_kind('switches', 'A lei proíbe o uso.', ['lei'], 'switches', 3) != 'switches'  # never twice in a row
     sc = make._rich_scene('strike', 'Preço caiu', ['R$ 90', 'R$ 60'], set())
     assert sc['before']['value'] == 'R$ 90' and sc['after']['value'] == 'R$ 60'
+
+
+def test_more_scene_kinds_are_registered_and_built():
+    from newsreel import make, scenes
+    assert len(set(scenes.SCENES) - {'brand', 'photo'}) >= 30
+    assert make.pick_kind(None, 'Cuidado com o golpe no WhatsApp.', ['golpe', 'WhatsApp'], 'flow', 2) == 'alert'
+    sc = make._rich_scene('alert', 'Golpe no WhatsApp', ['golpe', 'WhatsApp'], set())
+    assert sc['type'] == 'alert' and len(sc['items']) == 2
+    assert make._rich_scene('gauge', 'Mais barato', ['58%', 'Opus'], set())['pct'] == '58%'
+    assert make._rich_scene('calendar', 'Votação', ['17 de dezembro', 'Senado'], set())['to'] == '17'
