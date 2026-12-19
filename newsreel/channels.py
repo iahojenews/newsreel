@@ -3,7 +3,7 @@
 A channel other than the default lives in channels/<name>/ (its channel.json, brand/, episodes/, data/), see
 util.use_channel. The app remembers which channel is open; every job it starts inherits NEWSREEL_CHANNEL.
 
-A template is one .zip: template.json (the channel's settings without its accounts) plus its logo, its own music and,
+A template is one .zip: template.json (the channel's look, voice and editorial settings, see SHARED) plus its logo, its own music and,
 only when asked, its voice reference. Importing makes a new channel from it, or replaces the open channel's settings
 (with a backup first).
 """
@@ -19,8 +19,45 @@ from pathlib import Path
 from . import util
 from .util import ROOT
 
-KEEP_OUT = ('platforms', 'accounts', 'distribution')  # tied to the owner's accounts, never in a template
+KEEP_OUT = ('platforms', 'accounts', 'distribution')  # tied to the owner's accounts: a new channel copied from this one starts without them
 FORMAT = 1
+# What a template carries, both ways: how the channel looks, sounds and writes, never where it sends things, which
+# model or server it uses, its paths, its keys or how much it reviews before publishing. A section not listed here
+# stays with the person who has it (a new section is private until it is listed).
+SHARED = {
+    'channel': ('name', 'handle', 'promise', 'language', 'timezone', 'audience'),
+    'host': None, 'brand': None, 'editorial': None, 'sources': None, 'shorts': None, 'video': None, 'series': None,
+    'presentation': None, 'suggest': None,
+    'content': ('type', 'template', 'pipeline', 'longform'),
+    'voice': ('engine', 'model', 'reference_wav', 'speed', 'cfg', 'steps', 'pause_ms', 'pronunciations'),
+    'schedule': ('produce_at', 'publish_episode_at', 'publish_shorts_at', 'weekly_edition_day', 'days',
+                 'produce_mode', 'hours_before', 'batch_ahead'),
+}
+FILE_FIELDS = (('brand', 'logo'), ('brand', 'music'), ('voice', 'reference_wav'))
+OWN_MUSIC = re.compile(r'brand/music/[a-z]+\.wav')  # newsreel's own beds, made again on the other computer
+
+
+def shareable(settings: dict) -> dict:
+    """Only the sections and fields in SHARED, whatever else the settings or the template hold."""
+    out = {}
+    for sect, fields in SHARED.items():
+        if sect not in (settings or {}):
+            continue
+        v = settings[sect]
+        if fields is None or not isinstance(v, dict):
+            out[sect] = copy.deepcopy(v) if fields is None else None
+        else:
+            out[sect] = {k: copy.deepcopy(v[k]) for k in fields if k in v}
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def summary(meta: dict) -> list[str]:
+    """What importing this template changes, one line per section, for the confirmation question."""
+    settings = shareable(meta.get('settings') or {})
+    lines = [f"{sect}: {', '.join(sorted(v)) if isinstance(v, dict) else 'replaced'}" for sect, v in sorted(settings.items())]
+    if meta.get('files'):
+        lines.append('files: ' + ', '.join(n for n in meta['blobs']))
+    return lines
 
 
 def slug(name: str) -> str:
@@ -87,9 +124,7 @@ def _brand_files(cfg: dict, voice: bool) -> dict[str, Path]:
 def export(path: Path, voice: bool = False) -> dict:
     """Writes the open channel as a template .zip."""
     from . import config_model as cm
-    user = copy.deepcopy(cm.user())
-    for k in KEEP_OUT:
-        user.pop(k, None)
+    user = shareable(cm.user())
     files = _brand_files(cm.merged(), voice)
     for key, (sect, field) in {'brand/logo': ('brand', 'logo'), 'brand/music/': ('brand', 'music'),
                                'brand/voice/reference.wav': ('voice', 'reference_wav')}.items():
@@ -122,22 +157,40 @@ def read_template(path: Path) -> dict:
 
 
 def _place(meta: dict, brand: Path) -> dict:
-    """Writes the template's files into `brand` and points its settings at them."""
-    settings = copy.deepcopy(meta['settings'])
+    """Writes the template's files into `brand` and points its settings at them. A file field may only name a file
+    the template carries (or one of newsreel's own beds): never a path on this computer."""
+    settings = shareable(meta['settings'])
+    placed = {}
     for name, blob in meta['blobs'].items():
+        if not name.startswith('brand/'):
+            continue
         dest = brand / Path(name).relative_to('brand'); dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(blob)
-        rel = dest.relative_to(ROOT).as_posix()
-        for sect, field in (('brand', 'logo'), ('brand', 'music'), ('voice', 'reference_wav')):
-            if (settings.get(sect) or {}).get(field) == name:
-                settings[sect][field] = rel
+        placed[name] = dest.relative_to(ROOT).as_posix()
+    for sect, field in FILE_FIELDS:
+        value = (settings.get(sect) or {}).get(field)
+        if not value:
+            continue
+        if value in placed:
+            settings[sect][field] = placed[value]
+        elif not (sect, field) == ('brand', 'music') or not OWN_MUSIC.fullmatch(str(value)):
+            settings[sect][field] = ''
+    return settings
+
+
+def _place_nothing(meta: dict) -> dict:
+    """The template's settings before its files are written: file fields empty, so validation never reads a path."""
+    settings = shareable(meta['settings'])
+    for sect, field in FILE_FIELDS:
+        if (settings.get(sect) or {}).get(field):
+            settings[sect][field] = ''
     return settings
 
 
 def import_new(path: Path, display_name: str | None = None) -> str:
     """A new channel from a template; returns its folder name (it is not opened)."""
     meta = read_template(path)
-    name = create(display_name or meta.get('name') or Path(path).stem, {k: v for k, v in meta['settings'].items()})
+    name = create(display_name or meta.get('name') or Path(path).stem, _place_nothing(meta))
     settings = _place(meta, util.channels_dir() / name / 'brand')
     from . import config_model as cm
     util.write(util.channels_dir() / name / 'channel.json',
@@ -146,12 +199,16 @@ def import_new(path: Path, display_name: str | None = None) -> str:
 
 
 def import_here(path: Path) -> dict:
-    """Replaces the open channel's settings with the template's (a backup is kept; accounts stay)."""
+    """Replaces the open channel's look, voice and editorial settings with the template's (a backup is kept). Its
+    accounts, notices, models, paths, keys and review settings stay as they are (see SHARED)."""
     from . import config_model as cm
     meta = read_template(path)
     settings = _place(meta, util.brand_dir())
-    keep = {k: v for k, v in cm.user().items() if k in KEEP_OUT}
-    return cm.save({**settings, **keep}, replace=tuple(k for k in settings if k not in KEEP_OUT))
+    current = cm.user()
+    for sect, fields in SHARED.items():  # a shared section keeps this channel's own fields that are not shared
+        if fields and isinstance(current.get(sect), dict) and sect in settings:
+            settings[sect] = {**{k: v for k, v in current[sect].items() if k not in fields}, **settings[sect]}
+    return cm.save(settings, replace=tuple(settings))
 
 
 def to_bytes(meta: dict) -> bytes:  # for tests

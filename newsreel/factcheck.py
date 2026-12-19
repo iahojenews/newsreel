@@ -15,14 +15,59 @@ plataformas sem adaptar para agilizar atenção tempo". Each rewrite is read aga
 (`incoherent`); one that does not make sense is sent back once with the reason, and a rewrite that still makes no
 sense is refused: the turn keeps its old text, and its unsupported sentence is dropped at the end as before.
 
+A check counts only for the words it read, and only when the pipeline itself ran it: each result is also recorded in
+the channel's data folder (`data/factchecks.json`, outside the editions the writing agent may edit) with a digest of
+the script. A result whose script changed since, or that the record does not hold, reads as no check at all. A check
+that could not run is recorded as failed (`status: failed`), never as "nothing to fix", so the edition stops for
+review instead of going on. `passed()` is what publishing on its own asks for.
+
     newsreel factcheck episodes/<edition>/episode.json
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
 
+from . import util
 from .util import read, write
+
+
+def digest(unit: Path) -> str:
+    """The script's words, as the check reads them."""
+    turns = read(Path(unit).resolve()).get('script_turns') or []
+    text = json.dumps([[t.get('text') or '', t.get('voice_text') or ''] for t in turns], ensure_ascii=False)
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def _ledger_file() -> Path:
+    return util.data_dir() / 'factchecks.json'
+
+
+def _ledger() -> dict:
+    f = _ledger_file()
+    try:
+        return read(f) if f.exists() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(unit: Path, out: dict) -> dict:
+    """Writes script/factcheck.json and records the result for the current words of the script."""
+    unit = Path(unit).resolve()
+    out = {**out, 'digest': digest(unit)}
+    write(unit.parent / 'script' / 'factcheck.json', out)
+    led = {k: v for k, v in _ledger().items() if Path(k).exists()}  # an edition deleted since leaves no entry
+    led[unit.as_posix()] = {'digest': out['digest'], 'ok': bool(out.get('ok')), 'status': out.get('status') or 'done'}
+    write(_ledger_file(), led)
+    return out
+
+
+def failed(unit: Path, error: object) -> dict:
+    """A check that could not run: recorded as failed, so the edition waits for a person."""
+    return save(unit, {'ok': False, 'status': 'failed', 'error': str(error)[:300], 'claims': [], 'unsupported': 0,
+                       'partial': 0})
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['claims'], 'properties': {'claims': {'type': 'array', 'items': {
     'type': 'object', 'additionalProperties': False, 'required': ['turn', 'claim', 'verdict', 'source_id', 'note'],
@@ -77,13 +122,30 @@ def check(unit: Path, spec=None, chat=None) -> dict:
         c['turn_id'] = turns[c['turn'] - 1].get('id') if 1 <= c.get('turn', 0) <= len(turns) else None
     out = {'by': spec.label, 'usd': ans.get('usd', 0), 'ok': not any(c['verdict'] == 'unsupported' for c in claims), 'claims': claims,
            'unsupported': sum(c['verdict'] == 'unsupported' for c in claims), 'partial': sum(c['verdict'] == 'partial' for c in claims)}
-    write(unit.parent / 'script' / 'factcheck.json', out)
-    return out
+    return save(unit, out)
 
 
 def load(unit: Path) -> dict | None:
-    f = Path(unit).resolve().parent / 'script' / 'factcheck.json'
-    return read(f) if f.exists() else None
+    """The check of the script as it is now, or None (never run, run on other words, or not run by the pipeline)."""
+    unit = Path(unit).resolve()
+    f = unit.parent / 'script' / 'factcheck.json'
+    if not f.exists():
+        return None
+    try:
+        out = read(f)
+    except (OSError, ValueError):
+        return None
+    rec = _ledger().get(unit.as_posix())
+    now = digest(unit)
+    if not rec or rec.get('digest') != now or out.get('digest') != now:
+        return None
+    return {**out, 'ok': bool(rec.get('ok')) and rec.get('status') != 'failed', 'status': rec.get('status') or 'done'}
+
+
+def passed(unit: Path) -> bool:
+    """True only when the pipeline checked these very words and every claim has a source."""
+    fc = load(unit)
+    return bool(fc and fc.get('ok') and fc.get('status') == 'done')
 
 
 FIX_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['turns'], 'properties': {'turns': {'type': 'array', 'items': {
@@ -176,7 +238,9 @@ def fix(unit: Path, spec=None, chat=None, tries: int = 2) -> dict:
     unit = Path(unit).resolve()
     spec = spec or llm.spec('main')
     log = []
-    fc = load(unit) or check(unit, spec, chat)
+    fc = load(unit)
+    if not fc or fc.get('status') == 'failed':
+        fc = check(unit, spec, chat)
     for n in range(tries):
         if fc['ok']:
             break
@@ -239,6 +303,6 @@ def fix(unit: Path, spec=None, chat=None, tries: int = 2) -> dict:
         fc['unsupported'] = sum(c['verdict'] == 'unsupported' for c in fc['claims'])
         fc['ok'] = fc['unsupported'] == 0
     fc['fixes'] = log
-    write(unit.parent / 'script' / 'factcheck.json', fc)
+    fc = save(unit, fc)
     write(unit.parent / 'script' / 'factcheck-fixes.json', {'fixes': log})
     return fc

@@ -485,7 +485,7 @@ class LocalMake(unittest.TestCase):
                  {'id': 't2', 'text': 'A primeira fala de regulação, de dinheiro e de quem ganha com isso tudo agora mesmo.'},
                  {'id': 't3', 'text': 'Foi isso de hoje, até amanhã.'}]
         out = make.auto_scenes(turns, 'Título', {'t2': {'title': 'Regulação e dinheiro', 'labels': ['Regulação', 'Dinheiro']}})
-        self.assertEqual(out[0]['scenes'][0]['type'], 'brand')
+        self.assertNotEqual(out[0]['scenes'][0]['type'], 'brand')  # the cold open: a content scene, never the logo card
         for t in out:
             for sc in t['scenes']:
                 for w in sc.get('on', []):

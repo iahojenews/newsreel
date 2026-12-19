@@ -27,6 +27,10 @@ The same verified facts as the episode. The same natural-speech and voice checks
 
 In the repository Short, show `github.com/<owner>/<name>` in a `terminal` scene for at least 3 s and say the link is in the description.
 
+## The first second
+
+The scroll decision takes about 2 s, often with the sound off. The first frame is the feed preview, so it stays legible (the headline and the object are on screen at full opacity), and it moves from frame 1: the first scene starts large (the object fills at least 60% of the width) and settles in 0.9 s while a short riser plays. No fade from black, no logo: the logo is the small one in the corner and the end card. `nr validate` fails a Short whose first scene is `brand`, whose first frame has no headline or no object, whose first text shares no keyword with the title, or whose first motion comes after 0.3 s ([scenes.md](scenes.md) §The cold open).
+
 ## Variety
 
 Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.

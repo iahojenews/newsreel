@@ -11,6 +11,10 @@ came from)}; the files live in <episode>/images/. The same official page also gi
 it shows) and `video` (its own video file, cut to 15 s and without sound: the episode never plays a company's audio).
 A video on YouTube or a social network is never downloaded: only a file the company's page itself serves.
 
+Media are downloaded whole or not at all (#201): a photo up to MAX_IMAGE bytes, a video up to MAX_VIDEO streamed to
+disk, and a download that hits its limit or ends short of its Content-Length is refused. A photo is kept only when
+it is complete (its end marker is there and, with Pillow installed, it decodes in full), never half an image.
+
 With the optional visual pack (vision.py) the build blurs the faces of bystanders (anyone who is not the subject of
 the story) in the copy the video shows; a cutout or a depth move is still the company's photo, never generated.
 """
@@ -29,6 +33,7 @@ NOT_OFFICIAL = ('twitter.', 'x.com', 'facebook.', 'instagram.', 'linkedin.', 'yo
                 'archive.org', 'doubleclick', 'amzn.to', 'bit.ly')
 OFFICIAL_PATH = ('newsroom', 'press', 'news', 'blog', 'announc', 'launch', 'introduc', 'product', 'release')
 MIN_BYTES, MIN_WIDTH = 25_000, 640
+MAX_IMAGE = 25_000_000   # press-kit photos can be large; past this a photo is refused, never cut
 
 
 def _host(url: str) -> str:
@@ -158,15 +163,19 @@ def page_media(html: str, base: str) -> tuple[list[str], str | None]:
     return imgs[:8], video
 
 
-def silent_clip(data: bytes, out: Path, seconds: float = 15) -> bool:
-    """The company's video as a short clip without sound (H.264, 1280 wide); False when ffmpeg cannot read it."""
+def silent_clip(data: bytes | Path, out: Path, seconds: float = 15) -> bool:
+    """The company's video (bytes or a downloaded file) as a short clip without sound (H.264, 1280 wide);
+    False when ffmpeg cannot read it."""
     import subprocess
     import tempfile
 
     from .util import tool
     with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp) / 'in'
-        src.write_bytes(data)
+        if isinstance(data, Path):
+            src = data
+        else:
+            src = Path(tmp) / 'in'
+            src.write_bytes(data)
         r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
                             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)],
                            capture_output=True)
@@ -197,6 +206,41 @@ def size(data: bytes) -> tuple[int, int] | None:
 
 
 EXT = {b'\x89P': '.png', b'\xff\xd8': '.jpg', b'RI': '.webp'}
+
+
+def complete(data: bytes) -> bool:
+    """True when a PNG, JPEG or WebP arrived whole: its end marker is there and, if Pillow is installed, it decodes."""
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        whole = b'IEND' in data[-16:]
+    elif data[:2] == b'\xff\xd8':
+        whole = data.rstrip(b'\x00\r\n ').endswith(b'\xff\xd9')
+    elif data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        whole = int.from_bytes(data[4:8], 'little') + 8 <= len(data)
+    else:
+        return False
+    if not whole:
+        return False
+    try:
+        from PIL import Image
+    except ImportError:
+        return True
+    import io
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im.verify()
+        with Image.open(io.BytesIO(data)) as im:
+            im.load()
+    except Exception:  # noqa: BLE001 - anything Pillow cannot decode is not shown
+        return False
+    return True
+
+
+def usable(data: bytes) -> tuple[int, int] | None:
+    """Width and height of a photo that is complete and large enough, else None."""
+    wh = size(data)
+    if len(data) < MIN_BYTES or not wh or wh[0] < MIN_WIDTH or not complete(data):
+        return None
+    return wh
 
 
 def _search(name: str, story: dict, get) -> list[str]:
@@ -263,7 +307,7 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
 MAX_VIDEO = 150_000_000
 
 
-def extra(st: dict, hit: dict, folder: Path, first: bytes, get) -> None:
+def extra(st: dict, hit: dict, folder: Path, first: bytes, get, fetch=None, download=None) -> None:
     """More photos of the same official page and its video, kept in st['photo'] (images, video)."""
     import hashlib
     seen = {hashlib.sha1(first).hexdigest()}; files = []
@@ -271,31 +315,46 @@ def extra(st: dict, hit: dict, folder: Path, first: bytes, get) -> None:
         if len(files) >= 4:
             break
         try:
-            data = get(u)
-        except Exception:  # noqa: BLE001
+            data = (fetch or (lambda x, _limit: get(x)))(u, MAX_IMAGE)
+        except Exception:  # noqa: BLE001 - too large, cut or unreachable: left out
             continue
-        wh = size(data); h = hashlib.sha1(data).hexdigest()
-        if len(data) < MIN_BYTES or not wh or wh[0] < MIN_WIDTH or h in seen or wh[0] < wh[1] * .6:  # small, the same, or a tall strip
+        wh = usable(data); h = hashlib.sha1(data).hexdigest()
+        if not wh or h in seen or wh[0] < wh[1] * .6:  # small, cut, the same, or a tall strip
             continue
         seen.add(h); name = f'{st["id"]}-{k + 1}{EXT.get(data[:2], ".jpg")}'
         (folder / name).write_bytes(data); files.append(f'images/{name}')
     if files:
         st['photo']['images'] = files
     if hit.get('video'):
-        try:
-            data = get(hit['video'])
-        except Exception:  # noqa: BLE001
-            data = b''
+        import tempfile
         out = folder / f'{st["id"]}-clip.mp4'
-        if 0 < len(data) <= MAX_VIDEO and silent_clip(data, out):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'video'
+            try:
+                if download:
+                    download(hit['video'], src, MAX_VIDEO)
+                else:
+                    data = get(hit['video'])
+                    if len(data) > MAX_VIDEO:
+                        raise OSError('video over the limit')
+                    src.write_bytes(data)
+                ok = src.stat().st_size > 0 and silent_clip(src, out)
+            except Exception:  # noqa: BLE001 - too large, cut or unreachable: no clip
+                ok = False
+        if ok:
             st['photo']['video'] = f'images/{out.name}'; st['photo']['video_page'] = hit['video']
             print(f'  official video for {st.get("title")}: {hit["video"]}', flush=True)
 
 
-def find(unit: Path, get=None) -> int:
-    """Looks for the official photo of each story of the episode that has none yet; returns how many it has now."""
+def find(unit: Path, get=None, fetch=None, download=None) -> int:
+    """Looks for the official photo of each story of the episode that has none yet; returns how many it has now.
+
+    `get` reads pages; `fetch(url, limit)` and `download(url, dest, limit)` take the photos and the video whole."""
     if get is None:
         from .make import _get as get
+        from .make import download as _download
+        from .make import fetch as _fetch
+        fetch, download = fetch or _fetch, download or _download
     d = read(unit); folder = unit.parent / 'images'; srcs = {s['id']: s for s in d.get('sources') or []}
     changed = False
     for st in d.get('stories') or []:
@@ -309,18 +368,17 @@ def find(unit: Path, get=None) -> int:
         if not hit:
             continue
         try:
-            data = get(hit['image'])
-        except Exception:  # noqa: BLE001
-            continue
-        wh = size(data)
-        if len(data) < MIN_BYTES or not wh or wh[0] < MIN_WIDTH:
-            print(f'  photo of {hit["credit"]} too small, left out: {hit["image"]}', flush=True); continue
+            data = (fetch or (lambda x, _limit: get(x)))(hit['image'], MAX_IMAGE)
+        except Exception as e:  # noqa: BLE001 - too large, cut or unreachable
+            print(f'  photo of {hit["credit"]} not downloaded whole, left out: {e}', flush=True); continue
+        if not usable(data):
+            print(f'  photo of {hit["credit"]} too small or incomplete, left out: {hit["image"]}', flush=True); continue
         folder.mkdir(exist_ok=True)
         name = f'{st["id"]}{EXT.get(data[:2], ".jpg")}'
         (folder / name).write_bytes(data)
         st['photo'] = {'file': f'images/{name}', 'credit': hit['credit'], 'page': hit['page'], 'image': hit['image']}
         print(f'  official photo for {st.get("title")}: {hit["page"]}', flush=True)
-        extra(st, hit, folder, data, get)
+        extra(st, hit, folder, data, get, fetch, download)
     if changed:
         write(unit, d)
     return sum(1 for st in d.get('stories') or [] if st.get('photo'))
