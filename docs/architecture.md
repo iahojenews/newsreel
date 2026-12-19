@@ -38,6 +38,7 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 | `cli.py` | the `newsreel` command; `produce` chains the steps and stops at the first failure |
 | `manifest.py` | coverage window, manifest creation, UTM links, description, `validate` (every release rule) |
 | `check_edit.py` | the edit check (`nr check-edit`, part of `validate --release`): motion energy, shots, composition sameness, rhythm, text load, legibility, safe areas, audio, hook and banding measured on the rendered MP4 with FFmpeg and numpy; its functions (`motion_curve`, `detect_shots`, `layout_signature`, `shot_timeline`) are reused by other reports. `scripts/reference_reel.py` guards the engine with a fixed reel |
+| `reference_profile.py` | the reference profile (`nr reference-profile`): measures a local video the owner admires with the edit check's functions plus shots from three detectors (PySceneDetect optional), visual modes, text and audio; stores measurements only in `data/reference-profiles/`; `--apply` / `--undo` set and restore `video.check` and `video.rhythm`; `check-edit --against` compares a render with a profile |
 | `i18n.py` + `locales/*.json` | the delivery language: word lists for the checks, number format, on-screen labels, defaults |
 | `checks.py` | natural speech, voice text, depth (dossier, word floors, repeats of the last 7 episodes) |
 | `history.py` | editorial history; blocks a story already covered unless it is a documented follow-up |

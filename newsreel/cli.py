@@ -171,6 +171,14 @@ def main(argv=None):
     a.add_argument('--draft', action='store_true'); a.add_argument('--skip-tts', action='store_true')
     a = sub.add_parser('check-edit', help='measures the rendered video: motion, sameness, rhythm, text, legibility, audio (video/edit-report.json + .html)')
     a.add_argument('unit', type=Path); a.add_argument('--report', action='store_true', help='only measure and write the report; never fail')
+    a.add_argument('--against', metavar='PROFILE', help='a reference profile (name or path): prints the distance per measurement')
+    a = sub.add_parser('reference-profile', help='measures a video you admire (a local file) and sets the edit targets from it (data/reference-profiles/)')
+    a.add_argument('items', nargs='*', help='the video file; with --apply, the profile name(s)')
+    a.add_argument('--name', help='profile name (default: the file name)'); a.add_argument('--format', choices=['episode', 'short'])
+    a.add_argument('--max-frames', type=int, default=240, help='frames sampled for the visual modes and the text')
+    a.add_argument('--apply', action='store_true', help='write the profiles\' targets into video.check and video.rhythm (asks first)')
+    a.add_argument('--yes', action='store_true', help='with --apply: confirm without the prompt')
+    a.add_argument('--undo', action='store_true', help='put back the values the last --apply replaced')
     a = sub.add_parser('validate', help='validation (use --release before publishing)'); a.add_argument('unit', type=Path); a.add_argument('--release', action='store_true')
     sub.add_parser('related', help='Shorts without "Related video"')
     a = sub.add_parser('utm', help='adds utm_source to URLs'); a.add_argument('urls', nargs='+')
@@ -448,7 +456,12 @@ def main(argv=None):
     if c == 'links': r = m.links_pending(read(x.unit)); return out(r, r['ok'])
     if c == 'utm': return out([m.with_utm(u) for u in x.urls])
     if c == 'check-edit':
-        from . import check_edit; r = check_edit.run(x.unit, x.report); return out(r, r['ok'])
+        from . import check_edit; r = check_edit.run(x.unit, x.report, against=x.against)
+        if r.get('against'):
+            from .reference_profile import table; print(table(r['against']['rows']), file=sys.stderr)
+        return out(r, r['ok'])
+    if c == 'reference-profile':
+        from . import reference_profile; r, ok = reference_profile.main_cli(x); return out(r, ok)
     if c.startswith('check-'):
         from . import checks; r = checks.run(c[6:], x.unit.resolve()); return out(r, r['ok'])
     if c == 'tts':
