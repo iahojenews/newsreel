@@ -198,5 +198,21 @@
       "trois choses",
       "ce qui change"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "comme",
+      "plus que",
+      "moins que",
+      "plus grand",
+      "plus petit",
+      "contre",
+      "comparé",
+      "au lieu de",
+      "que le",
+      "balance",
+      "escalier",
+      "entonnoir"
+    ]
   }
 }

@@ -33,7 +33,7 @@ The scroll decision takes about 2 s, often with the sound off. The first frame i
 
 ## Variety
 
-Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). At least `video.min_scene_types_short` types per Short.
+Format, first scene and sequence of types change between the day's Shorts and from the day before (mass-produced look reads as repetitive content to the platforms). Each Short gets its own shot list (`video/shots.json`): its sizes change at least every 2 shots and it shows at least 3 visual modes ([scenes.md](scenes.md) §The shot list).
 
 The app's local Shorts (`shorts_local.write_script`) hold the writer to the Short: a line cut mid-word, or one whose longer words are mostly not in the story and its sources (checked only when most lines share the sources' language), is dropped; the script stops at 1.25× the words the length allows (about 2.3 words a second), and the closing line with `shorts.cta` stays. Fewer than 3 lines left stops that Short with a message to write it again.
 

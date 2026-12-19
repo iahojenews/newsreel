@@ -311,7 +311,8 @@ def rhythm(lengths: list[float]) -> dict:
 
 # ------------------------------------------------------------------ 5-6. scene report: variety, text load
 SKIP_TEXT = {'type', 'icon', 'image', 'images', 'video', 'src', 'srcs', 'layout', 'tone', 'ui', 'cut', 'marks', 'beat_marks', 'color',
-             'transition', 'entrance', 'hold', 'start', 'end', 'length', 't', 'words'}
+             'transition', 'entrance', 'hold', 'start', 'end', 'length', 't', 'words',
+             'size', 'beat', 'shot', 'subject', 'subject_shown', 'reframes', 'mode', 'story', 'at', 'on', 'beats'}  # the shot list's fields (#183)
 
 
 def screen_words(scene: dict) -> int:
