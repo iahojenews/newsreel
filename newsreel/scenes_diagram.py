@@ -34,7 +34,7 @@ entrance when it continues the scene just before) and animates only what the ste
 
 Real data only. Every number a diagram, a stamp or a figure shows (values, x labels, counts, cells) must be in the
 dossier entry of its story (script/dossier.json, its texts and its `data` series) or in what the narration of that
-story says; scenes.build stops on any other (unbacked). A diagram with no numbers in the dossier is a qualitative one
+story says; scenes.build stops on any other (unbacked). The 3D `columns` chart (scenes3d.py) follows the same rule. A diagram with no numbers in the dossier is a qualitative one
 (graph, pipeline) and shows no values; plots show no axis ticks, only the values of their data.
 """
 from __future__ import annotations
@@ -52,6 +52,7 @@ PLUGINS = ('DrawSVGPlugin', 'MorphSVGPlugin', 'MotionPathPlugin', 'SplitText')
 DIAGRAMS = ('plot', 'graph', 'cells', 'pipeline', 'scale', 'table')
 TYPE_SHOTS = ('stamp', 'figure')
 FULL = frozenset(DIAGRAMS + TYPE_SHOTS)
+DATA = FULL | {'columns'}  # the scenes whose numbers must be backed (columns: the 3D chart, scenes3d.py)
 # how the director (#183) frames them: type shots are the `full-type` size; diagrams fill the frame as a chart
 SHOT_SIZE = {**{k: 'full-type' for k in TYPE_SHOTS}, **{k: 'wide' for k in DIAGRAMS}}
 SHOT_MODE = {**{k: 'type' for k in TYPE_SHOTS}, **{k: 'chart' for k in DIAGRAMS}}
@@ -99,7 +100,7 @@ def numbers_in(text) -> set[float]:
 
 # fields that are not on screen: timing, structure, indexes into the data
 SKIP = {'type', 'id', 'step', 'steps', 'at', 'on', 'beats', 'icon', 'tone', 'mode', 'split', 'source_ids', 'turns', 't', 'marks',
-        'beat_marks', 'layout', 'transition', 'entrance', 'cut', 'sting', 'size', 'shot', 'edges', 'asc'}
+        'beat_marks', 'layout', 'transition', 'entrance', 'cut', 'sting', 'size', 'shot', 'edges', 'asc', 'reframes'}
 
 
 def _texts(v) -> list[str]:
@@ -150,7 +151,7 @@ def check_data(scenes: list[dict], dossier: dict, turns: list[dict]) -> list[str
     stories = (dossier or {}).get('stories') if isinstance((dossier or {}).get('stories'), dict) else (dossier or {})
     out = []
     for s in scenes:
-        if s.get('type') not in FULL:
+        if s.get('type') not in DATA:
             continue
         sid = s.get('_story')
         if sid and sid in (stories or {}):

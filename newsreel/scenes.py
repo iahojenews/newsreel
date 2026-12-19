@@ -34,6 +34,7 @@ Types (number of words in `on`):
   evidence (2)   image, page_size, boxes, quote, credit, page [, material]  the official page, the quote highlighted (scenes_evidence.py)
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   hero     (n)   subject, name, icon, size [, value, label, image, items]  the story's subject at a shot size (scenes_hero.py)
+  spin, columns, swarm: 3D objects drawn with three.js; they frame their own shot size (scenes3d.py)
 A scene may carry `size` (wide, medium, close, insert, full-type, evidence, media); with video/shots.json (make.direct,
 director.py) the build draws the shot list: several shots per turn, reframes, and the shot-based variety rules.
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
@@ -1248,7 +1249,7 @@ def build(unit: Path):
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
             f'<div id="far">{backdrop}</div>{over}<div id="plate"></div><img class="logo" src="assets/logo.svg">{srcs}'
             f'<div id="pulse"><div id="cam"><div id="lens"><div id="world">{body}</div></div></div><div id="near">{near}</div>{heads}</div>{cards}{caps}{end}<div id="cut"></div>{grain}'
-            f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
+            f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script>{_three.page(js, project)}</body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
@@ -1426,6 +1427,12 @@ SCENES.update({f.__name__: f for f in _diagram.MORE})
 SOUND.update(_diagram.SOUND)
 PIECES_CSS += _diagram.CSS
 FULL_FRAME = {'photo', 'clip'} | _diagram.FULL
+
+# and the 3D scenes drawn with three.js (spin, columns, swarm): a canvas each, drawn from the hf-seek event
+from . import scenes3d as _three  # noqa: E402
+
+SCENES.update(_three.TYPES)
+SOUND.update(_three.SOUNDS)
 
 # and the Short edited for the feed: its layout, vertical arrangements, loop ending and progress cue (#181)
 from . import scenes_short as _short  # noqa: E402

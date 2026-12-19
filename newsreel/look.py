@@ -47,11 +47,11 @@ AA_LARGE = 3.0
 
 # the default material of a scene kind (the style's material for the rest)
 KIND_MATERIAL = {k: 'paper' for k in ('quote', 'receipt', 'envelope', 'idcard', 'checklist', 'calendar')}
-KIND_MATERIAL.update({k: 'glass' for k in ('chat', 'browser', 'search', 'phones', 'video', 'cloud', 'orbit')})
+KIND_MATERIAL.update({k: 'glass' for k in ('chat', 'browser', 'search', 'phones', 'video', 'cloud', 'orbit', 'spin')})
 # the set a story leans to when most of its scenes are of one kind of thing (only if the style has that set)
 KIND_TOPIC = {
     **{k: 'data-field' for k in ('counter', 'bars', 'pie', 'linechart', 'towers', 'gauge', 'price', 'funnel', 'scoreboard',
-                                 'thermometer', 'progress', 'battery', 'rating', 'podium', 'stairs', 'strike')},
+                                 'thermometer', 'progress', 'battery', 'rating', 'podium', 'stairs', 'strike', 'columns')},
     **{k: 'paper' for k in ('quote', 'receipt', 'envelope', 'idcard', 'checklist', 'calendar', 'split', 'timeline', 'folder')},
     **{k: 'grid-floor' for k in ('device', 'terminal', 'code', 'chip', 'server', 'robot', 'brain', 'merge', 'flow', 'browser',
                                  'gears', 'conveyor', 'upload', 'cloud')},

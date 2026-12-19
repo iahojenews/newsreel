@@ -655,6 +655,8 @@ def frame(js, s: dict, sid: str, first: bool = False) -> None:
     """The shot's size on the scene's section (a scene kind draws itself at the medium size; the hero draws its own
     sizes), then each reframe inside it: a cut to another size at its word, the same object going on."""
     size = s.get('size')
+    if s.get('_own_frame'):  # a 3D scene moves its own camera to the size and to each reframe (scenes3d.py)
+        return
     if size in FRAMING and s['type'] != 'hero' and s['type'] not in PLATES and not first:
         k, o = FRAMING[size]
         js.append(f'tl.set("#{sid}",{{scale:{k},transformOrigin:"{o}"}},{max(s["t"] - .03, 0):.3f});')
