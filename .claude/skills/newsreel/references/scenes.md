@@ -1,6 +1,6 @@
 # Scenes
 
-No text slides: each shot shows an object that does what the sentence says, and each action lands on the spoken word. The edit is a shot list, not one widget per turn: each story has a subject (its hero) and the shots are views of it ([§The shot list](#the-shot-list)). The engine (`newsreel/scenes.py`) builds the 16:9 episode (object on the right, headline on the left) and the 9:16 Short (object in the center, big captions at the bottom) from the same script format.
+No text slides: each shot shows an object that does what the sentence says, and each action lands on the spoken word. The edit is a shot list, not one widget per turn: each story has a subject (its hero) and the shots are views of it ([§The shot list](#the-shot-list)). The engine (`newsreel/scenes.py`) builds the 16:9 episode (object on the right, headline on the left) and the 9:16 Short (laid out for the feed: see §The Short in the feed) from the same script format.
 
 ## Format
 
@@ -13,7 +13,8 @@ No text slides: each shot shows an object that does what the sentence says, and 
 - **Direct, do not pick a widget.** For each sentence decide what we see and how close: give a scene `size` (`wide`, `medium`, `close`, `insert`, `full-type`, `evidence`, `media`) and, when the sentence is about the story's subject, show the subject itself with `{"type": "hero", "size": "close"}` (its name, mark, number and official media come from the story; add `items` for labels that point at it). Two or three scenes in one turn, each with its `at`, are two or three shots. A scene you gave a `size` is kept as one shot; the rest are directed by `make.direct()`.
 - A word that is not spoken (according to the transcript) fails the build. Use words the transcript spells the same way as the script.
 - A turn without `scenes` keeps the previous scene. The first turn needs a scene.
-- `*part*` in the title gets the gradient highlight. Keep titles short (2 lines in a Short, 3 in the episode). A title a little longer gets smaller type, down to 70% of the base size; past that the build fails with "Scene title too long".
+- Title markup: `*part*` gets the gradient highlight; `**part**` gets the stamp treatment (2–3 huge words that hit on their spoken word); numbers and names (`make.entities`) are emphasized on their own. A title is a 3–6 word phrase: more than 6 words prints a warning, more than 9 fails the build and `nr validate` (code `title_words`). A title too wide for its box may shrink to 75% of its size; past that the build fails ("Scene title too long"): use fewer words, never smaller type.
+- `title_style` (optional): how the title behaves, see §Kinetic titles.
 - The turn's `source_ids` become the on-screen credit (the locale's "Source: ..." label) until the source changes. Every turn about an important story has a source.
 - Numbers in `to`, `value` and `pct` use the delivery language's separators (`1,300` and `$8.90` in English; `1.300` and `R$ 8,90` in pt-BR).
 
@@ -42,6 +43,20 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | the story's subject itself: the product, the device, the company mark, the repository, the key number | `hero` (`size`; fields from the story's subject) |
 
 Unrelated metaphors (`weigh`, `stairs`, `funnel`, `puzzle`, `orbit`, `podium`, `conveyor`, `gears`, `route`, `target`, `trophy`, `thermometer`, `battery`, `sliders`) only when the sentence itself compares or speaks in an image (the locale's `director.comparison_cues`: "like", "than", "versus"...); otherwise the director shows the subject with the scene's labels instead.
+
+## Kinetic titles
+
+The title acts with the voice instead of sitting still beside the object (`newsreel/kinetic.py`). Each scene gets one of these, chosen by the build or set with `title_style`:
+
+| `title_style` | What it does |
+|---|---|
+| `half` | the fixed title beside the object (the classic headline). In the episode **at most once per story**, on its first scene; a second one in the same story becomes a `lower-third`. In a Short, the first scene's title above the object (the feed preview) |
+| `lower-third` | small, with a bar, on the side away from the object (episode) or small above it (Short): anchors the topic while the object has the frame. Full-frame photos and clips always use it |
+| `stamp` | 2–3 huge words (the `**part**`, else the highlighted part) that hit on their spoken word with an impact sound (`sound.motion`), then get out of the way: the title stays as a lower third. A `**part**` in the title picks it |
+| `build` | the words arrive on the words being spoken (`audio/captions-aligned.json`); a word said more than 1.5 s after the scene starts lands in sequence. In the episode the phrase then steps down to the lower third |
+| `label` | a tag attached to the object, inside its scene, so it moves with it (never on full-frame media) |
+
+After the story's first scene the build alternates `build`, `label` and `lower-third` (never the same twice in a row). The first scene's title is whole at frame 0, whatever its style. `video/scene-report.json` lists the style of each scene (`titles`) and the text on screen in the first seconds (`screen_text`, read by the mute test in [shorts.md](shorts.md)).
 
 ## The cold open (the first seconds)
 
@@ -78,12 +93,32 @@ A photo scene may set `"look": "flat"` (today's look, only the face focus), `"de
 ## Rules the build checks
 
 - The scene after a `brand` sting or a `teaser` enters when they end (1.2–1.8 s; 0.6–0.9 s a shot), earlier than its `at` word if needed (`scenes.holds`).
-- At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`. A stretch up to twice that (a pause) gets a camera accent in its middle (`scenes.fill_gaps`); a longer one still fails.
+- The longest stretch without a visual change depends on the section of the edit plan (`video.rhythm`): 3 s in the hook, 3.6 s in the setup, 6 s in the body (8 s on a photo, clip or chart that moves by itself); a declared `hold` is exempt; `brand` scenes are exempt. A stretch over the limit gets camera accents across it (`scenes.fill_gaps`; a lens punch of the camera, `camera.accent`, when the lens is free, else the scene's accent: `rhythm.camera_fill`); one still over it fails: add a scene or words in `on`. Without `video/edit-plan.json` the same per-section limits apply (no beats).
 - **Variety is of shots, not of widgets** (`director.variety`, with a shot list): the shot size changes at least every 2 shots (three in a row at one size fail); no more than 2 shots in a row share a composition (the same kind standing the same way); each story with 3 shots or more shows at least 3 visual modes among object, type (full type, the brand card), media or evidence, chart (a number scene) and hero (the subject). Changing the object every turn is not variety; the planner meets these rules itself and a hand-edited list that breaks one fails the build.
-- A script without a shot list (an older edition) keeps the old rule: at least `video.min_scene_types_episode` / `..._short` different kinds, and in the episode no two equal kinds in a row (`make.auto_scenes` with `need` and `make.vary` still meet it).
+- A script without a shot list (an older edition) keeps the old rule: at least `video.min_scene_types_episode` / `..._short` different kinds, and in the episode no two equal kinds in a row (`make.auto_scenes` with `need` and `make.vary` still meet it: a repeated type is swapped for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build).
 - **Coherence** (`director.coherence`, run by `nr direct` and `nr validate`, code `shots`): in each story at least half of the shots show its subject (the hero, its official media, or on-screen text that names it), and a card's icon matches its label (a brand's logo only on a card that names the brand; a subject icon only on a card about that subject).
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
 - Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.
+
+## Pacing arc (the edit plan)
+
+The edit has an arc, not a flat rhythm (`newsreel/rhythm.py`). `nr edit-plan <unit>` (run by `produce` after the captions and before the build) writes `video/edit-plan.json` from the script and the measured voice; the build follows it. A person may edit it: an edited plan is kept while the script's words stay the same.
+
+- **Sections** with a density target (one visual change every N s; `video.rhythm`): `hook` 0–15 s every 1.5–2.5 s, `setup` to 60 s every 2.5–4 s, then `story n`, `payoff` and `close` at body density, every 3–6 s. A reference profile (`nr reference-profile --apply`) replaces a section's range with the references' `shot_seconds`.
+- **Beats**: `burst` (4–6 punch-in cuts under 1 s each, on the frame, at the start of each story and at the two-thirds moment), `hold` (1 s of stillness before a reveal; the `reveal` beat after it gets the riser, the ducked music and the impact), `interrupt` (the spoken key word in full-frame type, inverted colours, for 1 s: one between 25 and 40 s, then before 120 s pass without one), `rehook` (1.2 s card with the locale's "Coming up" and the next story's headline, on the re-hook sentence), `progress` (the story index, `2 / 3`, at a story's start).
+- **Actions on meaning**: `pace()` and the automatic scenes put the object's actions on the number, the name, the verb of change or the negation (`rhythm.rank`; the locale's `rhythm.change_verbs` and `rhythm.negations`), one per interval of the section; a stretch with only filler words is left to the camera. Every sixth word is the last resort only. `video/scene-report.json` → `rhythm.meaning` gives the share of actions on such words (the automatic scenes of the demo edition: 71%).
+- With a shot list (`video/shots.json`), the plan lists each shot's section and the beats inside it, and the bursts start on a story's first shot. The retention prior (`video.learn_from_retention`) is read for the beats: in `apply` mode a beat type the channel's retention table caps loses its optional uses; its suggestions are listed under `retention`.
+
+`nr check-rhythm <unit>` (in `produce`, after the build and before the render) compares the plan with the visual changes the build made (`video/scene-report.json` → `rhythm.events`; changes closer than 0.45 s count as one; bursts and cards are contrast, not density) and fails when:
+
+| Fails when | Default |
+|---|---|
+| a section's interval between changes misses its range by more than `tolerance` | 30% (sections under 4 s, or under twice the low end, are not measured) |
+| no `interrupt` was built in `interrupt_window` (edits of at least 30 s) | 25–40 s |
+| more than `reset_seconds` pass without an `interrupt` or a `rehook` | 120 s |
+| every gap between changes falls inside `monotony_band` | 1 s |
+
+It prints a text timeline of the edit (one character a second: `.` nothing, `:` one change, `|` more, a beat's letter where it starts) and writes `video/rhythm-report.json`, with `arc.ratio` (changes per second in the hook over the body; the demo's automatic scenes: 3.0). `video.rhythm.check`: `fail` stops `produce`, `warn` (default for now) lists the problems, `off` skips the check; it becomes `fail` once the new edit (milestone #193) is in the engine.
 
 ## Inspection
 
@@ -98,12 +133,12 @@ The manifest does not prove the pixels, so the pixels are measured: `nr check-ed
 | 5 | Scene kind, transition and entrance of each shot (the scene report's `timeline`) | one of them above `kind_cap` / `transition_cap` / `entrance_cap` |
 | 6 | Words on screen per shot | N words on screen for less than N × `seconds_per_word` (0.25 s), or more than `max_words` (12) outside an evidence kind (`evidence_kinds`: quote, photo, browser, code...) |
 | 7 | Text found in the pixels (no OCR): letter height on a 6-inch phone, contrast over the pixels around it | letters under `min_text_mm` (0.8 mm), contrast under `min_contrast` (3:1) |
-| 8 | Safe areas (Shorts): text under the platforms' title, buttons or status bar (`safe_areas`, fractions of the frame) | a line of text inside one |
+| 8 | Safe areas (Shorts): text under the platforms' title, buttons or status bar (`safe_areas`, fractions of the frame: the union of `master.SAFE_AREAS`); how much of the safe height the content spans; a loop ending's last frame against frame 0 | a line of text inside one; content spanning under `min_content_height` (80%) of the safe height in a typical frame; a last frame more than `loop_tolerance` (3%) from frame 0 |
 | 9 | Audio: loudness, true peak, voice over music and effects per section, effect repetition (`video/project/sound-log.json`), silence | off −14 LUFS ± 1, true peak over −1 dBTP, voice less than 9 dB over the rest, the same effect 4 times in a row or over half of all effects, silence over 1.5 s that is not a declared hold |
 | 10 | Hook | a `brand` scene in the first `hook_seconds` (5 s, the logo-first opening), the first on-screen text sharing no word with the title, a Short whose first frame has no text |
 | 11 | Banding: coarse staircases in dark gradients, on the sampled frames | more than `banding_share` of the dark area |
 
-A declared hold (a still the edit wants) is a shot with `"hold": true` in the scene report's timeline (a Short's end card is one) or an entry of the unit's `holds` (`[{"start": 12.0, "end": 14.0}]`). `video.check.release`: `warn` (default for now) lists the problems under `warnings` without failing; `block` fails the release on any problem. The default becomes `block` once the new edit (milestone #193) is in the engine, because today's engine fails sameness and variety by design. Thresholds are never loosened to pass: fix the edit. They tighten as the engine improves.
+A declared hold (a still the edit wants) is a shot with `"hold": true` in the scene report's timeline (a Short's end card is one; its loop tail is a shot with entrance `loop`) or an entry of the unit's `holds` (`[{"start": 12.0, "end": 14.0}]`). `video.check.release`: `warn` (default for now) lists the problems under `warnings` without failing; `block` fails the release on any problem. The default becomes `block` once the new edit (milestone #193) is in the engine, because today's engine fails sameness and variety by design. Thresholds are never loosened to pass: fix the edit. They tighten as the engine improves.
 
 Each problem reads like the other checks, with the timecode and the fix: `14.0–19.5 s: nothing moves for 5.5 s; add a shot or a camera move.`
 
@@ -125,9 +160,22 @@ Every scene moves with the same small vocabulary (`newsreel/motion.py`), not wit
 - **Living idle**: between actions an object drifts slowly and does a small thing of its own every ~3 s (a light sweeps the card, a needle trembles, a caret blinks, a glow breathes) instead of a sine wobble.
 - **Hold**: a deliberate still after a reveal (`js.hold`, at most 2 s) is not filled with camera accents; the holds and each scene's family go to `video/scene-report.json`, and the edit check reads the family as the shot's entrance (`video.check.entrance_cap`).
 
+## Stage and camera
+
+The scenes of a unit are not cards swapped in a fixed box: they stand on one stage, larger than the frame, and one camera films it (`newsreel/camera.py`). Each scene has a slot on the stage; the camera is `#cam` (the frame: `FRAMES` and `layouts()` are framing presets, where the subject sits once the camera lands), `#lens` (shot sizes inside a scene) and `#world` (the dolly that frames one slot).
+
+- **Moves between scenes of a story.** The move is the transition, and the previous object stays in view while it happens (dimmed, out of focus at full quality, gone 0.45 s after the camera lands): `pan` (to the slot beside it; a Short's stage is vertical, so it pans down and up), `push` (dolly in to a detail standing inside the previous object), `pull` (reveal context: the previous object becomes a corner of the next), `whip` (0.3–0.4 s, a smear at the cut point), `orbit` (a small arc: the world turns on Y while it travels), `rack` (focus shifts from the previous layer to the next). Each has a duration range and the `travel` ease (`camera.TIMING`); scenes too close for a slow move get a quick one (whip, rack).
+- **The choice.** A scene may name its move (`"camera": "orbit"`, or `"camera": "cut"`). With a shot list (`video/shots.json`), `camera: push-in` or `size: close` asks for a push, `size: wide` for a pull, an official media shot for a rack. Otherwise the camera takes the moves in turn. Two scene changes in a row never use the same move, and pushes and pulls do not nest more than two deep. A story change (the full-frame wipe), the brand sting, the teaser and an inset (`size: insert`) cut: the world does not move.
+- **Targets.** A scene with 2 or more `on` marks gets a push of the lens to the element that acts on one of them (the last one that leaves room), and a pull back after it when the scene goes on. A scene kind declares its targets with `data-shot="<mark index>"` on its key elements (`box(..., shot=k)`: the price tags, the switch rows, the counter's second value); without one, the target is the box the timeline animates on that word, and without that, the whole object.
+- **Depth.** The background (`#far`: glows and stars) moves with the camera at 6% of its travel and the near layer (`#near`: a few soft out-of-focus motes) at 32%, scaled by the zoom: parallax from the camera's position, not a linear drift over the whole video.
+- **The loop.** A Short that loops (`ending: loop`) brings the camera home after the last word (`camera.home`): the world, the lens and the depth layers travel back to the opening's slot, where the copy of the first scene stands, and land before the last frame, so the last frame matches frame 0 (the edit check's `loop` code).
+- **Settings.** `video.camera` (default `true`; `false` keeps the card swap: every scene change a cut, the background drifting) and `video.camera_quality` (`full`, default: the previous object blurs; `lite`: it only dims, no `filter: blur`, for slow machines). Blur is only ever applied to one scene's layer at frame size or smaller (a pushed-past object only dims), which caps the blurred area. On the reference reel (`scripts/reference_reel.py`, 10 fps draft, one worker) two back-to-back renders took 48.6 and 45.2 s before the camera and 46.9 and 58.1 s with it at `full` (about +12%, within the 25% budget; the 34 linear star tweens are gone). Measure your own machine with the reel when in doubt, and set `lite` if the render grows by more than a quarter.
+- **The report.** `video/scene-report.json` has `camera`: the moves with their times, the pushes and their targets, `move_share` (scene changes inside a story that are camera moves, at least 60%) and `problems` (the camera rules above, when one fails). Each scene's `transition` is its move, which the edit check reads (`variety.transition`) and the sound plays (`sound.TRANSITION`: whooshes for pan, pull, orbit and whip, silence for a rack).
+- Everything is a function of timeline time: `nr snapshot <unit> --at <s>` shows any frame. Other code can use the camera: `camera.move(js, rig, kind, t, from_slot, to_slot, prev_sel, next_sel)` (transitions) and `camera.accent(js, js.rig, t)` (a lens punch on a word when no push holds the lens; returns False otherwise).
+
 ## Creating a new type
 
-When a story needs an object no type shows: write a function `def name(p, s, t, e, js)` in `scenes.py` following the existing ones (the object's HTML + its animation pinned to `s['marks']`), declare its entrance family with `@motion.enters('drop')` (or another), register it in `SCENES` and `SOUND` (the effect its marks play until it calls `sound.motion()`; `arrive`, `move` and `leave` already do; see Sound below), and test with `nr build` + `nr snapshot`. Animate with the primitives instead of a raw `fromTo`:
+When a story needs an object no type shows: write a function `def name(p, s, t, e, js)` in `scenes.py` following the existing ones (the object's HTML + its animation pinned to `s['marks']`; it stands in its own slot of the stage and may share the frame with its neighbour while the camera moves, so draw it inside its box and mark the element that acts on each word with `box(..., shot=k)`), declare its entrance family with `@motion.enters('drop')` (or another), register it in `SCENES` and `SOUND` (the effect its marks play until it calls `sound.motion()`; `arrive`, `move` and `leave` already do; see Sound below), and test with `nr build` + `nr snapshot`. Animate with the primitives instead of a raw `fromTo`:
 
 | Call | What it does |
 |---|---|
@@ -152,3 +200,14 @@ Sound follows what moves, not the scene kind alone (`newsreel/sound.py`, setting
 - a scene with `reveal: true` (or a `reveal` beat in `video/edit-plan.json`) gets a riser into its first mark, the music ducked to near silence before it, an impact on the word and a tail. The build fails when one of these is missing, or when one effect waveform plays more than `brand.sfx_max_repeat` times.
 
 `video/project/sound-log.json` lists every sound with `at`, `sound`, `kind` (`sfx`, `music`, `duck`) and `cause`; effects add `family`, `variant`, `waveform` (same id = identical samples), `scene`, `pan`, `gain`. `nr mix-check <unit>` confirms the mix keeps every word of the voice.
+
+## The Short in the feed
+
+`newsreel/scenes_short.py` lays out the Short for the phone (issue #181):
+
+- **Safe areas, one table.** `master.SAFE_AREAS` holds what YouTube Shorts, TikTok and Reels draw over a vertical video (header, bottom title and caption, the button column on the right). Their union is the edit check's `safe_areas` and the Short's layout (`scenes_short.BOX`) stays out of it: progress cue, logo and source at the top safe edge, a headline of two lines at 80 px, the object area (880x800 plus the band above it where a label title stands, left of the button column, about 60% of the safe height), the follow line and the captions (`kinetic.CAPTION_SHORT`) under it. `check_edit.draw_masks` paints the masks on a frame for a snapshot.
+- **Vertical arrangements.** In a Short, kinds that stand in a row in the episode stack instead: `towers` become bars, `phones` stack in depth, `split` and `versus` stand one above the other, `timeline` runs down the left edge, `price` tags take the full width. Same objects, same actions on the same words, same entrance family.
+- **Official media full-bleed.** `photo` and `clip` fill the frame, cropped around the face the visual pack found (`vision.object_position`, kept above the captions) or the centre, with a scrim under the text. A photo with a `depth` or `cutout` look keeps its staged card.
+- **Loop ending.** No end card by default: the follow line (`brand.follow_line`) shows as an overlay during the last spoken sentence, and after the last word the opening shot comes back to its frame-0 state, the last frame matching frame 0 (the edit check measures it). The video ends on a strong beat of the music, whose last chord is the intro's, so the replay starts the intro on the grid. `shorts.end_card: true` (or `"ending": {"style": "end_card"}` in `short.json`) restores the 2.6 s card.
+- **Progress cue.** Off by default (`shorts.progress_cue`, or `"progress_cue": {"style": "on"}` in `short.json`): a thin bar at the top safe edge that fills with the speech, or one segment per step when `progress_cue.steps` lists the turn ids that open the steps of a numbered structure ("3 steps").
+- `ending.style` and `progress_cue.style` are the variables of the experiments `short-loop-vs-end-card` and `short-progress-cue` (`nr experiment-plan`); the scene report records the style the build used.

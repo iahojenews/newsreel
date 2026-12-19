@@ -18,7 +18,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | `brand` | `logo` | logo SVG (transparent background, light color). Empty = channel name as text |
 | | `colors` | 9 colors: background, surface, primary, accent, highlight, good, bad, text, soft text |
 | | `fonts.display`, `fonts.body` | families with a `.ttf` file in `brand/fonts/` (file name starts with the family) |
-| | `follow_line` | closing line of the Shorts. Empty = the locale's default. Never name a platform: the same Short goes to several |
+| | `follow_line` | closing line of the Shorts, shown over their last sentence (on the end card with `shorts.end_card`). Empty = the locale's default. Never name a platform: the same Short goes to several |
 | | `music` | optional track (a file you are licensed to use); plays low and ducks under speech |
 | `editorial` | `max_duration_seconds` | episode cap |
 | | `min_words` | word floor per story (`lead`, `news`, `repo`, `special`) |
@@ -26,7 +26,9 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | | `forbidden_closings` | sign-off phrases the validator fails. Empty = the locale's list |
 | | `legal_notice` | AI-use notice: the episode's last turn and the end of the description. Empty = the locale's text |
 | | `repo_segment` | turns on the daily trending-repository segment |
-| `shorts` | `min_seconds`, `max_seconds` | Short length (TikTok only pays videos over 1 min) |
+| `shorts` | `min_seconds`, `max_seconds` | Short length (TikTok only pays videos over 1 min), narration plus the tail after the last word |
+| | `end_card` | `true` ends the Shorts on the logo card; `false` (default) loops back to the opening |
+| | `progress_cue` | `true` shows a progress bar (or step segments) in the Shorts; default `false` (an experiment) |
 | `links` | `shortener`, `short_domain` | `none` or the name of the shortener you use in the browser, and its domain |
 | | `utm_source` | added to every link that leaves the channel |
 | `schedule` | times | production (night before), episode and Shorts publishing |
@@ -34,7 +36,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | | `produce_mode` | `fixed` (produce at `produce_at`), `before` (`hours_before` the episode's publishing time; `produce_at` is derived) or `batch` (`batch_ahead` episodes made ahead, each waiting for approval) |
 | | `approve_before_publishing` | when true (default), a finished episode waits in the approval queue until the owner approves it; when false, it is queued at the channel's times only if the fact check of its final script passed (a check that could not run, or a script changed after it, waits for the owner) |
 | `platforms` | `youtube`, `tiktok`, `substack`, `directories` | turns each platform on, how it publishes (`publish_via`), category, playlists, times, RSS feed and podcast directory pages |
-| `video` | `min_scene_types_*`, `burn_captions_episode`, `check`, `vision`, `learn_from_retention`, `retention`, `motion_blur` | minimum scene kinds of a script without a shot list (a directed edit varies sizes, compositions and modes instead: [scenes.md](scenes.md) §Rules the build checks); burned-in captions in the episode; the edit check's thresholds and whether it blocks the release (`check.release`: block or warn; [scenes.md](scenes.md) §Inspection); `vision: false` turns the local vision models off (official photos keep the flat look); `learn_from_retention` (`suggest`, default / `apply` / `off`) and `retention` (minimums of the retention-by-shot table) in [metrics.md](metrics.md) §Retention by shot; `motion_blur`: HyperFrames' render-time motion blur instead of the scenes' own smear (off: it costs render time) |
+| `video` | `min_scene_types_*`, `burn_captions_episode`, `check`, `vision`, `learn_from_retention`, `retention`, `motion_blur`, `camera`, `camera_quality` | minimum scene kinds of a script without a shot list (a directed edit varies sizes, compositions and modes instead: [scenes.md](scenes.md) §Rules the build checks); burned-in captions in the episode; the edit check's thresholds and whether it blocks the release (`check.release`: block or warn; [scenes.md](scenes.md) §Inspection); `vision: false` turns the local vision models off (official photos keep the flat look); `learn_from_retention` (`suggest`, default / `apply` / `off`) and `retention` (minimums of the retention-by-shot table) in [metrics.md](metrics.md) §Retention by shot; `motion_blur`: HyperFrames' render-time motion blur instead of the scenes' own smear (off: it costs render time); `camera` (default true) and `camera_quality` (`full` / `lite`: no blur, for slow machines): the camera over the stage ([scenes.md](scenes.md) §Stage and camera) |
 
 ## Accounts and logins
 

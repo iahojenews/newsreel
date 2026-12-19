@@ -324,7 +324,7 @@ def run(kind, path: Path):
 # seconds each. Industry starting values; the channel's own retention data should replace them.
 HOOK_SECONDS, FIRST_MOTION, STING, TEASER_SHOT, TEASER_SHOTS = 30.0, 0.3, (1.2, 1.8), (0.6, 0.9), (2, 3)
 LOOP_WINDOW = (10.0, 40.0)  # where the script guide puts the loop (15–30 s), with room for a slower or faster voice
-PARTS = ('hook', 'stakes', 'loop', 'identification')  # a turn's optional `part`: which part of the opening it is
+PARTS = ('hook', 'stakes', 'loop', 'identification', 'rehook', 'payoff')  # a turn's optional `part` (the opening's parts; rehook, payoff: rhythm.py)
 _HIDDEN = {'type', 'at', 'on', 'beats', 'icon', 'image', 'images', 'video', 'credit', 'tone', 'layout', 'mark', 'ui',
            'sting', 'cut', 'reveal', 'shots', 'img'}
 
@@ -453,4 +453,26 @@ def hook(d: dict, report: dict | None = None) -> list[str]:
             out.append('The scene report does not measure the first motion; build the scenes again (newsreel build).')
         elif fm > FIRST_MOTION:
             out.append(f'Nothing moves on screen until {fm:.2f}s; the first {FIRST_MOTION}s must already move.')
+    return out
+
+
+def short_variety(folder) -> list[str]:
+    """The day's Shorts open differently (issue #181): the first shot's composition and the sounds of its first second
+    (`opening_shot` in each Short's video/scene-report.json) are not those of another Short of the same edition."""
+    folder = Path(folder); me = folder / 'video' / 'scene-report.json'
+    if not me.is_file():
+        return []
+    mine = read(me).get('opening_shot')
+    if not mine:
+        return []
+    out = []
+    for other in sorted(folder.parent.glob('*/video/scene-report.json')):
+        if other.parent.parent.resolve() == folder.resolve():
+            continue
+        theirs = read(other).get('opening_shot') or {}
+        name = other.parent.parent.name
+        if theirs.get('composition') == mine.get('composition'):
+            out.append(f'The first shot ({mine["composition"]}) is the same as the Short "{name}"\'s; open the day\'s Shorts differently.')
+        elif mine.get('sound') and theirs.get('sound') == mine.get('sound'):
+            out.append(f'The first second sounds the same as the Short "{name}"\'s ({", ".join(mine["sound"])}); vary the opening sound.')
     return out

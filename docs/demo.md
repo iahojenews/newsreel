@@ -26,7 +26,7 @@ docker run --rm --shm-size=1g -v "$PWD/episodes:/app/episodes" newsreel demo
 
 1. The free fonts Sora and Manrope (OFL) are downloaded to `brand/fonts/` if missing.
 2. `examples/openui` is copied to `episodes/demo-openui/`.
-3. The scene engine reads the script and the aligned words (`audio/captions-aligned.json`), places every action on its spoken word and fails if any stretch has more than 3.6 s without action (a stretch up to 7.2 s gets a camera accent in its middle instead).
+3. The scene engine reads the script and the aligned words (`audio/captions-aligned.json`), places every action on its spoken word, follows the edit plan (`video/edit-plan.json`: sections, bursts, an interrupt, holds) and fails if a stretch has no action for longer than its section allows (3 s in the first 15 s, 3.6 s to 60 s, 6 s after; a longer stretch gets camera accents across it first).
 4. HyperFrames renders 1080x1920 at 30 fps with Chrome; FFmpeg masters the audio to -14 LUFS.
 
 Output: `episodes/demo-openui/shorts/github/openui-short.mp4` (~76 s). It takes about 2 minutes on a recent laptop.

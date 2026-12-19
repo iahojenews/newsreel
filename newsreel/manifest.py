@@ -316,6 +316,18 @@ def validate(path: Path, release=False):
         shotlist = None; err('shots', str(exc))
     for p in hook({**d, 'script_turns': director.apply(turns, shotlist)} if shotlist else d, built): err('hook', p)
     for p in director.coherence(shotlist) if shotlist else []: err('shots', p)
+    if d.get('format') == 'short':  # the day's Shorts open differently (first shot and opening sound, #181)
+        from .checks import short_variety
+        for p in short_variety(folder): err('variety', p)
+    # on-screen titles: at most kinetic.MAX_WORDS words (the voice says the rest)
+    from . import kinetic
+    for t in turns:
+        for sc in t.get('scenes') or []:
+            n = kinetic.count_words(sc.get('title') or '')
+            if n > kinetic.MAX_WORDS:
+                err('title_words', f'{t.get("id")}: scene title of {n} words (at most {kinetic.MAX_WORDS}, {kinetic.WARN_WORDS} reads best): {kinetic.plain(sc["title"])!r}')
+            if sc.get('title_style') and sc['title_style'] not in kinetic.VARIANTS:
+                err('title_style', f'{t.get("id")}: title_style "{sc["title_style"]}" is not one of {", ".join(kinetic.VARIANTS)}')
 
     from . import longform
     if d.get('format') != 'short' and longform.is_longform(d):
@@ -323,6 +335,9 @@ def validate(path: Path, release=False):
 
     if not release:
         return {'ok': not errors, 'errors': errors}
+
+    # the mute test: a Short read without sound states its hook in the first seconds (kinetic.mute_problems)
+    for p in kinetic.mute_problems(d, built): err('mute_test', p)
 
     from . import references as refs
     for p in refs.field_problems(ep, turns): err('reference', p)

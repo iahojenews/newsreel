@@ -194,7 +194,8 @@
     "episode": "EPISODE",
     "season_tag": "S{year} · EP {day}",
     "follow": "Follow {channel}",
-    "opening": "Opening"
+    "opening": "Opening",
+    "next": "Coming up"
   },
   "defaults": {
     "forbidden_closings": [
@@ -240,6 +241,104 @@
       "funnel",
       "step by step",
       "puzzle"
+    ]
+  },
+  "type": {
+    "negations": [
+      "no",
+      "not",
+      "never",
+      "none",
+      "nobody",
+      "nothing",
+      "nor",
+      "without",
+      "isn't",
+      "don't",
+      "doesn't",
+      "didn't",
+      "won't",
+      "can't",
+      "cannot",
+      "aren't",
+      "wasn't",
+      "weren't",
+      "hasn't",
+      "haven't"
+    ],
+    "units": [
+      "%",
+      "percent",
+      "dollars",
+      "dollar",
+      "euros",
+      "reais",
+      "years",
+      "months",
+      "days",
+      "hours",
+      "minutes",
+      "seconds",
+      "times",
+      "points",
+      "people",
+      "users",
+      "stars",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "ris(?:e|es|ing)|rose|risen",
+      "f(?:all|alls|alling|ell|allen)",
+      "drop(?:s|ped|ping)?",
+      "(?:jump|surge|soar|plunge|crash|spike|slump)(?:s|es|ed|ing)?",
+      "gr(?:ow|ows|ew|own|owing)",
+      "(?:double|triple|halve)(?:s|d)?",
+      "cut(?:s|ting)?|slash(?:es|ed)?",
+      "(?:raise|lower|increase|decrease|reduce)(?:s|d)?|lowered",
+      "(?:launch|release|ship|unveil|announce|debut)(?:s|es|ed|ped|d)?",
+      "(?:ban|block|approve|reject|revoke|repeal|veto)(?:s|es|ned|ed|d)?",
+      "(?:buy|buys|bought|acquire[sd]?|sell|sells|sold|merge[sd]?)",
+      "(?:replace|change|switch|end|kill|stop|quit|drop)(?:s|es|ed|ped|d)?",
+      "(?:beat|beats|overtake[sn]?|overtook|surpass(?:es|ed)?|break|breaks|broke|hit|hits|reach(?:es|ed)?)",
+      "(?:win|wins|won|lose|loses|lost|fire[sd]?|hire[sd]?|laid)"
+    ],
+    "negations": [
+      "no",
+      "not",
+      "never",
+      "none",
+      "nothing",
+      "nobody",
+      "without",
+      "cannot",
+      "cant",
+      "dont",
+      "doesnt",
+      "didnt",
+      "isnt",
+      "wont",
+      "arent",
+      "wasnt",
+      "neither",
+      "nor"
+    ],
+    "rehook_cues": [
+      "but there is more",
+      "but there's more",
+      "that's not all",
+      "that is not all",
+      "still to come",
+      "coming up",
+      "stay with",
+      "later in this",
+      "in a moment",
+      "next up"
     ]
   }
 }

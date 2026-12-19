@@ -161,7 +161,8 @@
     "episode": "FOLGE",
     "season_tag": "S{year} · F {day}",
     "follow": "Folge {channel}",
-    "opening": "Einstieg"
+    "opening": "Einstieg",
+    "next": "Gleich"
   },
   "defaults": {
     "forbidden_closings": [
@@ -202,6 +203,68 @@
       "waage",
       "treppe",
       "trichter"
+    ]
+  },
+  "type": {
+    "negations": [
+      "nicht",
+      "nie",
+      "niemals",
+      "kein",
+      "keine",
+      "keinen",
+      "nichts",
+      "niemand",
+      "ohne",
+      "weder"
+    ],
+    "units": [
+      "%",
+      "Dollar",
+      "Euro",
+      "Jahre",
+      "Monate",
+      "Tage",
+      "Stunden",
+      "Minuten",
+      "Sekunden",
+      "Mal",
+      "Punkte",
+      "Menschen",
+      "Nutzer",
+      "Sterne",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "(?:steig|stieg|fall|fiel|sink|sank|wachs|wuchs|verdoppel|verdreifach|halbier|erhoh|senk|kurz|streich|start|veroffentlich|kundig|kauf|verkauf|ubernimm|ubernahm|entlass|verbiet|verbot|blockier|genehmig|lehnt|abgelehnt|ersetz|ander|stopp|beend|schliess|schloss|offn|uberhol|schlag|schlug|gewinn|gewann|verlier|verlor)\\w*"
+    ],
+    "negations": [
+      "nicht",
+      "kein",
+      "keine",
+      "keinen",
+      "keiner",
+      "keines",
+      "nie",
+      "niemals",
+      "nichts",
+      "niemand",
+      "ohne",
+      "weder"
+    ],
+    "rehook_cues": [
+      "aber das ist nicht alles",
+      "gleich danach",
+      "gleich geht es",
+      "bleib dran",
+      "bleibt dran",
+      "gleich mehr"
     ]
   }
 }
