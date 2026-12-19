@@ -415,16 +415,44 @@ def loop_turn(turns: list[dict], starts: list[float] | None = None) -> int | Non
 
 
 PROOF_SECONDS = 5.0  # the title is proven in the first seconds of the video (#205): a title word is said or shown there
-TITLE_PROOF = ('warn', 'block')  # editorial.title_proof: how the title and cover proofs (#205) count in nr validate and nr package
+TITLE_PROOF = ('auto', 'warn', 'block')  # editorial.title_proof: how the title and cover proofs (#205) count in nr validate and nr package
 
 
-def title_proof() -> str:
-    """`editorial.title_proof`: `warn` (default for now) lists an unproven title, a cover that misses the title's hook and
-    a title that is not a question, a duel or a number under `warnings`; `block` makes them errors."""
-    v = cfg('editorial.title_proof') or 'warn'
-    if v not in TITLE_PROOF:
-        raise SystemExit(f'editorial.title_proof must be one of {", ".join(TITLE_PROOF)}, not "{v}".')
-    return v
+def human_approves() -> bool:
+    """A person approves each episode before it is published (`schedule.approve_before_publishing`, default true)."""
+    return cfg('schedule.approve_before_publishing') is not False
+
+
+def accepted(unit) -> bool:
+    """A person looked at this edition's check problems and let it go on (`review.accepted_checks` on the unit or on
+    its episode: `nr make --resume <episode.json> --accept-checks`, or "Accept and go on" in the app)."""
+    if not unit:
+        return False
+    try:
+        from .manifest import load_unit
+        d, ep, _ = load_unit(Path(unit))
+    except (OSError, KeyError, ValueError, SystemExit):
+        return False
+    return any((x.get('review') or {}).get('accepted_checks') for x in (d, ep))
+
+
+def gate(setting: str, value, modes: tuple, unit=None, stop: str = 'block') -> str:
+    """The mode a check of the new edit runs in (`video.check.release`, `video.rhythm.check`, `editorial.title_proof`).
+    `auto` (the default) follows who approves: when the channel publishes without a person (approve_before_publishing
+    false) a problem only warns and the edition goes on; otherwise it stops (`stop`) and waits for a person, who fixes it
+    or accepts it for this edition (`accepted`). The other values (`warn`, `stop`, `off`) are taken as they are."""
+    v = value or 'auto'
+    if v not in modes:
+        raise SystemExit(f'{setting} must be one of {", ".join(modes)}, not "{v}".')
+    if v != 'auto':
+        return v
+    return 'warn' if not human_approves() or accepted(unit) else stop
+
+
+def title_proof(unit=None) -> str:
+    """`editorial.title_proof`, as `warn` or `block` (`checks.gate`): an unproven title, a cover that misses the title's
+    hook and a title that is not a question, a duel or a number are listed under `warnings` (warn) or are errors (block)."""
+    return gate('editorial.title_proof', cfg('editorial.title_proof'), TITLE_PROOF, unit)
 
 
 def opening(d: dict, seconds: float = PROOF_SECONDS) -> dict:

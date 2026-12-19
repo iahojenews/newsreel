@@ -156,13 +156,14 @@ def test_plan_writes_the_hook_set_with_patterns_and_proof(tmp_path, monkeypatch)
 
     class Spec:
         label = 't'
+    monkeypatch.setattr(checks, 'cfg', lambda k, d=None: False if k == 'schedule.approve_before_publishing' else d)
     r = packaging.plan(unit, Spec(), chat=chat)
     assert 'concept "paradox"' in seen['prompt'] and 'Cold open' in seen['prompt'] and 'provada' in seen['prompt'].lower()
     got = read(unit)
     assert [o['concept'] for o in got['title_options']] == ['paradox', 'big-number', 'evidence']
     assert [o['pattern'] for o in got['title_options']] == ['question', 'number', 'statement']
     assert [o['proven'] for o in got['title_options']] == [True, True, False]
-    assert any('Title option C' in p for p in r['warnings']) and r['problems'] == [] and r['set'] == 'hook'  # warn by default
+    assert any('Title option C' in p for p in r['warnings']) and r['problems'] == [] and r['set'] == 'hook'  # auto without a person: warn
     assert got['thumbnail_variants'][2]['archetype']['region'] == '0.1000,0.1000,0.2000,0.2000'
     monkeypatch.setattr(checks, 'cfg', lambda k, d=None: 'block' if k == 'editorial.title_proof' else d)
     write(unit, d)
@@ -172,6 +173,10 @@ def test_plan_writes_the_hook_set_with_patterns_and_proof(tmp_path, monkeypatch)
 
 def test_title_proof_is_warn_or_block(monkeypatch):
     monkeypatch.setattr(checks, 'cfg', lambda k, d=None: None)
+    assert checks.title_proof() == 'block'  # auto: a person approves each episode (the default), so a problem waits for them
+    monkeypatch.setattr(checks, 'cfg', lambda k, d=None: False if k == 'schedule.approve_before_publishing' else None)
+    assert checks.title_proof() == 'warn'  # auto: publishing goes on without a person, so it only warns
+    monkeypatch.setattr(checks, 'cfg', lambda k, d=None: 'warn' if k == 'editorial.title_proof' else None)
     assert checks.title_proof() == 'warn'
     monkeypatch.setattr(checks, 'cfg', lambda k, d=None: 'strict')
     with pytest.raises(SystemExit):
@@ -275,7 +280,7 @@ def test_latest_ctr_reads_the_manual_metrics():
     assert retention.latest_ctr('v1', rows) == 4.5 and retention.latest_ctr('v3', rows) is None
 
 
-def test_validate_lists_an_unproven_title_as_a_warning_by_default(tmp_path, monkeypatch):
+def test_validate_holds_an_unproven_title_for_a_person_then_warns(tmp_path, monkeypatch):
     import shutil
     from pathlib import Path
 
@@ -284,6 +289,10 @@ def test_validate_lists_an_unproven_title_as_a_warning_by_default(tmp_path, monk
     d = read(ep / 'episode.json'); d['title_options'] = [{'id': 'A', 'title': 'Zebras quânticas dominam Marte'}]
     d['script_turns'] = [{'id': 't1', 'text': 'A assinatura digital ficou ilegível em sete ferramentas.'}]
     write(ep / 'episode.json', d)
+    v = manifest.validate(ep / 'episode.json')
+    assert not v['ok'] and any(e['code'] == 'hook' for e in v['errors'])  # auto, a person approves: it waits for them
+    from newsreel import make
+    make.accept_checks(ep / 'episode.json')  # the person accepts it for this edition
     v = manifest.validate(ep / 'episode.json')
     assert v['ok'] and [w['code'] for w in v['warnings']] == ['title_proof']
     monkeypatch.setattr(checks, 'cfg', lambda k, d=None: 'block' if k == 'editorial.title_proof' else d)

@@ -183,8 +183,10 @@ class Production(QWidget):
         self.review = QPushButton(t('Review the script now')); self.review.clicked.connect(self.open_review)
         self.fix = QPushButton(t('Open the script to fix it')); self.fix.clicked.connect(self.open_review)
         self.again = QPushButton(t('Try again from where it stopped')); self.again.clicked.connect(self.try_again)
+        self.accept = QPushButton(t('Accept and go on')); self.accept.clicked.connect(self.accept_and_go_on)
+        self.accept.setToolTip(t('You looked at the problems the edit check found and this episode goes on as it is.'))
         row.addWidget(self.start); row.addWidget(self.pause); row.addWidget(self.cancel); row.addWidget(self.review)
-        row.addWidget(self.fix); row.addWidget(self.again); row.addStretch(1)
+        row.addWidget(self.fix); row.addWidget(self.accept); row.addWidget(self.again); row.addStretch(1)
         lay.addLayout(row)
         self.stagebar = StageBar(); lay.addWidget(self.stagebar)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); self.bar.setTextVisible(False); self.bar.setMaximumHeight(6)
@@ -248,6 +250,15 @@ class Production(QWidget):
         if prod and prod.get('unit'):
             try:
                 appcore.resume_production(prod['unit'])
+            except ValueError as e:
+                self.result.bad(str(e))
+            self.refresh()
+
+    def accept_and_go_on(self):
+        prod = appcore.production_state()
+        if prod and prod.get('unit'):
+            try:
+                appcore.resume_production(prod['unit'], accept=True)
             except ValueError as e:
                 self.result.bad(str(e))
             self.refresh()
@@ -343,6 +354,11 @@ class Production(QWidget):
                 self.step.setText((t('Production stopped: some sentences of the script would not sound right in the voice ({turns}).', turns=turns)
                                    if turns else t('Production stopped: some sentences of the script would not sound right in the voice.'))
                                   + ' ' + t('Open the script, fix them and approve it to go on.'))
+            elif prod.get('stop') == 'checks':
+                found = prod.get('detail') or ''
+                self.step.setText(t('Production stopped for your look: the edit check found problems in the edit ({found}).', found=found)
+                                  + ' ' + t('Fix the script and try again, or accept them and go on. (Set the channel to publish without '
+                                            'your approval and these problems only warn.)'))
             elif prod.get('stop') == 'voice':
                 turns = prod.get('detail') or ''
                 self.step.setText((t('Production stopped: some turns did not sound right after three tries ({turns}).', turns=turns)
@@ -368,6 +384,7 @@ class Production(QWidget):
         stopped = bool(prod and not running and j and j['state'] == 'failed' and prod.get('unit'))
         self.fix.setVisible(stopped and prod.get('stop') in ('speech', 'voice'))
         self.again.setVisible(stopped)
+        self.accept.setVisible(stopped and prod.get('stop') == 'checks')
         self.details.setVisible(bool(j)); self.step.setVisible(bool(j))
         state = j['state'] if j else None
         was, self.last_state = self.last_state, state  # before the signal: its handlers call refresh() again

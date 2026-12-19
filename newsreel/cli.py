@@ -124,17 +124,20 @@ def produce(unit: Path, draft=False, skip_tts=False):
 
 
 def rhythm_gate(unit: Path) -> dict:
-    """nr check-rhythm inside produce, before the render: prints the text timeline; `video.rhythm.check` fail
-    stops on a problem, warn (default for now) lists it, off skips the check."""
+    """nr check-rhythm inside produce, before the render: prints the text timeline. `video.rhythm.check` (checks.gate):
+    auto (default) lists a problem and goes on when the channel publishes without a person, and stops for a person
+    otherwise (who accepts it with `nr make --resume <unit> --accept-checks`); fail stops; warn lists; off skips."""
     from . import rhythm
-    mode = rhythm.settings()['check']
+    from .checks import gate
+    mode = gate('video.rhythm.check', rhythm.settings()['check'], ('auto', 'fail', 'warn', 'off'), unit, stop='fail')
     if mode == 'off':
         return {'ok': True, 'problems': []}
     r = rhythm.check(unit)
     print(r.get('timeline', ''), file=sys.stderr)
     for p in r['problems']:
         print(f"[rhythm] {p['message']}", file=sys.stderr)
-    stop = 'the edit misses its rhythm: see video/rhythm-report.json (nr check-rhythm)' if not r['ok'] and mode == 'fail' else None
+    stop = ('the edit misses its rhythm: see video/rhythm-report.json (nr check-rhythm); fix it, or accept it and go on '
+            '(nr make --resume <episode.json> --accept-checks)') if not r['ok'] and mode == 'fail' else None
     return {'ok': r['ok'], 'problems': r['problems'], 'stop': stop}
 
 
@@ -374,6 +377,7 @@ def main(argv=None):
     a.add_argument('--resume', help='episode.json of an edition to go on with from where it stopped')
     a.add_argument('--approve', action='store_true', help='with --resume: the script is reviewed, go on with the voice')
     a.add_argument('--preview', action='store_true', help='with --resume: a quick draft video instead of the final one')
+    a.add_argument('--accept-checks', action='store_true', help='with --resume: a person accepts the edit checks\' problems of this edition and it goes on')
     a = sub.add_parser('dub', help='the same episode in another language, with the same voice (never publishes)')
     a.add_argument('unit'); a.add_argument('language')
     sub.add_parser('channels', help='the channels on this machine (default plus channels/<name>/)')
@@ -636,7 +640,7 @@ def main(argv=None):
         from . import make
         return make.main(([f'--topic={x.topic}'] if x.topic else []) + (['--today', x.today] if x.today else [])
                          + (['--resume', x.resume] if x.resume else []) + (['--approve'] if x.approve else [])
-                         + (['--preview'] if x.preview else []))
+                         + (['--preview'] if x.preview else []) + (['--accept-checks'] if x.accept_checks else []))
     if c == 'dub':
         from . import dub; return dub.main([x.unit, x.language])
     if c.startswith('auto'):
