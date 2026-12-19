@@ -142,6 +142,48 @@ class Queue(unittest.TestCase):
         self.assertEqual(self.calls, []); self.assertEqual(r['processed'][0]['platform'], 'youtube')
         self.assertEqual(self.job()['state'], 'PENDING')
 
+    def test_jobs_added_during_a_run_are_kept(self):  # #199
+        other = self.root / 'episodes' / '2026-12-12' / 'shorts' / 'b' / 'short.json'
+        other.parent.mkdir(parents=True); other.write_text('{}')
+        q.add(self.unit, 'youtube', now=T0)
+
+        def slow_upload(unit, privacy):
+            q.add(other, 'youtube', at=T0 + timedelta(hours=3), now=T0)  # queued from the app meanwhile
+            unit.write_text(json.dumps({'youtube': {'video_id': 'v1'}}))
+            return {'ok': True, 'video_id': 'v1'}
+        q.run(now=T0, publishers={'youtube': slow_upload})
+        jobs = {j['unit'].split('/')[-2]: j for j in q.load()['jobs']}
+        self.assertEqual(sorted(jobs), ['a', 'b'])
+        self.assertEqual(jobs['a']['state'], 'PUBLISHED'); self.assertEqual(jobs['b']['state'], 'PENDING')
+
+    def test_cancel_during_a_run_is_kept_and_not_published(self):  # #199
+        other = self.root / 'episodes' / '2026-12-12' / 'shorts' / 'b' / 'short.json'
+        other.parent.mkdir(parents=True); other.write_text('{}')
+        q.add(self.unit, 'youtube', now=T0); second = q.add(other, 'youtube', now=T0 + timedelta(seconds=1))
+        calls = []
+
+        def upload(unit, privacy):
+            calls.append(unit.parent.name)
+            if len(calls) == 1:
+                q.cancel(second['id'], now=T0)  # the owner cancels the next one while the first uploads
+            return {'ok': True}
+        q.run(now=T0 + timedelta(minutes=1), publishers={'youtube': upload})
+        self.assertEqual(calls, ['a'])
+        self.assertEqual(next(j for j in q.load()['jobs'] if j['id'] == second['id'])['state'], 'CANCELLED')
+
+    def test_stale_write_lock_is_cleared(self):  # #199
+        lock = self.root / 'data' / 'publish-queue.write.lock'; lock.write_text('1')
+        old = T0.timestamp() - 3600
+        import os
+        os.utime(lock, (old, old))
+        q.add(self.unit, 'youtube', now=T0)
+        self.assertEqual(len(q.load()['jobs']), 1); self.assertFalse(lock.exists())
+
+    def test_busy_write_lock_times_out(self):  # #199
+        (self.root / 'data' / 'publish-queue.write.lock').write_text('1')
+        with mock.patch.object(q, 'WRITE_LOCK_WAIT', 0.1), self.assertRaises(SystemExit):
+            q.add(self.unit, 'youtube', now=T0)
+
     def test_classify(self):
         self.assertEqual(q.classify({'ok': True})[0], 'published')
         self.assertEqual(q.classify({'ok': True, 'dry_run': True})[0], 'permanent')
