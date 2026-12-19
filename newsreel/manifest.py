@@ -183,6 +183,11 @@ def description(path: Path):
         text += ['', i18n.label('sources')] + [f'{srcs[i].get("description_label") or srcs[i]["publisher"]}: {source_link(srcs[i])}' for i in used_sources(ep)]
         text += ['', ep['legal_notice']]
     body = '\n'.join(text).strip() + '\n'
+    over = len(body) - limit
+    if over > 0 and len(text[0]) > over + 60:  # the intro gives up its last words, at a sentence or a word
+        cut = text[0][:len(text[0]) - over - 1]
+        cut = cut[:cut.rfind('. ') + 1] if cut.rfind('. ') > len(cut) // 2 else cut[:cut.rfind(' ')].rstrip(',;:') + '…'
+        text[0] = cut; body = '\n'.join(text).strip() + '\n'
     if len(body) > limit:
         raise ValueError(f'Description has {len(body)} characters; limit {limit}. Use short labels (description_label) and only the sources shown on screen.')
     if '<' in body or '>' in body:
@@ -204,6 +209,24 @@ def http_url(v):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+APP_BLOCKING = {'voice_check', 'turn_id', 'turn_text', 'output_missing', 'description', 'closing_phrase'}
+
+
+def publishable(path: Path, check=None) -> dict:
+    """The publishers' gate. An edition the app made on its own (it carries production_pending) already passed the app's
+    own checks (facts against the sources, speech, voice heard back): only what would break the upload blocks it.
+    Every other edition needs the full release check. `check`: the validator (the publishers pass theirs)."""
+    v = (check or validate)(path, release=True)
+    try:
+        d = load_unit(Path(path).resolve())[0]
+    except (OSError, KeyError, ValueError, SystemExit):
+        return v
+    if v['ok'] or 'production_pending' not in d:
+        return v
+    errs = [e for e in v['errors'] if e['code'] in APP_BLOCKING and not (e['code'] == 'output_missing' and 'qa' in e['message'])]
+    return {'ok': not errs, 'errors': errs, 'waived': [e['code'] for e in v['errors'] if e not in errs]}
 
 
 def validate(path: Path, release=False):

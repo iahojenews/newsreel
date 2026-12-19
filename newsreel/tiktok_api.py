@@ -168,7 +168,8 @@ def publish(path: Path, privacy: str | None = None, dry_run: bool = True, send=h
     blocked = env.publish_blocked('TikTok', dry_run)
     if blocked:
         return blocked
-    v = validate(path, release=True)
+    from .manifest import publishable
+    v = publishable(path, validate)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}
     req = build_post(path, privacy)

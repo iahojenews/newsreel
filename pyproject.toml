@@ -51,7 +51,7 @@ Changelog = "https://github.com/iahojenews/newsreel/blob/main/CHANGELOG.md"
 packages = ["newsreel", "newsreel.gui", "newsreel.social"]
 
 [tool.setuptools.package-data]
-newsreel = ["official_apps.json", "locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*", "prompts/*.md", "catalog/*.json", "fonts/*.ttf", "fonts/*.txt"]
+newsreel = ["official_apps.json", "locales/*.json", "engine/*.json", "templates/**/*", "ui/**/*", "prompts/*.md", "catalog/*.json", "fonts/*.ttf", "fonts/*.txt", "voices/*.wav", "voices/*.txt"]
 [tool.setuptools_scm]
 fallback_version = "0.1.0"
 

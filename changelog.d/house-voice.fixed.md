@@ -1,0 +1,1 @@
+- Without a recorded voice, every turn of an edition had a different voice (the model invents one per seed). The channel now gets one voice of its own, made once and kept, and every turn and every episode speaks with it.

@@ -785,6 +785,7 @@ def _add_turns(unit: Path, s, missing: int) -> bool:
     """Asks for about `missing` more words as new turns, each placed after the turn it follows: a reply of a few
     hundred words instead of the whole script written again. True when turns were added."""
     d = read(unit); turns = d['script_draft']['script_turns']
+    unique_ids(turns)  # a draft written with empty ids: "after" needs ids to place the new turns
     note = (f'\n\nThe script below is about {missing} words short of the length the channel owner chose. Write only NEW turns '
             f'that add about {missing} words: more context, what changes, who is affected and what to watch next, always from '
             'the sources. Give each new turn a new id and, in "after", the id of the turn it goes after. Do not repeat or '
@@ -1097,7 +1098,12 @@ def pace(unit: Path, every: float = 2.4) -> int:
         sc = (t.get('scenes') or [None])[-1]
         if not words or not sc or sc['type'] == 'brand':
             continue
-        start = scenes.find(words, sc['at'], words[0]['start'], t['id']) if sc.get('at') else words[0]['start']
+        start = words[0]['start']
+        if sc.get('at'):
+            try:
+                start = scenes.find(words, sc['at'], start, t['id'])
+            except SystemExit:  # the turn no longer says the scene's first word (its text was fixed): the scene starts with the turn
+                sc.pop('at', None); changed += 1
         cand = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words if w['start'] > start + .01 and scenes.norm(w['text'])]
         cand = [c for c in cand if len(c[1]) > 1]
         spoken = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words]
@@ -1143,12 +1149,67 @@ def _problems(unit: Path) -> tuple[dict, list]:
     known = known_words(unit); d = read(unit)
     if len(known) > 200 and not (d.get('review') or {}).get('approved'):  # the owner's approved words are theirs
         for t in d.get('script_turns') or []:
-            if t.get('edited'):  # a turn the owner rewrote in the review: their words need no source
+            if t.get('edited') or t.get('translated'):  # the owner's words, or a translation: not the sources' words
                 continue
             odd = garbled(t.get('text') or '', known)
             if odd:
                 per.setdefault(t['id'], []).append('garbled text, words no source has: ' + ', '.join(odd[:8]))
+    for t in d.get('script_turns') or []:
+        other = other_language(t.get('text') or '', d.get('language') or cfg('channel.language') or '')
+        if other:
+            per.setdefault(t['id'], []).append(f'written in {other}, not in the language of the edition')
     return {k: v for k, v in per.items() if v}, general
+
+
+STOPWORDS = {'en': {'the', 'and', 'of', 'to', 'is', 'for', 'with', 'you', 'it', 'that', 'this', 'how', 'which', 'from', 'your',
+                     'are', 'was', 'will', 'can', 'what', 'their', 'they', 'have', 'has'},
+             'pt': {'o', 'de', 'que', 'do', 'da', 'em', 'um', 'para', 'com', 'não', 'uma', 'os', 'no', 'se', 'na', 'por',
+                    'mais', 'dos', 'como', 'mas', 'você', 'ao', 'das', 'seu', 'sua', 'é', 'isso'},
+             'es': {'el', 'la', 'de', 'que', 'y', 'en', 'los', 'del', 'las', 'por', 'un', 'para', 'con', 'no', 'una', 'su',
+                    'es', 'lo', 'como', 'más', 'pero', 'sus', 'le', 'ya', 'usted'}}
+
+
+def other_language(text: str, lang: str) -> str | None:
+    """The language a turn is written in when it is not the edition's (a local model sometimes copies a source's English)."""
+    want = (lang or '').split('-')[0].lower()
+    if want not in STOPWORDS:
+        return None
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    score = {k: sum(w in v for w in words) for k, v in STOPWORDS.items()}
+    best = max(score, key=score.get)
+    return best if best != want and score[best] >= 3 and score[best] > 1.5 * score[want] else None
+
+
+TRANSLATE = {'type': 'object', 'additionalProperties': False, 'required': ['turns'],
+             'properties': {'turns': {'type': 'array', 'items': {
+                 'type': 'object', 'additionalProperties': False, 'required': ['id', 'text'],
+                 'properties': {'id': {'type': 'string'}, 'text': {'type': 'string'}}}}}}
+
+
+def translate_turns(unit: Path, s) -> int:
+    """Turns written in another language than the edition's are translated (same facts, spoken style); a translation
+    still in the wrong language is not taken. Returns how many changed."""
+    d = read(unit); lang = d.get('language') or cfg('channel.language') or ''
+    todo = [t for t in d.get('script_turns') or [] if other_language(t.get('text') or '', lang)]
+    if not todo:
+        return 0
+    progress('script', 'Translating the sentences written in another language', detail=str(len(todo)))
+    by = {t['id']: t for t in todo}; changed = 0
+    for k in range(0, len(todo), 8):
+        part = todo[k:k + 8]
+        try:
+            out = _ask(s, f'Translate these narration turns into {lang}, as spoken by a news host: the same facts, names and '
+                          'numbers, nothing added. Return every turn, same ids.\n'
+                          + json.dumps([{'id': t['id'], 'text': t['text']} for t in part], ensure_ascii=False), TRANSLATE, 4000)
+        except llm.LLMError as e:
+            print(f'  translation skipped: {e}', flush=True); continue
+        for o in out.get('turns') or []:
+            t = by.get(o.get('id')); txt = (o.get('text') or '').strip()
+            if t and txt and not other_language(txt, lang):
+                t['text'] = t['voice_text'] = txt; t['translated'] = True; changed += 1
+    if changed:
+        write(unit, d)
+    return changed
 
 
 JOINERS = ((';', ' mas ', ' porque ', ' pois ', ' enquanto ', ' quando ', ' but ', ' because ', ' while ', ' when ',
@@ -1300,6 +1361,7 @@ def script(unit: Path, reuse_draft: bool = False) -> dict:
     for t in d['script_draft']['script_turns']:
         said = spoken_text(t, known)
         turns.append({**t, 'voice_text': said, 'text': said})
+    unique_ids(turns)  # the on-screen text is kept by turn id: with the draft's empty ids every scene got one turn's headline
     d['script_turns'] = auto_scenes(turns, d.get('title') or '', need=min_kinds(d.get('format'))); d['status'] = 'scripted'
     write(unit, d)
     ok = revise(unit, s)
@@ -1465,6 +1527,39 @@ def resume(unit: Path, preview: bool = False) -> dict:
     return finish(unit, preview)
 
 
+def auto_schedule(unit: Path) -> list[str]:
+    """When the owner does not approve each episode, the finished edition goes into the publishing queue at the channel's
+    times: the episode on YouTube, each made Short on every platform turned on and connected. Nothing when they approve."""
+    if cfg('schedule.approve_before_publishing') is not False:
+        return []
+    from datetime import datetime, timedelta, timezone
+
+    from . import autorun, oauth, pubqueue, youtube_api
+    st = oauth.state(); ep = read(unit)
+
+    def where(key, default):  # the platforms the channel sends this kind to, turned on and connected here
+        return [k for k in (cfg(key) or default) if k in pubqueue.PLATFORMS and (st.get(k) or {}).get('connected')
+                and cfg(f'platforms.{k}.enabled')]
+    units = [(unit, ep, where('publish.episode_platforms', ['youtube', 'facebook']))]
+    for f in sorted((unit.parent / 'shorts').glob('*/short.json')):
+        units.append((f, read(f), where('publish.short_platforms', ['youtube', 'instagram', 'tiktok'])))
+    now = datetime.now(timezone.utc); gap = timedelta(minutes=int(cfg('publish.late_gap_minutes') or 120)); late = 0
+    out = []
+    for path, u, plats in units:
+        if not plats or not (path.parent / (u.get('outputs') or {}).get('video', '_')).is_file():
+            continue
+        at = youtube_api.publish_at(u, ep)
+        if at is None:  # its time already passed (an edition made late): now, and the Shorts spaced after it
+            at = now + gap * late; late += 1
+        for k in plats:
+            r = pubqueue.add(path, k, at=at)
+            if r.get('action') != 'exists':
+                out.append(f"{path.parent.name} {k} {at.isoformat(timespec='minutes')}")
+    if out:
+        autorun.ensure_queue()  # it goes out at its time even with the app closed
+    return out
+
+
 def finish(unit: Path, preview: bool = False) -> dict:
     """Voice, captions, scenes and video of an approved script; preview=True renders a quick draft (#7)."""
     import os
@@ -1477,6 +1572,8 @@ def finish(unit: Path, preview: bool = False) -> dict:
     util.reload_config()
     tidy_turns(unit); st = state(unit)  # an edition written before this fix goes on too (turns given ids again: voice again)
     per, general = _problems(unit)
+    if not st['voice'] and any('written in' in p for v in per.values() for p in v) and translate_turns(unit, _spec('script')):
+        per, general = _problems(unit)
     if (per or general) and not st['voice']:
         progress('script', 'Fixing the sentences the voice would not say well', detail=', '.join(list(per)[:6]))
         before = [t.get('text') for t in read(unit).get('script_turns') or []]
@@ -1563,6 +1660,13 @@ def finish(unit: Path, preview: bool = False) -> dict:
                 if not r.get('ok'):
                     print(f"  Short: {r.get('error') or r.get('stop')}", flush=True)
                     pending.append(f"A Short was not made: {r.get('error') or r.get('stop')}")
+    if d.get('format') != 'short' and not preview:
+        try:
+            queued = auto_schedule(unit)
+            if queued:
+                print('[publish] Scheduled: ' + ', '.join(queued), flush=True)
+        except Exception as e:  # noqa: BLE001 - scheduling failing never undoes the edition: the owner publishes by hand
+            pending.append(f'Publishing was not scheduled: {e}')
     d = read(unit); d['production_pending'] = pending; write(unit, d)
     progress('render', 'Done with pending items' if pending else 'Done', ok=True, done=True, pending=pending, unit=str(unit))
     try:

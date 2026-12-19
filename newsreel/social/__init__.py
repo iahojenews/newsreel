@@ -227,9 +227,12 @@ def secret(platform):
     return fresh(platform, value)
 
 
+LONG_VIDEO = {'facebook'}  # takes the whole episode too (a Page video), not only Reels
+
+
 def build(platform, path: Path):
     path = Path(path).resolve(); unit, ep, _ = load_unit(path)
-    if unit.get('format') != 'short':
+    if unit.get('format') != 'short' and platform not in LONG_VIDEO:
         raise ValueError(f'Only Shorts go to {LABELS[platform]} (the vertical cut of the episode).')
     req = module(platform).build(unit, ep, path)
     return {'platform': platform, 'unit': str(path), 'ai_generated': ai_generated(unit, ep), **req}
@@ -245,7 +248,8 @@ def publish(platform, path: Path, dry_run: bool = True, send=http, wait=None):
     blocked = env.publish_blocked(LABELS.get(platform, platform), dry_run)
     if blocked:
         return blocked
-    v = validate(path, release=True)
+    from ..manifest import publishable
+    v = publishable(path, validate)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}
     try:

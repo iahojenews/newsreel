@@ -117,11 +117,19 @@ def resolve(spec, turns, aligned, zero_first=True):
         prev = turn['start']
         for sc in line.get('scenes', []):
             where = f'{turn["id"]} / {sc["type"]}'
-            t = find(words, sc['at'], prev, where) if sc.get('at') else prev
+
+            def at(phrase, after):  # a word the turn no longer says (the text was fixed after the scenes): skipped, not fatal
+                try:
+                    return find(words, phrase, after, where)
+                except SystemExit as e:
+                    print(f'[render] {e}: that action is left out', flush=True); return None
+            t = (at(sc['at'], prev) if sc.get('at') else None) or prev
             marks, cur = [], t
             for phrase in sc.get('on', []):
-                cur = find(words, phrase, cur, where); marks.append(round(cur, 3)); cur += .01
-            beats = sorted(round(find(words, ph, t, where), 3) for ph in sc.get('beats', []))  # camera accent on a word
+                hit = at(phrase, cur)
+                if hit is not None:
+                    cur = hit; marks.append(round(cur, 3)); cur += .01
+            beats = sorted(round(b, 3) for b in (at(ph, t) for ph in sc.get('beats', [])) if b is not None)  # camera accent on a word
             if len(beats) > 2: raise SystemExit(f'{where}: at most 2 words in "beats" per scene; use "on" for the object\'s actions.')
             out.append({**{k: v for k, v in sc.items() if k not in ('at', 'on', 'beats')}, 't': round(t, 3), 'marks': marks, 'beat_marks': beats}); prev = max(cur, t + .01)
     if not out: raise SystemExit('The script has no scenes.')
@@ -714,11 +722,10 @@ def fill_gaps(scenes, speech):
         if not bad:
             return
         for a, n in bad:
-            if n > 2 * MAX_GAP:
-                continue
             s = next((x for x in reversed(scenes) if x['t'] <= a + .01), scenes[0])
-            s.setdefault('beat_marks', []).append(round(a + n / 2, 3)); s['beat_marks'].sort()
-            print(f'[render] {n:.2f}s without action at {a:.2f}s: a camera accent in its middle', flush=True)
+            k = math.ceil(n / (MAX_GAP * .8))  # a long stretch (words the captions could not place) gets one every ~2.9 s
+            s.setdefault('beat_marks', []).extend(round(a + n * i / k, 3) for i in range(1, k)); s['beat_marks'].sort()
+            print(f'[render] {n:.2f}s without action at {a:.2f}s: {k - 1} camera accents across it', flush=True)
 
 
 def chunks(aligned, longest=18, most=3):

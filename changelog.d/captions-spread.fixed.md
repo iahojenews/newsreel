@@ -1,0 +1,1 @@
+- A turn whose caption words do not line up with the recognized speech no longer stops the edition: its words are timed across the turn (the voice check already heard it).
