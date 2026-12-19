@@ -176,7 +176,10 @@ class LockedPackages(unittest.TestCase):
 
     def test_every_dependency_of_the_app_is_locked_with_a_hash(self):
         import re
-        import tomllib
+        try:
+            import tomllib
+        except ImportError:  # Python 3.10: the 3.12 run checks it
+            self.skipTest('tomllib needs Python 3.11')
         lock = (ROOT / 'packaging/requirements.lock').read_text(encoding='utf-8')
         pinned = {}
         for block in re.split(r'\n(?=[A-Za-z0-9])', lock):
