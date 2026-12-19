@@ -1,0 +1,1 @@
+- 20 new scene kinds (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs, deck, quote, funnel, launch, orbit, podium, versus, grid, clock): 34 in all, each picked when a turn is about it.

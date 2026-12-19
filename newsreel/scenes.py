@@ -29,6 +29,8 @@ Types (number of words in `on`):
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
   photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
+  deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
 the whole frame) and two scenes in a row never stand the same way; a new story opens with a full-frame transition.
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
@@ -1020,3 +1022,18 @@ def render(unit: Path, draft=False, preview=False):
             out, 'render.log')
     info = master(out, unit.parent / 'video' / 'master.json')
     return dict(video=str(out), **info)
+
+
+# the 20 kinds of scenes_more (timeline, checklist, alert, chat, search, globe...): same contract, registered here
+from . import scenes_more as _more  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _more.MORE})
+SOUND.update(_more.SOUND)
+PIECES_CSS += _more.CSS
+
+# and the 34 of scenes_extra (pie, linechart, battery, coin, cart, envelope, cloud, chip, robot, code, target, shield...)
+from . import scenes_extra as _extra  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _extra.MORE})
+SOUND.update(_extra.SOUND)
+PIECES_CSS += _extra.CSS
