@@ -4,6 +4,32 @@ All notable changes to this project are documented here, and the project uses [S
 
 From 0.3.7 on, [release-please](https://github.com/googleapis/release-please) writes each version from the titles of the pull requests it contains (New features, Bug fixes, Performance, Security, Dependencies); see [docs/branching.md](docs/branching.md). Earlier versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added, Changed, Deprecated, Removed, Fixed, Security).
 
+## [0.4.0](https://github.com/iahojenews/newsreel/compare/v0.3.6...v0.4.0) (2026-12-19)
+
+
+### New features
+
+* each release is prepared in a release pull request that lists the approved changes by type, and the installers are published only when it is merged ([35069f6](https://github.com/iahojenews/newsreel/commit/35069f660b9badf117452fe03d114ca37bd21932))
+* on a Mac with Apple silicon, the captions and voice check run Whisper on the GPU through MLX, the video is encoded with VideoToolbox (`video.gpu_encode` turns it on or off), and the voice uses the GPU from 16 GB of memory instead of 32, going on with the processor if the GPU runs out of memory ([35069f6](https://github.com/iahojenews/newsreel/commit/35069f660b9badf117452fe03d114ca37bd21932))
+* **scenes:** 68 scene kinds, picked by what each turn is about ([a150b1f](https://github.com/iahojenews/newsreel/commit/a150b1feb1c77bcfa672c00c4b6d1d1c0ea5f05c))
+* **scenes:** official photos and silent official video inside the scenes ([#172](https://github.com/iahojenews/newsreel/issues/172)) ([1ba7445](https://github.com/iahojenews/newsreel/commit/1ba74455f557a99b1f21b476f425b3ed40546e41))
+
+
+### Bug fixes
+
+* Apple silicon voice back to 32 GB and GPU encode only on the final render ([#161](https://github.com/iahojenews/newsreel/issues/161)) ([31f395d](https://github.com/iahojenews/newsreel/commit/31f395db10635e994f468360846f70e9db669f9c))
+* **history:** read YouTube watch time for every video, not only the top 200 ([#162](https://github.com/iahojenews/newsreel/issues/162)) ([292ab9b](https://github.com/iahojenews/newsreel/commit/292ab9b804b855cde71463ab335872f9d78b9566))
+* **production:** local editions finish, publish and keep one voice ([#170](https://github.com/iahojenews/newsreel/issues/170)) ([349d8b1](https://github.com/iahojenews/newsreel/commit/349d8b1e43469411fa2b518f20ad84f6e3b2baed))
+* **production:** run on its own to the end, no review or speech-check stops when the owner does not approve ([#166](https://github.com/iahojenews/newsreel/issues/166)) ([6fed2fa](https://github.com/iahojenews/newsreel/commit/6fed2faf97060304b57bab306bdef834f1574c87))
+* **review:** withdraw the approval when the speech repair changes an approved script ([#167](https://github.com/iahojenews/newsreel/issues/167)) ([3161034](https://github.com/iahojenews/newsreel/commit/3161034cfda331390ffcac6850ab80de7c55a6be))
+* sensible fact-check rewrites, full-quality Mac render, Ollama out before the voice, clear Threads 429 ([#168](https://github.com/iahojenews/newsreel/issues/168)) ([a6b7961](https://github.com/iahojenews/newsreel/commit/a6b79614bb48b83985c545873a52be4793227fb6))
+* write the product name as Newsreel and refresh the Mac icon on update ([#165](https://github.com/iahojenews/newsreel/issues/165)) ([0f8fcf2](https://github.com/iahojenews/newsreel/commit/0f8fcf23e85771f1519fca0a1d9532821e8c4b7a))
+
+
+### Performance
+
+* **script:** the local model writes only what changes ([#169](https://github.com/iahojenews/newsreel/issues/169)) ([ac7ee66](https://github.com/iahojenews/newsreel/commit/ac7ee6687a0731582c484b1b431bf22474e08122))
+
 ## [0.3.6] — 2026-12-18
 
 ### Changed
