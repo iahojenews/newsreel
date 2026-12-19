@@ -317,9 +317,9 @@ def validate(path: Path, release=False):
     opened = {**d, 'script_turns': director.apply(turns, shotlist)} if shotlist else d
     from .checks import cover_problems, promise_problems, title_proof
     proof = set(promise_problems(opened) if d.get('format') != 'short' else cover_problems(opened))
-    soft = []  # editorial.title_proof: warn (default) lists the title and cover proofs (#205) without failing
+    soft = []  # editorial.title_proof: warn (auto when no person approves, or accepted) lists the title and cover proofs (#205) without failing
     for p in hook(opened, built):
-        if p in proof and title_proof() == 'warn': soft.append({'code': 'title_proof', 'message': p})
+        if p in proof and title_proof(path) == 'warn': soft.append({'code': 'title_proof', 'message': p})
         else: err('hook', p)
     for p in director.coherence(shotlist) if shotlist else []: err('shots', p)
     if d.get('format') == 'short':  # the day's Shorts open differently (first shot and opening sound, #181)
@@ -432,9 +432,13 @@ def validate(path: Path, release=False):
 
 def edit_check(path: Path, video: Path, err) -> dict:
     """The edit check (nr check-edit) as part of the release gate: what the viewer sees and hears in the MP4.
-    video.check.release: block (default) fails the release on any problem; warn lists them under `warnings`.
-    The page video/edit-report.html shows each problem on the timeline."""
-    mode = (cfg('video.check') or {}).get('release', 'warn')
+    video.check.release (checks.gate): auto (default) warns when the channel publishes without a person and blocks
+    otherwise, until a person accepts the edition; block fails the release on any problem; warn lists them under
+    `warnings`; off skips it. The page video/edit-report.html shows each problem on the timeline."""
+    from .checks import gate
+    mode = gate('video.check.release', (cfg('video.check') or {}).get('release'), ('auto', 'block', 'warn', 'off'), path)
+    if mode == 'off':
+        return {}
     if not video.is_file():
         return {}
     from . import check_edit

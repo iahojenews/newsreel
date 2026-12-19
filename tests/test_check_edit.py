@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from newsreel import check_edit as ce
+from newsreel import checks
 from newsreel import manifest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -253,8 +254,11 @@ def test_settings_format_overrides():
 def test_validate_release_includes_the_edit_check(tmp_path):
     video = tmp_path / 'v.mp4'; video.write_bytes(b'x'); errs = []
     with mock.patch.object(ce, 'run', return_value={'problems': [ce.problem('motion_still', '14.0–19.5 s: nothing moves')]}):
-        w = manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m)))  # default: warn
+        with mock.patch.object(checks, 'cfg', lambda k, d=None: False if k == 'schedule.approve_before_publishing' else d):
+            w = manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m)))  # auto, no person: warn
         assert not errs and w['warnings'][0]['code'] == 'edit_check'
+        assert manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m))) == {}  # auto, a person approves: block
+        assert errs == [('edit_check', '14.0–19.5 s: nothing moves')]; errs.clear()
         with mock.patch.object(manifest, 'cfg', lambda k, d=None: {'release': 'block'} if k == 'video.check' else d):
             assert manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m))) == {}
             assert errs == [('edit_check', '14.0–19.5 s: nothing moves')]
