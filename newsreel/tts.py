@@ -89,6 +89,31 @@ def _count(done: int, total: int, eta: float | None):
         pass  # the count is a nicety: the voice goes on
 
 
+HOUSE_LINES = {'pt': 'Olá! Este é o noticiário de hoje, com as notícias explicadas de um jeito claro e sem pressa.',
+               'es': '¡Hola! Estas son las noticias de hoy, explicadas de forma clara y sin prisa.',
+               'en': "Hello! These are today's news, explained clearly and calmly."}
+
+
+def house_voice(voxcpm, host_id: str = 'main') -> Path:
+    """The channel's own voice when no one recorded theirs: one sentence said once with a fixed seed, kept in
+    data/voice/, and given to the model as the reference of every turn, so the whole episode (and every episode
+    after it) has the same voice."""
+    import numpy as np
+    import soundfile as sf
+    from .util import data_dir
+    f = data_dir() / 'voice' / f'house-{host_id}.wav'
+    if f.exists():
+        return f
+    f.parent.mkdir(parents=True, exist_ok=True)
+    lang = (cfg('channel.language') or 'en').split('-')[0].lower()
+    audio = voxcpm.say(dict(text=HOUSE_LINES.get(lang, HOUSE_LINES['en']), cfg_value=float(cfg('voice.cfg') or 2.0),
+                            inference_timesteps=int(cfg('voice.steps') or 20), normalize=False, denoise=False), 20261218)
+    assert len(audio) and np.isfinite(audio).all(), 'Invalid house voice'
+    sf.write(f, audio, voxcpm.model.tts_model.sample_rate)
+    print(f'[voice] The channel voice was made once and kept in {f}', flush=True)
+    return f
+
+
 def synthesize(unit: Path):
     import numpy as np
     import soundfile as sf
@@ -109,6 +134,8 @@ def synthesize(unit: Path):
         ref = project_path(h['reference_wav']) if h.get('reference_wav') else None
         if ref and not ref.exists():
             raise SystemExit(f'Voice reference {ref} does not exist. Record yours (see references/voice.md) or clear the reference of {h["name"]}.')
+        if not ref:  # without a recording the model invents a voice per seed: every turn would sound like someone else
+            ref = house_voice(voxcpm, h['id'])
         ref_hash = hashlib.sha256(ref.read_bytes()).hexdigest() if ref else None
         # Continuation prompt: one recorded sentence with its exact text (brand/voice/prompt.wav, made from the guided
         # recordings). Given audio plus transcript, the model follows the timbre and rhythm more closely.

@@ -71,3 +71,22 @@ def test_facebook_long_video_goes_in_chunks(tmp_path):
     r = facebook.send_post({'long': True, 'video': str(v), 'size': 10, 'title': 'T', 'text': 'D', 'ai_generated': False},
                            {'page_token': 'tok', 'page_id': 'p'}, send, None)
     assert r['id'] == 'v1' and len(calls) == 4 and b'upload_phase=finish' in calls[-1]
+
+
+def test_house_voice_is_made_once_and_kept(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip('soundfile')  # the voice extra
+    import numpy as np
+    from newsreel import tts, util
+    monkeypatch.setattr(util, 'data_dir', lambda: tmp_path)
+    calls = []
+
+    class V:
+        class model:
+            class tts_model:
+                sample_rate = 16000
+
+        def say(self, kw, seed):
+            calls.append(seed); return np.zeros(1600, dtype=np.float32) + .1
+    a = tts.house_voice(V(), 'main'); b = tts.house_voice(V(), 'main')
+    assert a == b and a.exists() and calls == [20261218]
