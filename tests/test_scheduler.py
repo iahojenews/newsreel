@@ -20,6 +20,21 @@ class Build(unittest.TestCase):
         self.assertEqual(m['body']['blogId'], 'blog-9')
         self.assertEqual(m['body']['media'], ['https://cdn.example/v.mp4'])
 
+    def test_buffer_post_with_media_and_link_keeps_both(self):  # #203
+        b = scheduler.build('buffer', 'chan-1', 'hello', WHEN, media_url='https://cdn.example/v.mp4',
+                            link='https://youtu.be/abc')['body']
+        self.assertEqual(b['media[video]'], 'https://cdn.example/v.mp4')
+        self.assertNotIn('media[link]', b)  # a link card would replace the video
+        self.assertTrue(b['text'].startswith('hello') and b['text'].endswith('https://youtu.be/abc'))
+        p = scheduler.build('buffer', 'chan-1', 'hello', WHEN, media_url='https://cdn.example/cover.jpg?x=1')['body']
+        self.assertEqual((p['media[photo]'], p['media[thumbnail]']), ('https://cdn.example/cover.jpg?x=1',) * 2)
+        self.assertEqual(p['text'], 'hello')
+        only_link = scheduler.build('buffer', 'chan-1', 'hello', WHEN, link='https://youtu.be/abc')['body']
+        self.assertEqual(only_link['media[link]'], 'https://youtu.be/abc'); self.assertEqual(only_link['text'], 'hello')
+        said = scheduler.build('buffer', 'chan-1', 'see https://youtu.be/abc', WHEN, media_url='https://cdn.example/v.mp4',
+                               link='https://youtu.be/abc')['body']
+        self.assertEqual(said['text'], 'see https://youtu.be/abc')  # already in the text: not repeated
+
     def test_unknown_provider_and_empty_text_are_refused(self):
         with self.assertRaises(ValueError):
             scheduler.build('hootsuite', 'c', 'hi', WHEN)
