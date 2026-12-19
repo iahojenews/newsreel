@@ -38,6 +38,41 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | pros and cons, weight on each side | `weigh` |
 | the stories to come, in quick shots (the loop turn) | `teaser` (`shots: [{label, icon \| img}]`, `images`) |
 | the identification sting, mid-video CTA, legal notice | `brand` (never the opening) |
+| a series over time, a curve that grows, a peak | `plot` (full-frame diagram) |
+| parts and links, who talks to whom, what fails | `graph` (full-frame diagram) |
+| a share of a whole ("37 of 100") | `cells` (full-frame diagram) |
+| a process with a token going through, a step that fails | `pipeline` (full-frame diagram) |
+| a quantity next to known ones, orders of magnitude | `scale` (full-frame diagram) |
+| a ranking, rows to compare | `table` (full-frame diagram) |
+| the punchline in two or three words, nothing else | `stamp` (full-type shot) |
+| one number alone, with its unit and source | `figure` (full-type shot) |
+
+## Diagrams that build across shots, type and number shots
+
+`newsreel/scenes_diagram.py` (fields and state at its top). A diagram fills the frame on a plain set (`#plate`): thin lines, two accents, a small label at the top (the scene's `title`), no card and no disc. Its lines draw themselves (GSAP DrawSVGPlugin), a curve whose axis rescales morphs (MorphSVGPlugin), a token travels along the rail (MotionPathPlugin), and type arrives word by word or letter by letter (SplitText). The plugins come with the pinned gsap 3.15 and are copied into the project and registered once by the build; a frame rendered twice is the same frame (`tests/test_diagrams.py`, with `NEWSREEL_RENDER_TESTS=1`). In the Short the plate takes the frame between the label and the captions.
+
+**Steps instead of scenes.** Declare a diagram once, with an `id` and its `steps`; later turns advance it with the same `type` and `id` and a `step` number, so the same diagram carries 20–40 seconds:
+
+```json
+{"type": "plot", "id": "growth", "title": "Stars by year", "unit": "stars",
+ "series": [{"label": "Stars", "points": [["2022", "120"], ["2023", "480"], ["2024", "1,300"]]},
+            {"label": "Forks", "points": [["2022", "40"], ["2023", "900"], ["2024", "2,600"]]}],
+ "steps": [{"series": [0]}, {"mark": [[0, 2]]}, {"series": [0, 1]}], "on": ["grew"]}
+{"type": "plot", "id": "growth", "step": 2, "title": "The peak", "on": ["peak"]}
+{"type": "plot", "id": "growth", "step": 3, "title": "Forks passed them", "on": ["Forks"]}
+```
+- A step sets keys of the diagram's state (`plot`: `series`, `mark`, `range`; `graph`: `nodes`, `edges`, `lit`, `cut`; `cells`: `fill`; `pipeline`: `upto`, `token`, `lit`, `fail`; `scale`: `upto`; `table`: `rows`, `sort`, `asc`, `highlight`); what it does not name stays. Without `steps` a diagram gets three.
+- A step that comes right after its diagram continues it: no exit, no entrance, the transition is `step`; only what the step changes moves, one change per word of `on` (more changes share the last word). A plot pushes the camera to the point it marks, a pipeline to the stage that fails, a table to the row it highlights.
+- A diagram in a single turn (no `step`, an `id` no other turn uses) plays its steps there, one section per step, the `on` words shared out in order.
+- Two steps of one diagram in a row are not "two equal types in a row".
+
+**Real data only.** Every number a diagram, a `stamp` or a `figure` shows (values, x labels, counts, cells) must be in the dossier entry of its story (`script/dossier.json`: its answers and its `data` series) or in what the narration of that story says; the build stops on any other ("Numbers outside the dossier"). A plot shows no axis ticks, only the values of its data. A diagram with no numbers in the dossier is a qualitative one (`graph`, `pipeline`) and shows no values.
+
+**Type and number shots.** `stamp` shows two or three words full frame, each arriving on its spoken word (`split: "chars"`: letter by letter); `figure` shows one number alone, counting up (`mode: "count"`) or locking in digit by digit (`mode: "lock"`), its `unit` under it and its `source`. They are the `full-type` size of the shot list.
+
+**The planner.** `make.auto_scenes` (with the dossier) gives a story whose dossier has a numeric series (`data`), several numbers in one answer, a share of a whole or a process told in steps a diagram (`plot`, `table` or `scale`, `cells`, `pipeline`) on the turns that talk about it, one step each (`scenes_diagram.place`), and every story a `stamp` (its closing words) and, when it says a number, a `figure` (`scenes_diagram.type_shots`).
+
+**The minimal look.** The built-in style `minimal` (`nr` style picker, `styles.py`) sets `brand.look: "minimal"`: a near-black field, hairline outlines instead of cards, two accents, the headline as a small label at the top, no glow, stars or disc. It suits faceless explainers and makes the diagrams the subject.
 
 ## The cold open (the first seconds)
 
@@ -65,7 +100,8 @@ A photo scene may set `"look": "flat"` (today's look, only the face focus), `"de
 
 - The scene after a `brand` sting or a `teaser` enters when they end (1.2–1.8 s; 0.6–0.9 s a shot), earlier than its `at` word if needed (`scenes.holds`).
 - At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`. A stretch up to twice that (a pause) gets a camera accent in its middle (`scenes.fill_gaps`); a longer one still fails.
-- Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail. The automatic scenes (`make.auto_scenes` with `need`) swap a repeated type for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build.
+- Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail (two steps of one diagram do not).
+- A diagram, `stamp` or `figure` that shows a number neither the dossier of its story nor its narration holds fails ("Numbers outside the dossier"). The automatic scenes (`make.auto_scenes` with `need`) swap a repeated type for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build.
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
 - Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.
 
