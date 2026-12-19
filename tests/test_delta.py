@@ -187,3 +187,56 @@ def test_the_installer_and_an_update_write_the_same_info_plist():
     from pathlib import Path
     src = (Path(__file__).resolve().parent.parent / 'packaging' / 'build_installers.py').read_text(encoding='utf-8')
     assert 'mac_info_plist(ver)' in src and "'Newsreel.app'" in src
+
+
+def _deps_changed(app, new):
+    (new / 'pyproject.toml').write_text('[p]\nnew = 1\n')
+    m = _manifest(new, list(NEW))
+    return m, delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])
+
+
+def test_a_failed_package_step_undoes_the_whole_update(installed):  # #202
+    app, new = installed
+    m, p = _deps_changed(app, new)
+    runs = []
+
+    def run(cmd, **kw):
+        runs.append((kw['env']['SETUPTOOLS_SCM_PRETEND_VERSION'], (app / 'pyproject.toml').read_text()))
+        return types.SimpleNamespace(returncode=1 if len(runs) == 1 else 0, stderr='no network', stdout='')
+    with pytest.raises(OSError, match='undone'):
+        delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
+    for n, text in OLD.items():  # every file as it was, the new one gone, VERSION and the file list untouched
+        assert (app / n).read_text() == text
+    assert not (app / 'newsreel/c.py').exists()
+    assert (app / 'VERSION').read_text() == '0.3.4\n' and json.loads((app / delta.FILES).read_text())['version'] == '0.3.4'
+    assert runs == [('0.4.0', '[p]\nnew = 1\n'), ('0.3.4', '[p]\n')]  # new packages tried, then the old ones put back
+    assert not (app / delta.PENDING).exists()
+    again = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])  # the next check offers the same update
+    assert again['ok'] and again['deps'] and 'pyproject.toml' in again['fetch']
+
+
+def test_an_update_that_died_midway_runs_the_package_step_again(installed):  # #202
+    app, new = installed
+    m = _manifest(new, list(NEW))
+    p = delta.plan(m, app, installer=lambda _r: None)
+    delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: None)
+    (app / 'VERSION').write_text('0.3.4\n')
+    (app / delta.PENDING).write_text('{"version": "0.4.0"}')  # the files went in, then the app stopped
+    p = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])
+    assert p['ok'] and p['fetch'] == [] and p['deps']
+    runs = []
+    delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'],
+                run=lambda cmd, **kw: runs.append(cmd) or types.SimpleNamespace(returncode=0, stderr='', stdout=''))
+    assert runs and (app / 'VERSION').read_text() == '0.4.0\n' and not (app / delta.PENDING).exists()
+
+
+def test_version_is_written_only_after_the_packages(installed):  # #202
+    app, new = installed
+    m, p = _deps_changed(app, new)
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append((app / 'VERSION').read_text())
+        return types.SimpleNamespace(returncode=0, stderr='', stdout='')
+    delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
+    assert seen == ['0.3.4\n'] and (app / 'VERSION').read_text() == '0.4.0\n'
