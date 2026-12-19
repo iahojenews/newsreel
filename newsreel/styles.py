@@ -18,6 +18,16 @@ BUILTIN = {  # id -> (label, palette, font pair, music mood)
     'magazine': ('Magazine', 'paper', 'editorial', 'calm'),
     'bold': ('Bold', 'ember', 'bold', 'bright'),
 }
+# the world each style shoots in (#188, newsreel/look.py): background sets in order of preference, the cards'
+# material and the strength of the grain. Switching style changes these too, not only the colours and fonts.
+LOOKS = {
+    'newsroom': {'sets': ['soft-studio', 'grid-floor', 'data-field', 'night-city'], 'material': 'solid', 'grain': .025},
+    'neon': {'sets': ['grid-floor', 'night-city', 'data-field'], 'material': 'glass', 'grain': .02},
+    'warm-talk': {'sets': ['night-city', 'soft-studio', 'paper'], 'material': 'solid', 'grain': .03},
+    'nature': {'sets': ['data-field', 'soft-studio', 'paper'], 'material': 'glass', 'grain': .03},
+    'magazine': {'sets': ['paper', 'plain', 'soft-studio'], 'material': 'paper', 'grain': .035},
+    'bold': {'sets': ['plain', 'grid-floor', 'night-city'], 'material': 'solid', 'grain': .025},
+}
 
 
 def folder():
@@ -29,7 +39,7 @@ def _builtin(sid):
     pair = next(p for p in onboard.FONT_PAIRS if p[0] == fonts)
     cols = dict(onboard.PALETTES[pal][1]); cols['brand'] = cols['primary']
     return {'id': sid, 'label': label, 'own': False, 'colors': cols, 'fonts': {'display': pair[2], 'body': pair[3]},
-            'music': f'brand/music/{mood}.wav', 'mood': mood}
+            'music': f'brand/music/{mood}.wav', 'mood': mood, 'look': dict(LOOKS[sid])}
 
 
 def all_styles() -> list[dict]:
@@ -53,7 +63,8 @@ def get(sid: str) -> dict:
 def current(name: str) -> dict:
     b = cfg('brand') or {}
     return {'label': name.strip()[:40], 'colors': dict(b.get('colors') or {}), 'fonts': dict(b.get('fonts') or {}),
-            'music': b.get('music') or '', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain')}
+            'music': b.get('music') or '', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain'),
+            **({'look': cfg('video.look')} if isinstance(cfg('video.look'), dict) else {})}
 
 
 def active() -> str | None:
@@ -97,7 +108,10 @@ def patch(s: dict) -> dict:
     for k in ('music_gain', 'sfx_gain'):
         if s.get(k) is not None:
             p[k] = s[k]
-    return {'brand': p}
+    out = {'brand': p}
+    if isinstance(s.get('look'), dict):  # the style's sets, material and grain (newsreel/look.py)
+        out['video'] = {'look': dict(s['look'])}
+    return out
 
 
 def apply(sid: str) -> dict:
