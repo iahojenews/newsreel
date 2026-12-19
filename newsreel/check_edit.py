@@ -307,7 +307,7 @@ def screen_words(scene: dict) -> int:
 
     def walk(v, key=''):
         nonlocal n
-        if key in SKIP_TEXT:
+        if key in SKIP_TEXT or key.startswith('_'):  # build-time fields (_family, _frame, _look...) are not on screen
             return
         if isinstance(v, str):
             if re.match(r'^[a-z-]+:[\w-]+$', v) or v.startswith(('http', 'assets/')) or re.search(r'\.\w{2,4}$', v):
@@ -329,7 +329,7 @@ def scene_timeline(scenes: list[dict], speech: float, duration: float) -> list[d
         end = scenes[i + 1]['t'] if i + 1 < len(scenes) else duration
         out.append({'t': round(s['t'], 3), 'end': round(end, 3), 'type': s['type'], 'title': str(s.get('title') or '').replace('*', ''),
                     'words': screen_words(s), 'marks': len(s.get('marks') or []),
-                    'entrance': s.get('entrance') or ('first' if i == 0 else 'push-in'),
+                    'entrance': s.get('entrance') or ('first' if i == 0 else s.get('_family') or 'push-in'),  # the motion family
                     'transition': None if i == 0 else s.get('transition') or ('cut' if s.get('cut') else 'push')})
     if out and duration - speech > 1.0:  # a Short's end card: a declared hold after the last word
         out[-1]['end'] = round(speech, 3)

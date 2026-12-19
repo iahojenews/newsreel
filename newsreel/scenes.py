@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import check_edit, i18n
+from . import check_edit, i18n, motion
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -218,20 +218,25 @@ def number(v):
     return float(raw.replace(th_s, '').replace(dec_s, '.')), v[:m.start()], v[m.end():], dec, th_s in raw
 
 
-class Js(list):
+USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
+
+
+class Js(list, motion.Motion):
+    """The paused timeline being written: JS statements, plus the motion primitives (newsreel/motion.py)."""
     first = False  # in the 1st scene, what enters at 0 s is already visible (the 1st frame becomes the feed preview)
+    cue_marks = USED  # the motion primitives give their sound on the action marks (sound.motion)
 
-    def f(self, sel, a, b, t, d=.6, ease='E'):
+    def f(self, sel, a, b, t, d=.6, ease='enter'):
+        """A fromTo with an ease token; prefer js.arrive for an entrance."""
         if self.first and t < .2 and a.get('opacity', 1) < 1: a = dict(a, opacity=1, y=a.get('y', 0) * .15, z=a.get('z', 0) * .3, rotationY=a.get('rotationY', 0) * .4, rotationX=a.get('rotationX', 0) * .2)
-        b = dict(b, duration=d)
-        self.append(f'tl.fromTo("{sel}",{json.dumps(a)},{{...{json.dumps(b)},ease:{ease}}},{max(t, 0):.3f});')
+        self.tween(sel, a, b, t, d, ease)
 
-    def to(self, sel, b, t, d=.5, ease='E'):
-        self.append(f'tl.to("{sel}",{{...{json.dumps(dict(b, duration=d))},ease:{ease}}},{max(t, 0):.3f});')
+    def to(self, sel, b, t, d=.5, ease='enter'):
+        self.append(f'tl.to("{sel}",{{...{json.dumps(dict(b, duration=round(motion.dur(d), 3)))},ease:{motion.ease(ease)}}},{max(t, 0):.3f});')
 
     def pulse(self, sel, t, k=1.18):
         """Accent on something already on screen (fromTo would apply the start scale too early)."""
-        self.append(f'tl.to("{sel}",{{scale:{k},duration:.1,ease:"power2.out"}},{t:.3f}).to("{sel}",{{scale:1,duration:.32,ease:B}},{t + .1:.3f});')
+        self.emphasize(sel, t, k)
 
     def count(self, sel, value, t, d=1.1, start=0):
         if len(re.findall(r'\d[\d.,]*', value)) > 1: return  # a range (60 to 90 days) does not count up, so no false value shows on the way
@@ -239,19 +244,18 @@ class Js(list):
         if not n: return
         v, pre, suf, dec, dots = n
         self.append(f'(()=>{{const o={{v:{start}}},e=document.querySelector("{sel}");const draw=()=>{{e.textContent={json.dumps(pre)}+fmt(o.v,{dec})+{json.dumps(suf)}}};'
-                    f'draw();tl.to(o,{{v:{v},duration:{d},ease:"power2.out",onUpdate:draw}},{t:.3f});}})();')
+                    f'draw();tl.to(o,{{v:{v},duration:{d},ease:{motion.ease("enter")},onUpdate:draw}},{t:.3f});}})();')
 
     def burst(self, parent, x, y, t, color, seed, n=18):
         r = random.Random(seed); html = ''
         for k in range(n):
             a = 2 * math.pi * (k + r.random() * .6) / n; dist = r.uniform(130, 330); s = r.choice([8, 11, 15]); i = f'{parent}p{k}'
             html += f'<i class="pt" id="{i}" style="left:{x}px;top:{y}px;width:{s}px;height:{s}px;background:{color}"></i>'
-            self.append(f'tl.fromTo("#{i}",{{x:0,y:0,scale:0,opacity:0}},{{x:{dist * math.cos(a):.0f},y:{dist * math.sin(a):.0f},scale:1,opacity:1,duration:.32,ease:"power3.out"}},{t:.3f});'
-                        f'tl.to("#{i}",{{y:"+=70",opacity:0,scale:.2,duration:.55,ease:"power1.in"}},{t + .32:.3f});')
+            self.append(f'tl.fromTo("#{i}",{{x:0,y:0,scale:0,opacity:0}},{{x:{dist * math.cos(a):.0f},y:{dist * math.sin(a):.0f},scale:1,opacity:1,duration:{motion.DUR["quick"]},ease:{motion.ease("enter")}}},{t:.3f});'
+                        f'tl.to("#{i}",{{y:"+=70",opacity:0,scale:.2,duration:.55,ease:{motion.ease("exit")}}},{t + .32:.3f});')
         return html
 
 
-USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
 
 
 def mk(m, k, t, end):
@@ -265,28 +269,33 @@ POP = dict(opacity=1, scale=1, y=0, z=0, rotationX=0, rotationY=0)
 
 
 # ---------- scenes: return HTML; register the animation in js ----------
+@motion.enters('slide-from-edge')
 def counter(p, s, t, e, js):
     m = s['marks']; a = mk(m, 0, t, e); v = s['to']
     h = box(f'{p}c', 60, 120, 760, 500,
             f'<div class="row0">{ico(s["icon"], 96, INK)}<div>{txt(s["name"], 560, 62)}{txt(s.get("sub", ""), 560, 34, f"color:{SOFT}") if s.get("sub") else ""}</div></div>'
             f'<div class="pill" id="{p}pill">{ico("lucide:" + s.get("mark", "star"), 92, GOLD)}<div class="t num" id="{p}n" style="font-size:{size(v, 470, 150)}px;color:{GOLD}">{escape(v)}</div></div>'
             f'{txt(s["label"], 660, 46, f"color:{SOFT};margin-top:22px", id_=p + "l")}')
-    js.f(f'#{p}c', dict(rotationY=-34, rotationX=14, z=150) if t == 0 else dict(rotationY=-38, rotationX=14, z=-300), dict(rotationY=8, rotationX=4, z=0), t, 1.5 if not t else .9)
-    i0 = 1.5 if not t else .9; js.to(f'#{p}c', dict(rotationY=-8, rotationX=2), t + i0, max(e - t - i0, .4), '"sine.inOut"')
+    if t:
+        js.arrive(f'#{p}c', t, to=dict(rotationY=8, rotationX=4), from_=dict(rotationX=14, z=-300), d=.9)
+    else:  # the opening: the card is already there and turns into place (the 1st frame becomes the feed preview)
+        js.f(f'#{p}c', dict(rotationY=-34, rotationX=14, z=150), dict(rotationY=8, rotationX=4, z=0), t, 1.5)
+    i0 = 1.5 if not t else .9; js.idle(f'#{p}c', t + i0, e, 'sweep', drift=dict(rotationY=-8, rotationX=2))
     if s.get('reveal') and t:  # the number only appears when spoken (1st word of `on`)
         js.f(f'#{p}n', dict(opacity=0), dict(opacity=1), a - .05, .2); js.count(f'#{p}n', v, a - .05, .9)
+        js.hold(a + .9, 1.0)  # the number landed: let it register
     else:
         t and js.count(f'#{p}n', v, t + .15, max(min(a - t, 1.6), .6))  # at the opening the number is already true: the 1st frame becomes the feed preview
     js.pulse(f'#{p}pill', a, 1.08)
     h += js.burst(p, 440, 390, a, GOLD, p)
     if not t:
-        js.append(f'tl.fromTo("#{p}pill .ic",{{rotation:-200}},{{rotation:0,duration:1.5,ease:"power3.out"}},0);')
+        js.append(f'tl.fromTo("#{p}pill .ic",{{rotation:-200}},{{rotation:0,duration:1.5,ease:{motion.ease("enter")}}},0);')
         h += js.burst(p + 'o', 440, 390, .25, CYAN, p + 'o', 22); js.pulse(f'#{p}n', .95, 1.1)
     if s.get('then'):
         b = mk(m, 1, t, e); th = s['then']
         h += box(f'{p}th', 250, 570, 520, 170, f'<div class="cc">{txt(th["value"], 440, 78, f"color:{CYAN}", id_=p + "tn")}{txt(th["label"], 440, 34, f"color:{SOFT}")}</div>', 'card hot')
-        js.f(f'#{p}th', dict(opacity=0, y=150, z=-260, rotationX=-60), POP, b - .1, .65, 'B'); js.count(f'#{p}tn', th['value'], b - .1, .8)
-        js.to(f'#{p}c', dict(y=-60, z=-70), b - .1, .6)
+        js.arrive(f'#{p}th', b - .1, family='from-source', source=(0, -260), anticipate=f'#{p}pill'); js.count(f'#{p}tn', th['value'], b - .1, .8)
+        js.move(f'#{p}c', b - .1, dict(y=-60, z=-70), .6)
     return h
 
 
@@ -309,19 +318,20 @@ def window(id_, x, y, w, h, icon, label, body, style=''):
     return box(id_, x, y, w, h, f'<div class="bar">{ico(icon, 40, CYAN)}{txt(label, w - 130, 34)}</div><div class="bd">{body}</div>', 'card win', style)
 
 
+@motion.enters('assemble')
 def merge(p, s, t, e, js):
     it = s['items']; n = len(it); pos = [(0, 40, 14), (470, 170, -14), (90, 430, 10)][:n]; h = ''; j = mk(s['marks'], n, t, e)
     for k, (i, (x, y, ry)) in enumerate(zip(it, pos)):
         a = mk(s['marks'], k, t, e) if k else min(mk(s['marks'], 0, t, e), t + .1); q = f'{p}w{k}'
         h += window(q, x, y, 400, 336, i['icon'], i['label'], body(i))
-        js.f(f'#{q}', dict(opacity=0, z=-700, y=120, rotationY=ry * 3), dict(opacity=1, z=0, y=0, rotationY=ry), a - .12, .65, 'B')
-        js.to(f'#{q}', dict(y=-18 if k % 2 else 18), a + .55, max(j - a - .55, .2), '"sine.inOut"')
-        js.to(f'#{q}', dict(x=240 - x, y=230 - y, rotationY=0, rotationZ=(k - 1) * 4, scale=.72, opacity=0), j + .05, .5, '"power3.in"')
+        js.arrive(f'#{q}', a - .12, to=dict(rotationY=ry), from_=dict(rotationY=ry * 3, y=120), d=.65, side=(-1) ** k)
+        js.idle(f'#{q}', a + .55, j, 'sweep', drift=dict(y=-18 if k % 2 else 18))
+        js.to(f'#{q}', dict(x=240 - x, y=230 - y, rotationY=0, rotationZ=(k - 1) * 4, scale=.72, opacity=0), j + .05, .5, 'exit')
     tabs = ''.join(f'<div class="tab">{ico(i["icon"], 40, CYAN)}{txt(i["label"], 170, 30)}</div>' for i in it)
     cols = ''.join(f'<div class="col">{body(i, 90)}</div>' for i in it)
     h += box(f'{p}one', 30, 110, 820, 560, f'<div class="bar">{ico(s.get("icon", "lucide:layers"), 52, GOLD)}{txt(s["into"], 620, 48)}</div><div class="tabs">{tabs}</div><div class="cols">{cols}</div>', 'card win hot')
-    js.f(f'#{p}one', dict(opacity=0, scale=.45, rotationY=-30, z=-200), dict(opacity=1, scale=1, rotationY=6, z=0), j + .38, .7, 'B')
-    js.to(f'#{p}one', dict(rotationY=-5), j + 1.08, max(e - j - 1.1, .3), '"sine.inOut"')
+    js.arrive(f'#{p}one', j + .38, to=dict(rotationY=6), from_=dict(scale=.45, rotationY=-30, z=-200))
+    js.idle(f'#{p}one', j + 1.08, e, 'sweep', drift=dict(rotationY=-5))
     return h + js.burst(p, 440, 390, j + .5, CYAN, p)
 
 
@@ -338,67 +348,72 @@ def row(n, w, gap):
     return w, gap, (BW - n * w - (n - 1) * gap) / 2
 
 
+@motion.enters('from-source')
 def replace(p, s, t, e, js):
     it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 330, 70); j = mk(s['marks'], n, t, e)
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}i{k}'
         h += tile(q, x0 + k * (w + gap), 60, w, i['icon'], i['label'])
-        js.f(f'#{q}', dict(opacity=0, z=-600, rotationY=80), dict(opacity=1, z=0, rotationY=10 - 20 * k / max(n - 1, 1)), a - .12 if k else t + .05, .6, 'B')
+        js.arrive(f'#{q}', a - .12 if k else t + .05, family='assemble', to=dict(rotationY=10 - 20 * k / max(n - 1, 1)), from_=dict(rotationY=80), d=.6)
         if not k: js.pulse(f'#{q} .ic', max(a, t + .7))
         js.to(f'#{q}', dict(z=-380, y=-30, opacity=.32, rotationX=18), j - .05, .6)
     h += tile(f'{p}h', 240, 330, 400, s['icon'], s['name'], CYAN, 'card hot')
-    js.f(f'#{p}h', dict(opacity=0, y=420, rotationX=-70, scale=.6), POP, j - .1, .75, 'B')
+    js.arrive(f'#{p}h', j - .1, source=(0, 420), from_=dict(rotationX=-70), d=.75)  # the hero comes out of what it replaces
     return h + js.burst(p, 440, 530, j + .15, CYAN, p)
 
 
+@motion.enters('drop')
 def device(p, s, t, e, js):
     it = s['items']; n = len(it); h = ''
     h += box(f'{p}lap', 90, 190, 700, 560,
              f'<div class="lid" id="{p}lid"><div class="bar">{ico("lucide:hard-drive", 46, MINT)}{txt(s["name"], 480, 40)}</div><div class="slots">'
              + ''.join(f'<div class="slot" id="{p}s{k}">{ico(i["icon"], 76, CYAN)}{txt(i["label"], 162, 30, "margin-top:12px")}</div>' for k, i in enumerate(it))
              + '</div></div><div class="base"></div>', 'free')
-    js.f(f'#{p}lap', dict(rotationY=24, y=60), dict(rotationY=-8, y=0), t, 1.0); js.f(f'#{p}lid', dict(rotationX=-38 if js.first else -88), dict(rotationX=-4), 0 if js.first else t + .05, .75)
-    js.to(f'#{p}lap', dict(rotationY=8), t + 1.0, max(e - t - 1.0, .3), '"sine.inOut"')
+    js.f(f'#{p}lap', dict(rotationY=24, y=60), dict(rotationY=-8, y=0), t, 1.0); js.f(f'#{p}lid', dict(rotationX=-38 if js.first else -88), dict(rotationX=-4), 0 if js.first else t + .05, .75, 'settle')
+    js.idle(f'#{p}lap', t + 1.0, e, 'breathe', drift=dict(rotationY=8))
     for k in range(n):
         a = mk(s['marks'], k, t, e)
-        js.f(f'#{p}s{k}', dict(opacity=0, y=-520, z=380, rotationZ=(-1) ** k * 26), dict(opacity=1, y=0, z=0, rotationZ=0), a - .15, .6, '"bounce.out"')
+        js.arrive(f'#{p}s{k}', a - .15, from_=dict(y=-520, z=380, rotationZ=(-1) ** k * 26), d=.6, anticipate=f'#{p}lid' if not k else None)
     return h
 
 
+@motion.enters('unfold')
 def switches(p, s, t, e, js):
     it = s['items']; n = len(it); rh = 230; y0 = (BH - n * rh - (n - 1) * 40) / 2; h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}r{k}'
         h += box(q, 40, y0 + k * (rh + 40), 800, rh, f'<div class="rowc">{ico(i["icon"], 110, INK)}{txt(i["label"], 320, 70)}<div class="sw" id="{q}sw"><b id="{q}k"></b></div></div>')
-        js.f(f'#{q}', dict(opacity=0, rotationX=-70, z=-260), dict(opacity=1, rotationX=0, rotationY=6, z=-40 * k), t + .06 * k, .6, 'B')  # one tilt for all rows: opposite tilts cross in 3D and cut a seam in the card below
-        js.to(f'#{q}k', dict(x=-92), a, .28, '"power4.inOut"'); js.to(f'#{q}sw', dict(backgroundColor='#33447F'), a, .28)
-        js.pulse(f'#{q} .ic', a); js.to(f'#{q}', dict(borderColor=MINT), a + .1, .3)
+        js.arrive(f'#{q}', t + .1 * k, to=dict(rotationY=6, z=-40 * k), from_=dict(z=-260), d=.6)  # one tilt for all rows: opposite tilts cross in 3D and cut a seam in the card below
+        js.to(f'#{q}k', dict(x=-92), a, .28, 'snap'); js.to(f'#{q}sw', dict(backgroundColor='#33447F'), a, .28)
+        js.emphasize(f'#{q} .ic', a); js.to(f'#{q}', dict(borderColor=MINT), a + .1, .3)
     return h
 
 
+@motion.enters('unfold')
 def price(p, s, t, e, js):
     it = s['items']; n = len(it); ch = min(350, (BH - (n - 1) * 36) / n); y0 = (BH - n * ch - (n - 1) * 36) / 2; h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); c = TONE[i.get('tone', 'info')]; q = f'{p}t{k}'
         h += box(q, 60 + 40 * (k % 2), y0 + k * (ch + 36), 740, ch,
                  f'<div class="tag"><div class="hole"></div><div>{txt(i["label"], 560, 42, f"color:{SOFT}")}{txt(i["value"], 560, 108, f"color:{c}", "num", q + "v")}{txt(i["note"], 560, 38) if i.get("note") else ""}</div></div>', 'card', f'border-color:{c}')
-        js.f(f'#{q}', dict(opacity=0, rotationY=-120, z=-300, transformOrigin='0% 50%'), dict(opacity=1, rotationY=(-1) ** k * 8, z=0), a - .12 if k else t + .05, .7, 'B')
+        js.arrive(f'#{q}', a - .12 if k else t + .05, to=dict(rotationY=(-1) ** k * 8), from_=dict(rotationX=0, rotationY=-120, z=-300, transformOrigin='0% 50%'))  # a tag unfolds on its hole
         if not k: js.f(f'#{q}v', dict(opacity=0), dict(opacity=1), a, .2)  # the label enters with the scene; the value only appears when said
         js.pulse(f'#{q}v', a + .25, 1.12)
-        if k: js.to(f'#{p}g', dict(y=(n - 1 - k) * (ch + 36) / 2), a - .15, .5)  # the stack moves up to make room for the next one
+        if k: js.move(f'#{p}g', a - .15, dict(y=(n - 1 - k) * (ch + 36) / 2), .5)  # the stack moves up to make room for the next one
         if k: js.to(f'#{p}t{k - 1}', dict(z=-160, rotationY=0), a - .1, .5)
         if number(i['value']): js.count(f'#{q}v', i['value'], a, .6)
     js.append(f'tl.set("#{p}g",{{y:{(n - 1) * (ch + 36) / 2:.0f}}},0);')
     return f'<div class="grp" id="{p}g">{h}</div>'
 
 
+@motion.enters('slide-from-edge')
 def phones(p, s, t, e, js):
     it = s['items']; n = len(it); h = ''; w, gap, x0 = row(n, 270, 110); j = mk(s['marks'], n, t, e) if s.get('pct') else None
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
         h += box(q, x0 + k * (w + gap), 70, w, 530, f'<div class="scr" id="{q}s"></div><div class="notch"></div><div class="cc" id="{q}c">{ico(i["icon"], int(min(120, w * .44)), INK)}{txt(i["label"], w - 60, 42, "margin-top:22px")}</div>', 'phone')
-        js.f(f'#{q}', dict(opacity=0, y=500, rotationY=50), dict(opacity=1, y=0, rotationY=16 - 32 * k / max(n - 1, 1)), t + .08 * k, .7, 'B')
-        js.f(f'#{q}s', dict(opacity=0), dict(opacity=1), a, .25); js.f(f'#{q}c', dict(opacity=.12, scale=.6), dict(opacity=1, scale=1), a, .45, 'B')
+        js.arrive(f'#{q}', t + .1 * k, to=dict(rotationY=16 - 32 * k / max(n - 1, 1)), side=1 if k >= n / 2 else -1)
+        js.f(f'#{q}s', dict(opacity=0), dict(opacity=1), a, .25); js.f(f'#{q}c', dict(opacity=.12, scale=.6), dict(opacity=1, scale=1), a, .45, 'settle')
         if j: js.to(f'#{q}', dict(z=-420, y=-70, opacity=.14), j - .25, .55)
     if j:
         v = number(s['pct'])[0]; r = 190; L = 2 * math.pi * r
@@ -406,26 +421,28 @@ def phones(p, s, t, e, js):
                  f'<svg viewBox="0 0 480 480" width="480" style="position:absolute;left:0;top:0"><circle cx="240" cy="240" r="{r}" fill="#0B1236" stroke="#2A387A" stroke-width="40"/>'
                  f'<circle id="{p}arc" cx="240" cy="240" r="{r}" fill="none" stroke="{CYAN}" stroke-width="40" stroke-linecap="round" stroke-dasharray="{L:.1f}" stroke-dashoffset="{L:.1f}" transform="rotate(-90 240 240)"/></svg>'
                  f'<div class="cc">{txt(s["pct"], 290, 120, "", "num", p + "pn")}{txt(s["pct_label"], 270, 36, f"color:{SOFT}")}</div>', 'free')
-        js.f(f'#{p}ring', dict(opacity=0, z=-500, rotationX=50), POP, j - .25, .65, 'B')
+        js.arrive(f'#{p}ring', j - .25, family='grow', from_=dict(rotationX=50), d=.65)
         js.f(f'#{p}arc', dict(strokeDashoffset=L), dict(strokeDashoffset=L * (1 - v / 100)), j, 1.1); js.count(f'#{p}pn', s['pct'], j, 1.1)
     return h
 
 
+@motion.enters('assemble')
 def split(p, s, t, e, js):
     h = ''; first = mk(s['marks'], 0, t, e); second = mk(s['marks'], 1, t, e)
     for k, (key, x) in enumerate((('left', 40), ('right', 440))):
         i = s[key]; c = TONE[i.get('tone', 'info')]; q = f'{p}h{k}'; rad = '40px 0 0 40px' if k == 0 else '0 40px 40px 0'
         h += box(q, x, 130, 400, 520, f'<div class="cc">{ico(i["icon"], 130, c)}{txt(i["label"], 330, 50, f"color:{SOFT};margin-top:26px")}{txt(i["value"], 330, 66, f"color:{c};margin-top:10px", id_=q + "v")}</div>', 'card', f'border-radius:{rad}')
-        js.f(f'#{q}', dict(opacity=0, z=-500, rotationX=40), dict(opacity=1, z=0, rotationX=0), t, .7, 'B')
-        js.f(f'#{q}v', dict(opacity=0, scale=1.8), dict(opacity=1, scale=1), (first, second)[k], .4, 'B')
-        js.to(f'#{q}', dict(x=(-28, 28)[k], y=(-34, 34)[k], rotationY=(20, -20)[k], rotationZ=(-3, 3)[k], borderColor=c), second - .15, .55, 'B')
+        js.arrive(f'#{q}', t + .1 * k, from_=dict(rotationX=40, rotationY=0), side=(-1, 1)[k])
+        js.f(f'#{q}v', dict(opacity=0, scale=1.8), dict(opacity=1, scale=1), (first, second)[k], .4, 'settle')
+        js.to(f'#{q}', dict(x=(-28, 28)[k], y=(-34, 34)[k], rotationY=(20, -20)[k], rotationZ=(-3, 3)[k], borderColor=c), second - .15, .55, 'settle')
     if s.get('badge'):
         b = mk(s['marks'], 2, t, e)
         h += box(f'{p}b', 130, 600, 620, 130, f'<div class="rowc" style="padding:0 34px">{ico("lucide:search", 64, INK)}{txt(s["badge"], 440, 46)}</div>', 'card hot')
-        js.f(f'#{p}b', dict(opacity=0, y=220, rotationX=-60, z=160), {**POP, 'z': 160}, b - .1, .6, 'B')
+        js.arrive(f'#{p}b', b - .1, family='drop', to=dict(z=160), from_=dict(z=160), d=.6)
     return h
 
 
+@motion.enters('type-on')
 def terminal(p, s, t, e, js):
     ls = s['lines']; rows = ''
     for k, l in enumerate(ls):
@@ -433,68 +450,76 @@ def terminal(p, s, t, e, js):
         l = {**l, 'text': fit(l['text'], 660)}; fs = size(l['text'], 660, 46)
         rows += f'<div class="cmd" style="font-size:{fs}px;color:{c}"><span id="{q}">' + ''.join(f'<span class="ch">{escape(ch) if ch != " " else "&nbsp;"}</span>' for ch in l['text']) + '</span></div>'
         js.append(f'tl.fromTo("#{q} .ch",{{opacity:0}},{{opacity:1,duration:.01,stagger:{min(.03, 1.1 / max(len(l["text"]), 1)):.3f}}},{a - .05:.3f});')
-    h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}</div>', 'card win')
-    js.f(f'#{p}c', dict(rotationY=36, rotationX=12, z=-400), dict(rotationY=-8, rotationX=3, z=0), t, .85); js.to(f'#{p}c', dict(rotationY=7), t + .85, max(e - t - .85, .4), '"sine.inOut"')
+    h = box(f'{p}c', 30, 130, 820, 520, f'<div class="bar">{ico("lucide:terminal", 44, CYAN)}{txt(s["name"], 600, 38)}</div><div class="bd">{rows}<div class="cmd" style="font-size:46px;color:{CYAN}">{motion.caret(p + "k")}</div></div>', 'card win')
+    js.arrive(f'#{p}c', t, to=dict(rotationY=-8, rotationX=3), d=.85)  # the window types itself on, 12 steps a second
+    js.idle(f'#{p}k', t + .85, e, 'blink'); js.to(f'#{p}c', dict(rotationY=7), t + .85, max(e - t - .85, .4), 'drift')
     return h
 
 
+@motion.enters('grow')
 def towers(p, s, t, e, js):
     it = s['items']; n = len(it); w, gap, x0 = row(n, 240, 40); top = max(number(i['value'])[0] for i in it); h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}t{k}'; ht = 300 + 400 * number(i['value'])[0] / top; c = [CYAN, PINK, GOLD, MINT][k % 4]
         h += box(q, x0 + k * (w + gap), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
-        js.f(f'#{q}', dict(scaleY=0, opacity=0, rotationY=30), dict(scaleY=1, opacity=1, rotationY=-8), a - .1 if k else t + .05, .8, 'B'); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
+        js.arrive(f'#{q}', a - .1 if k else t + .05, to=dict(rotationY=-8), from_=dict(rotationY=30), axis='y', d=.8); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
     return h
 
 
+@motion.enters('from-source')
 def network(p, s, t, e, js):
     it = s['items']; n = len(it); cx, cy, r = 440, 390, 300; h = f'<svg class="lines" viewBox="0 0 {BW} {BH}" width="{BW}" height="{BH}">'
     pts = [(cx + r * math.cos(-math.pi / 2 + 2 * math.pi * k / n), cy + r * math.sin(-math.pi / 2 + 2 * math.pi * k / n)) for k in range(n)]
     for k, (x, y) in enumerate(pts):
         L = math.hypot(x - cx, y - cy); h += f'<line id="{p}ln{k}" x1="{cx}" y1="{cy}" x2="{x:.0f}" y2="{y:.0f}" stroke="{CYAN}" stroke-width="5" stroke-dasharray="{L:.0f}" stroke-dashoffset="{L:.0f}"/>'
     h += '</svg>' + tile(f'{p}c', cx - 130, cy - 130, 260, s['icon'], s['name'], CYAN, 'card hot')
-    js.f(f'#{p}c', dict(opacity=0, scale=1.9, rotationY=-70), dict(opacity=1, scale=1, rotationY=0), t, .7, 'B')
+    js.arrive(f'#{p}c', t, family='grow', from_=dict(scale=1.9, rotationY=-70))
     for k, (i, (x, y)) in enumerate(zip(it, pts)):
         a = mk(s['marks'], k, t, e); q = f'{p}n{k}'
         h += box(q, x - 110, y - 85, 220, 170, f'<div class="cc">{ico(i["icon"], 64, GOLD)}{txt(i["label"], 190, 32, "margin-top:10px")}</div>')
-        js.to(f'#{p}ln{k}', dict(strokeDashoffset=0), a - .1, .35); js.f(f'#{q}', dict(opacity=0, x=cx - x, y=cy - y, scale=.2), dict(opacity=1, x=0, y=0, scale=1), a - .1, .6, 'B')
+        js.to(f'#{p}ln{k}', dict(strokeDashoffset=0), a - .1, .35); js.arrive(f'#{q}', a - .1, source=(cx - x, cy - y), from_=dict(z=0), d=.6, anticipate=f'#{p}c')
     return h
 
 
+@motion.enters('slide-from-edge')
 def flow(p, s, t, e, js):
     it = s['items']; n = len(it); rh = min(190, (BH - (n - 1) * 44) / n); step = rh + 44; y0 = (BH - n * rh - (n - 1) * 44) / 2
     h = f'<div class="rail" style="top:{y0 + rh / 2:.0f}px;height:{step * (n - 1):.0f}px"></div>'
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}f{k}'
         h += box(q, 170, y0 + k * step, 670, rh, f'<div class="rowc">{ico(i["icon"], 92, CYAN)}{txt(i["label"], 440, 60)}</div>')
-        js.f(f'#{q}', dict(opacity=.12, z=-240, rotationY=-26), dict(opacity=1, z=0, rotationY=-5), a - .1, .55, 'B')
-        js.to(f'#{p}tok', dict(y=k * step), a - .15, .45, '"power3.inOut"'); js.to(f'#{q}', dict(borderColor=CYAN), a, .3)
+        js.arrive(f'#{q}', a - .1, to=dict(rotationY=-5), from_=dict(opacity=.12), d=.55, side=-1)
+        js.move(f'#{p}tok', a - .15, dict(y=k * step), .45); js.to(f'#{q}', dict(borderColor=CYAN), a, .3)
     return h + f'<div class="tok" id="{p}tok" style="top:{y0 + rh / 2 - 36:.0f}px"></div>'
 
 
+@motion.enters('drop')
 def strike(p, s, t, e, js):
     a, b = mk(s['marks'], 0, t, e), mk(s['marks'], 1, t, e); o, z = s['before'], s['after']
     h = box(f'{p}o', 70, 60, 740, 300, f'<div class="cc">{txt(o["label"], 640, 44, f"color:{SOFT}")}<div style="position:relative">{txt(o["value"], 640, 130, f"color:{RED}", "num")}<div class="cut" id="{p}x"></div></div></div>', 'card', f'border-color:{RED}')
     h += box(f'{p}z', 70, 420, 740, 320, f'<div class="cc">{txt(z["label"], 640, 44, f"color:{SOFT}")}{txt(z["value"], 640, 140, f"color:{MINT}", "num")}</div>', 'card hot', f'border-color:{MINT}')
-    js.f(f'#{p}o', dict(opacity=0, rotationY=-60, z=-400), dict(opacity=1, rotationY=7, z=0), t, .7, 'B')
+    js.arrive(f'#{p}o', t, to=dict(rotationY=7), from_=dict(rotationY=-60, z=-400))
     js.f(f'#{p}x', dict(scaleX=0), dict(scaleX=1), a, .35); js.to(f'#{p}o', dict(opacity=.5, z=-200, rotationX=14), b - .1, .5)
-    js.f(f'#{p}z', dict(opacity=0, y=260, rotationX=-70), POP, b - .1, .7, 'B')
+    js.arrive(f'#{p}z', b - .1, family='from-source', source=(0, -360), from_=dict(rotationX=-70), anticipate=f'#{p}o')
+    js.hold(b + .6, 1.0)
     return h + js.burst(p, 440, 580, b + .1, MINT, p)
 
 
+@motion.enters('drop')
 def weigh(p, s, t, e, js):
     m = s['marks']; L, R = s['left'], s['right']; ang = max(-13, min(13, (R['n'] - L['n']) * 6)); dy = 300 * math.sin(math.radians(ang))
     h = '<div class="post"></div>' + f'<div class="beam" id="{p}bm"></div>'
     for k, (i, x) in enumerate(((L, 0), (R, 600))):
         a = mk(m, k, t, e); q = f'{p}p{k}'; c = (PINK, CYAN)[k]
         h += box(q, x, 250, 280, 280, f'<div class="cc">{ico(i["icon"], 110, c)}{txt(i["label"], 240, 42, "margin-top:20px")}</div>', 'card', f'border-color:{c}')
-        js.f(f'#{q}', dict(opacity=0, y=-420, rotationZ=(-1) ** k * 20), dict(opacity=1, y=0, rotationZ=0), a - .15, .6, '"bounce.out"')
+        js.arrive(f'#{q}', a - .15, from_=dict(y=-420, rotationZ=(-1) ** k * 20), d=.6)
     last = m[-1] + (.5 if len(m) < 3 else 0)
-    js.f(f'#{p}bm', dict(scaleX=0, rotationZ=0), dict(scaleX=1), t, .5); js.to(f'#{p}bm', dict(rotationZ=ang), last, .9, '"elastic.out(1,.5)"')
-    js.to(f'#{p}p0', dict(y=-dy), last, .9, '"elastic.out(1,.5)"'); js.to(f'#{p}p1', dict(y=dy), last, .9, '"elastic.out(1,.5)"')
+    js.arrive(f'#{p}bm', t, family='grow', axis='x', d=.5); js.to(f'#{p}bm', dict(rotationZ=ang), last, .9, 'spring')
+    js.to(f'#{p}p0', dict(y=-dy), last, .9, 'spring'); js.to(f'#{p}p1', dict(y=dy), last, .9, 'spring')
     return h
 
 
+@motion.enters('grow')
 def photo(p, s, t, e, js):
     """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
     an accent on each action word and the company's credit. With the visual pack (vision.prepare) it has depth,
@@ -510,22 +535,23 @@ def photo(p, s, t, e, js):
            + box(f'{p}c', x, y, w, h, f'<img class="pimb" src="{src}"><img class="pim" id="{p}im" src="{src}">', 'card pcard')
            + f'<div class="pcr" id="{p}cr" style="left:{x}px;top:{y + h + 14}px;width:{w}px">{escape(i18n.label("image_credit", label=s["credit"]))}</div>')
     js.f(f'#{p}bg', dict(opacity=0), dict(opacity=1), t, .6)
-    js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
-    js.f(f'#{p}im', dict(scale=1), dict(scale=1.07), t, max(e - t, .8), '"none"')
+    js.arrive(f'#{p}c', t, from_=dict(scale=.86, rotationX=10, z=-300), d=.8)
+    js.f(f'#{p}im', dict(scale=1), dict(scale=1.07), t, max(e - t, .8), 'linear')
     for k in range(len(s['marks'])):
-        js.pulse(f'#{p}c', mk(s['marks'], k, t, e), 1.025)
+        js.emphasize(f'#{p}c', mk(s['marks'], k, t, e), 1.025)
     return out
 
 
 SCENES = {f.__name__: f for f in (photo, counter, merge, replace, device, switches, price, phones, split, terminal, towers, network, flow, strike, weigh)}
 
 
+@motion.enters(None)
 def brand(p, s, t, e, js):
     """Channel logo + short title (opening, mid-video CTA, legal notice). Needs no `on`."""
     h = box(f'{p}b', 90, 170, 700, 460, f'<div class="cc"><img class="blogo" src="assets/logo.svg">'
             f'{txt(s.get("sub", ""), 600, 44, f"color:{SOFT};margin-top:40px") if s.get("sub") else ""}</div>', 'card hot')
-    js.f(f'#{p}b', dict(opacity=0, scale=.7, rotationX=-30, z=-300), dict(opacity=1, scale=1, rotationX=0, z=0), t, .8, 'B')
-    js.to(f'#{p}b', dict(rotationY=6), t + .8, max(e - t - .8, .4), '"sine.inOut"')
+    js.arrive(f'#{p}b', t, from_=dict(rotationX=-30, z=-300), d=.8)
+    js.idle(f'#{p}b', t + .8, e, 'sweep', drift=dict(rotationY=6))
     return h + js.burst(p, 440, 400, t + .3, CYAN, p)
 
 
@@ -680,23 +706,43 @@ def cut(js, t, kind, W):
     """A full-frame transition when the next story starts: a sweep (either way) or a closing circle."""
     js.append(f'tl.set("#cut",{{autoAlpha:1}},{t - .34:.3f});')
     if kind == 'iris':
-        js.append(f'tl.fromTo("#cut",{{clipPath:"circle(0% at 50% 50%)",x:0}},{{clipPath:"circle(75% at 50% 50%)",duration:.3,ease:"power2.in"}},{t - .34:.3f});'
-                  f'tl.to("#cut",{{clipPath:"circle(0% at 50% 50%)",duration:.34,ease:"power2.out"}},{t - .02:.3f});')
+        js.append(f'tl.fromTo("#cut",{{clipPath:"circle(0% at 50% 50%)",x:0}},{{clipPath:"circle(75% at 50% 50%)",duration:.3,ease:{motion.ease("exit")}}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{clipPath:"circle(0% at 50% 50%)",duration:.34,ease:{motion.ease("enter")}}},{t - .02:.3f});')
     else:
         a = -W if kind == 'wipe' else W
-        js.append(f'tl.fromTo("#cut",{{x:{a},clipPath:"none"}},{{x:0,duration:.32,ease:"power2.in"}},{t - .34:.3f});'
-                  f'tl.to("#cut",{{x:{-a},duration:.36,ease:"power2.out"}},{t - .02:.3f});')
+        js.append(f'tl.fromTo("#cut",{{x:{a},clipPath:"none"}},{{x:0,duration:.32,ease:{motion.ease("exit")}}},{t - .34:.3f});'
+                  f'tl.to("#cut",{{x:{-a},duration:.36,ease:{motion.ease("enter")}}},{t - .02:.3f});')
     js.append(f'tl.set("#cut",{{autoAlpha:0}},{t + .36:.3f});')
+
+
+def accent(js, i, b):
+    """A camera accent on a word: the scene leans in and settles, its headline gets a small punch."""
+    sid, hid = f's{i}', f'h{i}'
+    js.append(f'tl.to("#{sid}",{{z:"+=70",rotationY:"+=5",duration:.22,ease:{motion.ease("enter")}}},{b:.3f}).to("#{sid}",{{z:"-=70",rotationY:"-=5",duration:.7,ease:{motion.ease("drift")}}},{b + .22:.3f});')
+    js.append(f'tl.to("#{hid}",{{scale:1.04,duration:{motion.DUR["instant"]},ease:{motion.ease("emphasis")}}},{b:.3f}).to("#{hid}",{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("settle")}}},{b + .12:.3f});')
+
+
+def families(scenes):
+    """The entrance family of each scene: the one its kind declares, or (a kind that does not care) one different
+    from the previous scene's. Its exit mirrors it."""
+    prev, k = None, 0
+    for s in scenes:
+        fam = getattr(SCENES.get(s['type']), 'family', None)
+        if fam is None:
+            fam = motion.pick(prev, k); k += 1
+        s['_family'] = prev = fam
+    return scenes
 
 
 def stage(js, scenes, speech, hd, fmt='short', W=W):
     body, heads = '', ''
     if fmt == 'episode':
         layouts(scenes)
+    families(scenes)
     cuts = 0
     for i, s in enumerate(scenes):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
-        js.first = i == 0
+        js.first = i == 0; js.family = s['_family']
         fr = FRAMES[s['layout']] if fmt == 'episode' else None
         if s['type'] in ('photo', 'clip'):
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
@@ -708,21 +754,20 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
         if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
-            js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:"power3.out"}},0);'); s['_settle'] = True
+            js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:{motion.ease("enter")}}},0);'); s['_settle'] = True
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
             js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
         if i and s.get('cut'):
             cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
         js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         if not first:
-            js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
-            js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:.5,ease:"power2.out"}},{t});')
-        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:.4,stagger:.06,ease:E}},{t});'))
+            js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
+            js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("enter")}}},{t});')
+        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:{motion.DUR["base"]},stagger:.06,ease:{motion.ease("enter")}}},{t});'))
         for b in s.get('beat_marks', []):
-            js.append(f'tl.to("#{sid}",{{z:"+=70",rotationY:"+=5",duration:.22,ease:"power2.out"}},{b:.3f}).to("#{sid}",{{z:"-=70",rotationY:"-=5",duration:.7,ease:"sine.inOut"}},{b + .22:.3f});')
-            js.append(f'tl.to("#{hid}",{{scale:1.04,duration:.12,ease:"power2.out"}},{b:.3f}).to("#{hid}",{{scale:1,duration:.4,ease:B}},{b + .12:.3f});')
-        if i + 1 < len(scenes):
-            js.to(f'#{sid}', dict(z=-900, rotationX=12, opacity=0), end - .24, .26, '"power2.in"'); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
+            accent(js, i, b)
+        if i + 1 < len(scenes):  # the exit mirrors the scene's entrance family, shorter than it
+            js.leave(f'#{sid}', end - .24, s['_family'], .26); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
             js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
     return body, heads
 
@@ -758,19 +803,22 @@ def holds(scenes):
     return scenes
 
 
-def fill_gaps(scenes, speech):
+def fill_gaps(scenes, speech, holds=()):
     """A stretch a little over MAX_GAP without action (a pause, a run of short words the pacing could not use) gets a
-    camera accent in its middle instead of stopping the render: a Short stopped on a gap of 3.74 s. A stretch twice
-    as long is left for the gate (the scene really has too little)."""
+    camera accent in its middle instead of stopping the render: a Short stopped on a gap of 3.74 s. A deliberate
+    hold (js.hold) is not filled. Returns the accents added, as (scene index, time)."""
+    added = []
     for _ in range(3):
-        bad = gaps(scenes, speech)
+        bad = gaps(scenes, speech, holds)
         if not bad:
-            return
+            break
         for a, n in bad:
-            s = next((x for x in reversed(scenes) if x['t'] <= a + .01), scenes[0])
+            i = next((k for k in range(len(scenes) - 1, -1, -1) if scenes[k]['t'] <= a + .01), 0); s = scenes[i]
             k = math.ceil(n / (MAX_GAP * .8))  # a long stretch (words the captions could not place) gets one every ~2.9 s
-            s.setdefault('beat_marks', []).extend(round(a + n * i / k, 3) for i in range(1, k)); s['beat_marks'].sort()
+            new = [round(a + n * j / k, 3) for j in range(1, k)]
+            s.setdefault('beat_marks', []).extend(new); s['beat_marks'].sort(); added += [(i, b) for b in new]
             print(f'[render] {n:.2f}s without action at {a:.2f}s: {k - 1} camera accents across it', flush=True)
+    return added
 
 
 def chunks(aligned, longest=18, most=3):
@@ -785,11 +833,13 @@ def chunks(aligned, longest=18, most=3):
     return out
 
 
-def gaps(scenes, speech):
+def gaps(scenes, speech, holds=()):
+    """Stretches over MAX_GAP without action, as (start, length); a deliberate hold (motion.hold) inside a stretch
+    does not count as idle time."""
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks'] + s.get('beat_marks', [])] + [speech])
     free = [(s['t'], (scenes[i + 1]['t'] if i + 1 < len(scenes) else speech)) for i, s in enumerate(scenes) if s['type'] == 'brand']
     inside = lambda a, b: any(x - .05 <= a and b <= y + .05 for x, y in free)
-    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a > MAX_GAP and not inside(a, b)]
+    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a - motion.held(a, b, holds) > MAX_GAP and not inside(a, b)]
 
 
 # ---------- sound (newsreel/sound.py makes it; here only what the stage knows: what moved, where, when) ----------
@@ -887,9 +937,6 @@ def build(unit: Path):
     holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
-    fill_gaps(scenes, speech)
-    bad = gaps(scenes, speech)
-    if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     types = {s['type'] for s in scenes} - {'brand', 'teaser'}
     need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
     if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
@@ -904,14 +951,15 @@ def build(unit: Path):
     shutil.copy2(font_file(cfg('brand.fonts.body')), assets / 'fonts' / 'body.ttf')
     (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
+    shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'CustomEase.min.js', assets / 'CustomEase.min.js')  # the motion language's eases
     music = cfg('brand.music'); music = project_path(music) if music else None
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
     for k in range(34):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
-        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
-    js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
+        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:{motion.ease("linear")}}},0);')
+    js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:{motion.ease("linear")}}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:{motion.ease("linear")}}},0);')
     USED.clear(); _sound.CUES.clear()
     def bring(rel: str) -> str:  # an official photo or video goes with the project
         f = (unit.parent / rel).resolve()
@@ -924,12 +972,18 @@ def build(unit: Path):
             s['src'] = bring(s.get('video') or s['image'])
         if s.get('images'):
             s['srcs'] = [bring(x) for x in s['images']]
+    blur = bool(cfg('video.motion_blur', False))  # HyperFrames' render-time motion blur replaces the motion language's smear
+    js.smear = not blur
     from . import vision  # the visual pack, when installed: depth, cutout, faces, shots (nothing changes without it)
     vision.prepare(scenes, unit.parent, bring, speech)
     music = music if music and music.exists() else None
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
+    for i, b in fill_gaps(scenes, speech, js.holds):  # after the scenes: a deliberate hold (js.hold) is not filled
+        accent(js, i, b)
+    bad = gaps(scenes, speech, js.holds)
+    if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     slog = mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     cap = cfg('brand.sfx_max_repeat'); cap = 3 if cap is None else int(cap)
     bad = _sound.check_log(slog, reveals_of(scenes, project), [s['t'] for i, s in enumerate(scenes) if i and s.get('cut')], cap,
@@ -965,14 +1019,14 @@ def build(unit: Path):
     if fmt == 'short':
         follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
         end = f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
-        js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:B}},{speech});')
-    code = ('const tl=gsap.timeline({paused:true}),E="power3.out",B="back.out(1.5)";const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
+        js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:{motion.ease("settle")}}},{speech});')
+    code = (motion.preamble() + 'const tl=gsap.timeline({paused:true});const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
             + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
     for bad_js in ('Math.random', 'Date.now', 'requestAnimationFrame', 'setTimeout', 'setInterval'):
         if bad_js in code: raise SystemExit(f'Animation outside the timeline ({bad_js}).')
-    lang = escape(i18n.L()['code'])
-    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
-            f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30">'
+    lang = escape(i18n.L()['code']); mblur = ' data-motion-blur="on"' if blur else ''
+    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
+            f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
             f'<div id="cam">{body}</div>{heads}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
@@ -980,7 +1034,8 @@ def build(unit: Path):
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
-               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30],
+               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
+               families=[s.get('_family') for s in scenes],
                timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
@@ -1098,7 +1153,7 @@ from . import scenes_media as _media  # noqa: E402
 
 SCENES.update({f.__name__: f for f in _media.MORE})
 SOUND.update(_media.SOUND)
-PIECES_CSS += _media.CSS + """
+PIECES_CSS += motion.CSS + _media.CSS + """
 .dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
 """
 DRESSABLE = {'device', 'phones', 'browser', 'video'}
