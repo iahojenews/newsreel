@@ -1,0 +1,1 @@
+- Each scene is picked by what its turn is about (the model's pick, checked against the cards, else the turn's words), from all the engine's kinds, numbers, prices and comparisons included, instead of a fixed order of eight.

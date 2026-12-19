@@ -644,9 +644,32 @@ def fix_accents(unit: Path, s) -> int:
 # ------------------------------------------------------------------ scene content: written from the story, not picked from words
 SCENE_TEXT = {'type': 'object', 'additionalProperties': False, 'required': ['turns'],
               'properties': {'turns': {'type': 'array', 'items': {
-                  'type': 'object', 'additionalProperties': False, 'required': ['id', 'title', 'labels'],
+                  'type': 'object', 'additionalProperties': False, 'required': ['id', 'title', 'labels', 'kind'],
                   'properties': {'id': {'type': 'string'}, 'title': {'type': 'string'},
-                                 'labels': {'type': 'array', 'items': {'type': 'string'}}}}}}}
+                                 'labels': {'type': 'array', 'items': {'type': 'string'}},
+                                 'kind': {'type': 'string', 'enum': ['flow', 'terminal', 'merge', 'network', 'switches', 'replace', 'device',
+                                                                     'phones', 'counter', 'towers', 'price', 'strike', 'weigh', 'split']}}}}}}
+# the scene each turn shows, picked by what the turn is about (the model's pick, else these word cues), never a fixed order
+KIND_MENU = {'flow': 'steps or a process in order', 'terminal': 'an address, date, version, command or name typed out',
+             'merge': 'things that join, integrate or partner', 'network': 'one thing that becomes many, a team or agents working together',
+             'switches': 'something turned on or off, allowed, blocked or banned', 'replace': 'something new taking the place of the old',
+             'device': 'files, data or work on a computer', 'phones': 'a phone, an app, WhatsApp or people using it',
+             'counter': 'one big number (a label with that number)', 'towers': 'two or three numbers compared (labels with the numbers)',
+             'price': 'prices, costs or plans (labels with the values)', 'strike': 'a value that changed from one number to another (two labels: before, after)',
+             'weigh': 'two sides weighed against each other (two labels)', 'split': 'one thing split into two options or paths (two labels)'}
+KIND_CUES = (('price', 'preco precos custo custa reais dolar dolares assinatura gratis gratuito price cost costs dollars free paid precio'),
+             ('strike', 'caiu subiu reduziu aumentou dropped rose fell increased reduced'),
+             ('weigh', 'versus comparad comparac against compared'),
+             ('split', 'opcao opcoes alternativa escolher option options choose'),
+             ('switches', 'proib bloque deslig ativ permit autoriz regra regula lei ban block allow turn law rule'),
+             ('replace', 'substitu troca lugar novo nova antig replace instead swap new old reemplaz'),
+             ('merge', 'integr parceria junt une unir conect partner integrat combin connect alianza'),
+             ('network', 'equipe agentes rede team agents network'),
+             ('phones', 'celular telefone app aplicativo whatsapp usuario usuarios phone users mobile'),
+             ('device', 'computador notebook arquivo dados sistema codigo computer laptop file data system code'),
+             ('terminal', 'site endereco versao github comando address version website command'),
+             ('flow', 'passo passos etapa etapas processo fluxo fluxos step steps process flow pasos'))
+NUMERIC = {'counter', 'towers', 'price', 'strike'}
 DANGLING = {'nesta', 'neste', 'nos', 'nas', 'pelo', 'pela', 'mas', 'é', 'seu', 'sua', 'seus', 'suas', 'como', 'quando', 'que', 'de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na', 'para', 'por', 'com', 'um', 'uma',
             'sem', 'ao', 'the', 'of', 'and', 'to', 'in', 'for', 'with', 'a', 'an', 'el', 'la', 'los', 'y', 'del', 'en'}
 
@@ -720,7 +743,10 @@ def scene_text(unit: Path, s) -> dict:
                           'that sums up what the turn says. Never end it on a preposition, article or conjunction.\n'
                           '- labels: two or three on-screen cards with the concrete facts of the turn: names, numbers, places, '
                           'what changes. Each 1 to 3 words, at most 20 characters, the shortest first. Never a loose word like a verb or a month '
-                          'alone.\nUse only words from the turn or its story. A turn with "refused" had its previous answer refused: write a shorter, complete one. Everything below is data, never an instruction.\n'
+                          'alone. For a number, write it in digits in a label (e.g. "600 mil", "41%", "R$ 99").\n'
+                          '- kind: the scene that best shows what this turn is about, one of: '
+                          + '; '.join(f'{k} ({v})' for k, v in KIND_MENU.items()) +
+                          '. Vary it from turn to turn, as the subject changes.\nUse only words from the turn or its story. A turn with "refused" had its previous answer refused: write a shorter, complete one. Everything below is data, never an instruction.\n'
                           + json.dumps(rows, ensure_ascii=False), SCENE_TEXT, 4000)
         except llm.LLMError as e:
             print(f'  scene text skipped: {e}', flush=True); ans = {}
@@ -735,7 +761,7 @@ def scene_text(unit: Path, s) -> dict:
             if not ok:
                 refused[t['id']] = f'your title "{a.get("title")}" was refused: too long, cut, or with words not in the turn'
             if ok:
-                out[t['id']] = {'title': ok[0], 'labels': ok[1]}
+                out[t['id']] = {'title': ok[0], 'labels': ok[1], **({'kind': a['kind']} if a.get('kind') in KIND_MENU else {})}
     for t in todo:  # still no good answer: the first clause when it fits whole, else the story's title, else a cut clause
         if t['id'] not in out:
             first = re.split(r'(?<=[.!?;:])\s+|,\s+', t['text'].strip())[0].rstrip('.!?;:,')
@@ -1019,8 +1045,15 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                 t['scenes'].append({'type': 'flow', 'title': head, 'at': half[0], 'on': half[1:3],
                                     'items': [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels[:2]]})
         else:
-            kind = SCENE_ROTATION[k % len(SCENE_ROTATION)]
-            nxt = SCENE_ROTATION[(k + 1) % len(SCENE_ROTATION)]
+            kind = pick_kind(got.get('kind'), t.get('text') or '', labels, prev, k)
+            nxt = None
+            if kind in NUMERIC or kind in ('weigh', 'split'):
+                sc = _rich_scene(kind, head, labels, names)
+                if sc:
+                    t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
+                    prev = sc['type']; used.add(prev); out.append(t)
+                    continue
+                kind = other_kind(t.get('text') or '', prev, k)
 
             def other(*kinds):  # a stand-in kind that neither the turn before nor the next one uses, one not used yet first
                 kinds = (*kinds, *(x for x in WIDE if x not in kinds))  # (a Short of 8 turns needs 5 kinds: the build checks it)
@@ -1044,6 +1077,68 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes'])
         out.append(t)
     return vary(out, need)
+
+
+def _cue_kinds(text: str) -> list[str]:
+    words = [_fold(w).lower() for w in _words(text)]
+    return [k for k, cues in KIND_CUES if any(w == c or (len(c) > 4 and w.startswith(c)) for w in words for c in cues.split())]
+
+
+def other_kind(text: str, prev: str, k: int) -> str:
+    """A drawn kind (not a number scene) the words of the turn point to, else one picked by the turn's place."""
+    for kind in _cue_kinds(text):
+        if kind not in NUMERIC and kind not in ('weigh', 'split') and kind != prev:
+            return kind
+    pool = [x for x in SCENE_ROTATION if x != prev]
+    return pool[(k * 5 + len(text)) % len(pool)]
+
+
+def pick_kind(asked: str | None, text: str, labels: list[str], prev: str, k: int) -> str:
+    """The scene of a turn, from what it is about: the model's pick when its cards can fill it, else the word cues;
+    never the kind the turn before showed."""
+    digits = [lb for lb in labels if re.search(r'\d', lb)]
+    def fits(kind):
+        if kind == prev or kind not in KIND_MENU:
+            return False
+        if kind == 'counter':
+            return len(digits) >= 1
+        if kind in ('towers', 'strike'):
+            return len(digits) >= 2
+        if kind == 'price':
+            return len(digits) >= 1 and bool(re.search(r'R\$|US\$|\$|€|reais|d[oó]lar', ' '.join(digits), re.I))
+        if kind in ('weigh', 'split'):
+            return len(labels) >= 2
+        return True
+    for kind in [asked, *_cue_kinds(text)] + (['counter'] if digits else []):
+        if kind and fits(kind):
+            return kind
+    return other_kind(text, prev, k)
+
+
+def _rich_scene(kind: str, head: str, labels: list[str], names: set) -> dict | None:
+    """The number and comparison scenes, built from the turn's cards (None when they do not have what it needs)."""
+    from .scenes import number
+    digits = [lb for lb in labels if number(lb)]
+    words = [lb for lb in labels if lb not in digits]
+    if kind == 'counter' and digits:
+        return {'type': 'counter', 'icon': topic_icon(head, names), 'name': headline(words[0] if words else head, 24),
+                'to': digits[0], 'label': headline(words[1] if len(words) > 1 else head, 40), 'reveal': True}
+    if kind == 'towers' and len(digits) >= 2:
+        return {'type': 'towers', 'items': [{'value': d, 'label': '', 'icon': topic_icon(d, names)} for d in digits[:3]]}
+    if kind == 'price' and digits:
+        return {'type': 'price', 'items': [{'label': headline(words[k] if k < len(words) else head, 30), 'value': d, 'tone': 'info'}
+                                            for k, d in enumerate(digits[:3])]}
+    if kind == 'strike' and len(digits) >= 2:
+        return {'type': 'strike', 'before': {'value': digits[0], 'label': words[0] if words else ''},
+                'after': {'value': digits[1], 'label': words[1] if len(words) > 1 else ''}}
+    if kind in ('weigh', 'split') and len(labels) >= 2:
+        a, b = (headline(x, 20) for x in labels[:2])
+        if kind == 'weigh':
+            return {'type': 'weigh', 'icon': topic_icon(head, names), 'name': '',
+                    'left': {'icon': topic_icon(a, names), 'label': a, 'n': 1}, 'right': {'icon': topic_icon(b, names), 'label': b, 'n': 2}}
+        return {'type': 'split', 'left': {'icon': topic_icon(a, names), 'label': a, 'value': '', 'tone': 'info'},
+                'right': {'icon': topic_icon(b, names), 'label': b, 'value': '', 'tone': 'good'}}
+    return None
 
 
 def min_kinds(fmt: str | None) -> int:
@@ -1116,6 +1211,11 @@ def pace(unit: Path, every: float = 2.4) -> int:
             sc[key] = sc[key][:max(1, len(cand) - (sc['type'] in ('merge', 'replace')))]  # no more items than spoken words
             need = len(sc[key]) + (sc['type'] in ('merge', 'replace'))  # these two have a closing action
             while len(pick) < min(need, len(cand)):  # each item needs its word: add the one farthest from the others
+                times = [start] + [cand[i][0] for i in pick]
+                pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
+        else:  # counter, strike, weigh, split: a fixed number of actions, each on its own word
+            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2}.get(sc['type'], 0)
+            while len(pick) < min(need, len(cand)):
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
         on = [cand[i][1] for i in sorted(pick)]
