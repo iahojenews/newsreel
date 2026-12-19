@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from newsreel import i18n, scenes, scenes3d
@@ -60,6 +61,7 @@ class Scenes3DTest(unittest.TestCase):
         data = json.loads(html.split('id="nr3d">')[1].split('</script>')[0].replace('<\\/', '</'))
         self.assertEqual(data['scenes'][0]['kind'], 'swarm')
 
+    @mock.patch.object(scenes, 'icon', lambda *a, **k: '<svg/>')  # no icon sets in CI
     def test_they_wear_the_story_accent_and_material(self):
         j = js(); s = dict(name='X', icon='lucide:cpu', items=[dict(icon='lucide:star', label='a')], marks=[1.0],
                            _accent=('#123456', '#654321'), _material='paper')
