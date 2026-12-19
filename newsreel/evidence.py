@@ -80,7 +80,9 @@ def _node(job: dict) -> dict:
     try:
         return json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        tail = ' | '.join(x for x in r.stderr.strip().splitlines()[-3:])
+        lines = [x.strip() for x in r.stderr.strip().splitlines() if x.strip()]
+        err = [x for x in lines if 'Error' in x or 'sandbox' in x.lower()][:2]  # the error itself, not node's stack tail
+        tail = ' | '.join(err or lines[-3:])
         return {'ok': False, 'reason': f'the capture failed ({tail or r.returncode})'}
 
 

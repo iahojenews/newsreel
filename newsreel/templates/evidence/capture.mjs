@@ -10,6 +10,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const chunks = [];
 for await (const c of process.stdin) chunks.push(c);
@@ -19,7 +20,10 @@ const say = (o) => { process.stdout.write(JSON.stringify(o)); };
 const require = createRequire(join(job.engine, 'package.json'));
 const puppeteer = (await import(pathToFileURL(require.resolve('puppeteer-core')).href)).default;
 const args = ['--disable-extensions', '--mute-audio', '--hide-scrollbars'];
-if (process.getuid && process.getuid() === 0) args.push('--no-sandbox');  // root in a container: Chrome refuses its sandbox
+// inside a container (Docker, Podman, a devcontainer) Chrome has no user namespaces for its sandbox and will not start;
+// as root it refuses the sandbox anyway
+const inContainer = existsSync('/.dockerenv') || existsSync('/run/.containerenv');
+if ((process.getuid && process.getuid() === 0) || inContainer) args.push('--no-sandbox');
 const browser = await puppeteer.launch({ executablePath: job.browser, headless: true, args });
 try {
   const page = await browser.newPage();
