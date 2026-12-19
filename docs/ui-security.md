@@ -23,7 +23,7 @@
 To open the UI from your phone or laptop on a private VPN (Tailscale, NordVPN Meshnet, WireGuard), start it on the VPN address of the machine:
 
 ```
-newsreel serve --host 100.99.33.204 --port 8765
+newsreel serve --host 100.99.33.204 --port 8766
 ```
 
 Anyone on that VPN who gets the URL with the token can change the configuration, so share the URL only with yourself, and stop the server (Ctrl+C) when you are done. On a VPN or private address the token changes on every start. Windows Firewall may ask to allow Python on that network; allow it only for private networks.
@@ -33,10 +33,10 @@ Anyone on that VPN who gets the URL with the token can change the configuration,
 Inside a container, the server must listen on every interface (`--host 0.0.0.0`). In that mode it answers only to `127.0.0.1`/`localhost` Host headers, so publish the port on the host's loopback only:
 
 ```
-docker compose run --rm -p 127.0.0.1:8765:8765 newsreel serve --host 0.0.0.0
+docker compose run --rm -p 127.0.0.1:8766:8766 newsreel serve --host 0.0.0.0
 ```
 
-Never publish it as `8765:8765` (that is every interface of the host). The `ui` service in `docker-compose.yml` already uses `127.0.0.1:8765:8765`.
+Never publish it as `8766:8766` (that is every interface of the host). The `ui` service in `docker-compose.yml` already uses `127.0.0.1:8766:8766`.
 
 ## Review checklist for changes to the UI
 

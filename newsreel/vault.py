@@ -116,14 +116,36 @@ def save(name, value: dict):
     inside = str(f.resolve()).startswith(str(ROOT.resolve()) + os.sep)
     if inside:
         raise SystemExit(f'Refusing to write a token inside the repository ({f}). Point {STORES[name]["config"]} outside it.')
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix('.tmp'); tmp.write_text(json.dumps(value, indent=2), encoding='utf-8')
-    try:
-        os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
-    except OSError:
-        pass
-    tmp.replace(f)
+    write_private(f, json.dumps(value, indent=2))
     return str(f)
+
+
+def private_dir(folder: Path) -> None:
+    """A folder only its owner can open (0700), made so or fixed if it already exists."""
+    folder = Path(folder)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != 'nt':
+        try:
+            if stat.S_IMODE(folder.stat().st_mode) & 0o077:
+                os.chmod(folder, 0o700)
+        except OSError:
+            pass
+
+
+def write_private(f: Path, text: str) -> None:
+    """Writes `text` to `f` readable by its owner only from the first byte: the file is created with mode 0600 (never
+    written first and restricted afterwards), in a 0700 folder, then moved into place."""
+    f = Path(f)
+    private_dir(f.parent)
+    tmp = f.with_name(f.name + '.tmp')
+    try:
+        tmp.unlink()
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), stat.S_IRUSR | stat.S_IWUSR)
+    with os.fdopen(fd, 'wb') as w:
+        w.write(text.encode('utf-8'))
+    os.replace(tmp, f)
 
 
 def connect(name, form: dict):

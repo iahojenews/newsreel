@@ -126,19 +126,57 @@ BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 
 
 PAGE_LIMIT = 8_000_000  # a feed or a page; anything longer is refused rather than cut
+MAX_INFLATED = 15_000_000  # a gzip page once opened
 
 
 class Incomplete(OSError):
     """A download that hit its size limit or ended before its Content-Length: never used half-read (#201)."""
 
 
-def _open(url: str, timeout: int):
-    """The response for a URL. Some sites answer 403 to anything that is not a browser: then once more as one."""
+def _public_host(url: str) -> None:
+    """Refuses a link that is not http(s), or whose host is this computer, the local network or a reserved address.
+    The research reads links found in pages and feeds: they only ever lead to the public web."""
+    import ipaddress
+    import socket
     import urllib.error
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        raise urllib.error.URLError(f'not a web address: {url[:80]}')
+    host = parts.hostname
+    try:
+        addrs = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addrs = {ipaddress.ip_address(a[4][0].split('%')[0]) for a in socket.getaddrinfo(host, parts.port or None)}
+        except (socket.gaierror, UnicodeError, OSError):
+            if urllib.request.getproxies().get(parts.scheme):
+                return  # only the proxy resolves names here: it reaches the public web, never this network
+            raise urllib.error.URLError(f'unknown host: {host}') from None
+    for a in addrs:
+        a = a.ipv4_mapped or a if isinstance(a, ipaddress.IPv6Address) else a
+        if not a.is_global or a.is_multicast:
+            raise urllib.error.URLError(f'not a public address: {host}')
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    """Each redirect is checked like the first address."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _public_host(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_PublicRedirects)
+
+
+def _open(url: str, timeout: int):
+    """The response for a URL on the public web (see _public_host). Some sites answer 403 to anything that is not
+    a browser: then once more as one."""
+    import urllib.error
+    _public_host(url)
     for ua in (UA, BROWSER_UA):
         req = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': '*/*'})
         try:
-            return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 - http(s) only, checked by the callers
+            return _OPENER.open(req, timeout=timeout)  # noqa: S310 - http(s) to public hosts only, checked above
         except urllib.error.HTTPError as e:
             if e.code != 403 or ua == BROWSER_UA:
                 raise
@@ -183,16 +221,26 @@ def download(url: str, dest, limit: int, timeout: int = 60) -> int:
         raise
 
 
+def inflate(body: bytes, limit: int = MAX_INFLATED) -> bytes:
+    """A gzip body opened whole up to `limit` bytes; one that would grow past it is refused (Incomplete).
+    A body that is not valid gzip is returned as it came."""
+    import zlib
+    d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        out = d.decompress(body, limit)
+    except zlib.error:
+        return body
+    if d.unconsumed_tail:
+        raise Incomplete(f'a gzip page over {limit:,} bytes once opened')
+    return out
+
+
 def _get(url: str, timeout: int = 20, limit: int = PAGE_LIMIT) -> bytes:
-    """A feed or page, whole or not at all (Incomplete).
-    Some send gzip even when it was not asked for (g1): it is opened here."""
-    import gzip
+    """A feed or page from the public web, whole or not at all (Incomplete).
+    Some send gzip even when it was not asked for (g1): it is opened here, within a limit."""
     body = fetch(url, limit, timeout)
     if body[:2] == b'\x1f\x8b':
-        try:
-            body = gzip.decompress(body)
-        except OSError:
-            pass
+        body = inflate(body)
     return body
 
 

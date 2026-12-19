@@ -3,6 +3,7 @@
 param([switch]$NoLaunch)  # -NoLaunch: the setup .exe opens the app itself, from its own window
 $ErrorActionPreference = 'Stop'
 $UvVersion = '0.14.0'  # the uv installer comes from that GitHub release, never from a "latest" script (same in launcher.sh)
+$UvInstallerSha256 = 'e4ab7a4097f3b735d0b4bf472ef1887a25a383c5b244d966f090ac35530b1535'  # of uv-installer.ps1 $UvVersion: run only if it matches
 # Run from the built installer (an app\ folder beside this script) or from the repository itself
 # (GitHub's "Download ZIP" of a branch: packaging\windows\ inside it).
 $src = Join-Path $PSScriptRoot 'app'
@@ -34,14 +35,21 @@ $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uv) {
   Write-Host 'Baixando o instalador de componentes (uv)...'
   $env:UV_NO_MODIFY_PATH = '1'
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-installer.ps1 | iex"
+  $uvi = Join-Path ([IO.Path]::GetTempPath()) ("uv-installer-" + [guid]::NewGuid() + '.ps1')
+  Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-installer.ps1" -OutFile $uvi
+  if ((Get-FileHash -Algorithm SHA256 $uvi).Hash.ToLower() -ne $UvInstallerSha256) { Remove-Item $uvi -Force; throw 'O instalador do uv não confere com o esperado.' }
+  powershell -NoProfile -ExecutionPolicy Bypass -File $uvi
+  Remove-Item $uvi -Force
   $uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
 }
 Set-Location $app
 $py = Join-Path $app '.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { & $uv venv --seed --python 3.12 .venv; if ($LASTEXITCODE) { throw 'Não foi possível preparar o ambiente do Newsreel.' } }
 $env:SETUPTOOLS_SCM_PRETEND_VERSION = $version
-& $uv pip install --python $py -e '.[ui,research,desktop,gui,api]'
+# the exact versions this release was tested with, each checked against its hash (scripts/lock_requirements.py)
+& $uv pip install --python $py --require-hashes -r packaging\requirements.lock
+if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
+& $uv pip install --python $py --no-deps -e .
 if ($LASTEXITCODE) { throw 'A instalação dos componentes falhou.' }
 $pyw = Join-Path $app '.venv\Scripts\pythonw.exe'
 $shell = New-Object -ComObject WScript.Shell

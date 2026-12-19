@@ -2,7 +2,7 @@
 
     newsreel desktop            (the Mac app and the Windows shortcut run this)
 
-It serves on 127.0.0.1 only (port 8765, or a free one when that is taken) with the persisted token, opens a
+It serves on 127.0.0.1 only (port 8766, or a free one when that is taken; 8765 stays free for the sign-in answers) with the persisted token, opens a
 window (pywebview; the default browser when no window toolkit is available) and stops the server when the window
 closes. It puts the app's own tools on PATH (a portable Node.js under tools/node, ffmpeg from the static-ffmpeg
 package) and looks for a newer release on GitHub once a day: it only asks, and never updates by itself. When the
@@ -52,6 +52,21 @@ def is_beta(v: str) -> bool:
 
 
 ASSET_ENDS = {'nt': '-windows-setup.exe', 'darwin': '-mac.dmg'}
+# An update comes only from this project's own release files, each checked against the SHA-256 GitHub's release API
+# lists for it (the asset's `digest`): a changed address, a changed file or a missing digest stops the update.
+ASSET_URL = __import__('re').compile(r'https://github\.com/' + __import__('re').escape(REPO) + r'/releases/download/[A-Za-z0-9._+-]+/'
+                                     r'newsreel-[A-Za-z0-9._+-]+$')
+
+
+def release_asset(url) -> bool:
+    """Is `url` one of this project's release files on GitHub (never another host, repository or path)?"""
+    return isinstance(url, str) and bool(ASSET_URL.fullmatch(url))
+
+
+def _sha256(digest) -> str | None:
+    """'sha256:<hex>' as GitHub lists it -> '<hex>'; anything else -> None."""
+    m = __import__('re').fullmatch(r'sha256:([0-9a-f]{64})', str(digest or ''))
+    return m.group(1) if m else None
 
 
 def _asset_version(name: str) -> str | None:
@@ -71,10 +86,13 @@ def _newest(releases: list, have: str, platform_key: str) -> dict:
         for a in r.get('assets') or []:
             ver = _asset_version(a.get('name', '')) if a.get('name', '').endswith(end) else None
             if ver and (not best or _num(ver) > _num(best['tag'])):
-                files = next((x.get('browser_download_url') for x in r.get('assets') or []
-                              if x.get('name') == f'newsreel-{ver}-files.json'), None)
-                best = {'tag': ver, 'url': a.get('browser_download_url'), 'page': r.get('html_url'), 'size': a.get('size'),
-                        'files_url': files}
+                fl = next((x for x in r.get('assets') or [] if x.get('name') == f'newsreel-{ver}-files.json'), {})
+                ok = release_asset(a.get('browser_download_url')) and _sha256(a.get('digest'))
+                files_ok = release_asset(fl.get('browser_download_url')) and _sha256(fl.get('digest'))
+                best = {'tag': ver, 'url': a.get('browser_download_url') if ok else None, 'digest': a.get('digest') if ok else None,
+                        'page': r.get('html_url'), 'size': a.get('size'),
+                        'files_url': fl.get('browser_download_url') if files_ok else None,
+                        'files_digest': fl.get('digest') if files_ok else None}
         if not r.get('assets') and r.get('tag_name') and not best:
             best = {'tag': r['tag_name'], 'url': None, 'page': r.get('html_url'), 'size': None}
     return best
@@ -91,7 +109,7 @@ def check_update(force=False, opener=urllib.request.urlopen, now=time.time, plat
         last = {}
     have = version()
     platform_key = platform_key or ('darwin' if sys.platform == 'darwin' else os.name)
-    if not force and now() - last.get('at', 0) < 86400 and 'files_url' in last:
+    if not force and now() - last.get('at', 0) < 86400 and 'files_digest' in last:
         found, at = last, last.get('at')
     else:
         try:
@@ -104,11 +122,15 @@ def check_update(force=False, opener=urllib.request.urlopen, now=time.time, plat
         found = _newest(data if isinstance(data, list) else [data], have, platform_key)
         at = now()
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({**found, 'at': at, 'url': found.get('url'), 'files_url': found.get('files_url')}), encoding='utf-8')
+        f.write_text(json.dumps({**found, 'at': at, 'url': found.get('url'), 'files_url': found.get('files_url'),
+                                 'files_digest': found.get('files_digest')}), encoding='utf-8')
     tag = found.get('tag')
     state = 'new' if tag and _num(tag) > _num(have) else 'current'
-    return {'state': state, 'tag': tag, 'have': have, 'at': at, 'url': found.get('url'), 'page': found.get('page') or RELEASES,
-            'size': found.get('size'), 'files_url': found.get('files_url')}
+    url, files = found.get('url'), found.get('files_url')  # the saved answer is read again as untrusted as the first
+    return {'state': state, 'tag': tag, 'have': have, 'at': at, 'page': found.get('page') or RELEASES, 'size': found.get('size'),
+            'url': url if release_asset(url) and _sha256(found.get('digest')) else None, 'digest': found.get('digest'),
+            'files_url': files if release_asset(files) and _sha256(found.get('files_digest')) else None,
+            'files_digest': found.get('files_digest')}
 
 
 def update_in_place(u: dict, progress=None, opener=urllib.request.urlopen, log=print, root: Path | None = None) -> dict | None:
@@ -119,7 +141,7 @@ def update_in_place(u: dict, progress=None, opener=urllib.request.urlopen, log=p
     if not u.get('files_url'):
         return None
     try:
-        m = delta.fetch_manifest(u['files_url'], opener)
+        m = delta.fetch_manifest(u['files_url'], opener, digest=u.get('files_digest'))
     except (OSError, ValueError) as e:
         log(f'update: no file list ({e}); using the installer'); return None
     if m['version'] != u.get('tag'):
@@ -132,23 +154,36 @@ def update_in_place(u: dict, progress=None, opener=urllib.request.urlopen, log=p
     return {**delta.apply(m, p, root, bundle=bundle, progress=progress, opener=opener), 'version': m['version']}
 
 
-def download_update(url: str, progress=None, opener=urllib.request.urlopen) -> Path:
-    """Downloads the installer to the temporary folder; progress(done_bytes, total_bytes) while it comes."""
+def download_update(url: str, progress=None, opener=urllib.request.urlopen, digest: str | None = None) -> Path:
+    """Downloads the installer into a new private temporary folder and checks it against `digest` (the SHA-256 the
+    release lists for it); progress(done_bytes, total_bytes) while it comes. Raises OSError for an address outside
+    this project's releases, a missing digest or a file that does not match: nothing is ever run then."""
+    import hashlib
     import tempfile
-    name = url.rsplit('/', 1)[-1] or 'newsreel-setup'
-    out = Path(tempfile.gettempdir()) / urllib.parse.unquote(name)
+    want = _sha256(digest)
+    if not release_asset(url):
+        raise OSError('the update is not one of this project\'s release files')
+    if not want:
+        raise OSError('the release does not list a checksum for this installer')
+    ext = '.dmg' if url.endswith('.dmg') else '.exe'
+    out = Path(tempfile.mkdtemp(prefix='newsreel-update-')) / f'newsreel-setup{ext}'  # never a name from the address
+    part = out.with_suffix(ext + '.part')
     req = urllib.request.Request(url, headers={'User-Agent': 'newsreel-desktop'})
-    with opener(req, timeout=60) as r, open(out.with_suffix(out.suffix + '.part'), 'wb') as w:
+    h = hashlib.sha256()
+    with opener(req, timeout=60) as r, open(part, 'wb') as w:
         total = int(r.headers.get('Content-Length') or 0) if hasattr(r, 'headers') else 0
         done = 0
         while True:
             chunk = r.read(256 * 1024)
             if not chunk:
                 break
-            w.write(chunk); done += len(chunk)
+            w.write(chunk); h.update(chunk); done += len(chunk)
             if progress:
                 progress(done, total)
-    os.replace(out.with_suffix(out.suffix + '.part'), out)
+    if h.hexdigest() != want:
+        part.unlink(missing_ok=True)
+        raise OSError('the downloaded installer does not match its checksum; nothing was installed')
+    os.replace(part, out)
     return out
 
 
@@ -192,7 +227,7 @@ def tools_on_path(env=os.environ):
         env['PATH'] = os.pathsep.join([*extra, env.get('PATH', '')])
 
 
-def free_port(preferred: int = 8765) -> int:
+def free_port(preferred: int = 8766) -> int:
     for port in (preferred, 0):
         with socket.socket() as s:
             try:
@@ -427,7 +462,7 @@ def main(argv=None) -> int:
 
     storage = data_dir() / 'window'
     storage.mkdir(parents=True, exist_ok=True)
-    window_menu = app_menu(webview, window, lambda: f"http://127.0.0.1:{state.get('port', 8765)}", t)
+    window_menu = app_menu(webview, window, lambda: f"http://127.0.0.1:{state.get('port', 8766)}", t)
     # private_mode=False keeps the language picked in the UI between starts
     webview.start(boot, menu=window_menu, private_mode=False, storage_path=str(storage), **window_icon())
     if state.get('server'):
