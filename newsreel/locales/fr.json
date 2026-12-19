@@ -184,5 +184,19 @@
     ],
     "legal_notice": "Cette vidéo a été réalisée avec l'aide de l'intelligence artificielle, avec une voix et des visuels synthétiques. Les sources sont dans la description.",
     "follow_line": "Abonnez-vous pour comprendre l'IA, un jour à la fois"
+  },
+  "hook": {
+    "loop_cues": [
+      "vous allez voir",
+      "on va voir",
+      "dans cette vidéo",
+      "dans cet épisode",
+      "aujourd'hui on répond",
+      "jusqu'à la fin",
+      "à la fin",
+      "deux choses",
+      "trois choses",
+      "ce qui change"
+    ]
   }
 }

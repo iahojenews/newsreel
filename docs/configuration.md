@@ -38,6 +38,24 @@ Every save from the UI (and `config-restore`):
 
 Sections not in the table are kept as they are. One of them: `video.render_workers` (1–8) sets how many processes render the video. Left out, the app uses 4 when the disk has 15 GB free and 1 otherwise (4 processes keep the frames on disk, about 8.5 GB for an 8-minute episode), and renders again with 1 if 4 run out of disk. Another: `video.gpu_encode` (true or false) encodes the H.264 on the graphics chip (VideoToolbox on a Mac) for the final render (not the draft) and the avatar; left out, it is on with Apple silicon only, and the encode falls back to libx264 when the chip's encoder does not start. VideoToolbox spends far less than the bitrate it is asked for on motion graphics (a final render asked for 6 Mb/s came out at 39 MB, where libx264 gave 91 MB), and it is a less efficient encoder than libx264, so it is asked for twice libx264's rate (12 Mb/s for an episode, 16 Mb/s for a Short, peaks 1.5x that) instead of a quality target (HyperFrames only gives VideoToolbox a bitrate). After the render the app measures the video's real bitrate: below 90% of libx264's (5.4 Mb/s for an episode), it renders again with libx264, so the delivered file never has less bitrate than before the graphics chip was used. `[render] The graphics chip encoded at ...` in the log says when that happened. `NEWSREEL_WHISPER=openai` keeps Whisper off MLX on a Mac.
 
+## Sound
+
+Music and effects are made on the machine (`newsreel/sound.py`), so they are royalty-free. Keys under `brand`:
+
+| Key | Default | What it does |
+|---|---|---|
+| `music` | the style's bed | `brand/music/<mood>.wav` (newsreel's own) or your licensed file; empty: no music |
+| `music_gain` | 0.18 (episode), ×2.5 for a Short | level of the music; under the voice it is also ducked |
+| `music_sections` | `true` | newsreel's beds follow the edit: an intro, the hook drives, a story change lifts on the nearest bar line with a sting on the word, explanation sits calm 6 dB lower, the music drops to near silence for 0.4–1.0 s before a reveal, and the last bar is a real ending. `false` loops the bed as before |
+| `sfx_gain` | 0.17 | level of the effects; 0 turns them off |
+| `sfx_width` | 0.7 | how far an effect pans with the object on screen (0: centre) |
+| `sfx_reverb` | 0.16 | the effects' short room send |
+| `sfx_max_repeat` | 3 | how many times one effect waveform may play in an edition (the build fails above it) |
+
+Each mood's beat grid is written next to its bed (`brand/music/<mood>.json`). Story-change cuts and burst accents move to the nearest beat when that shifts them by less than 80 ms. For your own music, put `{"bpm": 100, "offset": 0.0}` in a `.json` with the same name next to it to get the same grid and sections (no sting: its key is unknown). Your own effects go in `brand/sfx/<family>/*.wav` (16-bit WAV; families: `whoosh`, `impact`, `riser`, `tick`, `pop`, `type`, `paper`, `glitch`, `shimmer`, `sub-drop`); each use is pitched a little differently.
+
+The mix keeps the voice clearest (light compression on the voice, the music high-passed and ducked, the effects limited) and is normalised to -14 LUFS; the master holds true peak at or under -1.5 dBTP. `nr mix-check <unit>` (also run by `nr produce` and the app before the final render) transcribes a sample of turns from the voice alone and from the mix with Whisper and fails if the mix loses words; it writes `video/mix-check.json`. Every sound and its cause is in `video/project/sound-log.json`.
+
 ## News sources
 
 ```json

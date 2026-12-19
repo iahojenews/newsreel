@@ -214,16 +214,28 @@ def sha(path):
 APP_BLOCKING = {'voice_check', 'turn_id', 'turn_text', 'output_missing', 'description', 'closing_phrase'}
 
 
+def _pipeline_checked(path: Path) -> bool:
+    """The edition's facts were checked by the pipeline itself, on its current words (factcheck.passed): the key
+    production_pending alone is a word anyone writing the file can add, so it never waives anything by itself."""
+    from . import factcheck
+    try:
+        ep_path = load_unit(Path(path).resolve())[2]
+        return factcheck.passed(ep_path) or (Path(ep_path).resolve() != Path(path).resolve() and factcheck.passed(path))
+    except (OSError, KeyError, ValueError, SystemExit):
+        return False
+
+
 def publishable(path: Path, check=None) -> dict:
     """The publishers' gate. An edition the app made on its own (it carries production_pending) already passed the app's
-    own checks (facts against the sources, speech, voice heard back): only what would break the upload blocks it.
-    Every other edition needs the full release check. `check`: the validator (the publishers pass theirs)."""
+    own checks (facts against the sources, speech, voice heard back): only what would break the upload blocks it, and
+    only when the pipeline's own record shows a passed fact check of its words (_pipeline_checked). Every other
+    edition needs the full release check. `check`: the validator (the publishers pass theirs)."""
     v = (check or validate)(path, release=True)
     try:
         d = load_unit(Path(path).resolve())[0]
     except (OSError, KeyError, ValueError, SystemExit):
         return v
-    if v['ok'] or 'production_pending' not in d:
+    if v['ok'] or 'production_pending' not in d or not _pipeline_checked(path):
         return v
     errs = [e for e in v['errors'] if e['code'] in APP_BLOCKING and not (e['code'] == 'output_missing' and 'qa' in e['message'])]
     return {'ok': not errs, 'errors': errs, 'waived': [e['code'] for e in v['errors'] if e not in errs]}
@@ -292,6 +304,12 @@ def validate(path: Path, release=False):
 
     from .experiments import stamp_problems
     for p in stamp_problems(d): err('experiment', p)
+
+    # the first seconds (checks.hook): a content scene opens, moves at once and shows the title's promise
+    from .checks import hook
+    rep_f = folder / 'video' / 'scene-report.json'
+    built = read(rep_f) if rep_f.exists() else ({} if release and (folder / d.get('outputs', {}).get('video', '_')).is_file() else None)
+    for p in hook(d, built): err('hook', p)
 
     from . import longform
     if d.get('format') != 'short' and longform.is_longform(d):

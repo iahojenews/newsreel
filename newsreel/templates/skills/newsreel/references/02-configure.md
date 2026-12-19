@@ -32,7 +32,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | `schedule` | times | production (night before), episode and Shorts publishing |
 | | `days` | weekdays that get an episode (default: every day) |
 | | `produce_mode` | `fixed` (produce at `produce_at`), `before` (`hours_before` the episode's publishing time; `produce_at` is derived) or `batch` (`batch_ahead` episodes made ahead, each waiting for approval) |
-| | `approve_before_publishing` | when true (default), a finished episode waits in the approval queue until the owner approves it |
+| | `approve_before_publishing` | when true (default), a finished episode waits in the approval queue until the owner approves it; when false, it is queued at the channel's times only if the fact check of its final script passed (a check that could not run, or a script changed after it, waits for the owner) |
 | `platforms` | `youtube`, `tiktok`, `substack`, `directories` | turns each platform on, how it publishes (`publish_via`), category, playlists, times, RSS feed and podcast directory pages |
 | `video` | `min_scene_types_*`, `burn_captions_episode`, `motion_blur` | minimum scene variety; burned-in captions in the episode; HyperFrames' render-time motion blur instead of the scenes' own smear (off: it costs render time) |
 

@@ -26,7 +26,15 @@ def sample(kind):
                 pct_label='of all', value='4.5', text='a short quote said out loud', lines=[{'text': 'npm i x'}] * 3, into='All',
                 items=_items(), left=side, right={**side, 'n': 2}, before={'value': '100', 'label': 'before'},
                 after={'value': '20', 'label': 'after'}, badge='Badge', then={'value': '7', 'label': 'then'},
-                src='assets/photos/a.jpg', srcs=['assets/photos/a.jpg'] * 3, credit='Acme', marks=[1.0, 1.6, 2.2, 2.8, 3.4], beat_marks=[])
+                src='assets/photos/a.jpg', srcs=['assets/photos/a.jpg'] * 3, credit='Acme', shots=[{'label': 'One', 'icon': 'lucide:star'}, {'label': 'Two', 'icon': 'lucide:star'}], marks=[1.0, 1.6, 2.2, 2.8, 3.4], beat_marks=[])
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    """The scenes write the marks they use and the sound cues to module state: leave none to the next test."""
+    from newsreel import sound
+    yield
+    scenes.USED.clear(); sound.CUES.clear()
 
 
 @pytest.fixture
@@ -226,3 +234,13 @@ def test_stage_picks_a_family_for_a_kind_that_does_not_care(icons):
     scenes.stage(js, sc, 9.0, dict(width=900, lines=2, base=72))
     leaves = [r for r in js.used if r[0] == 'leave']
     assert [r[1] for r in leaves] == [sc[0]['_family'], sc[1]['_family']]
+
+
+def test_primitives_give_their_sound_on_an_action_mark(icons):
+    from newsreel import sound
+    sound.CUES.clear(); scenes.USED.clear(); scenes.USED.add(2.0)
+    js = scenes.Js(); js.family = 'drop'
+    js.arrive('#a', 1.9)  # lands on the word at 2.0
+    js.arrive('#b', 4.0)  # no word there: silent
+    js.emphasize('#c', 2.0)
+    assert [(c['at'], c['family']) for c in sound.CUES] == [(2.0, 'impact'), (2.0, 'tick')]

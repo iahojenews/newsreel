@@ -125,20 +125,69 @@ def _ask(s, prompt: str, schema: dict, max_tokens: int = 6000) -> dict:
 BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 
 
-def _get(url: str, timeout: int = 20) -> bytes:
-    """A feed or page. Some sites answer 403 to anything that is not a browser: then once more as one.
-    Some send gzip even when it was not asked for (g1): it is opened here."""
-    import gzip
+PAGE_LIMIT = 8_000_000  # a feed or a page; anything longer is refused rather than cut
+
+
+class Incomplete(OSError):
+    """A download that hit its size limit or ended before its Content-Length: never used half-read (#201)."""
+
+
+def _open(url: str, timeout: int):
+    """The response for a URL. Some sites answer 403 to anything that is not a browser: then once more as one."""
     import urllib.error
     for ua in (UA, BROWSER_UA):
         req = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': '*/*'})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - http(s) only, checked by the callers
-                body = r.read(3_000_000)
-            break
+            return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 - http(s) only, checked by the callers
         except urllib.error.HTTPError as e:
             if e.code != 403 or ua == BROWSER_UA:
                 raise
+
+
+def _stream(r, url: str, limit: int, sink) -> int:
+    """Copies the response to `sink` in 1 MB pieces; raises Incomplete past `limit` or short of Content-Length."""
+    want = (r.headers.get('Content-Length') or '').strip()
+    if want.isdigit() and int(want) > limit:
+        raise Incomplete(f'{url}: {int(want):,} bytes, over the limit of {limit:,}')
+    got = 0
+    while True:
+        piece = r.read(1 << 20)
+        if not piece:
+            break
+        got += len(piece)
+        if got > limit:
+            raise Incomplete(f'{url}: over the limit of {limit:,} bytes')
+        sink(piece)
+    if want.isdigit() and got < int(want):
+        raise Incomplete(f'{url}: only {got:,} of {int(want):,} bytes arrived')
+    return got
+
+
+def fetch(url: str, limit: int, timeout: int = 30) -> bytes:
+    """A whole file kept in memory (a photo), or Incomplete."""
+    parts: list[bytes] = []
+    with _open(url, timeout) as r:
+        _stream(r, url, limit, parts.append)
+    return b''.join(parts)
+
+
+def download(url: str, dest, limit: int, timeout: int = 60) -> int:
+    """A whole file streamed to `dest` (a video); on any failure the partial file is removed and the error raised."""
+    from pathlib import Path
+    dest = Path(dest)
+    try:
+        with _open(url, timeout) as r, dest.open('wb') as f:
+            return _stream(r, url, limit, f.write)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+
+
+def _get(url: str, timeout: int = 20, limit: int = PAGE_LIMIT) -> bytes:
+    """A feed or page, whole or not at all (Incomplete).
+    Some send gzip even when it was not asked for (g1): it is opened here."""
+    import gzip
+    body = fetch(url, limit, timeout)
     if body[:2] == b'\x1f\x8b':
         try:
             body = gzip.decompress(body)
@@ -759,7 +808,7 @@ def headline(text: str, most: int = 38) -> str:
         ws.pop()
     while len(ws) > 1 and ws[-1].lower().strip(',') in DANGLING:
         ws.pop()
-    return ' '.join(ws).rstrip(',') or text.split()[0]  # one long word stays whole: the scene shrinks the type
+    return ' '.join(ws).rstrip(',') or (text.split() or [''])[0]  # one long word stays whole: the scene shrinks the type
 
 
 WEAK = set('dia mes ano semana hoje ontem amanha agora primeiro novo nova day month year today new first'.split())
@@ -1088,12 +1137,22 @@ def _scene(kind: str, head: str, labels: list[str], names: set) -> dict:
 def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos: dict | None = None, need: int = 0) -> list[dict]:
     """A scene for each turn. Its headline and cards come from `texts` (scene_text: written from the story), else
     from the turn's first clause; the actions sit on spoken words (pace() re-times them from the voice). The first
-    turn opens with the channel's brand scene. The first turn of a story with an official photo (`photos`: story id ->
-    photos.find()'s entry) shows the photo full screen. With `need`, a repeated kind gives way to a kind not used yet
+    turn is the cold open: a content scene picked like any other (the strongest fact, never the logo card). The
+    channel's brand scene comes back as a short sting at the identification turn (checks.ident_turn, only after
+    checks.HOOK_SECONDS), and the loop turn (checks.loop_turn) opens on a teaser strip of the stories to come. The
+    first turn of a story with an official photo (`photos`: story id -> photos.find()'s entry) shows the photo full
+    screen. With `need`, a repeated kind gives way to a kind not used yet
     until `need` kinds show (the build asks a Short for 5), its cards made of the turn's short words when its own
     labels do not fit."""
-    out, texts, prev, photos, story, used = [], texts or {}, 'brand', photos or {}, None, set()
+    from . import checks
+    out, texts, prev, photos, story, used = [], texts or {}, None, photos or {}, None, set()
     seen: dict = {}  # story id -> how many of its turns came, and which of its official files were shown
+    turns = [tidy_turn({**t}) for t in turns]
+    begin = checks.est_starts(turns)
+    ident = checks.ident_turn(turns)
+    if ident is not None and (begin[ident] < checks.HOOK_SECONDS or ident == len(turns) - 1):
+        ident = None  # the logo stays out of the first seconds: the small persistent logo carries the channel
+    loop = checks.loop_turn(turns, begin)
     for k, t in enumerate(turns):
         t = tidy_turn({**t})
         ws = _words(t.get('text') or '')
@@ -1113,7 +1172,7 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         starts, story = sid is not None and sid != story, sid or story
         if k == len(turns) - 1 and k:  # the sign-off closes on the brand scene too
             t['scenes'] = [{'type': 'brand', 'title': headline(t.get('text') or '', 40)}]
-        elif k and starts and sid in photos and prev not in MEDIA_KINDS and len(ws) >= 8:  # what the story is about, seen for real
+        elif starts and sid in photos and prev not in MEDIA_KINDS and len(ws) >= 8:  # what the story is about, seen for real
             ph = photos[sid]; st = seen.setdefault(sid, {'n': 0, 'shown': set()})  # media_turn counts this turn
             if ph.get('video'):  # the company's own video, without sound
                 sc = {'type': 'clip', 'video': ph['video'], 'credit': ph['credit']}; st['shown'].add(ph['video'])
@@ -1122,12 +1181,6 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
             else:
                 sc = {'type': 'photo', 'image': ph['file'], 'credit': ph['credit']}; st['shown'].add(ph['file'])
             t['scenes'] = [{**sc, 'title': head, 'at': ws[0], 'on': marks}]
-        elif k == 0:  # the brand scene opens (the logo says the channel's name; the title says what the edition is about)
-            t['scenes'] = [{'type': 'brand', 'title': brand_title(title)}]
-            if len(ws) >= 14 and got.get('labels'):
-                half = ws[len(ws) // 2:]
-                t['scenes'].append({'type': 'flow', 'title': head, 'at': half[0], 'on': half[1:3],
-                                    'items': [{'icon': topic_icon(lb, names), 'label': lb} for lb in labels[:2]]})
         else:
             kind = pick_kind(got.get('kind'), t.get('text') or '', labels, prev, k)
             nxt = None
@@ -1137,7 +1190,8 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                     t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
                     if story in photos:
                         media_turn(t, photos[story], seen.setdefault(story, {'n': 0, 'shown': set()}), labels, prev)
-                    prev = t['scenes'][-1]['type']; used.add(prev); out.append(t)
+                    opening(t, k, ident, loop, turns, texts, photos, title, ws)
+                    prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes']); out.append(t)
                     continue
                 kind = other_kind(t.get('text') or '', prev, k)
 
@@ -1160,11 +1214,78 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                 labels = [lb for lb in labels if max(map(len, lb.split())) <= 11]
             sc = _scene(kind, head, labels, names)
             t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
-        if story in photos and t.get('scenes') and k:
+        if story in photos and t.get('scenes'):
             media_turn(t, photos[story], seen.setdefault(story, {'n': 0, 'shown': set()}), labels, prev)
+        opening(t, k, ident, loop, turns, texts, photos, title, ws)
         prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes'])
         out.append(t)
     return vary(out, need)
+
+
+def _later(ws: list[str], skip: int, n: int) -> tuple[str | None, list[str]]:
+    """The word `skip` words into the turn and `n` action words spread after it (the scene that follows a sting or a
+    teaser enters there; pace() re-picks the actions from the voice)."""
+    rest = ws[skip:]
+    if not rest:
+        return None, []
+    cand = [w for w in rest[1:] if len(w) > 2] or rest[1:]
+    step = max(len(cand) // max(n, 1), 1)
+    return rest[0], cand[::step][:n]
+
+
+def opening(t: dict, k: int, ident: int | None, loop: int | None, turns: list[dict], texts: dict, photos: dict,
+            title: str, ws: list[str]) -> None:
+    """The opening's extra scenes on a turn whose own scene is set: the brand sting before it at the identification
+    turn, the teaser strip before it at the loop turn. The turn's scene then enters a few words later."""
+    from .checks import STING, TEASER_SHOT
+    sc = t['scenes'][-1]
+    if k == ident:
+        first = {'type': 'brand', 'title': brand_title(title), 'sting': True}
+        skip = round(sum(STING) / 2 * 2.5)  # ~2.5 spoken words a second
+    elif k == loop and k != ident:
+        shots, images = teaser_shots(turns, k, texts, photos)
+        if len(shots) < 2:
+            return
+        first = {'type': 'teaser', 'title': sc.get('title') or headline(t.get('text') or ''), 'shots': shots, **({'images': images} if images else {})}
+        skip = round(sum(TEASER_SHOT) / 2 * len(shots) * 2.5)
+    else:
+        return
+    if sc['type'] == 'brand' or len(ws) <= skip + 1:  # too short for both: the next turn's scene follows the opener
+        t['scenes'] = [first]
+        return
+    at, on = _later(ws, skip, len(sc.get('on') or []) or 1)
+    t['scenes'] = [first, {**sc, 'at': at, 'on': on or sc.get('on') or []}]
+
+
+def teaser_shots(turns: list[dict], k: int, texts: dict, photos: dict, most: int = 3) -> tuple[list[dict], list[str]]:
+    """The teaser's shots: one object for each story still to come after turn `k` (its official photo, else the
+    number or the name its first turn shows), at most `most`."""
+    from .checks import keywords
+    order: list[str] = []
+    first: dict = {}
+    for t in turns[k + 1:-1]:
+        for sid in t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []):
+            if sid not in first:
+                order.append(sid); first[sid] = t
+    shots, images, said = [], [], set()
+    for sid in order:
+        t = first[sid]; got = texts.get(t.get('id')) or {}
+        cands = [*(got.get('labels') or []), *entities(t.get('text') or '')]
+        cands = [c for c in cands if c and len(c) <= 24 and not keywords(c) & said] or [got.get('title') or headline(t.get('text') or '', 22)]
+        label = next((c for c in cands if re.search(r'\d', c)), cands[0])
+        if not label or keywords(label) & said:
+            continue
+        said |= keywords(label)
+        shot = {'label': headline(label, 22)}
+        ph = photos.get(sid) or {}
+        if ph.get('file'):
+            shot['img'] = len(images); images.append(ph['file'])
+        else:
+            shot['icon'] = topic_icon(label, set(entities(t.get('text') or '')))
+        shots.append(shot)
+        if len(shots) == most:
+            break
+    return shots, images
 
 
 MEDIA_KINDS = {'photo', 'clip', 'gallery', 'spotlight', 'compare'}
@@ -1391,6 +1512,10 @@ def pace(unit: Path, every: float = 2.4) -> int:
     d = read(unit); aligned = read(unit.parent / 'audio' / 'captions-aligned.json'); changed = 0
     for t in d['script_turns']:
         words = [w for c in aligned if c.get('turn_id') == t['id'] for w in c['words']]
+        if words and t.get('scenes') and t['scenes'][0].get('sting') and words[0]['start'] < checks.HOOK_SECONDS:
+            t['scenes'] = t['scenes'][1:]; changed += 1  # the voice came faster than planned: no logo in the first seconds
+            if not t['scenes']:
+                t.pop('scenes')
         sc = (t.get('scenes') or [None])[-1]
         if not words or not sc or sc['type'] == 'brand':
             continue
@@ -1800,12 +1925,13 @@ def resume(unit: Path, preview: bool = False) -> dict:
                 fc = factcheck.fix(unit, _spec('factcheck'))
                 fixed = sum(1 for x in fc.get('fixes', []) if x.get('action'))
                 progress('script', 'Facts fixed', detail=f"{fixed} changes, {fc['unsupported']} still without a source")
-        except (llm.LLMError, SystemExit) as e:
+        except Exception as e:  # noqa: BLE001 - whatever stopped it, the edition waits for a person
+            factcheck.failed(unit, e)
             progress('script', 'Fact check could not run', detail=str(e)[:200])
     st = state(unit)
     if st['factcheck'] and not st['factcheck_ok'] and not st['approved'] and cfg('review.fact_fix', True):
         from . import factcheck
-        if 'fixes' not in (factcheck.load(unit) or {}):
+        if 'fixes' not in (factcheck.load(unit) or {}) and (factcheck.load(unit) or {}).get('status') != 'failed':
             progress('script', 'Fixing the sentences without a source')
             try:
                 factcheck.fix(unit, _spec('factcheck'))
@@ -1813,7 +1939,9 @@ def resume(unit: Path, preview: bool = False) -> dict:
                 progress('script', 'The facts could not be fixed', detail=str(e)[:200])
             st = state(unit)
     if not preview and not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
+        from . import factcheck
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
+            'Waiting for your review: the fact check could not run' if (factcheck.load(unit) or {}).get('status') == 'failed' else \
             'Waiting for your review: some claims have no source'
         d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)
         missing = ''
@@ -1838,6 +1966,9 @@ def auto_schedule(unit: Path) -> list[str]:
     times: the episode on YouTube, each made Short on every platform turned on and connected. Nothing when they approve."""
     if cfg('schedule.approve_before_publishing') is not False:
         return []
+    from . import factcheck
+    if cfg('review.fact_check', True) and not factcheck.passed(unit):
+        raise RuntimeError('the fact check of this script did not pass, so it waits for you to publish it')
     from datetime import datetime, timedelta, timezone
 
     from . import autorun, oauth, pubqueue, youtube_api
@@ -1904,7 +2035,8 @@ def finish(unit: Path, preview: bool = False) -> dict:
                 fc = factcheck.check(unit, _spec('factcheck'))
                 if not fc['ok'] and cfg('review.fact_fix', True):
                     factcheck.fix(unit, _spec('factcheck'))
-            except (llm.LLMError, SystemExit) as e:
+            except Exception as e:  # noqa: BLE001 - whatever stopped it, the edition stops for the facts
+                factcheck.failed(unit, e)
                 progress('script', 'Fact check could not run', detail=str(e)[:200])
             if not (factcheck.load(unit) or {}).get('ok'):
                 progress('script', 'Stopped: the rewritten script has claims without a source', ok=False, stop='facts', unit=str(unit))
@@ -1939,6 +2071,12 @@ def finish(unit: Path, preview: bool = False) -> dict:
         out = scenes.render(unit, True, preview=True)
         progress('render', 'Preview ready', ok=True, done=True, preview=out['video'])
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
+    progress('render', 'Checking the mix against the voice')
+    from . import sound
+    mc = sound.mix_check(unit)
+    if not mc['ok']:
+        progress('render', 'Stopped: the music or effects cover the voice', ok=False, stop='mix', unit=str(unit))
+        return {'ok': False, 'unit': str(unit), 'stop': 'mix check', 'mix': mc}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
     pending = list((read(unit).get('research') or {}).get('warnings') or [])

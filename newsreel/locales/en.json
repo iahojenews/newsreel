@@ -206,5 +206,20 @@
     ],
     "legal_notice": "This video was made with the help of artificial intelligence, including a synthetic voice and visuals. Sources are in the description.",
     "follow_line": "Follow to understand AI, one day at a time"
+  },
+  "hook": {
+    "loop_cues": [
+      "you'll see",
+      "you will see",
+      "we'll see",
+      "today we answer",
+      "in this video",
+      "in this episode",
+      "stay to the end",
+      "by the end",
+      "here is what",
+      "three things",
+      "two things"
+    ]
   }
 }

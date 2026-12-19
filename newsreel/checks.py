@@ -8,6 +8,9 @@
 3. Depth: each story answers the dossier (`script/dossier.json`), has enough words and does not
    repeat sentences from previous episodes; the repository segment shows its address on screen.
 
+4. Hook: the first seconds show the title's promise in a content scene that moves at once; the logo card
+   comes back only as a short sting at the identification turn (checks.hook, run by `nr validate`).
+
 Language-specific word lists come from the delivery language (newsreel/locales, see i18n.py).
 Reports store a hash of the script: if the script changes afterwards, validation asks for a re-run.
 """
@@ -311,3 +314,143 @@ def run(kind, path: Path):
     name = {'speech': 'natural-speech.json', 'voice-text': 'voice-text.json', 'depth': 'depth.json'}[kind]
     write(folder / 'script' / name, rep)
     return rep
+
+
+# ---------------------------------------------------------------- 4. hook (the first seconds)
+# The opening proves the title's promise on screen: a content scene from the first frame, moving within FIRST_MOTION
+# seconds, its text sharing a word with the title. The channel's logo card (`brand`) never opens the video: it comes
+# back as a short sting (STING seconds) at the identification turn, after the first payoff and not before HOOK_SECONDS.
+# The loop turn ("what the episode will answer") shows a teaser strip of TEASER_SHOTS quick shots of TEASER_SHOT
+# seconds each. Industry starting values; the channel's own retention data should replace them.
+HOOK_SECONDS, FIRST_MOTION, STING, TEASER_SHOT, TEASER_SHOTS = 30.0, 0.3, (1.2, 1.8), (0.6, 0.9), (2, 3)
+LOOP_WINDOW = (10.0, 40.0)  # where the script guide puts the loop (15–30 s), with room for a slower or faster voice
+PARTS = ('hook', 'stakes', 'loop', 'identification')  # a turn's optional `part`: which part of the opening it is
+_HIDDEN = {'type', 'at', 'on', 'beats', 'icon', 'image', 'images', 'video', 'credit', 'tone', 'layout', 'mark', 'ui',
+           'sting', 'cut', 'reveal', 'shots', 'img'}
+
+
+def _fold_words(s: str) -> list[str]:
+    import unicodedata
+    s = unicodedata.normalize('NFKD', str(s or '')).encode('ascii', 'ignore').decode().lower()
+    return re.findall(r'[a-z0-9]+', s)
+
+
+def keywords(text: str) -> set[str]:
+    """The words that can carry a promise: numbers (separators dropped, so 1.300 = 1,300 = 1300) and words of 4 letters
+    or more, without accents."""
+    nums = {re.sub(r'[.,\s]', '', m) for m in re.findall(r'\d[\d.,]*\d|\d', str(text or ''))}
+    return nums | {w for w in _fold_words(text) if len(w) > 3}
+
+
+def on_screen(sc: dict) -> str:
+    """Every text a scene draws (headline, cards, values), as one string; icons, files and timing words left out."""
+    out = []
+
+    def walk(v, key=''):
+        if key in _HIDDEN:
+            return
+        if isinstance(v, str):
+            out.append(v.replace('*', ''))
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, k)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, key)
+    walk(sc)
+    return ' '.join(x for x in out if x.strip())
+
+
+def _has_object(sc: dict) -> bool:
+    """A scene that draws something besides its headline: a card, a value, a photo."""
+    if sc.get('image') or sc.get('video') or sc.get('images'):
+        return True
+    return bool(on_screen({k: v for k, v in sc.items() if k != 'title'}).strip())
+
+
+def est_starts(turns: list[dict], wpm: float = WPM) -> list[float]:
+    """When each turn starts: the measured `start` after the voice, else an estimate from the words at `wpm` plus the
+    pauses (before the voice exists)."""
+    out, at = [], 0.0
+    for t in turns:
+        if isinstance(t.get('start'), (int, float)):
+            at = float(t['start'])
+        out.append(at)
+        dur = t.get('duration') if isinstance(t.get('duration'), (int, float)) else len(words(t.get('text') or '')) / wpm * 60
+        at += float(dur) + (t.get('pause_after_ms') or 0) / 1000
+    return out
+
+
+def ident_turn(turns: list[dict], names=None) -> int | None:
+    """The identification turn (channel, narrator and day): the one marked `part: identification`, else the first turn
+    after the opening one that says the channel's or the narrator's name."""
+    for k, t in enumerate(turns):
+        if t.get('part') == 'identification':
+            return k
+    names = [n for n in (names if names is not None else (cfg('channel.name'), cfg('host.name'))) if n]
+    keys = [' '.join(_fold_words(n)) for n in names]
+    for k, t in enumerate(turns[1:-1], 1):
+        said = ' ' + ' '.join(_fold_words(t.get('text'))) + ' '
+        if any(x and f' {x} ' in said for x in keys):
+            return k
+    return None
+
+
+def loop_turn(turns: list[dict], starts: list[float] | None = None) -> int | None:
+    """The turn that states what the episode will answer: the one marked `part: loop`, else the first turn inside
+    LOOP_WINDOW that asks a question or says one of the locale's loop cues ("you will see", "today we answer")."""
+    for k, t in enumerate(turns):
+        if t.get('part') == 'loop':
+            return k
+    starts = starts or est_starts(turns)
+    cues = [' '.join(_fold_words(c)) for c in (i18n.L().get('hook') or {}).get('loop_cues') or []]
+    for k, t in enumerate(turns[1:-1], 1):
+        if not LOOP_WINDOW[0] <= starts[k] <= LOOP_WINDOW[1]:
+            continue
+        said = ' ' + ' '.join(_fold_words(t.get('text'))) + ' '
+        if (t.get('text') or '').rstrip().endswith('?') or any(c and f' {c} ' in said for c in cues):
+            return k
+    return None
+
+
+def hook(d: dict, report: dict | None = None) -> list[str]:
+    """The opening's problems, in plain words (empty: the first seconds work). `report`: video/scene-report.json when
+    the scenes were built (it measures the time to the first motion)."""
+    i18n.use(d)
+    turns = d.get('script_turns') or []
+    if not turns:
+        return []
+    out = [f'{t.get("id")}: part "{t["part"]}" is not one of {", ".join(PARTS)}' for t in turns if t.get('part') not in (None, *PARTS)]
+    short = d.get('format') == 'short'
+    starts = est_starts(turns)
+    first = (turns[0].get('scenes') or [None])[0]
+    seq = [(k, s) for k, t in enumerate(turns) for s in t.get('scenes') or []]
+    payoff = next((i for i, (_, s) in enumerate(seq) if s.get('type') != 'brand'), len(seq))
+    if first and first.get('type') == 'brand':
+        out.append('The video opens on the logo card (brand scene). Open on the strongest fact: a content scene in '
+                   'the first turn, and the logo as a short sting at the identification turn.')
+    for i, (k, s) in enumerate(seq):
+        if s.get('type') != 'brand' or k == len(turns) - 1 or s is first:  # the sign-off may close on the logo
+            continue
+        tid = turns[k].get('id')
+        if i < payoff:
+            out.append(f'{tid}: the logo card comes before the first payoff; move it after the first content scene.')
+        elif starts[k] < HOOK_SECONDS and not short:
+            out.append(f'{tid}: the logo card shows at {starts[k]:.0f}s; keep it out of the first {HOOK_SECONDS:.0f}s.')
+    title = (d.get('youtube') or {}).get('title') or d.get('title') or ''
+    if first and first.get('type') != 'brand' and title:
+        if not keywords(on_screen(first)) & keywords(title):
+            out.append(f'The first on-screen text ("{on_screen(first)[:60]}") shares no word with the title ("{title}"); '
+                       'show the promise of the title in the first scene.')
+    if short and first:
+        if not str(first.get('title') or '').strip():
+            out.append('The first frame of the Short has no headline: it is the feed preview, give it on-screen text.')
+        if not _has_object(first):
+            out.append('The first frame of the Short shows no object (no card, value or photo): give the first scene its object.')
+    if report is not None:
+        fm = report.get('first_motion')
+        if fm is None:
+            out.append('The scene report does not measure the first motion; build the scenes again (newsreel build).')
+        elif fm > FIRST_MOTION:
+            out.append(f'Nothing moves on screen until {fm:.2f}s; the first {FIRST_MOTION}s must already move.')
+    return out

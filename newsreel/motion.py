@@ -62,6 +62,9 @@ BUILTIN = {'land': 'bounce.out', 'spring': 'elastic.out(1,.5)', 'stepped': 'step
 BUILTIN_PEAK = {'land': (2.75 * 2 * .36, 0.0), 'spring': (3.0, 0.0), 'stepped': (0.0, 0.0), 'linear': (1.0, 0.0)}
 EASES = (*CURVES, *BUILTIN)
 
+# the sound.motion primitive an entrance family plays when it lands on an action word (sound.MOTION)
+FAMILY_SOUND = {'drop': 'drop', 'grow': 'grow', 'unfold': 'unfold', 'type-on': 'type-on', 'assemble': 'assemble',
+                'slide-from-edge': 'whip', 'from-source': 'arrive'}
 FAMILIES = ('from-source', 'drop', 'slide-from-edge', 'grow', 'unfold', 'type-on', 'assemble')
 TEXT = '.t:not([id])'  # the texts of a card that have no animation of their own: these trail the card
 SMEAR_SPEED = 2400  # px/s at the fastest frame (80 px a frame at 30 fps): past this a move smears
@@ -187,6 +190,16 @@ class Motion:
     family = None  # the current scene's entrance family (set by scenes.stage)
     first = False
     smear = True  # off when HyperFrames' own motion blur is on (video.motion_blur)
+    cue_marks = ()  # the action marks of the edition (scenes.USED): a primitive that lands on one gives its sound
+
+    def cue(self, primitive, t, direction=None, lead=.25):
+        """Tell the sound (sound.motion) that `primitive` moved on the action mark it lands on (between `t` and
+        `t + lead`): its own effect takes the place of the scene kind's. Off any mark it stays silent."""
+        hit = [m for m in self.cue_marks if t - .05 <= m <= t + lead]
+        if not hit:
+            return
+        from . import sound
+        sound.motion(primitive, min(hit), direction=direction, cause=f'{primitive} {self.family or ""}'.strip())
 
     @property
     def used(self):
@@ -236,6 +249,7 @@ class Motion:
             self.wind(anticipate, t)
         self.tween(sel, a, b, t, d, e_)
         self._log('arrive', fam, sel, t)
+        self.cue(FAMILY_SOUND.get(fam, 'arrive'), t, 'left' if side < 0 else 'right')
         self._smear(sel, a, t, d, e_)
         if cascade and sel.startswith('#') and ' ' not in sel:
             self.cascade(sel, t, lag)
@@ -264,13 +278,15 @@ class Motion:
                         f'duration:{DUR["instant"]},ease:{ease("drift")}}},{t - DUR["instant"]:.3f});')
         self.append(f'tl.to("{sel}",{{...{json.dumps(dict(vars_, duration=round(d, 3)))},ease:{ease(ease_name)}}},{max(t, 0):.3f});')
         self._log('move', None, sel, t)
-        self._smear(sel, vars_, t, d, ease_name)
+        if self._smear(sel, vars_, t, d, ease_name):  # a fast move whips
+            self.cue('whip', t, 'left' if (vars_.get('x') or 0) < 0 else 'right')
 
     def emphasize(self, sel, t, k=1.18):
         """An accent on something already on screen: a punch up, then it settles back."""
         self.append(f'tl.to("{sel}",{{scale:{k},duration:{DUR["instant"]},ease:{ease("emphasis")}}},{t:.3f})'
                     f'.to("{sel}",{{scale:1,duration:{DUR["base"]},ease:{ease("settle")}}},{t + DUR["instant"]:.3f});')
         self._log('emphasize', None, sel, t)
+        self.cue('emphasize', t, lead=.05)
 
     def reveal(self, sel, t, mask='left', d='slow', ease_name='enter'):
         """A clip-path wipe (left, right, up, down or circle) instead of a fade."""
@@ -281,6 +297,7 @@ class Motion:
             start = end
         self.tween(sel, {'clipPath': start}, {'clipPath': end, 'clearProps': 'clipPath'}, t, d, ease_name)
         self._log('reveal', mask, sel, t)
+        self.cue('reveal', t)
 
     def cascade(self, sel, t, lag=3, children=TEXT, d='quick'):
         """Overlap: the children of `sel` trail it by `lag` frames (2–4), each a frame after the other."""
@@ -323,12 +340,12 @@ class Motion:
     def _smear(self, sel, vars_, t, d, ease_name):
         """Blur (and a stretch along the move when the tween does not scale that axis) on the 2–3 fastest frames."""
         if not self.smear or d <= 0:
-            return
+            return False
         dist, axis = _distance(vars_)
         slope, at = peak(ease_name)
         speed = dist / d * slope
         if speed < SMEAR_SPEED:
-            return
+            return False
         f = 1 / FPS; t0 = max(t + at * d - f, t)
         px = min(10, round(speed / FPS / 12, 1))
         self.append(f'tl.fromTo("{sel}",{{filter:"blur(0px)"}},{{filter:"blur({px}px)",duration:{f:.3f},immediateRender:false,ease:{ease("linear")}}},{t0:.3f})'
@@ -338,6 +355,7 @@ class Motion:
             self.append(f'tl.fromTo("{sel}",{{{k}:1}},{{{k}:1.14,duration:{f:.3f},immediateRender:false,ease:{ease("linear")}}},{t0:.3f})'
                         f'.to("{sel}",{{{k}:1,duration:{2 * f:.3f},ease:{ease("settle")}}},{t0 + f:.3f});')
         self._log('smear', axis, sel, t)
+        return True
 
 
 CSS = """

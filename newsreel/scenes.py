@@ -27,8 +27,9 @@ Types (number of words in `on`):
   flow     (n)   items: [{icon,label}]                                         a token that moves through steps
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
-  brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
+  brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
   photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
@@ -36,7 +37,7 @@ the whole frame) and two scenes in a row never stand the same way; a new story o
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
 Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
-import json, math, random, re, shutil, subprocess, unicodedata, wave
+import json, math, random, re, shutil, subprocess, unicodedata
 from functools import lru_cache
 from html import escape
 from pathlib import Path
@@ -44,6 +45,7 @@ from pathlib import Path
 import numpy as np
 
 from . import i18n, motion
+from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
 W, H, CTA, MAX_GAP = 1080, 1920, 2.6, 3.6
@@ -215,9 +217,13 @@ def number(v):
     return float(raw.replace(th_s, '').replace(dec_s, '.')), v[:m.start()], v[m.end():], dec, th_s in raw
 
 
+USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
+
+
 class Js(list, motion.Motion):
     """The paused timeline being written: JS statements, plus the motion primitives (newsreel/motion.py)."""
     first = False  # in the 1st scene, what enters at 0 s is already visible (the 1st frame becomes the feed preview)
+    cue_marks = USED  # the motion primitives give their sound on the action marks (sound.motion)
 
     def f(self, sel, a, b, t, d=.6, ease='enter'):
         """A fromTo with an ease token; prefer js.arrive for an entrance."""
@@ -249,7 +255,6 @@ class Js(list, motion.Motion):
         return html
 
 
-USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
 
 
 def mk(m, k, t, end):
@@ -744,6 +749,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         body += f'<section class="sc" id="{sid}">{html}</section>'
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
+        if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
+            js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:{motion.ease("enter")}}},0);'); s['_settle'] = True
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
             js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
         if i and s.get('cut'):
@@ -759,6 +766,37 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
             js.leave(f'#{sid}', end - .24, s['_family'], .26); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
             js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
     return body, heads
+
+
+SETTLE = 1.22  # the first scene's start scale: a Short's 880 px stage fills the 1080 px frame at frame 0
+MOTION = re.compile(r'tl\.(?:fromTo|to)\("#[sh]\d+[^"]*",.*?\},(\d+(?:\.\d+)?)\)')  # a tween on a scene or a headline
+
+
+def first_motion(code: str):
+    """When the first scene or headline starts to move in the timeline code, in seconds (the background drift and
+    the caption colours do not count). None when nothing moves."""
+    ts = [float(x) for x in MOTION.findall(code)]
+    return round(min(ts), 3) if ts else None
+
+
+def holds(scenes):
+    """The opening's fixed-length scenes: the brand sting lasts STING seconds and the teaser one TEASER_SHOT per shot.
+    The next scene comes in when they end (earlier than its word, never before its own actions)."""
+    from .checks import STING, TEASER_SHOT
+    for i, (s, nxt) in enumerate(zip(scenes, scenes[1:])):
+        if s['type'] == 'brand' and s.get('sting'):
+            lo, hi, want = STING[0], STING[1], sum(STING) / 2
+        elif s['type'] == 'teaser':
+            n = max(len(s.get('shots') or []), 1)
+            lo, hi, want = TEASER_SHOT[0] * min(n, 2), TEASER_SHOT[1] * n, sum(TEASER_SHOT) / 2 * n
+        else:
+            continue
+        after = scenes[i + 2]['t'] if i + 2 < len(scenes) else float('inf')
+        if nxt['t'] > s['t'] + hi:
+            nxt['t'] = round(s['t'] + want, 3)
+        elif nxt['t'] < s['t'] + lo and all(m >= s['t'] + lo for m in nxt['marks']) and s['t'] + lo < after:
+            nxt['t'] = round(s['t'] + lo, 3)
+    return scenes
 
 
 def fill_gaps(scenes, speech, holds=()):
@@ -800,48 +838,43 @@ def gaps(scenes, speech, holds=()):
     return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a - motion.held(a, b, holds) > MAX_GAP and not inside(a, b)]
 
 
-# ---------- som ----------
-def sfx(kind, sr=48000):
-    def env(n, d): return np.exp(-np.arange(n) / sr * d)
-    def tone(f, L, d): n = int(L * sr); return np.sin(2 * np.pi * f * np.arange(n) / sr) * env(n, d)
-    def sweep(a, b, L, d): n = int(L * sr); f = np.linspace(a, b, n); return np.sin(2 * np.pi * np.cumsum(f) / sr) * env(n, d)
-    rng = np.random.default_rng(7)
-    def air(L, d, k=12): n = int(L * sr); x = np.convolve(rng.standard_normal(n), np.ones(k) / k, 'same'); return x * env(n, d)
-    def add(*xs): o = np.zeros(max(map(len, xs))); [o.__setitem__(slice(0, len(x)), o[:len(x)] + x) for x in xs]; return o
-    x = {'pass': lambda: air(.38, 4, 20) * np.hanning(int(.38 * sr)) * 2.2, 'rise': lambda: sweep(420, 980, .42, 5) * .5,
-         'thud': lambda: add(sweep(170, 60, .34, 11), air(.12, 34) * .5), 'drop': lambda: add(sweep(520, 240, .2, 16) * .7, air(.06, 60) * .5),
-         'click': lambda: add(tone(1900, .06, 90) * .6, air(.04, 120)), 'flip': lambda: add(air(.16, 18, 6), tone(760, .18, 22) * .35),
-         'chime': lambda: add(tone(880, .6, 7) * .45, tone(1318.5, .6, 8) * .3), 'crack': lambda: add(air(.2, 28, 3), sweep(260, 90, .2, 20) * .6),
-         'pop': lambda: sweep(380, 820, .13, 22) * .7}[kind]()
-    return x / max(np.abs(x).max(), 1e-9)
+# ---------- sound (newsreel/sound.py makes it; here only what the stage knows: what moved, where, when) ----------
+def reveals_of(scenes, project=None):
+    """The reveal beats: a scene marked `reveal` lands on its first spoken mark; an edit plan (video/edit-plan.json)
+    may add beats of type `reveal`."""
+    out = [s['marks'][0] for s in scenes if s.get('reveal') and s.get('marks') and s['t'] > 0]
+    plan = project.parent / 'edit-plan.json' if project else None
+    if plan and plan.exists():
+        out += [float(b.get('t', b.get('at'))) for b in (read(plan).get('beats') or []) if b.get('type') == 'reveal' and (b.get('t', b.get('at')) is not None)]
+    return sorted({round(x, 3) for x in out})
 
 
 def mix(project, voice, scenes, duration, music=None, music_gain=.18):
-    sr = 48000; bus = np.zeros(int(duration * sr) + sr); log = []
-    def put(at, kind, g):
-        x = sfx(kind) * g; a = int(max(at, 0) * sr); bus[a:a + len(x)] += x[:len(bus) - a]; log.append(dict(at=round(at, 2), sound=kind))
+    """The edition's sound: effects bus (stereo, panned, room send), music in sections that follow the edit, voice
+    on top; writes assets/sfx.wav, assets/music.wav, assets/mix.wav and sound-log.json."""
+    from . import sound
     g = cfg('brand.sfx_gain'); g = .17 if g is None else float(g)
-    for k, s in enumerate(scenes):
-        if g <= 0: break
-        if k: put(s['t'] - .12, 'pass', g * .76)
-        for m in s['marks']:
-            if round(m, 3) in USED:  # a mark with nothing moving on screen stays silent
-                put(m, SOUND[s['type']], g)
-    out = project / 'assets' / 'sfx.wav'
-    with wave.open(str(out), 'wb') as f:
-        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(bus[:int(duration * sr)], -1, 1) * 32767).astype('<i2').tobytes())
-    write(project / 'sound-log.json', log)
-    ins = ['-i', str(voice), '-i', str(out)]; fc = f'[0:a]aformat=channel_layouts=stereo,apad=whole_dur={duration}[v];[1:a]aformat=channel_layouts=stereo[s];'
+    num = lambda k, d: d if cfg(k) is None else float(cfg(k))  # noqa: E731
+    cap = int(num('brand.sfx_max_repeat', 3)); reveals = reveals_of(scenes, project)
+    changes = [s['t'] for i, s in enumerate(scenes) if i and s.get('cut')]
+    cues = list(sound.CUES)
+    if scenes and scenes[0].get('_settle'):  # a short riser under the cold open's first move (#180)
+        cues.append(dict(at=0.0, family='riser', variant='0.5', pan=None, cause='cold open'))
+    log = sound.plan(scenes, SOUND, USED, reveals, cues, g, num('brand.sfx_width', .7), cap, CUTS) if g > 0 else []
+    fx = sound.bus(log, duration, num('brand.sfx_reverb', .16)) if log else np.zeros((int(duration * sound.SR), 2))
+    sound.write_wav(project / 'assets' / 'sfx.wav', fx)
+    ins = ['-i', str(voice), '-i', str(project / 'assets' / 'sfx.wav')]
     if music:
-        ins += ['-stream_loop', '-1', '-i', str(music)]
-        # a filter label is read once: the voice is split, one copy ducks the music and the other goes to the mix
-        fc = fc.replace('[v];', ',asplit=2[v][vk];', 1)
-        fc += (f'[2:a]atrim=0:{duration},volume={music_gain},afade=t=out:st={max(duration - 1.5, 0):.3f}:d=1.5,aformat=channel_layouts=stereo[m];'
-               '[m][vk]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[md];[v][s][md]amix=inputs=3:normalize=0:duration=first')
-    else:
-        fc += '[v][s]amix=inputs=2:normalize=0:duration=first'
-    fc += ',loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[o]'
-    subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', *ins, '-filter_complex', fc, '-map', '[o]', '-ac', '2', '-t', str(duration), str(project / 'assets' / 'mix.wav')], check=True)
+        bursts = [b for s in scenes for b in s.get('beat_marks', [])]
+        stem, mlog = sound.score(music, duration, changes, bursts, reveals, music_gain, cfg('brand.music_sections') is not False)
+        sound.write_wav(project / 'assets' / 'music.wav', stem); log += mlog
+        ins += ['-i', str(project / 'assets' / 'music.wav')]
+    for e in log:
+        e.pop('send', None)
+    write(project / 'sound-log.json', sorted(log, key=lambda e: e['at']))
+    subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', *ins, '-filter_complex', sound.mix_filter(duration, bool(music)), '-map', '[o]',
+                    '-ac', '2', '-t', str(duration), str(project / 'assets' / 'mix.wav')], check=True)
+    return log
 
 
 # ---------- montagem ----------
@@ -897,9 +930,10 @@ def build(unit: Path):
                 got[0]['cut'] = True  # the next story starts: a full-frame transition
             story = key or story; scenes += got
     scenes[0]['t'] = 0.0
+    holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
-    types = {s['type'] for s in scenes} - {'brand'}
+    types = {s['type'] for s in scenes} - {'brand', 'teaser'}
     need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
     if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
     if fmt == 'episode':
@@ -922,7 +956,7 @@ def build(unit: Path):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:{motion.ease("linear")}}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:{motion.ease("linear")}}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:{motion.ease("linear")}}},0);')
-    USED.clear()
+    USED.clear(); _sound.CUES.clear()
     def bring(rel: str) -> str:  # an official photo or video goes with the project
         f = (unit.parent / rel).resolve()
         if not f.is_file() or unit.parent.resolve() not in f.parents:
@@ -936,12 +970,19 @@ def build(unit: Path):
             s['srcs'] = [bring(x) for x in s['images']]
     blur = bool(cfg('video.motion_blur', False))  # HyperFrames' render-time motion blur replaces the motion language's smear
     js.smear = not blur
+    music = music if music and music.exists() else None
+    if music and cfg('brand.music_sections') is not False:
+        _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
     for i, b in fill_gaps(scenes, speech, js.holds):  # after the scenes: a deliberate hold (js.hold) is not filled
         accent(js, i, b)
     bad = gaps(scenes, speech, js.holds)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
-    mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
+    slog = mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music, min(mg, 1.0))  # after the scenes: their sounds follow what moves
+    cap = cfg('brand.sfx_max_repeat'); cap = 3 if cap is None else int(cap)
+    bad = _sound.check_log(slog, reveals_of(scenes, project), [s['t'] for i, s in enumerate(scenes) if i and s.get('cut')], cap,
+                           bool(music) and cfg('brand.music_sections') is not False and _sound.mood_of(music) is not None)
+    if bad: raise SystemExit('The sound misses: ' + '; '.join(bad))
     # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
@@ -986,7 +1027,8 @@ def build(unit: Path):
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
-               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), holds=js.holds,
+               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
+               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
                families=[s.get('_family') for s in scenes])
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
@@ -1108,3 +1150,10 @@ PIECES_CSS += motion.CSS + _media.CSS + """
 .dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
 """
 DRESSABLE = {'device', 'phones', 'browser', 'video'}
+
+# and the scenes of the opening (teaser: the stories to come, in quick shots)
+from . import scenes_hook as _hook  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _hook.MORE})
+SOUND.update(_hook.SOUND)
+PIECES_CSS += _hook.CSS
