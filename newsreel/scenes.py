@@ -28,7 +28,8 @@ Types (number of words in `on`):
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
-  photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  photo    (n)   image (in the episode folder), credit, [look]                 the official photo, full screen, with its credit;
+                                                                               look: flat|depth|cutout (visual pack, vision.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
@@ -494,7 +495,10 @@ def weigh(p, s, t, e, js):
 
 def photo(p, s, t, e, js):
     """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
-    an accent on each action word and the company's credit."""
+    an accent on each action word and the company's credit. With the visual pack (vision.prepare) it has depth,
+    a cutout hero or a face-aware push-in instead (scenes_media.photo_look)."""
+    if s.get('_look'):
+        return _media.photo_look(p, s, t, e, js)
     W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
     if W_ > BW:  # the episode: the frame itself, the headline below the photo
         x, y, w, h = 300, 100, 1320, 650
@@ -889,6 +893,8 @@ def build(unit: Path):
             s['src'] = bring(s.get('video') or s['image'])
         if s.get('images'):
             s['srcs'] = [bring(x) for x in s['images']]
+    from . import vision  # the visual pack, when installed: depth, cutout, faces, shots (nothing changes without it)
+    vision.prepare(scenes, unit.parent, bring, speech)
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
     mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     # source credit of each turn (stays until the next turn with other sources)

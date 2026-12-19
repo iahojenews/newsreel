@@ -27,6 +27,7 @@ Docker is an alternative for the render part (no voice model): see `docs/docker.
 
    It installs what is missing (on Windows, through winget), creates `.venv` and `.venv-tts`, downloads the VoxCPM2 model to `models/voxcpm`, installs HyperFrames in `engine/` (with the Chrome it uses to render), downloads the free Sora and Manrope fonts and creates `config/channel.json` from the example.
 3. `nr doctor` must end with `"ready": true`. Each failed item comes with a hint.
+   Optional, the **visual pack** for official photos and clips (cutout, depth parallax, face-aware framing, shot picking): `nr setup-install vision --dry-run` lists each download with its licence and size, then `nr setup-install vision` installs it (about 390 MB on most machines: OpenCV, ONNX Runtime, PySceneDetect, YuNet 0.2 MB, BEN2 ~220 MB, Depth Anything V2 Small ~99 MB; SAM 2 only on a machine with a capable graphics card or Apple's GPU). It is skipped with less than 10 GB free. `nr doctor` lists each model as present or not; none is required. Details, licences and timings: [docs/local-first.md](../../../../docs/local-first.md) §Visual pack.
 4. Configure the channel, including the delivery language: [02-configure.md](02-configure.md).
 
 ## Reference voice (cloning)

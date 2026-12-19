@@ -10,6 +10,9 @@ Each story with a photo gets `photo`: {file (relative to the episode folder), cr
 came from)}; the files live in <episode>/images/. The same official page also gives `images` (up to 4 more large photos
 it shows) and `video` (its own video file, cut to 15 s and without sound: the episode never plays a company's audio).
 A video on YouTube or a social network is never downloaded: only a file the company's page itself serves.
+
+With the optional visual pack (vision.py) the build blurs the faces of bystanders (anyone who is not the subject of
+the story) in the copy the video shows; a cutout or a depth move is still the company's photo, never generated.
 """
 from __future__ import annotations
 
