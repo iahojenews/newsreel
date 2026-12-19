@@ -53,3 +53,21 @@ def test_app_made_edition_is_held_only_by_what_breaks_the_upload(tmp_path, monke
     assert not v['ok'] and [e['code'] for e in v['errors']] == ['voice_check'] and v['waived'] == ['qa_pending']
     monkeypatch.setattr(manifest, 'load_unit', lambda p: ({}, {}, p))  # not made by the app: the full check
     assert manifest.publishable(tmp_path, lambda p, release: {'ok': False, 'errors': errs})['errors'] == errs
+
+
+def test_facebook_long_video_goes_in_chunks(tmp_path):
+    from newsreel.social import facebook
+    v = tmp_path / 'e.mp4'; v.write_bytes(b'x' * 10)
+    calls = []
+
+    def send(method, url, headers, data=None):
+        calls.append(data)
+        if b'upload_phase=start' in data:
+            return 200, {'upload_session_id': 's1', 'video_id': 'v1', 'start_offset': '0', 'end_offset': '6'}, {}
+        if b'name="upload_phase"\r\n\r\ntransfer' in data:
+            a = 6 if b'name="start_offset"\r\n\r\n0' in data else 10
+            return 200, {'start_offset': str(a), 'end_offset': '10'}, {}
+        return 200, {'success': True}, {}
+    r = facebook.send_post({'long': True, 'video': str(v), 'size': 10, 'title': 'T', 'text': 'D', 'ai_generated': False},
+                           {'page_token': 'tok', 'page_id': 'p'}, send, None)
+    assert r['id'] == 'v1' and len(calls) == 4 and b'upload_phase=finish' in calls[-1]

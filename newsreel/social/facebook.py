@@ -1,4 +1,5 @@
-"""A 3-90 s teaser as a Reel on the channel's Facebook Page, with a link to the full episode (#69).
+"""A 3-90 s teaser as a Reel on the channel's Facebook Page, with a link to the full episode (#69); the whole episode as
+a Page video (chunked upload: POST /{page-id}/videos upload_phase start, transfer, finish on graph-video.facebook.com).
 
 Flow: POST /{page-id}/video_reels (upload_phase=start) -> POST the file to the returned upload_url
 (rupload.facebook.com, headers offset and file_size) -> POST /{page-id}/video_reels
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import ApiError, check_video, compose, meta_error, poll, video
+from . import ApiError, check_video, compose, meta_error, multipart, poll, video
 from .threads import _call
 from ..util import cfg
 
@@ -22,11 +23,38 @@ def base():
 
 
 def build(unit, ep, path):
-    v = video(path, unit); size = check_video(v, 'facebook', MAX_SECONDS, MIN_SECONDS)
-    return {'video': str(v), 'size': size, 'text': compose(unit, ep, 'facebook', TEXT_MAX), 'title': unit.get('title', '')[:100]}
+    long = unit.get('format') != 'short'
+    v = video(path, unit); size = check_video(v, 'facebook', None if long else MAX_SECONDS, MIN_SECONDS)
+    title = ((unit.get('youtube') or {}).get('title') if long else '') or unit.get('title', '')
+    return {'video': str(v), 'size': size, 'text': compose(unit, ep, 'facebook', TEXT_MAX), 'title': title[:100], 'long': long}
+
+
+def send_long(req, s, send):
+    """The whole episode as a Page video, sent in the chunks Facebook asks for."""
+    tok, page = s['page_token'], s['page_id']
+    url = f'https://graph-video.facebook.com/{cfg("platforms.facebook.api.version", "v27.0")}/{page}/videos'
+    st = _call(send, 'POST', url, tok, {'upload_phase': 'start', 'file_size': req['size']})
+    sid, vid = st['upload_session_id'], st.get('video_id')
+    a, b = int(st['start_offset']), int(st['end_offset'])
+    with open(req['video'], 'rb') as f:
+        while a < b:
+            f.seek(a); chunk = f.read(b - a)
+            body, ctype = multipart({'upload_phase': 'transfer', 'upload_session_id': sid, 'start_offset': a, 'access_token': tok},
+                                    {'video_file_chunk': ('chunk.mp4', chunk, 'application/octet-stream')})
+            status, r, _ = send('POST', url, {'Content-Type': ctype}, body)
+            if status >= 400 or r.get('error'):
+                raise meta_error(status, r)
+            a, b = int(r['start_offset']), int(r['end_offset'])
+    params = {'upload_phase': 'finish', 'upload_session_id': sid, 'title': req['title'], 'description': req['text'], 'published': True}
+    if req['ai_generated']:
+        params['is_ai_generated'] = True
+    _call(send, 'POST', url, tok, params)
+    return {'id': vid, 'url': f'https://www.facebook.com/{page}/videos/{vid}' if vid else None}
 
 
 def send_post(req, s, send, wait):
+    if req.get('long'):
+        return send_long(req, s, send)
     tok, page = s['page_token'], s['page_id']
     start = _call(send, 'POST', f'{base()}/{page}/video_reels', tok, {'upload_phase': 'start'})
     vid = start['video_id']; up = start.get('upload_url') or f'https://rupload.facebook.com/video-upload/{cfg("platforms.facebook.api.version", "v27.0")}/{vid}'
