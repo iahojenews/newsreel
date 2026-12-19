@@ -324,7 +324,7 @@ def run(kind, path: Path):
 # seconds each. Industry starting values; the channel's own retention data should replace them.
 HOOK_SECONDS, FIRST_MOTION, STING, TEASER_SHOT, TEASER_SHOTS = 30.0, 0.3, (1.2, 1.8), (0.6, 0.9), (2, 3)
 LOOP_WINDOW = (10.0, 40.0)  # where the script guide puts the loop (15–30 s), with room for a slower or faster voice
-PARTS = ('hook', 'stakes', 'loop', 'identification')  # a turn's optional `part`: which part of the opening it is
+PARTS = ('hook', 'stakes', 'loop', 'identification', 'rehook', 'payoff')  # a turn's optional `part` (the opening's parts; rehook, payoff: rhythm.py)
 _HIDDEN = {'type', 'at', 'on', 'beats', 'icon', 'image', 'images', 'video', 'credit', 'tone', 'layout', 'mark', 'ui',
            'sting', 'cut', 'reveal', 'shots', 'img'}
 

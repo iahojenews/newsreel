@@ -29,7 +29,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import hybrid, llm
+from . import hybrid, i18n, llm, rhythm
 from .util import cfg, data_dir, read, write
 
 STAGES = ('research', 'script', 'voice', 'render')
@@ -1210,7 +1210,7 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         for e in entities(t.get('text') or ''):  # the turn's own names and numbers complete the cards
             if len(labels) < 3 and e.lower() not in {x.lower() for x in labels} and e.lower() not in head.lower() and len(e) <= 20:
                 labels.append(e)
-        marks = [w for i, w in enumerate(ws) if i % 6 == 0 and len(w) > 2][:5] or ws[:1]
+        marks = rhythm.action_words(t.get('text') or '') or ws[:1]  # by meaning: the number, the name, the change, the negation
         labels = distinct(labels)
         names = set(entities(t.get('text') or ''))
         labels = [lb for lb in labels if _fold(lb) != _fold(head)]  # a card never repeats the headline
@@ -1562,12 +1562,19 @@ def story_photos(d: dict) -> dict:
     return {st['id']: st['photo'] for st in d.get('stories') or [] if st.get('photo')}
 
 
-def pace(unit: Path, every: float = 2.4) -> int:
-    """After the voice: re-picks each turn's action words from the measured speech so that no stretch passes
-    `every` seconds without an action (the build allows 3.6 s, pauses between turns included). Returns how
-    many turns changed."""
+def pace(unit: Path, every: float | None = None) -> int:
+    """After the voice: re-picks each turn's action words from the measured speech, on the words that carry the
+    sentence (rhythm.rank: the number, the name, the verb of change, the negation), one in each interval of the edit
+    plan's section (`every` s when given: a flat rhythm). A stretch with no word worth an action is left to the camera
+    (scenes.fill_gaps), not filled with a filler word; a scene's items still each get their word. Returns how many
+    turns changed."""
     from . import checks, scenes
     d = read(unit); aligned = read(unit.parent / 'audio' / 'captions-aligned.json'); changed = 0
+    i18n.use(d)
+    plan = rhythm.make(d['script_turns'], rhythm.turn_words(d['script_turns'], aligned), 'short' if d.get('format') == 'short' else 'episode')
+    step = (lambda t: every) if every else rhythm.every_fn(plan['sections'])
+    holds = [(b['t'], b['d']) for b in plan['beats'] if b['type'] == 'hold']
+    lex = rhythm.lexicon()
     for t in d['script_turns']:
         words = [w for c in aligned if c.get('turn_id') == t['id'] for w in c['words']]
         if words and t.get('scenes') and t['scenes'][0].get('sting') and words[0]['start'] < checks.HOOK_SECONDS:
@@ -1583,30 +1590,27 @@ def pace(unit: Path, every: float = 2.4) -> int:
                 start = scenes.find(words, sc['at'], start, t['id'])
             except SystemExit:  # the turn no longer says the scene's first word (its text was fixed): the scene starts with the turn
                 sc.pop('at', None); changed += 1
-        cand = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words if w['start'] > start + .01 and scenes.norm(w['text'])]
+        kinds = [k for _, k, _ in rhythm.rank([w['text'] for w in words], lex)]
+        cand = [(w['start'], ' '.join(scenes.norm(w['text'])), rhythm.SCORE[k]) for w, k in zip(words, kinds)
+                if w['start'] > start + .01 and scenes.norm(w['text'])]
         cand = [c for c in cand if len(c[1]) > 1]
         spoken = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words]
-        last, pick = start, []
-        for k, (at, ph) in enumerate(cand):  # a word said earlier since the last action would be found there instead
-            if at - last > every and not any(last < t0 < at and p0 == ph for t0, p0 in spoken):
-                pick.append(k); last = at
+        pick = rhythm.pick_actions(cand, start, step, 0, holds, spoken)  # a word said earlier would be found there instead
         key = 'lines' if sc['type'] == 'terminal' else 'items'
         if isinstance(sc.get(key), list):
             from .scenes_more import EXTRA_MARK
             extra = 1 if sc['type'] in ('merge', 'replace') else EXTRA_MARK.get(sc['type'], 0)  # a closing action (or the query)
             sc[key] = sc[key][:max(1, len(cand) - extra)]  # no more items than spoken words
             need = len(sc[key]) + extra
-            while len(pick) < min(need, len(cand)):  # each item needs its word: add the one farthest from the others
-                times = [start] + [cand[i][0] for i in pick]
-                pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
+            pick = rhythm.pick_actions(cand, start, step, need, holds, spoken) if len(pick) < min(need, len(cand)) else pick  # each item needs its word
         else:  # counter, strike, weigh, split, calendar...: a fixed number of actions, each on its own word
             from .scenes_extra import FIXED_MARKS as FIXED2
             from .scenes_more import FIXED_MARKS
             from .scenes_media import FIXED_MARKS as FIXED3
             need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS, **FIXED2, **FIXED3}.get(sc['type'], 0)
-            while len(pick) < min(need, len(cand)):
-                times = [start] + [cand[i][0] for i in pick]
-                pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
+            pick = rhythm.pick_actions(cand, start, step, need, holds, spoken) if len(pick) < min(need, len(cand)) else pick
+        if not pick and cand:  # the object acts at least once: on the turn's best word
+            pick = [max(range(len(cand)), key=lambda i: (cand[i][2], -i))]
         on = [cand[i][1] for i in sorted(pick)]
         if on and on != sc.get('on'):
             sc['on'] = on; changed += 1
@@ -2124,7 +2128,14 @@ def finish(unit: Path, preview: bool = False) -> dict:
     progress('render', 'Building the scenes')
     pace(unit)
     direct(unit)
+    rhythm.write_plan(unit)  # video/edit-plan.json: sections, density targets and beats; the build follows it
     scenes.build(unit)
+    from .cli import rhythm_gate
+    rg = rhythm_gate(unit)
+    if rg.get('stop'):
+        progress('render', 'Stopped: the edit misses its rhythm', ok=False, stop='rhythm', unit=str(unit),
+                 detail='; '.join(p['message'] for p in rg['problems'][:3]))
+        return {'ok': False, 'unit': str(unit), 'stop': 'rhythm check', 'rhythm': rg['problems']}
     if preview:
         progress('render', 'Rendering a quick preview')
         out = scenes.render(unit, True, preview=True)

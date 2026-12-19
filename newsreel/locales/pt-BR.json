@@ -206,7 +206,8 @@
     "episode": "EPISÓDIO",
     "season_tag": "T{year} · EP {day}",
     "follow": "Siga {channel}",
-    "opening": "Abertura"
+    "opening": "Abertura",
+    "next": "A seguir"
   },
   "defaults": {
     "forbidden_closings": [
@@ -291,6 +292,49 @@
       "TB",
       "km",
       "kg"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "cresc\\w*",
+      "ca(?:i|iu|em|iram|indo)",
+      "s(?:obe|ubiu|obem|ubiram|ubindo)",
+      "(?:dobr|tripl|despenc|dispar|explod|aument|derrub|bloque|rejeit|substitu|encerr|ultrapass|adquir|demit|contrat|proib|aprov|revog)\\w*",
+      "reduz\\w*",
+      "(?:cort|baix|troc|mud|acab|fech|vet)(?:a|ou|am|aram|ando|e)",
+      "lanc(?:a|ou|am|aram|amento)",
+      "anunci\\w*",
+      "estre(?:ia|ou|iam|aram)",
+      "libera\\w*",
+      "(?:compr|vend)(?:a|ou|am|aram|e|eu|em|eram)",
+      "abr(?:e|iu|em|iram)",
+      "super(?:a|ou|am|aram)",
+      "bat(?:e|eu|em|eram)",
+      "cheg(?:a|ou|am|aram)",
+      "(?:ganh|perd)(?:a|ou|am|aram|e|eu|em|eram)",
+      "venc(?:e|eu|em|eram)"
+    ],
+    "negations": [
+      "nao",
+      "nunca",
+      "nem",
+      "nenhum",
+      "nenhuma",
+      "nada",
+      "ninguem",
+      "sem",
+      "jamais"
+    ],
+    "rehook_cues": [
+      "mas tem mais",
+      "e não é só",
+      "e nao e so",
+      "ainda vem",
+      "daqui a pouco",
+      "a seguir",
+      "fica comigo",
+      "já já",
+      "mais adiante"
     ]
   }
 }

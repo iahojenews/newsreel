@@ -172,7 +172,8 @@
     "episode": "ÉPISODE",
     "season_tag": "S{year} · ÉP {day}",
     "follow": "Suivez {channel}",
-    "opening": "Ouverture"
+    "opening": "Ouverture",
+    "next": "À suivre"
   },
   "defaults": {
     "forbidden_closings": [
@@ -248,6 +249,32 @@
       "To",
       "km",
       "kg"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "(?:augment|baiss|chut|grimp|doubl|tripl|bondi|explos|redui|coup|lanc|annonc|devoil|achet|vend|rachet|licenci|embauch|interdi|bloqu|approuv|rejet|abrog|remplac|chang|arret|ferm|ouvr|depass|battu|gagn|perd)\\w*",
+      "(?:monte|monté|montent)"
+    ],
+    "negations": [
+      "ne",
+      "pas",
+      "jamais",
+      "aucun",
+      "aucune",
+      "rien",
+      "personne",
+      "sans",
+      "non",
+      "ni"
+    ],
+    "rehook_cues": [
+      "mais ce n'est pas tout",
+      "et ce n'est pas tout",
+      "dans un instant",
+      "juste après",
+      "restez",
+      "à suivre"
     ]
   }
 }

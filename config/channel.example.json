@@ -356,6 +356,26 @@
         "loop_tolerance": 0.03
       }
     },
+    "rhythm": {
+      "hook_seconds": 15.0,
+      "setup_seconds": 60.0,
+      "hook": {"change_seconds": [1.5, 2.5], "max_gap": 3.0},
+      "setup": {"change_seconds": [2.5, 4.0], "max_gap": 3.6},
+      "body": {"change_seconds": [3.0, 6.0], "max_gap": 6.0, "moving_hold": 8.0},
+      "burst_cuts": 4,
+      "burst_cut_seconds": 0.55,
+      "hold_seconds": 1.0,
+      "max_holds": 3,
+      "interrupt_window": [25.0, 40.0],
+      "interrupt_seconds": 1.0,
+      "reset_seconds": 120.0,
+      "rehook_seconds": 1.2,
+      "progress_seconds": 1.6,
+      "tolerance": 0.3,
+      "monotony_band": 1.0,
+      "merge_seconds": 0.45,
+      "check": "fail"
+    },
     "vision": true,
     "learn_from_retention": "suggest"
   }

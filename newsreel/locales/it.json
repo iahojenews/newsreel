@@ -174,7 +174,8 @@
     "episode": "EPISODIO",
     "season_tag": "S{year} · EP {day}",
     "follow": "Segui {channel}",
-    "opening": "Apertura"
+    "opening": "Apertura",
+    "next": "Tra poco"
   },
   "defaults": {
     "forbidden_closings": [
@@ -247,6 +248,30 @@
       "TB",
       "km",
       "kg"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "(?:cresc|cal|crol|sal|raddoppi|triplic|dimezz|aument|ridu|tagli|abbass|lanci|annunci|debutt|compr|vend|acquis|licenzi|assum|viet|blocc|approv|respin|revoc|sostitu|cambi|ferm|chiud|apr|super|batt|vinc|vins|pers|perd)\\w*"
+    ],
+    "negations": [
+      "non",
+      "mai",
+      "nessun",
+      "nessuno",
+      "nessuna",
+      "niente",
+      "nulla",
+      "senza",
+      "ne",
+      "neanche"
+    ],
+    "rehook_cues": [
+      "ma non è tutto",
+      "tra poco",
+      "subito dopo",
+      "resta con",
+      "più avanti"
     ]
   }
 }
