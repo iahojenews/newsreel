@@ -95,6 +95,8 @@ Each problem reads like the other checks, with the timecode and the fix: `14.0â€
 
 **Reference reel.** `python scripts/reference_reel.py` renders a fixed 45 s Short (the first eight turns of `examples/openui`, at 10 fps) with the real engine and compares its edit report and the layout of golden frames at fixed timecodes with `examples/reference-reel/baseline.json`; CI's `reference-reel` job fails a change that lowers motion or variety, raises sameness or moves a golden frame. A change that improves them on purpose runs it with `--update` and commits the new baseline.
 
+**Reference profile.** `nr reference-profile <video file>` measures a video the owner admires (a local file; newsreel downloads nothing) with these same functions and writes `data/reference-profiles/<name>.json` and a timeline page in this format, with measurements only. `nr reference-profile --apply <name>` turns the measured ranges into `video.check.<format>` and `video.rhythm.<format>` after the owner confirms (`--undo` puts the previous values back), and `nr check-edit <unit> --against <name>` prints the distance between the render and the reference per measurement ([metrics.md](metrics.md) Â§Reference profiles).
+
 ## Creating a new type
 
 When a story needs an object no type shows: write a function `def name(p, s, t, e, js)` in `scenes.py` following the existing ones (the object's HTML + a GSAP animation pinned to `s['marks']`), register it in `SCENES` and `SOUND` (the effect its marks play until it calls `sound.motion()`; see Sound below), and test with `nr build` + `nr snapshot`. Use only palette colors (the reference ones in the code are swapped for the channel's). No `Math.random`, `Date.now` or timers: everything is a function of timeline time.
