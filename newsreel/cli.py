@@ -106,12 +106,31 @@ def produce(unit: Path, draft=False, skip_tts=False):
         if not cfg('shorts.min_seconds') - 1 <= secs <= cfg('shorts.max_seconds'):
             return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s (range {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
     steps.append({'captions': audio.captions(unit)})
+    from . import rhythm
+    plan = rhythm.write_plan(unit); steps.append({'edit_plan': len(plan['beats'])})  # video/edit-plan.json: the build follows it
     project, rep = scenes.build(unit); steps.append({'build': rep})
+    rc = rhythm_gate(unit); steps.append({'check_rhythm': rc['ok']})
+    if rc.get('stop'): return dict(ok=False, steps=steps, stop=rc['stop'], rhythm=rc['problems'])
     from . import sound
     m = sound.mix_check(unit); steps.append({'mix_check': m['ok']})
     if not m['ok']: return dict(ok=False, steps=steps, stop='the mix covers the voice or misses its loudness: see video/mix-check.json', mix=m)
     steps.append({'render': scenes.render(unit, draft)})
     return dict(ok=True, steps=steps, note='Check frames of the MP4 and the "heard" field of audio/voice-check.json before publishing.')
+
+
+def rhythm_gate(unit: Path) -> dict:
+    """nr check-rhythm inside produce, before the render: prints the text timeline; `video.rhythm.check` fail (default)
+    stops on a problem, warn lists it, off skips the check."""
+    from . import rhythm
+    mode = rhythm.settings()['check']
+    if mode == 'off':
+        return {'ok': True, 'problems': []}
+    r = rhythm.check(unit)
+    print(r.get('timeline', ''), file=sys.stderr)
+    for p in r['problems']:
+        print(f"[rhythm] {p['message']}", file=sys.stderr)
+    stop = 'the edit misses its rhythm: see video/rhythm-report.json (nr check-rhythm)' if not r['ok'] and mode == 'fail' else None
+    return {'ok': r['ok'], 'problems': r['problems'], 'stop': stop}
 
 
 FREE_FONTS = {'Sora': 'ofl/sora/Sora%5Bwght%5D.ttf', 'Manrope': 'ofl/manrope/Manrope%5Bwght%5D.ttf'}
@@ -138,6 +157,8 @@ def demo(draft=False):
         raise SystemExit(f'demo material not found in {src}: run "newsreel demo-media" first')
     if not dst.exists(): shutil.copytree(src, dst)
     unit = dst / 'shorts' / 'github' / 'short.json'
+    from . import rhythm
+    rhythm.write_plan(unit)  # the edit plan (video/edit-plan.json): the build follows it
     _, rep = scenes.build(unit)
     r = scenes.render(unit, draft)
     return dict(ok=True, video=r['video'], build=rep, master=r,
@@ -165,6 +186,9 @@ def main(argv=None):
         if name == 'cover': a.add_argument('--podcast', action='store_true')
     a = sub.add_parser('voice-check', help='checks each synthesized turn'); a.add_argument('unit', type=Path); a.add_argument('--fix', action='store_true')
     a = sub.add_parser('mix-check', help='the mixed track keeps every word of the voice (Whisper on a sample of turns) and its loudness'); a.add_argument('unit', type=Path)
+    a = sub.add_parser('edit-plan', help='writes the edit plan (video/edit-plan.json): sections, density targets and beats the build follows'); a.add_argument('unit', type=Path)
+    a.add_argument('--force', action='store_true', help='plan again even when a person edited the plan')
+    a = sub.add_parser('check-rhythm', help='the built edit against its plan: density per section, interrupts, resets, monotony (text timeline)'); a.add_argument('unit', type=Path)
     a = sub.add_parser('render', help='MP4 + -14 LUFS master'); a.add_argument('unit', type=Path); a.add_argument('--draft', action='store_true')
     a = sub.add_parser('snapshot', help='project frame at a moment'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
     a = sub.add_parser('produce', help='checks + voice + voice check + captions + scenes + render'); a.add_argument('unit', type=Path)
@@ -462,6 +486,13 @@ def main(argv=None):
         return out(r, r['ok'])
     if c == 'reference-profile':
         from . import reference_profile; r, ok = reference_profile.main_cli(x); return out(r, ok)
+    if c == 'edit-plan':
+        from . import rhythm; r = rhythm.write_plan(x.unit, x.force)
+        return out({'file': str(rhythm.path_of(x.unit)), 'sections': [(s['name'], s['start'], s['end']) for s in r['sections']],
+                    'beats': [(b['type'], b['t']) for b in r['beats']], 'retention': r.get('retention')})
+    if c == 'check-rhythm':
+        from . import rhythm; r = rhythm.check(x.unit)
+        print(r.pop('timeline', ''), file=sys.stderr); return out(r, r['ok'])
     if c.startswith('check-'):
         from . import checks; r = checks.run(c[6:], x.unit.resolve()); return out(r, r['ok'])
     if c == 'tts':

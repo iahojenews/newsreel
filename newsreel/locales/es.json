@@ -177,7 +177,8 @@
     "episode": "EPISODIO",
     "season_tag": "T{year} · EP {day}",
     "follow": "Sigue a {channel}",
-    "opening": "Apertura"
+    "opening": "Apertura",
+    "next": "A continuación"
   },
   "defaults": {
     "forbidden_closings": [
@@ -202,6 +203,32 @@
       "dos cosas",
       "tres cosas",
       "qué cambia"
+    ]
+  },
+  "rhythm": {
+    "change_verbs": [
+      "(?:crec|ca[ey]|sub|dobl|tripl|desplom|dispar|aument|reduc|reduj|recort|baj|derrib|lanz|anunci|estren|compr|vend|adquir|despid|prohib|bloque|aprob|aprueb|rechaz|revoc|cambi|sustitu|reemplaz|termin|cerr|abr|super|super|venc|gan|perd)\\w*"
+    ],
+    "negations": [
+      "no",
+      "nunca",
+      "ni",
+      "ningun",
+      "ninguna",
+      "ninguno",
+      "nada",
+      "nadie",
+      "sin",
+      "jamas",
+      "tampoco"
+    ],
+    "rehook_cues": [
+      "pero hay más",
+      "y no es todo",
+      "todavía queda",
+      "en un momento",
+      "a continuación",
+      "quédate"
     ]
   }
 }

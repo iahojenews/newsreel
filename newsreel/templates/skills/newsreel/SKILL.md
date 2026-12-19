@@ -47,7 +47,7 @@ nr init                    creates the edition (episodes/YYYY-MM-DD/episode.json
   research + history       sources, stories (nr history)
   packaging                3 titles + 3 thumbnails (nr thumbs)
   script                   script_turns with voice_text, emotion, pause and scenes; script/dossier.json
-nr produce <unit>          check-speech → check-voice-text → check-depth → tts → voice-check --fix → captions → build → render
+nr produce <unit>          check-speech → check-voice-text → check-depth → tts → voice-check --fix → captions → edit-plan → build → check-rhythm → render
   inspection               nr check-edit (motion, sameness, rhythm, text, legibility, audio; --against a reference profile) + a few MP4 frames + the "heard" field of audio/voice-check.json
 nr description / article / cover
 nr validate --release

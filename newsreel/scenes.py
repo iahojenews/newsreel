@@ -10,7 +10,8 @@ Each script turn may have `scenes`; a turn without `scenes` keeps the previous s
                "icon": "lucide:star", "name": "owner/repo", "to": "80 thousand", "label": "GitHub stars"}]}
 `at` = word where the scene enters (default: start of the turn). `on` = words, in order, that trigger
 each action of the object. `beats` (up to 2) = words with a camera accent. `*part*` in the title is
-highlighted. A word that is not spoken fails the build, and so does more than MAX_GAP seconds without action.
+highlighted. A word that is not spoken fails the build, and so does a stretch without action longer than its section of
+the edit plan allows (rhythm.max_gap: 3 s in the hook, 3.6 s in the setup, 6 s in the body).
 
 Types (number of words in `on`):
   counter  (1–2) icon, name, sub, to, label [, then: {value,label}] [, reveal]  card with a counter
@@ -45,7 +46,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import check_edit, i18n, motion
+from . import check_edit, i18n, motion, rhythm
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -803,18 +804,20 @@ def holds(scenes):
     return scenes
 
 
-def fill_gaps(scenes, speech, holds=()):
-    """A stretch a little over MAX_GAP without action (a pause, a run of short words the pacing could not use) gets a
-    camera accent in its middle instead of stopping the render: a Short stopped on a gap of 3.74 s. A deliberate
-    hold (js.hold) is not filled. Returns the accents added, as (scene index, time)."""
+def fill_gaps(scenes, speech, holds=(), limit=None, extra=()):
+    """A stretch a little over its limit without action (a pause, a run of words the pacing left to the camera) gets
+    camera accents across it instead of stopping the render: a Short stopped on a gap of 3.74 s. A deliberate hold
+    (js.hold, a `hold` beat of the edit plan) is not filled. `limit(t, kind)`: the section's longest gap (rhythm.max_gap;
+    default MAX_GAP). Returns the accents added, as (scene index, time)."""
     added = []
     for _ in range(3):
-        bad = gaps(scenes, speech, holds)
+        bad = gaps(scenes, speech, holds, limit, extra)
         if not bad:
             break
         for a, n in bad:
             i = next((k for k in range(len(scenes) - 1, -1, -1) if scenes[k]['t'] <= a + .01), 0); s = scenes[i]
-            k = math.ceil(n / (MAX_GAP * .8))  # a long stretch (words the captions could not place) gets one every ~2.9 s
+            lim = limit(a, s['type']) if limit else MAX_GAP
+            k = math.ceil(n / (lim * .8))  # a long stretch gets one every ~0.8 of the limit
             new = [round(a + n * j / k, 3) for j in range(1, k)]
             s.setdefault('beat_marks', []).extend(new); s['beat_marks'].sort(); added += [(i, b) for b in new]
             print(f'[render] {n:.2f}s without action at {a:.2f}s: {k - 1} camera accents across it', flush=True)
@@ -833,13 +836,16 @@ def chunks(aligned, longest=18, most=3):
     return out
 
 
-def gaps(scenes, speech, holds=()):
-    """Stretches over MAX_GAP without action, as (start, length); a deliberate hold (motion.hold) inside a stretch
-    does not count as idle time."""
-    ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks'] + s.get('beat_marks', [])] + [speech])
+def gaps(scenes, speech, holds=(), limit=None, extra=()):
+    """Stretches without action longer than the limit, as (start, length); a deliberate hold (motion.hold) inside a
+    stretch does not count as idle time. `limit(t, kind)` -> seconds: the edit plan's per-section limit
+    (rhythm.max_gap); default the flat MAX_GAP. `extra`: other visual changes (the plan's cuts and cards)."""
+    ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks'] + s.get('beat_marks', [])] + list(extra) + [speech])
     free = [(s['t'], (scenes[i + 1]['t'] if i + 1 < len(scenes) else speech)) for i, s in enumerate(scenes) if s['type'] == 'brand']
     inside = lambda a, b: any(x - .05 <= a and b <= y + .05 for x, y in free)
-    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a - motion.held(a, b, holds) > MAX_GAP and not inside(a, b)]
+    on = lambda a: next((s['type'] for s in reversed(scenes) if s['t'] <= a + .01), None)
+    lim = (lambda a: limit(a, on(a))) if limit else (lambda a: MAX_GAP)
+    return [(round(a, 2), round(b - a, 2)) for a, b in zip(ev, ev[1:]) if b - a - motion.held(a, b, holds) > lim(a) and not inside(a, b)]
 
 
 # ---------- sound (newsreel/sound.py makes it; here only what the stage knows: what moved, where, when) ----------
@@ -980,10 +986,15 @@ def build(unit: Path):
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
-    for i, b in fill_gaps(scenes, speech, js.holds):  # after the scenes: a deliberate hold (js.hold) is not filled
-        accent(js, i, b)
-    bad = gaps(scenes, speech, js.holds)
-    if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
+    plan = rhythm.load(unit, d)  # video/edit-plan.json (rhythm.write_plan): its sections set the gap rule, its beats play
+    secs = plan['sections'] if plan else rhythm.make(turns, rhythm.turn_words(turns, aligned), fmt, beats=False)['sections']
+    limit = lambda a, kind: rhythm.max_gap(secs, a, kind)  # noqa: E731
+    cards, beat_ev = rhythm.stage(js, plan, scenes, speech, fmt, Wd)  # bursts, interrupts, re-hooks, the story index, holds
+    extra = [t for t, _ in beat_ev]
+    for i, b in fill_gaps(scenes, speech, js.holds, limit, extra):  # after the scenes: a deliberate hold (js.hold) is not filled
+        rhythm.camera_fill(js, i, b, accent)  # the camera's move when the camera module exists, else the accent
+    bad = gaps(scenes, speech, js.holds, limit, extra)
+    if bad: raise SystemExit(f'Stretches without action over the section\'s limit (start, length): {bad}. Add a scene or words in "on".')
     slog = mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     cap = cfg('brand.sfx_max_repeat'); cap = 3 if cap is None else int(cap)
     bad = _sound.check_log(slog, reveals_of(scenes, project), [s['t'] for i, s in enumerate(scenes) if i and s.get('cut')], cap,
@@ -1028,7 +1039,7 @@ def build(unit: Path):
     html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
             f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
-            f'<div id="cam">{body}</div>{heads}{caps}{end}<div id="cut"></div>'
+            f'<div id="pulse"><div id="cam">{body}</div>{heads}</div>{cards}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
@@ -1037,6 +1048,19 @@ def build(unit: Path):
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
                families=[s.get('_family') for s in scenes],
                timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
+    for row in rep['timeline']:  # the plan's section and beat of each shot: what the retention report aggregates by
+        sec = rhythm.section_at(secs, row['t'])
+        if sec:
+            row['rhythm_section'] = sec['name']
+        hit = next((b['type'] for b in (plan or {}).get('beats') or [] if row['t'] - .01 <= float(b['t']) < row['end']), None)
+        if hit:
+            row.setdefault('beat', hit)
+    changes = sorted([(s['t'], 'scene') for s in scenes] + [(m, 'action') for s in scenes for m in s['marks']]
+                     + [(b, 'accent') for s in scenes for b in s.get('beat_marks', [])]
+                     + [(float(r[0]), 'reframe') for s in scenes for r in s.get('reframes') or []] + beat_ev)
+    rep['rhythm'] = dict(plan=plan is not None, speech=round(speech, 3), sections=secs,
+                         events=[[round(t, 3), k] for t, k in changes if t <= speech],
+                         meaning=rhythm.meaning(scenes, aligned))  # share of actions on a number, a name, a change, a negation
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
@@ -1163,4 +1187,4 @@ from . import scenes_hook as _hook  # noqa: E402
 
 SCENES.update({f.__name__: f for f in _hook.MORE})
 SOUND.update(_hook.SOUND)
-PIECES_CSS += _hook.CSS
+PIECES_CSS += _hook.CSS + rhythm.CSS
