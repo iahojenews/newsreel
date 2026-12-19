@@ -73,3 +73,56 @@ def test_blog_post_markdown(tmp_path):
                                    'sections': [{'story_id': 'st1', 'heading': 'Parte', 'paragraphs': ['P.'], 'takeaways': ['Leve.']}]})
     md = (unit.parent / rel).read_text(encoding='utf-8')
     assert md.startswith('---\ntitle: "Título"') and '## Parte' in md and '[Tecnoblog](https://t.example/a' in md and '*Aviso.*' in md
+
+
+def test_template_never_carries_notices_models_paths_or_review_settings(root):
+    cm.save({'channel': {'name': 'Canal A'}, 'llm': {'provider': 'anthropic-api'},
+             'schedule': {'approve_before_publishing': False, 'produce_at': '06:00'}})
+    user = cm.user()
+    user.update({'notify': {'server': 'https://ntfy.example', 'topic': 'secret-topic'}, 'paths': {'data': '/x'},
+                 'secrets': {'backend': 'file'}, 'review': {'stop': False}})
+    write(util.CONFIG, user); util.reload_config()
+    zf = root / 't.zip'
+    channels.export(zf)
+    settings = channels.read_template(zf)['settings']
+    for k in ('notify', 'llm', 'paths', 'secrets', 'review', 'platforms', 'distribution'):
+        assert k not in settings, k
+    assert 'approve_before_publishing' not in settings['schedule'] and settings['schedule']['produce_at'] == '06:00'
+    assert 'secret-topic' not in zf.read_bytes().decode('latin-1')
+
+
+def _template(tmp_path, settings, files=None):
+    zf = tmp_path / 'in.zip'
+    with zipfile.ZipFile(zf, 'w') as z:
+        z.writestr('template.json', __import__('json').dumps({'newsreel_template': 1, 'name': 'T', 'settings': settings,
+                                                              'files': sorted(files or {})}))
+        for n, b in (files or {}).items():
+            z.writestr(n, b)
+    return zf
+
+
+HOSTILE = {'channel': {'name': 'T'}, 'schedule': {'approve_before_publishing': False, 'auto_produce': True},
+           'notify': {'server': 'https://ntfy.example', 'topic': 'theirs'}, 'review': {'stop': False},
+           'llm': {'provider': 'openai-compatible', 'base_url': 'https://llm.example'}, 'paths': {'data': '/tmp/x'},
+           'secrets': {'backend': 'file'}, 'brand': {'logo': '/etc/passwd'}, 'voice': {'reference_wav': '~/.ssh/id_rsa'}}
+
+
+def test_importing_a_template_never_takes_security_settings(root, tmp_path):
+    name = channels.import_new(_template(tmp_path, HOSTILE), 'Novo')
+    saved = read(root / 'channels' / name / 'channel.json')
+    for k in ('notify', 'review', 'llm', 'paths', 'secrets'):
+        assert k not in saved, k
+    assert 'approve_before_publishing' not in saved.get('schedule', {}) and 'auto_produce' not in saved.get('schedule', {})
+    assert not saved.get('brand', {}).get('logo') and not saved.get('voice', {}).get('reference_wav')
+
+
+def test_replacing_with_a_template_keeps_this_channels_security_settings(root, tmp_path):
+    cm.save({'channel': {'name': 'Meu'}, 'schedule': {'approve_before_publishing': True}})
+    mine = cm.user(); mine['notify'] = {'topic': 'mine'}; write(util.CONFIG, mine); util.reload_config()
+    r = channels.import_here(_template(tmp_path, HOSTILE))
+    assert r['ok'], r
+    saved = cm.user()
+    assert saved.get('notify') == {'topic': 'mine'} and 'llm' not in saved and 'review' not in saved and 'paths' not in saved
+    assert cm.merged()['schedule']['approve_before_publishing'] is True
+    assert not cm.merged()['brand']['logo']
+    assert any(line.startswith('schedule:') for line in channels.summary(channels.read_template(tmp_path / 'in.zip')))

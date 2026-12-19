@@ -44,7 +44,7 @@ def test_state_and_approve(tmp_path):
 
 def test_review_stops_before_the_voice(tmp_path, monkeypatch):
     unit = _edition(tmp_path)
-    write(unit.parent / 'script' / 'factcheck.json', {'ok': True, 'claims': []})
+    factcheck.save(unit, {'ok': True, 'claims': []})
     monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
     monkeypatch.setattr(make, 'needs_review', lambda: True)
     monkeypatch.setattr(make, 'finish', lambda *a, **k: (_ for _ in ()).throw(AssertionError('voice before review')))
@@ -55,7 +55,7 @@ def test_review_stops_before_the_voice(tmp_path, monkeypatch):
 
 def test_quick_preview_goes_on_before_the_review(tmp_path, monkeypatch):
     unit = _edition(tmp_path)  # "Quick preview" asks for a draft video of a script not approved yet
-    write(unit.parent / 'script' / 'factcheck.json', {'ok': True, 'claims': []})
+    factcheck.save(unit, {'ok': True, 'claims': []})
     monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
     monkeypatch.setattr(make, 'needs_review', lambda: True)
     monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'preview': p})
@@ -75,7 +75,7 @@ def test_a_local_model_emotion_outside_the_list_never_stops_the_edition(tmp_path
 
 def test_unsupported_claim_stops_even_without_review(tmp_path, monkeypatch):
     unit = _edition(tmp_path)
-    write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})
+    factcheck.save(unit, {'ok': False, 'unsupported': 1, 'claims': []})
     monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
     monkeypatch.setattr(make, 'needs_review', lambda: False)
     real = make.cfg
@@ -100,14 +100,14 @@ def test_material_reads_text_subtitles_and_word(tmp_path):
 def test_unsupported_claim_is_fixed_by_the_ai_and_goes_on(tmp_path, monkeypatch):
     from newsreel import factcheck
     unit = _edition(tmp_path)
-    write(unit.parent / 'script' / 'factcheck.json', {'ok': False, 'unsupported': 1, 'claims': []})
+    factcheck.save(unit, {'ok': False, 'unsupported': 1, 'claims': []})
     monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
     monkeypatch.setattr(make, 'needs_review', lambda: False)
     monkeypatch.setattr(make, '_spec', lambda stage: None)
 
     def fix(u, spec=None):
         out = {'ok': True, 'unsupported': 0, 'claims': [], 'fixes': [{'action': 'removed'}]}
-        write(unit.parent / 'script' / 'factcheck.json', out); return out
+        factcheck.save(unit, out); return out
     monkeypatch.setattr(factcheck, 'fix', fix)
     monkeypatch.setattr(make, 'finish', lambda u, p=False: {'ok': True, 'went_on': True})
     assert make.resume(unit)['went_on']
@@ -168,10 +168,49 @@ def test_speech_fix_after_approval_asks_again(tmp_path, monkeypatch):
         d = json.loads(u.read_text(encoding='utf-8')); d['script_turns'][0]['text'] = 'Outro texto.'
         u.write_text(json.dumps(d), encoding='utf-8'); return {}, []
     monkeypatch.setattr(make, 'mend_speech', mend)
-    (unit.parent / 'script').mkdir(exist_ok=True); (unit.parent / 'script' / 'factcheck.json').write_text('{"ok": true}', encoding='utf-8')
+    factcheck.save(unit, {'ok': True, 'claims': []})
     from newsreel import notify
     sent = []
     monkeypatch.setattr(notify, 'send', lambda *a, **k: sent.append(a))
     assert make.finish(unit)['stop'] == 'review'
     assert not json.loads(unit.read_text(encoding='utf-8'))['review']['approved']
     assert not (unit.parent / 'script' / 'factcheck.json').exists() and sent  # checked again on resume; the owner is told
+
+
+def test_a_fact_check_that_crashes_stops_for_review(tmp_path, monkeypatch):
+    unit = _edition(tmp_path)
+    monkeypatch.setattr(make, 'progress_file', lambda: tmp_path / 'production.json')
+    monkeypatch.setattr(make, 'needs_review', lambda: False)  # the owner does not read each script
+    monkeypatch.setattr(make, '_spec', lambda stage: None)
+    monkeypatch.setattr(make, '_problems', lambda u: ({}, []))
+    monkeypatch.setattr(factcheck, 'check', lambda *a, **k: (_ for _ in ()).throw(TimeoutError('model timed out')))
+    monkeypatch.setattr(factcheck, 'fix', lambda *a, **k: (_ for _ in ()).throw(AssertionError('fix of a failed check')))
+    monkeypatch.setattr(make, 'finish', lambda *a, **k: (_ for _ in ()).throw(AssertionError('went on without a check')))
+    from newsreel import notify
+    monkeypatch.setattr(notify, 'send', lambda *a, **k: None)
+    r = make.resume(unit)
+    assert r['stop'] == 'review' and read(unit)['status'] == 'awaiting-review'
+    assert factcheck.load(unit)['status'] == 'failed' and not factcheck.passed(unit)
+    assert 'could not run' in read(tmp_path / 'production.json')['step']
+
+
+def test_a_check_written_by_hand_or_of_other_words_does_not_count(tmp_path):
+    unit = _edition(tmp_path)
+    write(unit.parent / 'script' / 'factcheck.json', {'ok': True, 'claims': [], 'digest': factcheck.digest(unit)})
+    assert factcheck.load(unit) is None and not factcheck.passed(unit)  # not recorded by the pipeline
+    factcheck.save(unit, {'ok': True, 'claims': []})
+    assert factcheck.passed(unit)
+    d = read(unit); d['script_turns'][0]['text'] = 'Custa R$ 9,90.'; write(unit, d)
+    assert factcheck.load(unit) is None and not factcheck.passed(unit)  # the words changed since
+
+
+def test_nothing_is_queued_on_its_own_without_a_passed_fact_check(tmp_path, monkeypatch):
+    import pytest
+    unit = _edition(tmp_path)
+    conf = {'schedule.approve_before_publishing': False}
+    monkeypatch.setattr(make, 'cfg', lambda k, d=None: conf.get(k, d))
+    with pytest.raises(RuntimeError, match='fact check'):
+        make.auto_schedule(unit)
+    factcheck.failed(unit, 'x')
+    with pytest.raises(RuntimeError):
+        make.auto_schedule(unit)

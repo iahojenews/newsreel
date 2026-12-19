@@ -9,8 +9,9 @@ the same stages and the same review for every writer, and the long steps (voice,
 Claude Code's commands, whose time limit they would pass.
 
 Claude Code runs with `--output-format stream-json`; each event becomes one short line (what it says, which
-command it runs, which page it reads). Only newsreel commands, file edits in this folder and web reading are
-allowed; anything that publishes or uploads is denied, and so are the production commands the app runs itself.
+command it runs, which page it reads). It may read this folder, edit only the editions, read the web and run the
+editorial newsreel commands in EDITORIAL_COMMANDS; anything else (publishing, queueing, scheduling, settings, the
+production commands the app runs itself, editing code) is refused.
 A command the permissions refused is printed, so a stuck run says why.
 """
 from __future__ import annotations
@@ -25,19 +26,64 @@ from pathlib import Path
 
 from . import util
 
-ALLOWED = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite',
-           'Bash(.venv/bin/python -m newsreel *)', 'Bash(.venv/bin/newsreel *)',
-           'Bash(.venv/Scripts/python.exe -m newsreel *)', 'Bash(.venv\\Scripts\\python.exe -m newsreel *)',
-           'Bash(python -m newsreel *)', 'Bash(ls *)', 'Bash(dir *)', 'Bash(mkdir *)', 'Bash(date *)']
-DENIED = ['Bash(*publish*)', 'Bash(*split-upload*)', 'Bash(*queue-run*)', 'Bash(git push*)', 'Bash(curl *)',
-          'Bash(*newsreel produce*)', 'Bash(*newsreel tts*)', 'Bash(*newsreel render*)', 'Bash(*newsreel build*)']
-# The agent reads web pages, and a page can carry instructions: it never reads the tokens or the owner's other keys,
-# and never edits the channel's settings (the STOP text asks the same; these rules make it so).
-SECRET_DIRS = ('~/.newsreel', '~/.newsreel-staging', '~/.ssh', '~/.aws', '~/.config/gcloud', '~/.claude', '~/.codex')
+# The agent reads web pages, and a page can carry instructions, so its permissions are the boundary:
+# - files: it reads this folder and edits only the editions (never the code, the settings or the tools it runs);
+# - commands: an allow list of the newsreel subcommands the editorial part needs. A command not listed here is
+#   refused, so a new command (or one that publishes, queues, schedules or changes settings) is closed by default;
+# - tokens and the owner's other keys stay out of reach (SECRET_DIRS).
+EDITORIAL_COMMANDS = (
+    'doctor', 'env', 'locales', 'content-type', 'config-check', 'secrets-status',
+    'topics', 'topic-next', 'series', 'init', 'short-init', 'history', 'references', 'related', 'windows',
+    'learn', 'results', 'metrics-due', 'cost-mark', 'experiment-assign', 'thumbs-pending',
+    'check-speech', 'check-voice-text', 'check-depth', 'draft', 'hybrid-review', 'validate',
+)
+PYTHONS = ('.venv/bin/python -m newsreel', '.venv/bin/newsreel', '.venv/Scripts/python.exe -m newsreel',
+           '.venv\\Scripts\\python.exe -m newsreel', 'python -m newsreel')
+
+
+def command_rules() -> list[str]:
+    """Bash allow rules: each editorial subcommand, alone or with arguments, under each way of calling newsreel."""
+    return [f'Bash({py} {c}{tail})' for py in PYTHONS for c in EDITORIAL_COMMANDS for tail in ('', ' *')]
+
+
+TOOLS = ['WebSearch', 'WebFetch', 'Skill', 'TodoWrite', 'Bash(date)', 'Bash(date *)']
+# Never editable, even inside this folder: running edited code would get around every rule above.
+PROTECTED = ('newsreel/**', '.claude/**', 'config/**', '.venv/**', '.venv-tts/**', 'engine/**', 'install/**',
+             'packaging/**', 'scripts/**', 'tests/**', 'broker/**', '.git/**', '*.py', '*.pth', 'pyproject.toml')
+DENIED = ['Bash(*publish*)', 'Bash(*split-upload*)', 'Bash(*queue-*)', 'Bash(*scheduler-*)', 'Bash(*autorun-*)',
+          'Bash(*config-restore*)', 'Bash(*serve*)', 'Bash(*notify-test*)', 'Bash(*approvals*)', 'Bash(git *)',
+          'Bash(curl *)', 'Bash(*newsreel produce*)', 'Bash(*newsreel tts*)', 'Bash(*newsreel render*)',
+          'Bash(*newsreel build*)', *(f'Edit({p})' for p in PROTECTED)]
+SECRET_DIRS = ('~/.newsreel', '~/.newsreel-staging', '~/.ssh', '~/.aws', '~/.config', '~/.claude', '~/.codex',
+               '~/.gnupg', '~/.docker', '~/.kube', '~/.netrc', '~/.npmrc', '~/.pypirc', '~/.git-credentials')
+
+
+def _rule_path(p: Path) -> str:
+    """A folder as a Claude Code rule path: relative to this folder when inside it, else //absolute."""
+    p = Path(p).expanduser().resolve()
+    try:
+        return './' + p.relative_to(util.ROOT).as_posix()
+    except ValueError:
+        return '/' + p.as_posix() if p.as_posix().startswith('/') else '//' + p.as_posix().replace('\\', '/')
+
+
+def file_rules(episodes: Path | None = None) -> list[str]:
+    """Read this folder; edit only the editions (wherever paths.episodes puts them)."""
+    if episodes is None:
+        episodes = util.episodes_dir()
+    ep = _rule_path(episodes)
+    rules = ['Read(./**)', f'Edit({ep}/**)']
+    if not ep.startswith('./'):
+        rules.append(f'Read({ep}/**)')
+    return rules
+
+
+def allowed() -> list[str]:
+    return [*TOOLS, *file_rules(), *command_rules()]
 
 
 def secret_denials(home: Path | None = None) -> list[str]:
-    """Read/Edit rules that keep the agent out of token folders and config/channel.json."""
+    """Read/Edit rules that keep the agent out of token folders, key files and config/channel.json."""
     if home is None:
         from . import env
         home = env.home()
@@ -46,7 +92,10 @@ def secret_denials(home: Path | None = None) -> list[str]:
     if real.startswith('/'):  # NEWSREEL_HOME elsewhere: Claude Code writes an absolute path as //path
         dirs.append('/' + real)
     rules = [f'{tool}({d}/**)' for d in dirs for tool in ('Read', 'Edit')]
-    return rules + ['Read(**/.env)', 'Edit(config/channel.json)']
+    rules += [f'{tool}({d})' for d in dirs for tool in ('Read', 'Edit')]  # a key file, not a folder
+    return rules + ['Read(**/.env)', 'Read(**/.env.*)', 'Read(**/*.pem)', 'Read(**/*.key)', 'Edit(config/channel.json)']
+
+
 # Research and text checks are short; the limit is generous so a slow page or check is never cut.
 CLAUDE_ENV = {'BASH_DEFAULT_TIMEOUT_MS': '600000', 'BASH_MAX_TIMEOUT_MS': '1800000'}
 
@@ -104,12 +153,24 @@ def codex_line(event: dict) -> str | None:
     return None
 
 
+def codex_task(task: str) -> str:
+    """Codex runs inside the editions folder, so its paths to the skill and to newsreel are absolute."""
+    py = util.venv_python('.venv') or 'python'
+    return (task.replace('.claude/skills/newsreel/SKILL.md', (util.ROOT / '.claude/skills/newsreel/SKILL.md').as_posix())
+            .replace('config/channel.json', util.CONFIG.as_posix())
+            + f' Run newsreel as `{py} -m newsreel <command>`. Only these commands: ' + ', '.join(EDITORIAL_COMMANDS) + '.')
+
+
 def agent_cmd(agent: str, exe: str, task: str, last: str) -> list[str]:
-    if agent == 'codex-cli':  # workspace writes and the network for research; nothing outside this folder
+    if agent == 'codex-cli':
+        # Codex has no per-path or per-command rules, so its sandbox is the boundary: it may write only the editions
+        # folder (never the code it runs or the settings), and its commands have no network. Research goes through
+        # its own web search.
         return [exe, 'exec', '--skip-git-repo-check', '--json', '--sandbox', 'workspace-write',
-                '-c', 'sandbox_workspace_write.network_access=true', '-c', 'tools.web_search=true', '-o', last, task]
+                '--cd', str(util.episodes_dir()), '-c', 'sandbox_workspace_write.network_access=false',
+                '-c', 'tools.web_search=true', '-o', last, codex_task(task)]
     return [exe, '-p', task, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'dontAsk',
-            '--allowedTools', *ALLOWED, '--disallowedTools', *DENIED, *secret_denials()]
+            '--allowedTools', *allowed(), '--disallowedTools', *DENIED, *secret_denials()]
 
 
 def find_unit(said: str, since: float) -> Path | None:
@@ -156,11 +217,13 @@ def main(argv: list[str]) -> int:
         mk.progress('research', 'Stopped', ok=False, detail=f'{name} is not installed on this computer.')
         return 127
     started = time.time()
+    util.episodes_dir().mkdir(parents=True, exist_ok=True)  # Codex runs inside it
     if mk.progress_file().exists():
         mk.progress_file().unlink()  # a new run: the old state would read as this one's
     mk.progress('research', f'{name} is researching', topic=subject)
     import tempfile
-    last = os.path.join(tempfile.gettempdir(), f'newsreel-agent-{os.getpid()}.txt')
+    fd, last = tempfile.mkstemp(prefix='newsreel-agent-', suffix='.txt')  # private to this user, never a guessable name
+    os.close(fd)
     p = subprocess.Popen(agent_cmd(agent, exe, task, last), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                          text=True, encoding='utf-8', errors='replace', cwd=util.ROOT, env={**os.environ, **CLAUDE_ENV},
                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -182,7 +245,9 @@ def main(argv: list[str]) -> int:
                 stage = 'script'; mk.progress('script', f'{name} is writing the script')
     code = p.wait()
     if os.path.exists(last):
-        said.append(open(last, encoding='utf-8', errors='replace').read()); os.unlink(last)
+        with open(last, encoding='utf-8', errors='replace') as f:
+            said.append(f.read())
+        os.unlink(last)
     if code or failed:
         mk.progress(stage, 'Stopped', ok=False, detail=f'{name} stopped before the script was ready. See the details.')
         return code or 1
