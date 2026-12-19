@@ -280,13 +280,21 @@ def _linkedin_urn(token):
 
 
 class _Answer(http.server.BaseHTTPRequestHandler):
+    """The sign-in's answer. Only a request that carries this sign-in's `state` ends it: any other request to the
+    address (another page, another program on this computer) is refused and the sign-in keeps waiting."""
     got: dict = {}
+    expect: str = ''
 
     def do_GET(self):  # noqa: N802 - http.server's name
+        import hmac
         u = urllib.parse.urlparse(self.path)
         if u.path != '/callback':
             self.send_response(404); self.end_headers(); return
-        type(self).got.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()})
+        answer = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        if not type(self).expect or not hmac.compare_digest(str(answer.get('state', '')), type(self).expect):
+            self.send_response(400); self.send_header('Content-Type', 'text/plain; charset=utf-8'); self.end_headers()
+            self.wfile.write(b'Not an answer to this sign-in.'); return
+        type(self).got.update(answer)
         ok = 'code' in type(self).got
         page = ('<h2>Newsreel</h2><p>' + ('Account connected. You can close this tab and go back to Newsreel.' if ok
                                           else 'The sign-in did not finish. Go back to Newsreel and try again.') + '</p>')
@@ -330,7 +338,7 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
         raise SystemExit(THREADS_BLOCKED)
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce(p['pkce']) if p.get('pkce') else (None, None)
-    handler = type('Answer', (_Answer,), {'got': {}})
+    handler = type('Answer', (_Answer,), {'got': {}, 'expect': state})
     try:
         server = http.server.HTTPServer(('127.0.0.1', PORT), handler)
     except OSError:

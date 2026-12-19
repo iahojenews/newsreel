@@ -2,7 +2,7 @@
 
     newsreel desktop            (the Mac app and the Windows shortcut run this)
 
-It serves on 127.0.0.1 only (port 8765, or a free one when that is taken) with the persisted token, opens a
+It serves on 127.0.0.1 only (port 8766, or a free one when that is taken; 8765 stays free for the sign-in answers) with the persisted token, opens a
 window (pywebview; the default browser when no window toolkit is available) and stops the server when the window
 closes. It puts the app's own tools on PATH (a portable Node.js under tools/node, ffmpeg from the static-ffmpeg
 package) and looks for a newer release on GitHub once a day: it only asks, and never updates by itself. When the
@@ -227,7 +227,7 @@ def tools_on_path(env=os.environ):
         env['PATH'] = os.pathsep.join([*extra, env.get('PATH', '')])
 
 
-def free_port(preferred: int = 8765) -> int:
+def free_port(preferred: int = 8766) -> int:
     for port in (preferred, 0):
         with socket.socket() as s:
             try:
@@ -462,7 +462,7 @@ def main(argv=None) -> int:
 
     storage = data_dir() / 'window'
     storage.mkdir(parents=True, exist_ok=True)
-    window_menu = app_menu(webview, window, lambda: f"http://127.0.0.1:{state.get('port', 8765)}", t)
+    window_menu = app_menu(webview, window, lambda: f"http://127.0.0.1:{state.get('port', 8766)}", t)
     # private_mode=False keeps the language picked in the UI between starts
     webview.start(boot, menu=window_menu, private_mode=False, storage_path=str(storage), **window_icon())
     if state.get('server'):

@@ -275,7 +275,7 @@ def main(argv=None):
     sub.add_parser('app', help='the installed app: native windows (Qt, gui extra); without Qt, the desktop window')
     a = sub.add_parser('serve', help='local web UI (needs the ui extra): 127.0.0.1 and a new token on every start')
     a.add_argument('--host', default='127.0.0.1', help='default 127.0.0.1; another address only on a private network/VPN you trust')
-    a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
+    a.add_argument('--port', type=int, default=8766); a.add_argument('--open', action='store_true', help='open the browser')
     sub.add_parser('preview-brand', help='A/B/C thumbnails of the demo episode with the saved brand (never touches real editions)')
     a = sub.add_parser('preview-voice', help='one sentence with the saved voice settings, only if the model is already downloaded'); a.add_argument('--text')
     def llm_args(a):

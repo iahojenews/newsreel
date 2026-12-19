@@ -72,16 +72,30 @@ def test_connect_gets_the_answer_on_the_loopback_address(store, monkeypatch):
     assert r['ok'] and store['x'] == {'access_token': 'xyz'} and r['account'] == {'username': 'me'}
 
 
-def test_wrong_state_is_refused(store, monkeypatch):
+def test_a_request_without_this_sign_ins_state_does_not_end_it(store, monkeypatch):
     oauth.save_app('x', {'client_id': 'i'})
-    real = oauth.http.server.HTTPServer; ports = {}
+    monkeypatch.setattr(oauth, 'exchange', lambda p, app, code, verifier: {'access_token': code})
+    monkeypatch.setattr(oauth, 'account', lambda p: {'username': 'me'})
+    real = oauth.http.server.HTTPServer; ports = {}; refused = []
 
     class Server(real):
         def __init__(self, addr, handler):
             super().__init__(('127.0.0.1', 0), handler); ports['p'] = self.server_address[1]
-    with mock.patch.object(oauth.http.server, 'HTTPServer', Server), pytest.raises(SystemExit, match='state'):
-        oauth.connect('x', open_url=lambda u: threading.Timer(.2, lambda: urllib.request.urlopen(
-            f'http://127.0.0.1:{ports["p"]}/callback?code=x&state=forged', timeout=5).read()).start(), timeout=10)
+
+    def browser(url):
+        st = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)['state'][0]
+
+        def answer():
+            for q in ('x=1', 'code=x&state=forged', 'error=access_denied'):  # another page aiming at the address
+                try:
+                    urllib.request.urlopen(f'http://127.0.0.1:{ports["p"]}/callback?{q}', timeout=5).read()
+                except urllib.error.HTTPError as e:
+                    refused.append(e.code)
+            urllib.request.urlopen(f'http://127.0.0.1:{ports["p"]}/callback?code=real&state={st}', timeout=5).read()
+        threading.Timer(.2, answer).start()
+    with mock.patch.object(oauth.http.server, 'HTTPServer', Server):
+        r = oauth.connect('x', open_url=browser, timeout=10)
+    assert refused == [400, 400, 400] and r['ok'] and store['x'] == {'access_token': 'real'}
 
 
 def test_x_token_is_renewed_before_it_ends(store):
