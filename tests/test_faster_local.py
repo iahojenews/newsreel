@@ -139,3 +139,29 @@ def test_sixty_eight_scene_kinds():
     assert make.pick_kind(None, 'O agente marca sua reunião sozinho.', ['agente', 'reunião'], 'flow', 2) == 'robot'
     assert make._rich_scene('coin', 'Preço', ['R$ 99', 'Plus'], set())['value'] == 'R$ 99'
     assert make._rich_scene('pie', 'Uso', ['55%', '45%', 'Celular', 'PC'], set())['type'] == 'pie'
+
+
+def test_official_media_of_a_page():
+    from newsreel import photos
+    html = ('<meta property="og:image" content="https://acme.com/hero.jpg"><meta property="og:video" content="https://cdn.acme.com/launch.mp4">'
+            '<img src="https://acme.com/a.jpg" width="1200"><img src="https://acme.com/icon.svg"><img src="/b.png" width="300">')
+    imgs, video = photos.page_media(html, 'https://acme.com/news/launch')
+    assert imgs == ['https://acme.com/hero.jpg', 'https://acme.com/a.jpg'] and video == 'https://cdn.acme.com/launch.mp4'
+    assert photos.page_media('<meta property="og:video" content="https://www.youtube.com/embed/x.mp4">', 'https://acme.com/')[1] is None
+
+
+def test_story_media_become_scenes():
+    from newsreel import make
+    ph = {'file': 'images/st1.jpg', 'credit': 'Acme', 'images': ['images/st1-1.jpg'], 'video': 'images/st1-clip.mp4'}
+    words = 'A Acme lançou hoje o novo relógio com tela maior e bateria que dura uma semana inteira sem carregar'
+    turns = [{'id': 't0', 'text': 'Olá, este é o resumo de hoje com as notícias de IA.'},
+             {'id': 't1', 'text': words, 'story_ids': ['st1']},
+             {'id': 't2', 'text': words + ' no Brasil', 'story_ids': ['st1']},
+             {'id': 't3', 'text': words + ' e no mundo', 'story_ids': ['st1']},
+             {'id': 't4', 'text': 'Até amanhã.'}]
+    texts = {'t2': {'title': 'Relógio novo', 'labels': ['tela maior', 'bateria'], 'kind': 'device'},
+             't3': {'title': 'Bateria longa', 'labels': ['uma semana', 'tela maior'], 'kind': 'flow'}}
+    out = make.auto_scenes(turns, 'Resumo', texts, {'st1': ph})
+    assert out[1]['scenes'][-1]['type'] == 'clip' and out[1]['scenes'][-1]['video'] == ph['video']
+    assert out[2]['scenes'][-1].get('image') == ph['file']  # never two media scenes in a row: the laptop shows the photo
+    assert out[3]['scenes'][-1]['type'] == 'spotlight' and out[3]['scenes'][-1]['image'] == 'images/st1-1.jpg'  # one not shown yet

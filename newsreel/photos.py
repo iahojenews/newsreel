@@ -7,7 +7,9 @@ company's domain. The photo is the page's share image (og:image / twitter:image)
 shown with its announcement. No official page or no usable image: the story has no photo, never a stand-in.
 
 Each story with a photo gets `photo`: {file (relative to the episode folder), credit (the company), page (where it
-came from)}; the files live in <episode>/images/.
+came from)}; the files live in <episode>/images/. The same official page also gives `images` (up to 4 more large photos
+it shows) and `video` (its own video file, cut to 15 s and without sound: the episode never plays a company's audio).
+A video on YouTube or a social network is never downloaded: only a file the company's page itself serves.
 """
 from __future__ import annotations
 
@@ -111,6 +113,63 @@ def share_image(html: str, base: str) -> str | None:
     return None
 
 
+VIDEO_EXT = re.compile(r'\.(mp4|webm|mov|m4v)(\?|$)', re.I)
+SKIP_IMG = re.compile(r'\.(svg|gif|ico)(\?|$)|sprite|icon|avatar|badge|pixel|tracking|1x1|spacer', re.I)
+
+
+def page_media(html: str, base: str) -> tuple[list[str], str | None]:
+    """The large photos an official page shows (its share image first) and its own video file, if any."""
+    imgs = []
+    first = share_image(html, base)
+    if first:
+        imgs.append(first)
+    for m in re.finditer(r'<img\s[^>]*>', html, re.I):
+        tag = m.group(0)
+        src = None
+        sset = re.search(r'srcset=["\']([^"\']+)', tag, re.I)
+        if sset:  # the widest of a srcset
+            best = max((p.strip().split() for p in sset.group(1).split(',') if p.strip()),
+                       key=lambda x: int(re.sub(r'\D', '', x[1]) or 0) if len(x) > 1 else 0, default=None)
+            src = best[0] if best else None
+        src = src or (re.search(r'\ssrc=["\']([^"\']+)', tag, re.I) or [None, None])[1]
+        w = re.search(r'width=["\']?(\d+)', tag, re.I)
+        if not src or SKIP_IMG.search(src) or GENERIC.search(src) or (w and int(w.group(1)) < MIN_WIDTH):
+            continue
+        u = urllib.parse.urljoin(base, unescape(src.strip()))
+        if u.startswith('https://') and u not in imgs:
+            imgs.append(u)
+    video = None
+    for prop in ('og:video:secure_url', 'og:video:url', 'og:video', 'twitter:player:stream'):
+        for m in re.finditer(r'<meta\s[^>]*>', html, re.I):
+            tag = m.group(0)
+            if re.search(r'(?:property|name)=["\']' + re.escape(prop) + r'["\']', tag, re.I):
+                c = re.search(r'content=["\']([^"\']+)', tag, re.I)
+                if c and VIDEO_EXT.search(c.group(1)):
+                    video = video or urllib.parse.urljoin(base, unescape(c.group(1).strip()))
+    if not video:
+        for m in re.finditer(r'<(?:video|source)\s[^>]*\ssrc=["\']([^"\']+)', html, re.I):
+            if VIDEO_EXT.search(m.group(1)):
+                video = urllib.parse.urljoin(base, unescape(m.group(1).strip())); break
+    if video and (not video.startswith('https://') or any(x in video.lower() for x in NOT_OFFICIAL)):
+        video = None
+    return imgs[:8], video
+
+
+def silent_clip(data: bytes, out: Path, seconds: float = 15) -> bool:
+    """The company's video as a short clip without sound (H.264, 1280 wide); False when ffmpeg cannot read it."""
+    import subprocess
+    import tempfile
+
+    from .util import tool
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 'in'
+        src.write_bytes(data)
+        r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
+                            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)],
+                           capture_output=True)
+    return r.returncode == 0 and out.is_file() and out.stat().st_size > 20_000
+
+
 def size(data: bytes) -> tuple[int, int] | None:
     """Width and height of a PNG, JPEG or WebP, read from its header."""
     if data[:8] == b'\x89PNG\r\n\x1a\n' and len(data) > 24:
@@ -155,6 +214,10 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
     if not names:
         return None
     cands: list[tuple[str, str, int]] = []  # page, company, words it must share with the story
+    for s in sources:  # a source that is the company's own announcement (the GitHub blog on Copilot) is the page itself
+        who = owner(s.get('url') or '', companies(story), set())  # named in the story's own title or summary, not an outlet
+        if who:
+            cands.append((s['url'], who, 0))
     for s in sources:  # the links of the article that point to the company's own site
         try:
             html = get(s['url']).decode('utf-8', 'replace')
@@ -167,7 +230,7 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
     if not cands:
         for n in names[:2]:
             cands += [(u, n, 2) for u in _search(n, story, get) if owner(u, [n], outlets)]  # a search: two
-    cands.sort(key=lambda c: (not any(p in urllib.parse.urlsplit(c[0]).path.lower() for p in OFFICIAL_PATH),
+    cands.sort(key=lambda c: (c[2] != 0, not any(p in urllib.parse.urlsplit(c[0]).path.lower() for p in OFFICIAL_PATH),
                               urllib.parse.urlsplit(c[0]).path in ('', '/')))
     seen = set()
     for page, who, need in cands[:8]:
@@ -189,8 +252,41 @@ def official(story: dict, sources: list[dict], get) -> dict | None:
             home = None
         if home and home == img:
             continue
-        return {'page': page, 'image': img, 'credit': who}
+        more, video = page_media(html, page)
+        return {'page': page, 'image': img, 'credit': who, 'images': [u for u in more if u != img and u != home], 'video': video}
     return None
+
+
+MAX_VIDEO = 150_000_000
+
+
+def extra(st: dict, hit: dict, folder: Path, first: bytes, get) -> None:
+    """More photos of the same official page and its video, kept in st['photo'] (images, video)."""
+    import hashlib
+    seen = {hashlib.sha1(first).hexdigest()}; files = []
+    for k, u in enumerate(hit.get('images') or []):
+        if len(files) >= 4:
+            break
+        try:
+            data = get(u)
+        except Exception:  # noqa: BLE001
+            continue
+        wh = size(data); h = hashlib.sha1(data).hexdigest()
+        if len(data) < MIN_BYTES or not wh or wh[0] < MIN_WIDTH or h in seen or wh[0] < wh[1] * .6:  # small, the same, or a tall strip
+            continue
+        seen.add(h); name = f'{st["id"]}-{k + 1}{EXT.get(data[:2], ".jpg")}'
+        (folder / name).write_bytes(data); files.append(f'images/{name}')
+    if files:
+        st['photo']['images'] = files
+    if hit.get('video'):
+        try:
+            data = get(hit['video'])
+        except Exception:  # noqa: BLE001
+            data = b''
+        out = folder / f'{st["id"]}-clip.mp4'
+        if 0 < len(data) <= MAX_VIDEO and silent_clip(data, out):
+            st['photo']['video'] = f'images/{out.name}'; st['photo']['video_page'] = hit['video']
+            print(f'  official video for {st.get("title")}: {hit["video"]}', flush=True)
 
 
 def find(unit: Path, get=None) -> int:
@@ -221,6 +317,7 @@ def find(unit: Path, get=None) -> int:
         (folder / name).write_bytes(data)
         st['photo'] = {'file': f'images/{name}', 'credit': hit['credit'], 'page': hit['page'], 'image': hit['image']}
         print(f'  official photo for {st.get("title")}: {hit["page"]}', flush=True)
+        extra(st, hit, folder, data, get)
     if changed:
         write(unit, d)
     return sum(1 for st in d.get('stories') or [] if st.get('photo'))

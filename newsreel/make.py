@@ -1093,6 +1093,7 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
     until `need` kinds show (the build asks a Short for 5), its cards made of the turn's short words when its own
     labels do not fit."""
     out, texts, prev, photos, story, used = [], texts or {}, 'brand', photos or {}, None, set()
+    seen: dict = {}  # story id -> how many of its turns came, and which of its official files were shown
     for k, t in enumerate(turns):
         t = tidy_turn({**t})
         ws = _words(t.get('text') or '')
@@ -1112,9 +1113,15 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         starts, story = sid is not None and sid != story, sid or story
         if k == len(turns) - 1 and k:  # the sign-off closes on the brand scene too
             t['scenes'] = [{'type': 'brand', 'title': headline(t.get('text') or '', 40)}]
-        elif k and starts and sid in photos and prev != 'photo' and len(ws) >= 8:  # what the story is about, seen for real
-            ph = photos[sid]
-            t['scenes'] = [{'type': 'photo', 'image': ph['file'], 'credit': ph['credit'], 'title': head, 'at': ws[0], 'on': marks}]
+        elif k and starts and sid in photos and prev not in MEDIA_KINDS and len(ws) >= 8:  # what the story is about, seen for real
+            ph = photos[sid]; st = seen.setdefault(sid, {'n': 0, 'shown': set()})  # media_turn counts this turn
+            if ph.get('video'):  # the company's own video, without sound
+                sc = {'type': 'clip', 'video': ph['video'], 'credit': ph['credit']}; st['shown'].add(ph['video'])
+            elif len(ph.get('images') or []) >= 1 and len(ws) >= 14:  # its photos, one by one
+                sc = {'type': 'gallery', 'images': [ph['file'], *ph['images'][:3]], 'credit': ph['credit']}; st['shown'].update(sc['images'])
+            else:
+                sc = {'type': 'photo', 'image': ph['file'], 'credit': ph['credit']}; st['shown'].add(ph['file'])
+            t['scenes'] = [{**sc, 'title': head, 'at': ws[0], 'on': marks}]
         elif k == 0:  # the brand scene opens (the logo says the channel's name; the title says what the edition is about)
             t['scenes'] = [{'type': 'brand', 'title': brand_title(title)}]
             if len(ws) >= 14 and got.get('labels'):
@@ -1128,7 +1135,9 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                 sc = _rich_scene(kind, head, labels, names, t.get('text') or '')
                 if sc:
                     t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
-                    prev = sc['type']; used.add(prev); out.append(t)
+                    if story in photos:
+                        media_turn(t, photos[story], seen.setdefault(story, {'n': 0, 'shown': set()}), labels, prev)
+                    prev = t['scenes'][-1]['type']; used.add(prev); out.append(t)
                     continue
                 kind = other_kind(t.get('text') or '', prev, k)
 
@@ -1151,9 +1160,36 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
                 labels = [lb for lb in labels if max(map(len, lb.split())) <= 11]
             sc = _scene(kind, head, labels, names)
             t['scenes'] = [{**sc, 'title': head, 'at': ws[0] if ws else None, 'on': marks}]
+        if story in photos and t.get('scenes') and k:
+            media_turn(t, photos[story], seen.setdefault(story, {'n': 0, 'shown': set()}), labels, prev)
         prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes'])
         out.append(t)
     return vary(out, need)
+
+
+MEDIA_KINDS = {'photo', 'clip', 'gallery', 'spotlight', 'compare'}
+DRESSABLE = {'device', 'phones', 'browser', 'video'}
+
+
+def media_turn(t: dict, ph: dict, st: dict, labels: list[str], prev: str) -> None:
+    """The later turns of a story with official media: its second turn points labels at an official photo not shown
+    yet (spotlight); a laptop, phone, browser or player shows the company's photo or video on its screen."""
+    st['n'] += 1; sc = t['scenes'][-1]
+    files = [ph['file'], *(ph.get('images') or [])]
+    fresh = [f for f in files if f not in st['shown']]
+    if sc['type'] in MEDIA_KINDS or sc['type'] == 'brand':
+        return
+    if st['n'] in (2, 3) and not st.get('spot') and fresh and len(labels) >= 2 and prev not in MEDIA_KINDS:
+        t['scenes'][-1] = {'type': 'spotlight', 'image': fresh[0], 'credit': ph['credit'], 'title': sc.get('title'), 'at': sc.get('at'),
+                           'on': sc.get('on'), 'items': [{'label': headline(lb, 22)} for lb in labels[:3]]}
+        st['shown'].add(fresh[0]); st['spot'] = True; return
+    if sc['type'] in DRESSABLE:
+        pick = ph.get('video') if ph.get('video') and ph['video'] not in st['shown'] else (fresh or files)[st['n'] % len(fresh or files)]
+        if pick.endswith('.mp4'):
+            sc['video'] = pick
+        else:
+            sc['image'] = pick
+        st['shown'].add(pick)
 
 
 def _cue_kinds(text: str) -> list[str]:
@@ -1325,7 +1361,7 @@ def vary(out: list[dict], need: int) -> list[dict]:
         if not t.get('scenes'):
             continue
         sc = t['scenes'][-1]
-        if sc['type'] in ('brand', 'photo') or sum(last(x) == sc['type'] for x in out) < 2:
+        if sc['type'] in ('brand', *MEDIA_KINDS) or sum(last(x) == sc['type'] for x in out) < 2:
             continue
         near = {last(out[j]) for j in (k - 1, k + 1) if 0 <= j < len(out)}
         text = t.get('text') or ''
@@ -1383,7 +1419,8 @@ def pace(unit: Path, every: float = 2.4) -> int:
         else:  # counter, strike, weigh, split, calendar...: a fixed number of actions, each on its own word
             from .scenes_extra import FIXED_MARKS as FIXED2
             from .scenes_more import FIXED_MARKS
-            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS, **FIXED2}.get(sc['type'], 0)
+            from .scenes_media import FIXED_MARKS as FIXED3
+            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS, **FIXED2, **FIXED3}.get(sc['type'], 0)
             while len(pick) < min(need, len(cand)):
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))

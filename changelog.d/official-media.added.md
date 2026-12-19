@@ -1,0 +1,1 @@
+- Official media in the scenes: up to 5 photos and the company's own video (cut to 15 s, no sound) from its announcement page, shown as a muted clip, a gallery, a photo with labels or two photos side by side, and on the screen of the laptop, phone, browser and player scenes.
