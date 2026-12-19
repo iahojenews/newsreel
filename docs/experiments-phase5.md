@@ -85,6 +85,26 @@ not implement:
 | #84 | recap + next-episode hook | generic closing | `closing.style`, `recap`, `next_episode_hook` | avg. view %, 7 d |
 | #85 | Short 25% shorter, same content | standard length | duration = 0.75 × baseline ±5%, same `story_ids` | avg. view % (percent viewed), Short 48 h |
 
+## Editing experiments (milestone #193, registered by #192)
+
+The editing choices of the milestone run as the same preregistered 7-day batches, by id
+(`newsreel experiment-plan list`, `newsreel experiment-plan cold-open-vs-logo-open --create`).
+The unit's spec field names the variant's style, and `experiment_plans.validate_unit` checks it.
+
+| Plan id | Issue | Control | Treatment | Spec field | Primary metric / window | Secondary (recorded, not deciding) |
+|---|---|---|---|---|---|---|
+| `cold-open-vs-logo-open` | #180 | `logo_open` | `cold_open` | `opening.style` | `retention_30s`, `youtube_episode_48h` | average view % |
+| `short-loop-vs-end-card` | #181 | `end_card` | `loop` | `ending.style` | average view %, `youtube_short_48h` | viewed vs. swiped away (`shorts_viewed_pct`, Studio) |
+| `short-progress-cue` | #181 | `off` | `on` | `progress_cue.style` | average view %, `youtube_short_48h` | viewed vs. swiped away |
+| `captions-v2-vs-v1` | #187 | `v1` | `v2` | `captions.style` | average view %, `youtube_short_48h` | viewed vs. swiped away |
+| `camera-vs-card-swap` | #185 | `card_swap` | `camera` | `camera.style` | `retention_30s`, `youtube_episode_48h` | average view % (7 d) |
+
+Stopping rule: one 7-day batch, variants alternating; a second batch only by a new
+preregistration. Decision rule: adopt the treatment if its mean beats control by at least 10%
+with 3 samples each in the window; otherwise keep control. Retention by shot
+(`newsreel retention`, see `references/metrics.md`) can explain a result; it never replaces the
+decision rule. At most one or two of these run at once.
+
 ## Reading results: rules, then ranker, then model
 
 The staged plan — no model before the data earns it:

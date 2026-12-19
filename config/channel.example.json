@@ -351,6 +351,7 @@
         }
       }
     },
-    "vision": true
+    "vision": true,
+    "learn_from_retention": "suggest"
   }
 }
