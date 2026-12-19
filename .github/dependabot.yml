@@ -1,11 +1,13 @@
 # Version updates, once a month, in a few grouped PRs. Security updates (Dependabot alerts) are on
 # in the repository settings and arrive as soon as an advisory is published, outside this schedule.
 # The cooldown waits a week after a release before proposing it, so a package that is compromised
-# and pulled within days never reaches a PR.
+# and pulled within days never reaches a PR. Version updates open against release-beta, like every
+# other change (docs/branching.md); main only moves to a release tag.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: release-beta
     schedule:
       interval: monthly
     cooldown:
@@ -19,6 +21,7 @@ updates:
 
   - package-ecosystem: pip
     directory: /
+    target-branch: release-beta
     schedule:
       interval: monthly
     cooldown:

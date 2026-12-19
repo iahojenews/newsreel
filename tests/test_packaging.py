@@ -85,6 +85,10 @@ class WorkflowPermissions(unittest.TestCase):
             self.assertIn('cancel-in-progress: true', text, name)
             self.assertIn("release-please--", text, name)
 
+    def test_dependabot_opens_prs_into_release_beta(self):
+        text = (ROOT / '.github/dependabot.yml').read_text(encoding='utf-8')
+        self.assertEqual(text.count('target-branch: release-beta'), text.count('package-ecosystem:'))
+
     def _release_pr_outside(self, files):
         """Runs ci.yml's own jq filter and allow-list on a PR file list; returns the paths it rejects."""
         jq = shutil.which('jq')
