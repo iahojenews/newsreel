@@ -4,6 +4,44 @@ All notable changes to this project are documented here, and the project uses [S
 
 From 0.3.7 on, [release-please](https://github.com/googleapis/release-please) writes each version from the titles of the pull requests it contains (New features, Bug fixes, Performance, Security, Dependencies); see [docs/branching.md](docs/branching.md). Earlier versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added, Changed, Deprecated, Removed, Fixed, Security).
 
+## [0.5.0](https://github.com/iahojenews/newsreel/compare/v0.4.0...v0.5.0) (2026-12-19)
+
+
+### New features
+
+* 3D scenes drawn with three.js (spin, columns, swarm) in the edit's look ([#225](https://github.com/iahojenews/newsreel/issues/225)) ([cb19f3a](https://github.com/iahojenews/newsreel/commit/cb19f3ab89750bfe2db5d8b014e4ba4bf76587eb))
+* **check:** edit check measures the rendered video for motion, sameness and legibility before release ([#212](https://github.com/iahojenews/newsreel/issues/212)) ([e953702](https://github.com/iahojenews/newsreel/commit/e953702d02246cfc3a89b79ed7fb643141129b31))
+* **check:** new checks warn when publishing is automatic and wait for a person otherwise ([#223](https://github.com/iahojenews/newsreel/issues/223)) ([d24b9cf](https://github.com/iahojenews/newsreel/commit/d24b9cfceb41abc567d675ae7c619d4ede326890))
+* **check:** reference profile measures videos you admire and sets the edit targets from them ([#220](https://github.com/iahojenews/newsreel/issues/220)) ([c98601b](https://github.com/iahojenews/newsreel/commit/c98601b4cb7cc017c85e6de1e7bfacec16a95086))
+* **director:** a shot list per story: the subject stays on screen, shot sizes change and long turns get 2-3 shots ([#218](https://github.com/iahojenews/newsreel/issues/218)) ([c787879](https://github.com/iahojenews/newsreel/commit/c7878793415e647fdc1c406bbe94b9338fafa7e5))
+* **edit:** meaningful cuts, depth and texture, evidence shots, diagrams and thumbnail variants (batch 4 of [#193](https://github.com/iahojenews/newsreel/issues/193)) ([#222](https://github.com/iahojenews/newsreel/issues/222)) ([5498987](https://github.com/iahojenews/newsreel/commit/54989873a9c0632c223f5e2e81adcdd916cdc1a9))
+* **edit:** Shorts for the feed, kinetic type, pacing arc and one camera (batch 3 of [#193](https://github.com/iahojenews/newsreel/issues/193)) ([#221](https://github.com/iahojenews/newsreel/issues/221)) ([07c82ce](https://github.com/iahojenews/newsreel/commit/07c82ce620620265e337f336ee3595d79835c7c7))
+* **hook:** the first seconds show the strongest fact; the logo becomes a short sting ([#208](https://github.com/iahojenews/newsreel/issues/208)) ([15da534](https://github.com/iahojenews/newsreel/commit/15da53451313866b7d35bd86b700315c3bcf9a61))
+* **media:** local vision models give official photos depth, a cutout hero and face-aware framing ([#213](https://github.com/iahojenews/newsreel/issues/213)) ([b0a7cf9](https://github.com/iahojenews/newsreel/commit/b0a7cf9ae735543db335bf7401c8d226f422e4b5))
+* **metrics:** retention by shot shows where viewers left and which shot was on screen ([#219](https://github.com/iahojenews/newsreel/issues/219)) ([1ce48b8](https://github.com/iahojenews/newsreel/commit/1ce48b8e79b5ee88fee9eafdae550d7d6b17daf1))
+* **motion:** scenes move with a motion language (eases, anticipation, overlap, follow-through) ([#214](https://github.com/iahojenews/newsreel/issues/214)) ([5f9c3b0](https://github.com/iahojenews/newsreel/commit/5f9c3b0395cf2824ee8d0c37dc245e2a431ef76f))
+* **sound:** layered stereo effects, risers before reveals and music that follows the edit ([#207](https://github.com/iahojenews/newsreel/issues/207)) ([6b4ffbe](https://github.com/iahojenews/newsreel/commit/6b4ffbef33af22f4dc10bfc0262520942bbf7b8f))
+
+
+### Bug fixes
+
+* **photos:** download official photos and videos whole, never cut at 3 MB ([#211](https://github.com/iahojenews/newsreel/issues/211)) ([c92c039](https://github.com/iahojenews/newsreel/commit/c92c039d87d12568954779b625de72b4ed93d8c3))
+* **queue:** a lock left by a dead queue worker no longer stops scheduled publishing ([#224](https://github.com/iahojenews/newsreel/issues/224)) ([2063d42](https://github.com/iahojenews/newsreel/commit/2063d42757ec37a8a1cf2d12cfea02f7a90b561a))
+* **queue:** keep jobs queued or cancelled while the worker publishes ([#204](https://github.com/iahojenews/newsreel/issues/204)) ([e8e7e64](https://github.com/iahojenews/newsreel/commit/e8e7e648d5f56ee5b8722ee8a73a6c32cb1232cd))
+* **scheduler:** keep the video when a Buffer post also has a link ([#217](https://github.com/iahojenews/newsreel/issues/217)) ([30375f3](https://github.com/iahojenews/newsreel/commit/30375f38735868c34c9e1d4345d461fa1f86a5c0))
+* tighten official sources, research fetching, updates, sign-in, token files and installs ([#215](https://github.com/iahojenews/newsreel/issues/215)) ([0aefafd](https://github.com/iahojenews/newsreel/commit/0aefafd1428d0a0a5444e9b9d47744bd1d90b70e))
+* tighten the writing agent, channel templates and the fact-check gate ([#210](https://github.com/iahojenews/newsreel/issues/210)) ([6579a29](https://github.com/iahojenews/newsreel/commit/6579a2922b9e1afd0279418c95fc9db6d7cd0d31))
+* **update:** undo an in-place update when its package step fails ([#216](https://github.com/iahojenews/newsreel/issues/216)) ([6ebefc8](https://github.com/iahojenews/newsreel/commit/6ebefc83b49a536d53ada062d238b13302d1eccd))
+* upgrade HyperFrames to 0.10.49 and flag a stale engine after an app update ([#206](https://github.com/iahojenews/newsreel/issues/206)) ([b9d98f0](https://github.com/iahojenews/newsreel/commit/b9d98f03155525b6d574344e42bc762f4d859da8))
+* **youtube:** retry network errors during upload and never open a browser sign-in from the queue ([#209](https://github.com/iahojenews/newsreel/issues/209)) ([776f8df](https://github.com/iahojenews/newsreel/commit/776f8dfdb0b83ecf3e6e15abb0b7129e8a8613d8))
+
+
+### Dependencies
+
+* update fastapi requirement from &gt;=0.115 to &gt;=0.162.5 ([#176](https://github.com/iahojenews/newsreel/issues/176)) ([992d4f3](https://github.com/iahojenews/newsreel/commit/992d4f3f4034e8a605deeaa63b970ca26bf29fa5))
+* update pywebview requirement from &gt;=5.0 to &gt;=6.2.1 ([#174](https://github.com/iahojenews/newsreel/issues/174)) ([c8363f1](https://github.com/iahojenews/newsreel/commit/c8363f1ffc57146c8042df8a686b4366b52598d5))
+* update trafilatura requirement from &gt;=2.0 to &gt;=2.4.0 ([#175](https://github.com/iahojenews/newsreel/issues/175)) ([9bdd7d3](https://github.com/iahojenews/newsreel/commit/9bdd7d3e03f963ea0ca98df186f1bf57c47a30ba))
+
 ## [0.4.0](https://github.com/iahojenews/newsreel/compare/v0.3.6...v0.4.0) (2026-12-19)
 
 
