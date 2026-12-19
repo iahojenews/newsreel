@@ -11,6 +11,7 @@ The repository is in English. The **delivery language** is what the audience see
 | `speech.*` | `nr check-speech`: written-style markers, long lead-ins, number words, passive voice, preposition chains, adverbs, clitics |
 | `voice.*` | `nr check-voice-text`: allowed fillers, contractions (spoken vs written form), number words |
 | `boilerplate`, `link_in_description` | `nr check-depth`: what is not counted as a repeat, and how "link in the description" is said |
+| `type.negations`, `type.units` | captions ([shorts.md](shorts.md) §Captions): negations take the accent colour; a unit stays in the caption group of its number |
 | `labels` | on-screen "Source:", description headings, article headings, podcast cover tag, Shorts' closing line |
 | `defaults` | `forbidden_closings`, `legal_notice` and `follow_line` when the config leaves them empty |
 

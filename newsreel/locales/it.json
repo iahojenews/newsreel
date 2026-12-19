@@ -215,5 +215,38 @@
       "scala",
       "imbuto"
     ]
+  },
+  "type": {
+    "negations": [
+      "non",
+      "mai",
+      "né",
+      "niente",
+      "nulla",
+      "nessuno",
+      "nessuna",
+      "senza"
+    ],
+    "units": [
+      "%",
+      "dollari",
+      "euro",
+      "anni",
+      "mesi",
+      "giorni",
+      "ore",
+      "minuti",
+      "secondi",
+      "volte",
+      "punti",
+      "persone",
+      "utenti",
+      "stelle",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
   }
 }

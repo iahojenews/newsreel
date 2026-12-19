@@ -220,12 +220,25 @@ def grid_of(music: Path | None) -> dict | None:
     return None
 
 
-def arrange(duration: float, bar: float, changes=(), bursts=(), reveals=(), hook: float = HOOK) -> tuple[list, list]:
+def loop_end(speech: float, g: dict | None, least: float = .5, most: float = 2.6, plain: float = .8) -> float:
+    """Where a Short that loops ends: on the first strong beat (a bar line or a half bar of the music's grid) at least
+    `least` after the last word, so the replay starts the intro on the grid; `speech + plain` without a grid. Never
+    more than `most` after the last word (the length of the end card it replaces)."""
+    if not g:
+        return round(speech + plain, 3)
+    step = g['bar'] / 2 if g['bar'] > most - least else g['bar']
+    off = g.get('offset', 0.0)
+    k = math.ceil((speech + least - off) / step - 1e-9)
+    return round(off + k * step, 3)
+
+
+def arrange(duration: float, bar: float, changes=(), bursts=(), reveals=(), hook: float = HOOK, loop: bool = False) -> tuple[list, list]:
     """The section of every bar and the list of section changes (at a bar line, with their cause).
 
     The opening bar is the intro, the hook drives, a story change lifts from the nearest bar line and drives the next
     bar, a bar with a burst or a reveal drives, explanation is calm, and the music ends on the last bar line that
-    leaves it at least 1.5 s to ring out."""
+    leaves it at least 1.5 s to ring out. A Short that loops (`loop`) ends on the intro's chord with at least 0.8 s to
+    ring, and the replay starts the intro on the next bar line."""
     nb = max(1, math.ceil(duration / bar))
     plan = ['calm'] * nb; cause = ['explanation'] * nb
     for b in range(nb):
@@ -241,7 +254,7 @@ def arrange(duration: float, bar: float, changes=(), bursts=(), reveals=(), hook
         if b + 1 < nb and plan[b + 1] == 'calm':
             plan[b + 1], cause[b + 1] = 'drive', 'story change'
     plan[0], cause[0] = 'intro', 'opening'
-    last = int((duration - 1.5) / bar)
+    last = int((duration - (.8 if loop else 1.5)) / bar)
     if 0 < last < nb:
         plan[last:], cause[last:] = ['outro'] * (nb - last), ['ending'] * (nb - last)
     out = [dict(at=round(b * bar, 3), section=s, cause=c) for b, (s, c) in enumerate(zip(plan, cause)) if not b or s != plan[b - 1]]
@@ -279,22 +292,24 @@ def _load(path: Path, seconds: float) -> np.ndarray:
     return np.tile(x, (n // max(len(x), 1) + 1, 1))[:n] if len(x) else np.zeros((n, 2), 'f4')
 
 
-def score(music: Path, duration: float, changes=(), bursts=(), reveals=(), gain: float = .18, sections: bool = True):
+def score(music: Path, duration: float, changes=(), bursts=(), reveals=(), gain: float = .18, sections: bool = True,
+          loop: bool = False):
     """The music of an edition (stereo float32) and its log: sections, stings and reveal ducks.
 
     newsreel's beds are played in sections that follow the edit; the owner's file is looped with the same gain
-    automation (sections only when a beat grid sits next to it, never a sting: its key is unknown)."""
+    automation (sections only when a beat grid sits next to it, never a sting: its key is unknown). `loop`: a Short
+    that loops, whose last chord is the intro's (see arrange)."""
     mood = mood_of(music); g = grid_of(music); log = []
     if not sections:
         x = bed(mood, duration) if mood else _load(music, duration); changes = bursts = reveals = (); plan = None
     elif mood:
-        plan, marks = arrange(duration, g['bar'], changes, bursts, reveals)
+        plan, marks = arrange(duration, g['bar'], changes, bursts, reveals, loop=loop)
         x = _stereo(_render(mood, plan, duration)); x /= max(np.abs(x).max(), 1e-9); x *= .8
         log += [dict(at=m['at'], sound=f'music:{m["section"]}', kind='music', section=m['section'], cause=m['cause']) for m in marks]
     else:
         x = _load(music, duration); plan = None
         if g:
-            plan, marks = arrange(duration, g['bar'], changes, bursts, reveals)
+            plan, marks = arrange(duration, g['bar'], changes, bursts, reveals, loop=loop)
             log += [dict(at=m['at'], sound=f'music:{m["section"]}', kind='music', section=m['section'], cause=m['cause']) for m in marks]
     x = np.asarray(x, dtype='f4')
     windows = []

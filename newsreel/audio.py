@@ -241,12 +241,47 @@ def stamp(s):
     return f'{h:02}:{m:02}:{sec:02},{ms:03}'
 
 
+def whisperx_words(segments, wav: Path, language: str, fallback: list) -> list:
+    """Word timings from WhisperX's forced alignment (BSD-2, optional: `pip install whisperx`, turned on with
+    `voice.aligner: whisperx`) of Whisper's own segments, as Whisper's word dicts ({word, start, end}). Whisper's
+    timings stay when WhisperX is missing, fails or aligns no word. Adopt it for a language only after
+    compare_timings() shows it is tighter there; Whisper stays the default."""
+    try:
+        import whisperx
+    except ImportError:
+        print('[voice] voice.aligner is whisperx but WhisperX is not installed: keeping Whisper\'s word timings', flush=True)
+        return fallback
+    try:
+        audio = whisperx.load_audio(str(wav))
+        model, meta = whisperx.load_align_model(language_code=language.split('-')[0], device='cpu')
+        got = whisperx.align([dict(start=s['start'], end=s['end'], text=s['text']) for s in segments], model, meta, audio, 'cpu',
+                             return_char_alignments=False)
+    except Exception as e:  # noqa: BLE001 - an optional model: any failure keeps Whisper's timings
+        print(f'[voice] WhisperX alignment failed ({e}): keeping Whisper\'s word timings', flush=True)
+        return fallback
+    words = [dict(word=w['word'], start=float(w['start']), end=float(w['end'])) for w in got.get('word_segments') or []
+             if w.get('start') is not None and w.get('end') is not None]
+    return words or fallback
+
+
+def compare_timings(a: list, b: list, truth: list) -> dict:
+    """Mean absolute error (s) of the word starts and ends of two aligners against hand-marked `truth`, all lists of
+    {word, start, end} in the same order: how to decide whether WhisperX is tighter on a language."""
+    def err(x):
+        pairs = list(zip(x, truth))
+        return round(sum(abs(p['start'] - q['start']) + abs(p['end'] - q['end']) for p, q in pairs) / max(2 * len(pairs), 1), 4)
+    ea, eb = err(a), err(b)
+    return {'a': ea, 'b': eb, 'tighter': 'b' if eb < ea else 'a'}
+
+
 def captions(unit: Path):
     unit = unit.resolve(); d = read(unit); i18n.use(d); aud = unit.parent / 'audio'
     model = whisper_model('base')
     prompt = '. '.join(x for x in [cfg('channel.name', ''), cfg('host.name', '')] + list(cfg('voice.pronunciations') or {}) if x)
     res = model.transcribe(str(aud / 'final.wav'), language=lang(), word_timestamps=True, fp16=False, initial_prompt=prompt[:800])
     rec = [w for s in res['segments'] for w in s.get('words', [])]
+    if (cfg('voice.aligner') or 'whisper') == 'whisperx':
+        rec = whisperx_words(res['segments'], aud / 'final.wav', lang(), rec)
     out = []
     for t in d['script_turns']:
         a, b = t['start'], t['start'] + t['duration']

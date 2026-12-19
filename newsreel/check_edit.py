@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import master
 from .util import cfg, read, tool, write
 
 # Defaults of config `video.check`. config/channel.example.json carries the same values (a test keeps them equal).
@@ -73,12 +74,73 @@ DEFAULTS = {
     'short': {
         'max_still_seconds': 2.0,
         'shot_median_seconds': [0.8, 6.0],
-        'safe_areas': {'bottom': [0.0, 0.83, 1.0, 1.0], 'right_buttons': [0.86, 0.45, 1.0, 0.83], 'top_bar': [0.0, 0.0, 1.0, 0.045]},
+        'safe_areas': master.safe_union(),  # YouTube Shorts, TikTok and Reels together (master.SAFE_AREAS)
+        'min_content_height': 0.8,  # median share of the safe area's height that the content spans in sampled frames
+        'loop_tolerance': 0.03,     # a loop ending: mean difference of the last frame from frame 0 (share of full scale)
     },
 }
 
+# The platforms' masks are master.SAFE_AREAS (one table for the layout and the check): their union is
+# DEFAULTS['short']['safe_areas'], the Short's layout (scenes_short.BOX) stays out of it, and `draw_masks` paints them
+# on a frame for a snapshot.
+def union_masks() -> dict:
+    """One area per kind (top_bar, bottom, right_buttons) that covers it on every platform (master.safe_union)."""
+    return master.safe_union()
+
+
+def safe_box(width: int, height: int, areas: dict | None = None) -> tuple[int, int, int, int]:
+    """The rows between the top and bottom masks, full width: (x0, y0, x1, y1) in pixels. The right column of buttons
+    is a further keep-out inside it (only in its own rows)."""
+    a = areas or union_masks()
+    top = max((v[3] for k, v in a.items() if v[1] <= 0.0), default=0.0)
+    bottom = min((v[1] for k, v in a.items() if v[3] >= 1.0 and v[0] <= 0.0), default=1.0)
+    return 0, int(round(top * height)), width, int(round(bottom * height))
+
+
+def boxes_under_masks(boxes: dict, width: int, height: int, areas: dict | None = None) -> list[tuple[str, str]]:
+    """(box, area) pairs where a layout box ({name: (x, y, w, h)} in pixels) overlaps a mask at all."""
+    out = []
+    for name, (x, y, w, h) in boxes.items():
+        for area, (fx0, fy0, fx1, fy1) in (areas or union_masks()).items():
+            if min(x + w, fx1 * width) - max(x, fx0 * width) > 0 and min(y + h, fy1 * height) - max(y, fy0 * height) > 0:
+                out.append((name, area))
+    return out
+
+
+def draw_masks(rgb: np.ndarray, masks: dict | None = None) -> np.ndarray:
+    """A frame (h, w, 3 uint8) with each platform's areas shaded and outlined in its own colour: the snapshot that
+    shows what the apps cover."""
+    out = rgb.astype(np.float32).copy(); h, w = out.shape[:2]
+    colours = [(255, 80, 80), (80, 200, 255), (255, 200, 60), (160, 255, 120)]
+    for k, areas in enumerate((masks or master.SAFE_AREAS).values()):
+        c = np.array(colours[k % len(colours)], np.float32)
+        for x0, y0, x1, y1 in areas.values():
+            a, b, cc, d = int(x0 * w), int(y0 * h), max(int(x1 * w), int(x0 * w) + 1), max(int(y1 * h), int(y0 * h) + 1)
+            out[b:d, a:cc] = out[b:d, a:cc] * .82 + c * .18
+            for yy in (b, d - 1):
+                out[yy, a:cc] = c
+            for xx in (a, cc - 1):
+                out[b:d, xx] = c
+    return out.clip(0, 255).astype(np.uint8)
+
+
+def content_height(gray: np.ndarray, top: int, bottom: int, edge: int = 40, share: float = .015) -> float:
+    """The share of the rows top..bottom that the content spans: from the first to the last row with at least `share`
+    of its pixels on an edge (text, a card's border, a photo). Stars and soft glows do not count."""
+    g = gray.astype(np.int16)
+    e = np.zeros_like(g, dtype=bool)
+    e[:, 1:] |= np.abs(np.diff(g, axis=1)) > edge
+    e[1:, :] |= np.abs(np.diff(g, axis=0)) > edge
+    rows = np.flatnonzero(e[top:bottom].sum(axis=1) >= max(4, share * g.shape[1]))
+    return round(float(rows[-1] - rows[0] + 1) / max(bottom - top, 1), 3) if len(rows) else 0.0
+
+
+def loop_difference(first: np.ndarray, last: np.ndarray) -> float:
+    """Mean absolute difference of two gray frames as a share of full scale: 0 when the loop is seamless."""
+    return round(float(np.mean(np.abs(first.astype(np.float32) - last.astype(np.float32)))) / 255, 4)
+
 CODES = ('motion_still', 'first_motion', 'opening_motion', 'composition', 'shot_rhythm', 'variety', 'text_load',
-         'legibility', 'safe_area', 'audio', 'hook', 'banding')
+         'legibility', 'safe_area', 'audio', 'hook', 'banding', 'loop')
 
 
 def settings(fmt: str, override: dict | None = None) -> dict:
@@ -335,9 +397,10 @@ def screen_words(scene: dict) -> int:
     return n
 
 
-def scene_timeline(scenes: list[dict], speech: float, duration: float) -> list[dict]:
+def scene_timeline(scenes: list[dict], speech: float, duration: float, tail: str = 'end') -> list[dict]:
     """The scene report's per-shot list (written by `scenes.build`): start, type, title, words on screen, how it
-    enters and how the cut into it is made. The check reads it; the retention report (#192) maps time to it."""
+    enters and how the cut into it is made. The check reads it; the retention report (#192) maps time to it.
+    `tail`: what follows the last word of a Short, `end` (the end card) or `loop` (the return to the opening)."""
     out = []
     for i, s in enumerate(scenes):
         end = scenes[i + 1]['t'] if i + 1 < len(scenes) else duration
@@ -345,10 +408,11 @@ def scene_timeline(scenes: list[dict], speech: float, duration: float) -> list[d
                     'words': screen_words(s), 'marks': len(s.get('marks') or []),
                     'entrance': s.get('entrance') or ('first' if i == 0 else s.get('_family') or 'push-in'),  # the motion family
                     'transition': None if i == 0 else s.get('transition') or ('cut' if s.get('cut') else 'push')})
-    if out and duration - speech > 1.0:  # a Short's end card: a declared hold after the last word
+    if out and (duration - speech > 1.0 or (tail == 'loop' and duration - speech > .2)):
+        # a Short's end card (a declared hold after the last word), or its loop: the opening shot coming back
         out[-1]['end'] = round(speech, 3)
         out.append({'t': round(speech, 3), 'end': round(duration, 3), 'type': 'end', 'title': '', 'words': 0, 'marks': 0,
-                    'entrance': 'end', 'transition': None, 'hold': True})
+                    'entrance': tail, 'transition': None, 'hold': tail == 'end'})
     return out
 
 
@@ -706,6 +770,8 @@ def measure(video: Path, fmt: str, s: dict, *, scenes: list[dict] | None = None,
         if fmt == 'short':
             hits = safe_area_hits(lines, W, H, s['safe_areas'])
             row['safe_area'] = sorted({h[0] for h in hits})
+            _, top, _, bottom = safe_box(gray.shape[1], gray.shape[0], s['safe_areas'])
+            row['content_height'] = content_height(gray, top, bottom)
             if hits:
                 problems.append(problem('safe_area', f'{tc(at)}: text under the platform\'s {", ".join(row["safe_area"])} area; '
                                         'move it inside the safe area.', [at, at]))
@@ -714,6 +780,19 @@ def measure(video: Path, fmt: str, s: dict, *, scenes: list[dict] | None = None,
                                     'add grain or a lighter gradient.', [at, at]))
         frames_rep.append(row)
     rep['frames'] = frames_rep
+    if fmt == 'short':  # the content spans the safe area; a loop ending comes back to frame 0
+        hs = sorted(r['content_height'] for r in frames_rep if r.get('content_height') is not None)
+        med = hs[len(hs) // 2] if hs else None
+        rep['safe_area'] = {'content_height_median': med, 'content_height_min': hs[0] if hs else None}
+        if med is not None and med < s['min_content_height']:
+            problems.append(problem('safe_area', f'The content spans {med:.0%} of the safe area\'s height in a typical frame (at least '
+                                    f'{s["min_content_height"]:.0%}); fill the vertical frame.'))
+        if scenes and scenes[-1].get('entrance') == 'loop' and dur > .2:
+            diff = loop_difference(read_frame(video, 0.0, width), read_frame(video, max(dur - 1 / 30, 0), width))
+            rep['loop'] = {'difference': diff, 'tolerance': s['loop_tolerance']}
+            if diff > s['loop_tolerance']:
+                problems.append(problem('loop', f'{tc(dur)}: the last frame differs from the first by {diff:.1%} (at most '
+                                        f'{s["loop_tolerance"]:.0%}); end on the opening shot so the Short loops.', [dur, dur]))
     rep['legibility'] = {'mm_per_px': round(mmpp, 4), 'first_frame_lines': len(first_lines or []),
                          'smallest_mm': min((r['smallest_mm'] for r in frames_rep if r['smallest_mm'] is not None), default=None),
                          'lowest_contrast': min((r['lowest_contrast'] for r in frames_rep if r['lowest_contrast'] is not None), default=None)}
@@ -798,7 +877,9 @@ def summary(rep: dict) -> dict:
     return {'shots': rep['shots']['rhythm'].get('shots'), 'median_shot': rep['shots']['rhythm'].get('median'),
             'mean_motion': rep['motion']['mean_energy'], 'first_motion': rep['motion']['first_motion'],
             'top_composition_share': rep['composition']['top_share'], 'longest_same_run': rep['composition']['longest_run'],
-            'smallest_text_mm': rep['legibility']['smallest_mm'], 'lufs': rep['audio'].get('lufs')}
+            'smallest_text_mm': rep['legibility']['smallest_mm'], 'lufs': rep['audio'].get('lufs'),
+            **({'content_height': rep['safe_area']['content_height_median']} if rep.get('safe_area') else {}),
+            **({'loop_difference': rep['loop']['difference']} if rep.get('loop') else {})}
 
 
 # ------------------------------------------------------------------ HTML timeline

@@ -203,5 +203,40 @@
       "treppe",
       "trichter"
     ]
+  },
+  "type": {
+    "negations": [
+      "nicht",
+      "nie",
+      "niemals",
+      "kein",
+      "keine",
+      "keinen",
+      "nichts",
+      "niemand",
+      "ohne",
+      "weder"
+    ],
+    "units": [
+      "%",
+      "Dollar",
+      "Euro",
+      "Jahre",
+      "Monate",
+      "Tage",
+      "Stunden",
+      "Minuten",
+      "Sekunden",
+      "Mal",
+      "Punkte",
+      "Menschen",
+      "Nutzer",
+      "Sterne",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
   }
 }
