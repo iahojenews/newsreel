@@ -48,8 +48,8 @@ function fitf(ctx, text, size, maxw, weight = 800, font = FONT) {
   return s;
 }
 const fit = (ctx, text, size, maxw, weight = 800) => fitf(ctx, text, size, maxw, weight);
-// a small label in the diagrams' type (.dgl: body font, semi-bold, the soft colour)
-const tag = (text, size, scale) => label(text, { size, scale, weight: 600, font: BODY, color: P.soft });
+// a small label in the diagrams' type (.dgl: body font, semi-bold), in ink: over the studio's glow the soft colour misses AA
+const tag = (text, size, scale) => label(text, { size, scale, weight: 650, font: BODY, color: P.ink });
 
 function tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
