@@ -22,7 +22,7 @@ Types (number of words in `on`):
 """
 import math
 
-from .scenes import BH, BW, CYAN, GOLD, INK, MINT, PINK, RED, SOFT, box, fit, ico, mk, number, row, size, tile, txt
+from .scenes import BH, BW, CYAN, GOLD, INK, MINT, PINK, RED, SOFT, box, fit, ico, mk, number, row, size, source_line, tile, txt
 from html import escape
 
 from .motion import ease, enters
@@ -82,7 +82,7 @@ def linechart(p, s, t, e, js):
         h += f'<i class="tdot" id="{q}" style="left:{x - 24:.0f}px;top:{y - 24:.0f}px"></i>'
         h += f'<div class="pin" id="{q}l" style="left:{min(max(x - 110, 0), BW - 220):.0f}px;top:{y - 130 if y > 200 else y + 30:.0f}px">{txt(i["value"], 220, 46, f"color:{GOLD}", "num")}{txt(i.get("label") or "", 220, 28, f"color:{SOFT}")}</div>'
         js.f(f'#{q}', dict(scale=0), dict(scale=1), a, .35, 'settle'); js.arrive(f'#{q}l', a, family='from-source', source=(0, 60), from_=dict(scale=.5, z=0), d=.4)
-    return h
+    return h + source_line(p, s)
 
 
 @enters('grow')

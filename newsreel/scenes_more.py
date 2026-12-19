@@ -27,7 +27,7 @@ Types (number of words in `on`):
 """
 import math
 
-from .scenes import BH, BW, CYAN, GOLD, INK, MINT, PINK, RED, SOFT, box, fit, ico, mk, number, row, size, tile, txt
+from .scenes import BH, BW, CYAN, GOLD, INK, MINT, PINK, RED, SOFT, box, fit, ico, mk, number, row, size, source_line, tile, txt
 from html import escape
 
 from .motion import ease, enters
@@ -154,7 +154,7 @@ def bars(p, s, t, e, js):
                  'card', f'background:linear-gradient(90deg,rgba(17,24,78,.9),{c});border-color:{c};transform-origin:0% 50%')
         js.arrive(f'#{q}', a - .1 if k else t + .05, axis='x', d=.8, ease_name='enter')
         js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .8)
-    return h
+    return h + source_line(p, s)
 
 
 @enters('unfold')
@@ -217,11 +217,14 @@ def quote(p, s, t, e, js):
     fs = 58 if len(words) <= 10 else 48 if len(words) <= 18 else 40
     h = box(f'{p}c', 40, 80, 800, 640, f'<div class="qm" style="color:{PINK}">“</div><div class="qt" style="font-size:{fs}px">'
             + ''.join(f'<span id="{p}w{k}">{escape(w)} </span>' for k, w in enumerate(words)) + '</div>'
-            + f'<div class="qa">{txt("— " + (s.get("name") or ""), 700, 38, f"color:{SOFT}")}</div>', 'card')
+            + f'<div class="qa">{txt("— " + (s.get("name") or ""), 700, 38, f"color:{SOFT}")}</div>'
+            + (f'<img class="qph" id="{p}ph" src="{escape(s["src"])}">' if s.get('src') else ''), 'card')  # the speaker's official photo
     js.arrive(f'#{p}c', t, to=dict(rotationY=-4), from_=dict(rotationY=-25, z=-300))
     js.append(f'tl.fromTo("#{p}c .qt span",{{opacity:.08}},{{opacity:1,duration:.12,stagger:{min(.18, 2.2 / max(len(words), 1)):.3f}}},{a - .05:.3f});')
     js.f(f'#{p}c .qm', dict(scale=0, rotationZ=-30), dict(scale=1, rotationZ=0), t + .2, .5, 'settle')
-    return h
+    if s.get('src'):
+        js.f(f'#{p}ph', dict(scale=.6, opacity=0), dict(scale=1, opacity=1), t + .3, .5, 'settle')
+    return h + source_line(p, s, 740)
 
 
 @enters('drop')
@@ -338,7 +341,7 @@ CSS = """
 .ndl{position:absolute;width:20px;height:240px;border-radius:10px;background:#F2C66D;transform-origin:50% 100%}.hub{position:absolute;width:40px;height:40px;border-radius:50%;background:#F7F8FC}
 .shk{position:absolute;left:50px;top:0;width:180px;height:200px;border:30px solid #8FA4E8;border-bottom:none;border-radius:90px 90px 0 0}
 .lkb{position:absolute;left:0;top:130px;width:280px;height:210px;border-radius:40px;background:linear-gradient(150deg,#55CEED,#3A1A96);display:flex;align-items:center;justify-content:center}
-.qm{position:absolute;left:40px;top:-20px;font:900 220px/1 DISP}.qt{position:absolute;left:60px;right:60px;top:140px;font-family:DISP;font-weight:750;line-height:1.25}.qa{position:absolute;left:60px;bottom:40px}
+.qm{position:absolute;left:40px;top:-20px;font:900 220px/1 DISP}.qt{position:absolute;left:60px;right:60px;top:140px;font-family:DISP;font-weight:750;line-height:1.25}.qa{position:absolute;left:60px;bottom:40px}.qph{position:absolute;right:36px;top:14px;width:130px;height:130px;border-radius:50%;object-fit:cover;border:6px solid #8FA4E8}
 .chip{position:absolute;width:240px;height:90px;border-radius:45px;border:4px solid;background:rgba(17,24,78,.95);display:flex;align-items:center;justify-content:center}
 .trail{position:absolute;width:60px;height:340px;border-radius:30px;background:linear-gradient(#F2C66D,rgba(255,122,217,.6) 50%,transparent);transform-origin:50% 0%}
 .ring{position:absolute;border-radius:50%;border:5px dashed rgba(85,206,237,.5)}

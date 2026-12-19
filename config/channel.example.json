@@ -330,7 +330,7 @@
       "entrance_cap": 0.75,
       "seconds_per_word": 0.25,
       "max_words": 12,
-      "evidence_kinds": ["quote", "photo", "video", "browser", "chat", "code", "terminal", "receipt", "gallery", "envelope", "idcard"],
+      "evidence_kinds": ["evidence", "quote", "photo", "video", "browser", "chat", "code", "terminal", "receipt", "gallery", "envelope", "idcard"],
       "phone_inches": 6.0,
       "min_text_mm": 0.8,
       "min_contrast": 3.0,
@@ -380,6 +380,8 @@
       "check": "warn"
     },
     "vision": true,
+    "evidence_per_story": 1,
+    "evidence_blur": [],
     "learn_from_retention": "suggest"
   }
 }
