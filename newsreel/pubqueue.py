@@ -17,7 +17,10 @@ Idempotence, in three layers:
    `newsreel queue-resolve <id> --published <video id>` or `--not-published` after checking.
 
 The publishers themselves still validate (`validate --release`) and refuse duplicates. A file lock
-keeps two workers from running at once. Publishing still needs the owner's authorization (SKILL.md
+keeps two workers from running at once. Every change to the queue file (add, cancel, resolve and each
+step of the worker) is a short read-modify-write under a second lock (`publish-queue.write.lock`), and
+the worker re-reads the file and changes only its own job by id, so a job queued, cancelled or resolved
+from the app while an upload runs is kept (#199). Publishing still needs the owner's authorization (SKILL.md
 rule 6); queueing a job is that authorization for that unit and platform.
 """
 from __future__ import annotations
@@ -25,6 +28,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -58,6 +63,47 @@ def save(q):
     f = qfile(); tmp = f.with_suffix('.tmp'); write(tmp, q); tmp.replace(f)
 
 
+WRITE_LOCK_WAIT = 30    # seconds a writer waits for another one's read-modify-write
+WRITE_LOCK_STALE = 120  # a write lock older than this was left by a process that died mid-write
+
+
+@contextmanager
+def editing():
+    """The queue, loaded under the write lock and saved when the block ends without an error.
+
+    Keep the block short (no platform calls inside): every writer, the app included, waits for it."""
+    path = data_dir() / 'publish-queue.write.lock'; path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + WRITE_LOCK_WAIT
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY); break
+        except FileExistsError:
+            try:
+                if time.time() - path.stat().st_mtime > WRITE_LOCK_STALE:
+                    path.unlink(missing_ok=True); continue
+            except OSError:
+                continue  # removed between the open and the stat: try again
+            if time.monotonic() > deadline:
+                raise SystemExit(f'The publishing queue is busy ({path}). Try again in a moment.') from None
+            time.sleep(0.05)
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        q = load()
+        yield q
+        save(q)
+    finally:
+        os.close(fd); path.unlink(missing_ok=True)
+
+
+def _update(jid, change):
+    """Re-reads the queue and applies `change(job)` to the job with this id only; returns a copy of it (None if gone)."""
+    with editing() as q:
+        job = next((j for j in q['jobs'] if j['id'] == jid), None)
+        if job is not None:
+            change(job)
+        return dict(job) if job is not None else None
+
+
 def rel(unit: Path):
     unit = Path(unit).resolve()
     try:
@@ -86,15 +132,16 @@ def add(unit: Path, platform: str, at: datetime | None = None, privacy: str | No
     unit = Path(unit).resolve()
     if not unit.exists():
         raise SystemExit(f'{unit} not found')
-    now = now or _now(); q = load(); jid = job_id(platform, unit)
-    job = next((j for j in q['jobs'] if j['id'] == jid), None)
-    if job and job['state'] not in ('CANCELLED', 'FAILED'):
-        return {'action': 'exists', **job}
+    now = now or _now(); jid = job_id(platform, unit)
     pid = published_id(platform, unit)
-    new = {'id': jid, 'platform': platform, 'unit': rel(unit), 'privacy': privacy, 'not_before': (at or now).isoformat(),
-           'state': 'PUBLISHED' if pid else 'PENDING', 'attempts': 0, 'created_at': now.isoformat(), 'history': [],
-           'result': {'id': pid, 'note': 'already published before queueing'} if pid else None, 'next_attempt_at': None, 'last_error': None}
-    q['jobs'] = [j for j in q['jobs'] if j['id'] != jid] + [new]; save(q)
+    with editing() as q:
+        job = next((j for j in q['jobs'] if j['id'] == jid), None)
+        if job and job['state'] not in ('CANCELLED', 'FAILED'):
+            return {'action': 'exists', **job}
+        new = {'id': jid, 'platform': platform, 'unit': rel(unit), 'privacy': privacy, 'not_before': (at or now).isoformat(),
+               'state': 'PUBLISHED' if pid else 'PENDING', 'attempts': 0, 'created_at': now.isoformat(), 'history': [],
+               'result': {'id': pid, 'note': 'already published before queueing'} if pid else None, 'next_attempt_at': None, 'last_error': None}
+        q['jobs'] = [j for j in q['jobs'] if j['id'] != jid] + [new]
     return {'action': 'added' if not job else 're-added', **new}
 
 
@@ -163,44 +210,69 @@ def _event(job, now, what, detail=''):
     job['history'].append({'at': now.isoformat(), 'event': what, **({'detail': detail} if detail else {})})
 
 
+def _due(job, now):
+    return (job['state'] in ('PENDING', 'RETRY') and _ts(job['not_before']) <= now
+            and (not job.get('next_attempt_at') or _ts(job['next_attempt_at']) <= now))
+
+
+def _settle(job, now, result, unit):
+    """Applies a publisher's answer to the job (already re-read from the file)."""
+    kind, why = classify(result)
+    after = published_id(job['platform'], unit) if unit.exists() else None
+    if kind == 'unknown' or (kind not in ('published', 'duplicate') and after and result.get('status') != 'FAILED'):
+        job.update(state='NEEDS_CHECK', last_error=why or f'the platform has id {after} but did not confirm the post')
+    elif kind in ('published', 'duplicate'):
+        job.update(state='PUBLISHED', result={'id': after or result.get('video_id') or result.get('publish_id'), 'url': result.get('url')}, last_error=None)
+    elif kind == 'temporary' and job['attempts'] < MAX_ATTEMPTS:
+        wait = BACKOFF_MIN[min(job['attempts'] - 1, len(BACKOFF_MIN) - 1)]
+        job.update(state='RETRY', last_error=why, next_attempt_at=(now + timedelta(minutes=wait)).isoformat())
+    else:
+        job.update(state='FAILED', last_error=why if kind == 'permanent' else f'gave up after {job["attempts"]} attempts: {why}')
+    _event(job, now, job['state'].lower(), job.get('last_error') or '')
+
+
 def run(now=None, publishers=None, max_jobs: int | None = None, dry_run=False):
+    """Publishes the due jobs, one at a time.
+
+    The queue file is never held across a platform call: each step re-reads it under the write lock and
+    changes only the job being worked on, so jobs added, cancelled or resolved meanwhile are kept (#199)."""
     now = now or _now(); publishers = publishers or default_publishers(); done = []
     with Lock(data_dir() / 'publish-queue.lock'):
-        q = load()
-        for job in q['jobs']:
-            if job['state'] == 'RUNNING':  # a previous worker died mid-call: the upload may have happened
-                job['state'] = 'NEEDS_CHECK'; _event(job, now, 'needs_check', 'worker stopped during the call; check the platform before resolving')
-        save(q)
-        due = [j for j in q['jobs'] if j['state'] in ('PENDING', 'RETRY') and _ts(j['not_before']) <= now
-               and (not j.get('next_attempt_at') or _ts(j['next_attempt_at']) <= now)]
-        due.sort(key=lambda j: j['not_before'])
-        for job in due[:max_jobs] if max_jobs else due:
-            unit = unit_path(job)
-            pid = published_id(job['platform'], unit) if unit.exists() else None
-            if pid:
-                job.update(state='PUBLISHED', result={'id': pid, 'note': 'found in the manifest; not called again'})
-                _event(job, now, 'already_published'); done.append({'id': job['id'], 'state': 'PUBLISHED'}); save(q); continue
+        with editing() as q:
+            for job in q['jobs']:
+                if job['state'] == 'RUNNING':  # a previous worker died mid-call: the upload may have happened
+                    job['state'] = 'NEEDS_CHECK'; _event(job, now, 'needs_check', 'worker stopped during the call; check the platform before resolving')
+            due = sorted((j for j in q['jobs'] if _due(j, now)), key=lambda j: j['not_before'])
+        for picked in due[:max_jobs] if max_jobs else due:
+            jid = picked['id']; unit = unit_path(picked)
             if dry_run:
-                done.append({'id': job['id'], 'would_publish': job['unit'], 'platform': job['platform']}); continue
-            job['state'] = 'RUNNING'; job['attempts'] += 1; _event(job, now, 'start', f'attempt {job["attempts"]}'); save(q)
+                if unit.exists() and published_id(picked['platform'], unit):
+                    done.append({'id': jid, 'state': 'PUBLISHED', 'note': 'already in the manifest; would not be called'})
+                else:
+                    done.append({'id': jid, 'would_publish': picked['unit'], 'platform': picked['platform']})
+                continue
+            step = {}
+
+            def claim(job):
+                if not _due(job, now):  # cancelled, resolved or rescheduled from the app since the run began
+                    step['skip'] = True; return
+                pid = published_id(job['platform'], unit) if unit.exists() else None
+                if pid:
+                    job.update(state='PUBLISHED', result={'id': pid, 'note': 'found in the manifest; not called again'})
+                    _event(job, now, 'already_published'); step['published'] = True; return
+                job['state'] = 'RUNNING'; job['attempts'] += 1; _event(job, now, 'start', f'attempt {job["attempts"]}')
+            job = _update(jid, claim)
+            if job is None or step.get('skip'):
+                continue
+            if step.get('published'):
+                done.append({'id': jid, 'state': 'PUBLISHED'}); continue
             try:
                 result = publishers[job['platform']](unit, job.get('privacy'))
             except Exception as e:  # noqa: BLE001 - the call may have reached the platform: a person checks
                 result = {'ok': False, 'stage': 'exception', 'error': {'code': type(e).__name__, 'hint': str(e)[:200]}}
-            kind, why = classify(result)
-            after = published_id(job['platform'], unit)
-            if kind == 'unknown' or (kind not in ('published', 'duplicate') and after and result.get('status') != 'FAILED'):
-                job.update(state='NEEDS_CHECK', last_error=why or f'the platform has id {after} but did not confirm the post')
-            elif kind in ('published', 'duplicate'):
-                pid = published_id(job['platform'], unit)
-                job.update(state='PUBLISHED', result={'id': pid or result.get('video_id') or result.get('publish_id'), 'url': result.get('url')}, last_error=None)
-            elif kind == 'temporary' and job['attempts'] < MAX_ATTEMPTS:
-                wait = BACKOFF_MIN[min(job['attempts'] - 1, len(BACKOFF_MIN) - 1)]
-                job.update(state='RETRY', last_error=why, next_attempt_at=(now + timedelta(minutes=wait)).isoformat())
-            else:
-                job.update(state='FAILED', last_error=why if kind == 'permanent' else f'gave up after {job["attempts"]} attempts: {why}')
-            _event(job, now, job['state'].lower(), job.get('last_error') or ''); save(q)
-            done.append({'id': job['id'], 'platform': job['platform'], 'unit': job['unit'], 'state': job['state'], 'error': job.get('last_error')})
+            job = _update(jid, lambda j: _settle(j, now, result, unit))
+            if job is not None:
+                done.append({'id': jid, 'platform': job['platform'], 'unit': job['unit'], 'state': job['state'], 'error': job.get('last_error')})
     return {'ok': not any(d.get('state') in ('FAILED', 'NEEDS_CHECK') for d in done), 'processed': done, 'dry_run': dry_run}
 
 
@@ -261,20 +333,23 @@ def _find(q, jid):
 
 
 def cancel(jid, now=None):
-    q = load(); job = _find(q, jid)
-    if job['state'] in ('PUBLISHED', 'RUNNING'):
-        raise SystemExit(f'{jid} is {job["state"]}; it cannot be cancelled.')
-    job['state'] = 'CANCELLED'; _event(job, now or _now(), 'cancelled'); save(q); return job
+    with editing() as q:
+        job = _find(q, jid)
+        if job['state'] in ('PUBLISHED', 'RUNNING'):
+            raise SystemExit(f'{jid} is {job["state"]}; it cannot be cancelled.')
+        job['state'] = 'CANCELLED'; _event(job, now or _now(), 'cancelled')
+    return job
 
 
 def resolve(jid, published: str | None, now=None):
     """After a person checked the platform: the video exists (its id) or it does not (back to PENDING)."""
-    q = load(); job = _find(q, jid)
-    if job['state'] != 'NEEDS_CHECK':
-        raise SystemExit(f'{jid} is {job["state"]}; only NEEDS_CHECK is resolved by hand.')
-    if published:
-        job.update(state='PUBLISHED', result={'id': published, 'note': 'confirmed by a person'})
-        _event(job, now or _now(), 'resolved_published', published)
-    else:
-        job.update(state='PENDING', next_attempt_at=None); _event(job, now or _now(), 'resolved_not_published')
-    save(q); return job
+    with editing() as q:
+        job = _find(q, jid)
+        if job['state'] != 'NEEDS_CHECK':
+            raise SystemExit(f'{jid} is {job["state"]}; only NEEDS_CHECK is resolved by hand.')
+        if published:
+            job.update(state='PUBLISHED', result={'id': published, 'note': 'confirmed by a person'})
+            _event(job, now or _now(), 'resolved_published', published)
+        else:
+            job.update(state='PENDING', next_attempt_at=None); _event(job, now or _now(), 'resolved_not_published')
+    return job
