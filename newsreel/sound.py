@@ -334,7 +334,9 @@ MOTION = {'arrive': ('pop', None), 'grow': ('pop', None), 'drop': ('impact', 'so
           'interrupt': ('glitch', ''), 'whip': ('whoosh', 'fast'), 'leave': None, 'cascade': None, 'hold': None,
           'push': None, 'pull': None, 'pan': None, 'orbit': None, 'rack': None}
 TRANSITION = {'cut': None, 'dissolve': None, 'push': ('whoosh', 'slow'), 'wipe': ('whoosh', 'fast-right'),
-              'wipe-back': ('whoosh', 'fast-left'), 'iris': ('whoosh', 'slow'), 'whip': ('whoosh', 'fast')}
+              'wipe-back': ('whoosh', 'fast-left'), 'iris': ('whoosh', 'slow'), 'whip': ('whoosh', 'fast'),
+              # the camera's moves between two scenes of a story (newsreel/camera.py); a focus pull is quiet
+              'pan': ('whoosh', 'slow'), 'pull': ('whoosh', 'slow'), 'orbit': ('whoosh', 'slow'), 'rack': None}
 # the scene modules still name a sound per scene kind for the marks they animate (until their scenes call motion());
 # these are the v2 families those names play
 LEGACY = {'pass': ('whoosh', 'slow'), 'rise': ('shimmer', ''), 'thud': ('impact', 'soft'), 'drop': ('sub-drop', ''),

@@ -35,6 +35,8 @@ Types (number of words in `on`):
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
 the whole frame) and two scenes in a row never stand the same way; a new story opens with a full-frame transition.
+The scenes stand on one stage filmed by one camera (newsreel/camera.py): between two scenes of a story the camera moves
+(pan, push, pull, whip, orbit, rack) and FRAMES are the framing presets it lands on; `on` marks get a lens push.
 Icons: any installed Iconify name (lucide:*, tabler:*, simple-icons:*).
 Numbers follow the delivery language (decimal and thousands separators from newsreel/locales).
 """
@@ -45,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import camera as _camera
 from . import check_edit, i18n, motion
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
@@ -200,8 +203,11 @@ def txt(text, avail, base, style='', cls='', id_='', low=26):
     return f'<div class="t {cls}" {f"id={id_}" if id_ else ""} style="font-size:{size(text, avail, base, low)}px;{style}">{escape(text)}</div>'
 
 
-def box(id_, x, y, w, h, inner='', cls='card', style=''):
-    return f'<div class="{cls}" id="{id_}" style="left:{x:g}px;top:{y:g}px;width:{w:g}px;height:{h:g}px;{style}">{inner}</div>'
+def box(id_, x, y, w, h, inner='', cls='card', style='', shot=None):
+    """An element of a scene at (x, y) in the scene's px. `shot=k`: the camera pushes to it on the scene's k-th mark
+    (`data-shot`, newsreel/camera.py)."""
+    ds = f' data-shot="{int(shot)}"' if shot is not None else ''
+    return f'<div class="{cls}" id="{id_}"{ds} style="left:{x:g}px;top:{y:g}px;width:{w:g}px;height:{h:g}px;{style}">{inner}</div>'
 
 
 def ico(name, s=72, color=INK):
@@ -293,7 +299,7 @@ def counter(p, s, t, e, js):
         h += js.burst(p + 'o', 440, 390, .25, CYAN, p + 'o', 22); js.pulse(f'#{p}n', .95, 1.1)
     if s.get('then'):
         b = mk(m, 1, t, e); th = s['then']
-        h += box(f'{p}th', 250, 570, 520, 170, f'<div class="cc">{txt(th["value"], 440, 78, f"color:{CYAN}", id_=p + "tn")}{txt(th["label"], 440, 34, f"color:{SOFT}")}</div>', 'card hot')
+        h += box(f'{p}th', 250, 570, 520, 170, f'<div class="cc">{txt(th["value"], 440, 78, f"color:{CYAN}", id_=p + "tn")}{txt(th["label"], 440, 34, f"color:{SOFT}")}</div>', 'card hot', shot=1)
         js.arrive(f'#{p}th', b - .1, family='from-source', source=(0, -260), anticipate=f'#{p}pill'); js.count(f'#{p}tn', th['value'], b - .1, .8)
         js.move(f'#{p}c', b - .1, dict(y=-60, z=-70), .6)
     return h
@@ -382,7 +388,7 @@ def switches(p, s, t, e, js):
     it = s['items']; n = len(it); rh = 230; y0 = (BH - n * rh - (n - 1) * 40) / 2; h = ''
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); q = f'{p}r{k}'
-        h += box(q, 40, y0 + k * (rh + 40), 800, rh, f'<div class="rowc">{ico(i["icon"], 110, INK)}{txt(i["label"], 320, 70)}<div class="sw" id="{q}sw"><b id="{q}k"></b></div></div>')
+        h += box(q, 40, y0 + k * (rh + 40), 800, rh, f'<div class="rowc">{ico(i["icon"], 110, INK)}{txt(i["label"], 320, 70)}<div class="sw" id="{q}sw"><b id="{q}k"></b></div></div>', shot=k)
         js.arrive(f'#{q}', t + .1 * k, to=dict(rotationY=6, z=-40 * k), from_=dict(z=-260), d=.6)  # one tilt for all rows: opposite tilts cross in 3D and cut a seam in the card below
         js.to(f'#{q}k', dict(x=-92), a, .28, 'snap'); js.to(f'#{q}sw', dict(backgroundColor='#33447F'), a, .28)
         js.emphasize(f'#{q} .ic', a); js.to(f'#{q}', dict(borderColor=MINT), a + .1, .3)
@@ -395,7 +401,7 @@ def price(p, s, t, e, js):
     for k, i in enumerate(it):
         a = mk(s['marks'], k, t, e); c = TONE[i.get('tone', 'info')]; q = f'{p}t{k}'
         h += box(q, 60 + 40 * (k % 2), y0 + k * (ch + 36), 740, ch,
-                 f'<div class="tag"><div class="hole"></div><div>{txt(i["label"], 560, 42, f"color:{SOFT}")}{txt(i["value"], 560, 108, f"color:{c}", "num", q + "v")}{txt(i["note"], 560, 38) if i.get("note") else ""}</div></div>', 'card', f'border-color:{c}')
+                 f'<div class="tag"><div class="hole"></div><div>{txt(i["label"], 560, 42, f"color:{SOFT}")}{txt(i["value"], 560, 108, f"color:{c}", "num", q + "v")}{txt(i["note"], 560, 38) if i.get("note") else ""}</div></div>', 'card', f'border-color:{c}', shot=k)
         js.arrive(f'#{q}', a - .12 if k else t + .05, to=dict(rotationY=(-1) ** k * 8), from_=dict(rotationX=0, rotationY=-120, z=-300, transformOrigin='0% 50%'))  # a tag unfolds on its hole
         if not k: js.f(f'#{q}v', dict(opacity=0), dict(opacity=1), a, .2)  # the label enters with the scene; the value only appears when said
         js.pulse(f'#{q}v', a + .25, 1.12)
@@ -734,12 +740,24 @@ def families(scenes):
     return scenes
 
 
-def stage(js, scenes, speech, hd, fmt='short', W=W):
+def stage(js, scenes, speech, hd, fmt='short', W=W, rig=None):
+    """The scenes on one stage, filmed by one camera (newsreel/camera.py): between two scenes of a story the camera
+    moves and the previous object stays in view while it does; a story change, the brand sting and the teaser cut.
+    `rig`: the camera (a camera.Rig; None: a default one, `video.camera` and `video.camera_quality` from the config)."""
     body, heads = '', ''
     if fmt == 'episode':
         layouts(scenes)
     families(scenes)
+    if rig is None:
+        on, quality = _camera.settings(cfg)
+        rig = _camera.Rig(fmt, quality, (BW, BH)); rig.on = on
+    js.rig = rig  # for the rhythm (#184): camera.accent(js, js.rig, t) fills a stretch with a lens accent
+    _camera.plan(scenes, fmt, FRAMES if fmt == 'episode' else None, rig.on)
     cuts = 0
+    for i, s in enumerate(scenes):  # how long each move takes: what fits between the scenes on both sides
+        if s['_move'] in _camera.MOVES:
+            e = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech
+            s['_move_d'] = _camera.timing(s['_move'], max(min(s['t'] - scenes[i - 1]['t'], e - s['t']) * .6, .3))[0]
     for i, s in enumerate(scenes):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0; js.family = s['_family']
@@ -747,27 +765,51 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if s['type'] in ('photo', 'clip'):
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
         s['_t'], s['_d'] = t, max(end - t, .5)
+        n0 = len(js)
         html = SCENES[s["type"]](sid, s, t, end, js)
         if s.get('src') and s['type'] in DRESSABLE:  # the story's official photo or video inside the drawn object
             html = _media.dress(html, s, sid)
-        body += f'<section class="sc" id="{sid}">{html}</section>'
+        body += _camera.slot_html(i, s['_slot'], f'<section class="sc" id="{sid}">{html}</section>')
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
-        first = js.first
+        first, mv = js.first, s['_move']
+        nxt = scenes[i + 1] if i + 1 < len(scenes) else None
         if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
             js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:{motion.ease("enter")}}},0);'); s['_settle'] = True
-        if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
-            js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
-        if i and s.get('cut'):
-            cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
-        js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
-        if not first:
-            js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
-            js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("enter")}}},{t});')
+        if mv in _camera.MOVES:  # the camera travels: the move is the transition, the framing follows it
+            d = s['_move_d']
+            a, _ = _camera.move(js, rig, mv, t, scenes[i - 1]['_slot'], s['_slot'], f'#s{i - 1}', f'#{sid}', d=d,
+                                side=1 if i % 2 else -1)
+            s['_move_at'] = a
+            if fr and scenes[i - 1].get('layout') != s['layout']:  # the framing preset changes with the move
+                js.to('#cam', fr['cam'], a, d, 'travel'); js.to('#disc', fr['disc'], a, d, 'travel')
+            js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
+        else:
+            if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
+                js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
+            if i and s.get('cut'):
+                cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
+            if i == 0:
+                _camera.place(js, rig, s['_slot'], 0)
+            elif rig.lens_until > 0:
+                _camera.place(js, rig, s['_slot'], t - .01)
+            js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
+            if not first:
+                js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
+                js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("enter")}}},{t});')
         js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:{motion.DUR["base"]},stagger:.06,ease:{motion.ease("enter")}}},{t});'))
         for b in s.get('beat_marks', []):
             accent(js, i, b)
-        if i + 1 < len(scenes):  # the exit mirrors the scene's entrance family, shorter than it
+        # a shot size inside the scene: the lens pushes to what acts on one of its words, and pulls back after it
+        next_move = end - _camera.LEAD * nxt['_move_d'] if nxt is not None and nxt.get('_move') in _camera.MOVES else end
+        tg = _camera.targets(html, ''.join(js[n0:]), s.get('marks') or [])
+        pick = _camera.pick_push(s, tg, end, next_move) if s['type'] not in _camera.CUT_KINDS else None
+        if pick:
+            j, back = pick
+            _camera.push_to(js, rig, tg[j], s['marks'][j], back, (s['_slot']['w'], s['_slot']['h']))
+            s['_push'] = (tg[j] or {}).get('id') or 'object'
+        if nxt is not None and nxt.get('_move') not in _camera.MOVES:  # a cut: the exit mirrors the entrance family
             js.leave(f'#{sid}', end - .24, s['_family'], .26); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
+        if nxt is not None:
             js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
     return body, heads
 
@@ -956,10 +998,15 @@ def build(unit: Path):
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
-    for k in range(34):
+    cam_on, quality = _camera.settings(cfg)
+    rig = _camera.Rig(fmt, quality, (BW, BH)); rig.on = cam_on
+    for k in range(34):  # the far layer: with the camera it moves by parallax (camera.py), else a slow linear drift
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
-        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:{motion.ease("linear")}}},0);')
-    js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:{motion.ease("linear")}}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:{motion.ease("linear")}}},0);')
+        if not cam_on:
+            js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:{motion.ease("linear")}}},0);')
+    if not cam_on:
+        js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:{motion.ease("linear")}}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:{motion.ease("linear")}}},0);')
+    near = _camera.motes(rnd, Wd, Hd) if cam_on else ''
     USED.clear(); _sound.CUES.clear()
     def bring(rel: str) -> str:  # an official photo or video goes with the project
         f = (unit.parent / rel).resolve()
@@ -979,7 +1026,7 @@ def build(unit: Path):
     music = music if music and music.exists() else None
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
-    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
+    body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd, rig)
     for i, b in fill_gaps(scenes, speech, js.holds):  # after the scenes: a deliberate hold (js.hold) is not filled
         accent(js, i, b)
     bad = gaps(scenes, speech, js.holds)
@@ -1027,8 +1074,8 @@ def build(unit: Path):
     lang = escape(i18n.L()['code']); mblur = ' data-motion-blur="on"' if blur else ''
     html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
-            f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}<div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
-            f'<div id="cam">{body}</div>{heads}{caps}{end}<div id="cut"></div>'
+            f'<div id="far"><div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}</div><div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
+            f'<div id="cam"><div id="lens"><div id="world">{body}</div></div></div><div id="near">{near}</div>{heads}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
@@ -1036,6 +1083,7 @@ def build(unit: Path):
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
                families=[s.get('_family') for s in scenes],
+               camera=dict(rig.report(), on=cam_on, move_share=_camera.share_of_moves(scenes), problems=_camera.problems(scenes)),
                timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
@@ -1153,7 +1201,7 @@ from . import scenes_media as _media  # noqa: E402
 
 SCENES.update({f.__name__: f for f in _media.MORE})
 SOUND.update(_media.SOUND)
-PIECES_CSS += motion.CSS + _media.CSS + """
+PIECES_CSS += motion.CSS + _camera.CSS + _media.CSS + """
 .dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
 """
 DRESSABLE = {'device', 'phones', 'browser', 'video'}
