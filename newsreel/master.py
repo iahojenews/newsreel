@@ -16,6 +16,8 @@ data/master-measurements.csv, which is what the duration and size limits were ch
 `newsreel metadata <unit>` writes the per-platform metadata (title, description, tags, language,
 privacy, schedule, AI label, cover) in one normalized file and checks each platform's limits.
 Platform limits change: check them against the platforms' current documentation (`PLATFORMS`).
+`texture_cost` measures what the look's grain and dither (newsreel/look.py) add to a master at the same quality
+setting (at most TEXTURE_MAX_INCREASE); `scripts/look_cost.py` renders the reference reel both ways to measure it.
 """
 from __future__ import annotations
 
@@ -129,6 +131,22 @@ def check(m: dict, fmt: str):
         if p['max_bytes'] and m['bytes'] > p['max_bytes']: why.append(f'{m["mb"]} MB > {p["max_bytes"] // MB} MB')
         fits[name] = {'ok': not why, 'why': why}
     return {'ok': not problems, 'problems': problems, 'fits': fits}
+
+
+TEXTURE_MAX_INCREASE = .15  # the grain and dither of the look (#188) may cost at most this much file size
+
+
+def texture_cost(plain: Path, textured: Path, fmt: str) -> dict:
+    """What the look's texture pass costs: the same render without and with grain and dither, at the same
+    quality setting. Fails above TEXTURE_MAX_INCREASE, or when the textured master leaves the platform contract."""
+    a, b = measure(plain), measure(textured)
+    inc = (b['bytes'] - a['bytes']) / a['bytes'] if a['bytes'] else 0.0
+    r = check(b, fmt)
+    problems = list(r['problems'])
+    if inc > TEXTURE_MAX_INCREASE:
+        problems.append(f'grain and dither add {inc:.0%} to the file (at most {TEXTURE_MAX_INCREASE:.0%}); lower video.look.grain')
+    return {'ok': not problems, 'increase': round(inc, 4), 'plain_mbps': a['mbps'], 'textured_mbps': b['mbps'],
+            'plain_bytes': a['bytes'], 'textured_bytes': b['bytes'], 'fits': r['fits'], 'problems': problems}
 
 
 def unit_video(unit: Path):

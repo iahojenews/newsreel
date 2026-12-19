@@ -5,11 +5,11 @@ the pixels of the MP4 and listens to its mix, with FFmpeg and numpy only, and fa
 a stretch where nothing moves, an opening without motion or on the logo, shots that all look alike, a monotonous
 rhythm, a text too long to read in the time it is on screen, text too small or too faint on a phone, text under a
 platform's buttons, a mix that is too loud or buries the voice, an effect repeated over and over, a dead silence,
-and banding in dark gradients.
+banding in dark gradients, and frames that are mostly dead, untextured colour (`flat_share`).
 
 Every measurement is a plain function of arrays or of the scene timeline, so other checks reuse them:
 `motion_curve`, `detect_shots`, `layout_signature` and `composition_groups` (the reference profile, #196),
-`shot_timeline` (retention by scene, #192), `text_lines`, `banding_score`, `voice_music_ratio`, `silences`.
+`shot_timeline` (retention by scene, #192), `text_lines`, `banding_score`, `flat_share`, `voice_music_ratio`, `silences`.
 
 `nr check-edit <unit>` writes video/edit-report.json and video/edit-report.html (a one-page timeline with the
 thumbnails, the motion curve, the cuts, the sounds and each problem). `nr validate --release` runs it.
@@ -71,6 +71,7 @@ DEFAULTS = {
     'silence_db': -50.0,
     'hook_seconds': 5.0,            # no brand card before this second
     'banding_share': 0.25,          # share of the dark smooth area drawn as a coarse staircase
+    'flat_share': 0.4,              # share of a frame in dead-flat 16 px blocks (no texture at all) allowed
     'episode': {},
     'short': {
         'max_still_seconds': 2.0,
@@ -141,7 +142,7 @@ def loop_difference(first: np.ndarray, last: np.ndarray) -> float:
     return round(float(np.mean(np.abs(first.astype(np.float32) - last.astype(np.float32)))) / 255, 4)
 
 CODES = ('motion_still', 'first_motion', 'opening_motion', 'composition', 'shot_rhythm', 'variety', 'text_load',
-         'legibility', 'safe_area', 'audio', 'hook', 'banding', 'loop')
+         'legibility', 'safe_area', 'audio', 'hook', 'banding', 'loop', 'flat')
 
 
 def settings(fmt: str, override: dict | None = None) -> dict:
@@ -215,11 +216,16 @@ def thumbnail(video: Path, at: float, width: int = 192) -> str:
 
 
 # ------------------------------------------------------------------ 1-2. motion
-def frame_diffs(frames: np.ndarray) -> np.ndarray:
-    """Mean absolute difference between each frame and the one before, in % of full scale (first value 0)."""
+NOISE_LEVELS = 2  # a pixel that changes this little between frames is grain, dither or encoder noise, not motion
+
+
+def frame_diffs(frames: np.ndarray, noise: int = NOISE_LEVELS) -> np.ndarray:
+    """Mean absolute difference between each frame and the one before, in % of full scale (first value 0).
+    Changes of at most `noise` levels count as none: film grain (#188) must not pass for motion."""
     if len(frames) < 2:
         return np.zeros(len(frames))
-    d = np.abs(np.diff(frames.astype(np.int16), axis=0)).mean(axis=(1, 2)) / 2.55
+    d = np.abs(np.diff(frames.astype(np.int16), axis=0))
+    d = np.where(d <= noise, 0, d).mean(axis=(1, 2)) / 2.55
     return np.concatenate([[0.0], d])
 
 
@@ -631,7 +637,20 @@ def effect_repetition(log: list[dict]) -> dict:
     return {'effects': len(kinds), 'shares': shares(kinds), 'longest_run': best, 'run_sound': who, 'run_at': at}
 
 
-# ------------------------------------------------------------------ 11. banding
+# ------------------------------------------------------------------ 11. banding and flat areas
+def flat_share(gray: np.ndarray, block: int = 16, std_min: float = .8) -> float:
+    """Share of the frame in `block` px squares whose pixels barely vary (standard deviation under `std_min`
+    levels): dead, untextured colour. A backdrop with grain and dither (newsreel/look.py) keeps it near 0."""
+    g = np.asarray(gray, np.float64)
+    if g.ndim == 3:
+        g = g.mean(axis=2)
+    h, w = (g.shape[0] // block) * block, (g.shape[1] // block) * block
+    if not h or not w:
+        return 0.0
+    b = g[:h, :w].reshape(h // block, block, w // block, block)
+    return round(float((b.std(axis=(1, 3)) < std_min).mean()), 3)
+
+
 def banding_score(gray: np.ndarray, dark: int = 72, min_step: int = 2, max_step: int = 6, run_frac: float = .012) -> dict:
     """Coarse staircases in dark smooth gradients: rows (and columns) where flat runs at least `run_frac` of the
     frame long step up or down by 2-6 levels in the same direction. Returns the share of the dark area they cover."""
@@ -765,8 +784,8 @@ def measure(video: Path, fmt: str, s: dict, *, scenes: list[dict] | None = None,
             ln['mm'] = round(ln['h'] * mmpp, 2)
         if x.get('first'):
             first_lines = lines; continue
-        band = banding_score(gray)
-        row = {'at': at, 'lines': len(lines), 'smallest_mm': min((ln['mm'] for ln in lines), default=None),
+        band = banding_score(gray); flat = flat_share(gray)
+        row = {'flat': flat, 'at': at, 'lines': len(lines), 'smallest_mm': min((ln['mm'] for ln in lines), default=None),
                'lowest_contrast': min((ln['contrast'] for ln in lines), default=None), 'banding': band}
         small_ = [ln for ln in lines if ln['mm'] < s['min_text_mm']]
         faint = [ln for ln in lines if ln['contrast'] < s['min_contrast']]
@@ -787,6 +806,9 @@ def measure(video: Path, fmt: str, s: dict, *, scenes: list[dict] | None = None,
         if band['dark_share'] > .1 and band['banded_share'] > s['banding_share']:
             problems.append(problem('banding', f'{tc(at)}: banding in a dark gradient ({band["banded_share"]:.0%} of the dark area); '
                                     'add grain or a lighter gradient.', [at, at]))
+        if flat > s['flat_share']:
+            problems.append(problem('flat', f'{tc(at)}: {flat:.0%} of the frame is flat, untextured colour (at most '
+                                    f'{s["flat_share"]:.0%}); a backdrop set with grain (video.look) keeps it alive.', [at, at]))
         frames_rep.append(row)
     rep['frames'] = frames_rep
     if fmt == 'short':  # the content spans the safe area; a loop ending comes back to frame 0
@@ -867,8 +889,13 @@ def run(unit: Path, report_only: bool = False, override: dict | None = None, aga
     s = settings(fmt, override)
     sr = read(p['scene_report']) if p['scene_report'].is_file() else {}
     scenes = sr.get('timeline') or None
+    look_contrast = (sr.get('look') or {}).get('contrast') or []
     log = read(p['sound_log']) if p['sound_log'].is_file() else None
     rep = measure(p['video'], fmt, s, scenes=scenes, unit=d, voice=p['voice'] if p['voice'].is_file() else None, sound_log=log)
+    for x in look_contrast:  # the look's sets and materials with the channel's colours (newsreel/look.py)
+        rep['problems'].append(problem('legibility', f'{x["what"]}: its {x["text"]} has {x["ratio"]}:1 contrast (WCAG AA '
+                                       f'wants {x["need"]}:1); change the style or the colours.'))
+        rep['ok'] = False
     rep['settings'] = {k: v for k, v in s.items() if k not in ('episode', 'short')}
     if against:
         from . import reference_profile

@@ -57,6 +57,7 @@ from . import camera as _camera
 from . import check_edit, i18n, kinetic, motion, rhythm
 from . import director as _director
 from . import transitions as _tx
+from . import look as _look
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -246,6 +247,12 @@ class Js(list, motion.Motion):
     """The paused timeline being written: JS statements, plus the motion primitives (newsreel/motion.py)."""
     first = False  # in the 1st scene, what enters at 0 s is already visible (the 1st frame becomes the feed preview)
     cue_marks = USED  # the motion primitives give their sound on the action marks (sound.motion)
+    look = None  # the look profile (newsreel/look.py) when the edition draws with it: light on emphasis, depth on accents
+
+    def emphasize(self, sel, t, k=1.18):
+        super().emphasize(sel, t, k)
+        if self.look:
+            _look.sweep(self, sel, t)
 
     def f(self, sel, a, b, t, d=.6, ease='enter'):
         """A fromTo with an ease token; prefer js.arrive for an entrance."""
@@ -652,13 +659,13 @@ LAYOUT = {
 }
 
 
-def page_css(fmt, W, H):
+def page_css(fmt, W, H, prof=None):
     base = (f"@font-face{{font-family:NRDisplay;src:url('assets/fonts/display.ttf')}}@font-face{{font-family:NRBody;src:url('assets/fonts/body.ttf')}}"
             f'*{{box-sizing:border-box}}html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:#070B24;color:#F7F8FC;font-family:BODY}}'
             f'#root{{position:relative;width:{W}px;height:{H}px;overflow:hidden;background:radial-gradient(90% 70% at 60% 42%,#1B2A86 0%,#121A5A 42%,#070B24 100%)}}'
             '.glow{position:absolute;border-radius:50%;width:900px;height:900px}#ga{background:radial-gradient(closest-side,rgba(10,134,216,.5),transparent)}'
             '#gb{background:radial-gradient(closest-side,rgba(142,26,176,.55),transparent)}.star{position:absolute;border-radius:50%;background:#C9E9FF}')
-    css = base + PIECES_CSS + LAYOUT[fmt]['css']
+    css = base + PIECES_CSS + LAYOUT[fmt]['css'] + (_look.css(prof) if prof else '')
     if look() == 'minimal':
         css += MINIMAL_CSS + MINIMAL_HD[fmt]
     return fontify(css)
@@ -716,6 +723,7 @@ SHORT_PLATE = dict(cam=dict(left=0, top=330, width=1080, height=900),
                    hd='top:250px;font-size:34px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#AEBBE0')
 TURN = ('right', 'left', 'center')
 FULL = {'photo', 'clip', 'evidence'}  # the real thing takes the whole frame in the episode
+PARALLAX = {'right': dict(x=40), 'left': dict(x=-40), 'center': dict(zoom=1.03), 'full': dict()}  # background camera per frame
 CUTS = ('wipe', 'iris', 'wipe-back')
 
 
@@ -744,6 +752,8 @@ def accent(js, i, b):
     sid, hid = f's{i}', f'h{i}'
     js.append(f'tl.to("#{sid}",{{z:"+=70",rotationY:"+=5",duration:.22,ease:{motion.ease("enter")}}},{b:.3f}).to("#{sid}",{{z:"-=70",rotationY:"-=5",duration:.7,ease:{motion.ease("drift")}}},{b + .22:.3f});')
     js.append(f'tl.to("#{hid}",{{scale:1.04,duration:{motion.DUR["instant"]},ease:{motion.ease("emphasis")}}},{b:.3f}).to("#{hid}",{{scale:1,duration:{motion.DUR["base"]},ease:{motion.ease("settle")}}},{b + .12:.3f});')
+    if js.look:
+        _look.lean(js, sid, b)
 
 
 def families(scenes):
@@ -811,7 +821,7 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             html = _media.dress(html, s, sid)
         html = _tx.tag_html(html); htmls.append(html)  # numbers and media carry data-el, so a match finds them
         beside, inside, seen = kinetic.title(js, i, s, end, fmt, hd, list(spoken), burned)
-        body += _camera.slot_html(i, s['_slot'], f'<section class="sc" id="{sid}">{html}{inside}</section>')
+        body += _camera.slot_html(i, s['_slot'], f'<section class="sc{_look.section_class(s)}" id="{sid}">{html}{inside}</section>')
         heads += beside; js.screen_text += seen
         _director.frame(js, s, sid, i == 0)  # the shot's size and the reframes inside it (video/shots.json)
         was_plate = i and scenes[i - 1]['type'] in _diagram.FULL
@@ -833,10 +843,14 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             if fr and scenes[i - 1].get('layout') != s['layout']:  # the framing preset changes with the move
                 js.to('#cam', fr['cam'], a, d, 'travel'); js.to('#disc', fr['disc'], a, d, 'travel')
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
+            if js.look:  # light runs over the cards as the camera lands (newsreel/look.py)
+                _look.arrive(js, sid, t, first)
         else:  # the world does not move: the scene comes in the way its transition kind says (transitions.py)
             if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
                 cam_ = {**fr['cam'], **(MINIMAL_CAM.get(s['layout'], {}) if look() == 'minimal' else {})}
                 js.append(f'tl.set("#cam",{json.dumps(cam_)},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
+                if js.look and not rig.on:  # without the camera the background follows the object to its side, by depth
+                    _look.camera(js, t - .01, **PARALLAX.get(s['layout'], {}))
             if i == 0:
                 _camera.place(js, rig, s['_slot'], 0)
             elif rig.lens_until > 0:
@@ -846,6 +860,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             if i and s.get('transition') == 'match':  # the shared element travels into its place
                 heads += _tx.match(js, i, scenes[i - 1], s, htmls[i - 1], html, fmt)
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
+            if js.look and not step:
+                _look.arrive(js, sid, t, first)
             if step:  # the same plate goes on: no exit, no entrance
                 js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t - .02:.3f});')
             elif not first:
@@ -1113,6 +1129,7 @@ def build(unit: Path):
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
+    prof = js.look = None if look() == 'minimal' else _look.profile()  # the minimal look draws its own field: no sets
     cam_on, quality = _camera.settings(cfg)
     rig = _camera.Rig(fmt, quality, (BW, BH)); rig.on = cam_on
     drift = (f'duration:{duration / 2:.3f},yoyo:true,repeat:1,ease:{motion.ease("drift")}' if ending == 'loop'  # a loop: the sky drifts and comes back to frame 0
@@ -1121,7 +1138,7 @@ def build(unit: Path):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
         if not cam_on:
             js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},{drift}}},0);')
-    if not cam_on:
+    if not cam_on and not prof:
         js.append(f'tl.to("#ga",{{x:300,y:140,{drift}}},0);tl.to("#gb",{{x:-280,y:-200,{drift}}},0);')
     near = _camera.motes(rnd, Wd, Hd) if cam_on else ''
     USED.clear(); _sound.CUES.clear()
@@ -1148,9 +1165,21 @@ def build(unit: Path):
     plan_transitions(scenes, fmt, speech, cam_on)  # before the beat snap: a hard cut lands on the beat too
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
+    ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
+    look_rep = None
+    if prof:  # sets, accents and materials per story; the texture pass (newsreel/look.py)
+        colors = cfg('brand.colors')
+        stories = _look.plan(scenes, prof, colors, [x.get('id') for x in ep.get('stories', [])],
+                             {x.get('id'): x.get('backdrop') for x in ep.get('stories', []) if x.get('backdrop')})
+        look_rep = _look.report(prof, stories, colors)
+        _look.grain_tile(assets / 'look' / 'grain.png')
     burned = fmt == 'short' or bool(cfg('video.burn_captions_episode', False))
     spoken = [w for c in aligned for w in c['words']]
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd, spoken, burned and fmt == 'episode', rig)
+    if prof:
+        _look.switches(js, scenes); _look.drift(js, duration, loop_=ending == 'loop'); _look.grain(js, duration)
+        for p in look_rep['contrast']:
+            print(f'[render] Look: {p["what"]} gives its {p["text"]} {p["ratio"]}:1 contrast (WCAG AA wants {p["need"]}:1)', flush=True)
     plan = rhythm.load(unit, d)  # video/edit-plan.json (rhythm.write_plan): its sections set the gap rule, its beats play
     secs = plan['sections'] if plan else rhythm.make(turns, rhythm.turn_words(turns, aligned), fmt, beats=False)['sections']
     limit = lambda a, kind: rhythm.max_gap(secs, a, kind)  # noqa: E731
@@ -1166,7 +1195,6 @@ def build(unit: Path):
                            bool(music) and cfg('brand.music_sections') is not False and _sound.mood_of(music) is not None)
     if bad: raise SystemExit('The sound misses: ' + '; '.join(bad))
     # source credit of each turn (stays until the next turn with other sources)
-    ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
     srcs, last, src_ids = '', None, []
     for i, t in enumerate(turns):
@@ -1207,18 +1235,26 @@ def build(unit: Path):
             + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
     for bad_js in ('Math.random', 'Date.now', 'requestAnimationFrame', 'setTimeout', 'setInterval'):
         if bad_js in code: raise SystemExit(f'Animation outside the timeline ({bad_js}).')
+    if prof:  # the sets (and the stars) are the camera's far layer; vignette and dither stay on the frame
+        backdrop = _look.backdrop([s['_set'] for s in scenes], Wd, Hd, d.get('title') or unit.parent.name, stars, scenes[0]['_set'])
+        over = '<div id="vig"></div><div id="dither"></div>'
+        backdrop = backdrop.replace(over, '')
+        grain, scss = '<div id="grain"></div>', _look.scene_css(scenes)
+    else:
+        backdrop, over = f'<div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}', '<div id="disc"><i></i><i></i></div>'
+        grain, scss = '', ''
     lang = escape(i18n.L()['code']); mblur = ' data-motion-blur="on"' if blur else ''
-    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script>{_diagram.scripts()}<style>{page_css(fmt, Wd, Hd)}</style></head><body>'
+    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script>{_diagram.scripts()}<style>{page_css(fmt, Wd, Hd, prof)}{scss}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
-            f'<div id="far"><div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}</div><div id="disc"><i></i><i></i></div><div id="plate"></div><img class="logo" src="assets/logo.svg">{srcs}'
-            f'<div id="pulse"><div id="cam"><div id="lens"><div id="world">{body}</div></div></div><div id="near">{near}</div>{heads}</div>{cards}{caps}{end}<div id="cut"></div>'
+            f'<div id="far">{backdrop}</div>{over}<div id="plate"></div><img class="logo" src="assets/logo.svg">{srcs}'
+            f'<div id="pulse"><div id="cam"><div id="lens"><div id="world">{body}</div></div></div><div id="near">{near}</div>{heads}</div>{cards}{caps}{end}<div id="cut"></div>{grain}'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
-               families=[s.get('_family') for s in scenes], transitions=_tx.report(scenes),
+               families=[s.get('_family') for s in scenes], transitions=_tx.report(scenes), look=look_rep,
                camera=dict(rig.report(), on=cam_on, move_share=_camera.share_of_moves(scenes), problems=_camera.problems(scenes)),
                titles=[s.get('_title') for s in scenes],
                screen_text=sorted([x for x in screen if x['at'] < 6 and str(x['text']).strip()], key=lambda x: x['at']),

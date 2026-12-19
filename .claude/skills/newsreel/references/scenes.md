@@ -188,6 +188,10 @@ The manifest does not prove the pixels, so the pixels are measured: `nr check-ed
 | 9 | Audio: loudness, true peak, voice over music and effects per section, effect repetition (`video/project/sound-log.json`), silence | off −14 LUFS ± 1, true peak over −1 dBTP, voice less than 9 dB over the rest, the same effect 4 times in a row or over half of all effects, silence over 1.5 s that is not a declared hold |
 | 10 | Hook | a `brand` scene in the first `hook_seconds` (5 s, the logo-first opening), the first on-screen text sharing no word with the title, a Short whose first frame has no text |
 | 11 | Banding: coarse staircases in dark gradients, on the sampled frames | more than `banding_share` of the dark area |
+| 12 | Flat frame: share of a sampled frame in 16 px blocks whose pixels barely vary (standard deviation under 0.8 levels), dead untextured colour | more than `flat_share` (40%) of the frame |
+| 13 | The look's contrast (the scene report's `look.contrast`): text on each background set and card material the style uses, with the channel's colours | under WCAG AA (4.5:1 for text, 3:1 for the story's highlight colour); reported as `legibility` |
+
+Motion energy ignores changes of at most 2 levels per pixel between frames (`check_edit.NOISE_LEVELS`): film grain, dither and encoder noise are not motion.
 
 A declared hold (a still the edit wants) is a shot with `"hold": true` in the scene report's timeline (a Short's end card is one; its loop tail is a shot with entrance `loop`) or an entry of the unit's `holds` (`[{"start": 12.0, "end": 14.0}]`). `video.check.release`: `warn` (default for now) lists the problems under `warnings` without failing; `block` fails the release on any problem. The default becomes `block` once the new edit (milestone #193) is in the engine, because today's engine fails sameness and variety by design. Thresholds are never loosened to pass: fix the edit. They tighten as the engine improves.
 
@@ -243,6 +247,20 @@ Rules (the build writes them to `video/scene-report.json` under `transitions`, w
 - no kind three times in a row and none on more than 40% of the edition's transitions (a story change is always a chapter). With the camera on, `move` is exempt (its six moves never repeat back to back and each is capped on its own) and counts a third in the rotation, so most free changes are camera moves and the rest morph or wipe-by-object; a scene whose `camera` names a move (or the shot list's `push-in`) gets one;
 - the next scene enters moving the way the outgoing one leaves (`_dir`: where the layout moves, else the way a slide exits, else the direction before);
 - a scene may ask for a kind with `"transition": "match"` (or another); the rules above still win. `sound-log.json` has one `kind: "transition"` entry per scene change naming its kind.
+
+## The look: sets, story colour, materials, light and texture
+
+The frame is drawn like a set that was shot, not a slide (`newsreel/look.py`):
+
+- **Background sets** (`grid-floor`, `soft-studio`, `data-field`, `paper`, `night-city`, `plain`), each three depth layers that drift slowly and follow the camera by their depth (parallax: when the episode's object changes side, the far layer barely moves, the near one more). Each story gets one set: the style's list in order, two stories in a row never on the same set, and a story whose scenes are mostly of one topic (data, documents, technology, the world) takes that topic's set when the style has it (`paper` always for documents). A story in the edition's `stories` may set `"backdrop": "<set>"`, and a scene may set `"backdrop"` too (`plain` for a full-frame type scene). The glowing disc under the object is a prop of `soft-studio` only.
+- **Story colour**: each story gets an accent pair derived from the channel palette, stable for that story (its place in the edition's `stories`, so its Short has the same colour). The first story keeps the brand's primary and accent; the next ones turn the hue (lightness kept) and are adjusted to read on the background. Highlights in titles, the cards' rim light, the hot border and the chapter turn (which sweeps in the colours of the story it opens) use it. The nine brand colours never change.
+- **Materials**: `glass`, `solid` and `paper` cards. A kind declares one (`look.KIND_MATERIAL`: documents on paper, screens on glass); the others take the style's; a scene may set `"material"`.
+- **Light and depth**: a light sweeps across the cards when a scene arrives and when something is emphasized; a card's shadow is long while it comes in from height and shortens as it lands; on a camera accent (`beats`) the background goes soft (depth of field) and the scene's shadow shortens a little.
+- **Texture**: a film grain (a fixed noise tile, drawn soft and large, moved to a new place five times a second from timeline time, never `Math.random`), a static dither against banding in dark gradients, and a soft vignette.
+- **Styles** choose all of this: each built-in style (`styles.LOOKS`) names its sets, material and grain, so switching style changes the world and not only the colours and fonts. `video.look` overrides it (`{"sets": [...], "material": "glass", "grain": 0.05, "dither": 0.035, "vignette": 0.5}`); `video.look: false` keeps the classic backdrop (one gradient, two glows, the dots, the disc, no texture).
+- **Legibility**: the build prints, and `nr check-edit` reports, any set or material whose text falls under WCAG AA with the channel's colours.
+
+With the camera on (§Stage and camera) the whole backdrop is the camera's far layer (`#far`: parallax from the rig) and the sets' own layers only drift (out and back in a looping Short); with `video.camera: false`, `look.camera(js, t, x, y, zoom)` moves the layers by their depth when the object changes side. `look.focus(js, t)` blurs them on an accent. The minimal look (`brand.look: minimal`, §Diagrams) draws its own near-black field: no sets, no texture. In a style, the sets go under `video_look` (`brand.look` stays `standard` or `minimal`).
 
 ## Creating a new type
 

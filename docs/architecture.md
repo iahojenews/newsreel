@@ -37,7 +37,7 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 |---|---|
 | `cli.py` | the `newsreel` command; `produce` chains the steps and stops at the first failure |
 | `manifest.py` | coverage window, manifest creation, UTM links, description, `validate` (every release rule) |
-| `check_edit.py` | the edit check (`nr check-edit`, part of `validate --release`): motion energy, shots, composition sameness, rhythm, text load, legibility, safe areas, audio, hook and banding measured on the rendered MP4 with FFmpeg and numpy; its functions (`motion_curve`, `detect_shots`, `layout_signature`, `shot_timeline`) are reused by other reports. `scripts/reference_reel.py` guards the engine with a fixed reel |
+| `check_edit.py` | the edit check (`nr check-edit`, part of `validate --release`): motion energy, shots, composition sameness, rhythm, text load, legibility, safe areas, audio, hook, banding and flat (untextured) frames measured on the rendered MP4 with FFmpeg and numpy; its functions (`motion_curve`, `detect_shots`, `layout_signature`, `shot_timeline`) are reused by other reports. `scripts/reference_reel.py` guards the engine with a fixed reel |
 | `reference_profile.py` | the reference profile (`nr reference-profile`): measures a local video the owner admires with the edit check's functions plus shots from three detectors (PySceneDetect optional), visual modes, text and audio; stores measurements only in `data/reference-profiles/`; `--apply` / `--undo` set and restore `video.check` and `video.rhythm`; `check-edit --against` compares a render with a profile |
 | `i18n.py` + `locales/*.json` | the delivery language: word lists for the checks, number format, on-screen labels, defaults |
 | `checks.py` | natural speech, voice text, depth (dossier, word floors, repeats of the last 7 episodes) |
@@ -45,6 +45,7 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 | `tts.py` | VoxCPM2 synthesis per turn with cache and seeds (runs in `.venv-tts`) |
 | `audio.py` | Whisper voice check with automatic re-synthesis, aligned captions, -14 LUFS master |
 | `scenes.py` | the scene engine: 15 object types whose actions land on spoken words; builds and renders the HyperFrames project |
+| `look.py` | the look of the frame: background sets with depth layers and parallax, a colour per story, card materials, light (sweep, shadow with height, rim), depth of field and the texture pass (grain, dither, vignette); each style in `styles.py` picks its sets, material and grain |
 | `art.py` | A/B/C thumbnails, Short cover, square podcast cover |
 | `article.py` | the podcast/newsletter article with every source |
 | `youtube_api.py` | optional YouTube Data API publisher with quota-aware errors |

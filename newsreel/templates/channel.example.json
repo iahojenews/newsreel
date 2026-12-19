@@ -347,6 +347,7 @@
       "silence_db": -50.0,
       "hook_seconds": 5.0,
       "banding_share": 0.25,
+      "flat_share": 0.4,
       "episode": {},
       "short": {
         "max_still_seconds": 2.0,
