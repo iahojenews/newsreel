@@ -30,8 +30,8 @@ from .util import ROOT
 FILES = 'FILES.json'  # the installed app's own list (written by packaging/build_installers.py)
 RAW = 'https://raw.githubusercontent.com/{repo}/{commit}/'
 REPO = 'iahojenews/newsreel'
-EXTRAS = '.[ui,research,desktop,gui]'  # the same as packaging/windows/install.ps1 and packaging/mac/launcher.sh
-DEPS = ('pyproject.toml',)  # a change here reinstalls the Python packages
+LOCK = 'packaging/requirements.lock'  # the packages pinned with their hashes, as the installers install them
+DEPS = ('pyproject.toml', LOCK)  # a change here reinstalls the Python packages
 
 
 def sha256(p: Path) -> str:
@@ -145,14 +145,15 @@ def mac_refresh(root: Path, bundle: Path, version: str, run=subprocess.run) -> l
 
 
 def find_installer(root: Path = ROOT) -> list[str] | None:
-    """How to reinstall the Python packages: uv (as the installers do), or the environment's own pip."""
+    """How to install Python packages here: uv (as the installers do), or the environment's own pip. The packages
+    come from LOCK with --require-hashes, then newsreel itself without dependencies (reinstall_packages)."""
     exe = 'uv.exe' if os.name == 'nt' else 'uv'
     for uv in (shutil.which('uv'), str(Path.home() / '.local' / 'bin' / exe)):
         if uv and Path(uv).exists():
-            return [uv, 'pip', 'install', '--python', sys.executable, '-e', EXTRAS]
+            return [uv, 'pip', 'install', '--python', sys.executable]
     try:
         import pip  # noqa: F401 - the environments are made with --seed
-        return [sys.executable, '-m', 'pip', 'install', '-e', EXTRAS]
+        return [sys.executable, '-m', 'pip', 'install']
     except ImportError:
         return None
 
@@ -251,12 +252,15 @@ def mirror(root: Path, bundle: Path, manifest: dict):
 
 
 def reinstall_packages(root: Path, version: str, installer=find_installer, run=subprocess.run):
-    cmd = installer(root)
+    base = installer(root)
     env = {**os.environ, 'SETUPTOOLS_SCM_PRETEND_VERSION': version}
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
-    r = run(cmd, cwd=root, env=env, capture_output=True, text=True, creationflags=flags)
-    if r.returncode:
-        raise OSError('the Python packages did not install: ' + (r.stderr or r.stdout or '')[-600:])
+    if not (Path(root) / LOCK).is_file():
+        raise OSError(f'{LOCK} is missing: the full installer brings it')
+    for cmd in ([*base, '--require-hashes', '-r', LOCK], [*base, '--no-deps', '-e', '.']):
+        r = run(cmd, cwd=root, env=env, capture_output=True, text=True, creationflags=flags)
+        if r.returncode:
+            raise OSError('the Python packages did not install: ' + (r.stderr or r.stdout or '')[-600:])
 
 
 def windows_version(version: str):

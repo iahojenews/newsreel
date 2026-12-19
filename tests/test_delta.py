@@ -82,6 +82,7 @@ def test_a_bad_download_changes_nothing(installed):
 def test_changed_packages_are_reinstalled(installed):
     app, new = installed
     (new / 'pyproject.toml').write_text('[p]\nnew = 1\n')
+    _tree(app, {'packaging/requirements.lock': 'pkg==1 --hash=sha256:x\n'})
     m = _manifest(new, list(NEW))
     p = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])
     assert p['ok'] and p['deps']
@@ -91,7 +92,8 @@ def test_changed_packages_are_reinstalled(installed):
         runs.append((cmd, kw['env']['SETUPTOOLS_SCM_PRETEND_VERSION'], kw['cwd']))
         return types.SimpleNamespace(returncode=0, stderr='', stdout='')
     delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
-    assert runs == [(['uv', 'pip', 'install'], '0.4.0', app)]
+    assert runs == [(['uv', 'pip', 'install', '--require-hashes', '-r', 'packaging/requirements.lock'], '0.4.0', app),
+                    (['uv', 'pip', 'install', '--no-deps', '-e', '.'], '0.4.0', app)]
     assert not delta.plan(m, app, installer=lambda _r: None)['deps']  # the plan is on the files, now current
     p2 = delta.plan({**m, 'files': {**m['files'], 'pyproject.toml': {**m['files']['pyproject.toml'], 'sha256': 'x'}}},
                     app, installer=lambda _r: None)
