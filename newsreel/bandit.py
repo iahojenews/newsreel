@@ -29,7 +29,7 @@ from pathlib import Path
 from .util import cfg, data_dir, read, write
 
 # The archetypes a channel starts with; config `ml.bandit.archetypes` replaces the list.
-DEFAULT_ARCHETYPES = ('big-number', 'question', 'face', 'before-after', 'object', 'contrast')
+DEFAULT_ARCHETYPES = ('big-number', 'question', 'face', 'before-after', 'object', 'contrast', 'paradox', 'evidence')
 DEFAULT_FLOOR = 0.05
 # Weakly informative prior: CTRs live in low single digits, so Beta(1, 19) centres near 5% with
 # about 20 impressions of weight -- one real reading outweighs it, an empty arm is not 50%.
