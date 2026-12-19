@@ -1939,6 +1939,12 @@ def finish(unit: Path, preview: bool = False) -> dict:
         out = scenes.render(unit, True, preview=True)
         progress('render', 'Preview ready', ok=True, done=True, preview=out['video'])
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
+    progress('render', 'Checking the mix against the voice')
+    from . import sound
+    mc = sound.mix_check(unit)
+    if not mc['ok']:
+        progress('render', 'Stopped: the music or effects cover the voice', ok=False, stop='mix', unit=str(unit))
+        return {'ok': False, 'unit': str(unit), 'stop': 'mix check', 'mix': mc}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
     pending = list((read(unit).get('research') or {}).get('warnings') or [])

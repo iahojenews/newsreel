@@ -18,7 +18,7 @@ The same `script_turns` format, plus `title`, `caption`, `cover`, `parent` ("../
 One entry per news story (9 dimensions) and per repository (8), checked by `nr check-depth` ([script.md](script.md) §Depth). A dimension that could not be researched is `{"not_found": "what was searched and where"}`.
 
 ## Reports written by the checks
-`script/references.json`, `script/natural-speech.json`, `script/voice-text.json`, `script/depth.json`, `audio/voice-check.json`, `video/scene-report.json`, `video/master.json`, `video/thumbnail-variants.json`.
+`script/references.json`, `script/natural-speech.json`, `script/voice-text.json`, `script/depth.json`, `audio/voice-check.json`, `video/scene-report.json`, `video/project/sound-log.json` (every sound and its cause, [scenes.md](scenes.md) §Sound), `video/mix-check.json`, `video/master.json`, `video/thumbnail-variants.json`.
 
 ## Master (the delivered MP4) and metadata per platform
 One file per unit goes to every platform (`newsreel/master.py`, `CONTRACT` and `PLATFORMS`):
