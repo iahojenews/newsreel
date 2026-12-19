@@ -1,0 +1,1 @@
+- The whole episode can go to the Facebook Page as a video (chunked upload), not only the Shorts as Reels.
