@@ -27,8 +27,9 @@ Types (number of words in `on`):
   flow     (n)   items: [{icon,label}]                                         a token that moves through steps
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
-  brand    (0)   title, sub                                                    channel logo (opening, CTA, notice)
+  brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
   photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
@@ -701,6 +702,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         body += f'<section class="sc" id="{sid}">{html}</section>'
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
+        if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
+            js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:"power3.out"}},0);'); s['_settle'] = True
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
             js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
         if i and s.get('cut'):
@@ -717,6 +720,37 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
             js.to(f'#{sid}', dict(z=-900, rotationX=12, opacity=0), end - .24, .26, '"power2.in"'); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
             js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
     return body, heads
+
+
+SETTLE = 1.22  # the first scene's start scale: a Short's 880 px stage fills the 1080 px frame at frame 0
+MOTION = re.compile(r'tl\.(?:fromTo|to)\("#[sh]\d+[^"]*",.*?\},(\d+(?:\.\d+)?)\)')  # a tween on a scene or a headline
+
+
+def first_motion(code: str):
+    """When the first scene or headline starts to move in the timeline code, in seconds (the background drift and
+    the caption colours do not count). None when nothing moves."""
+    ts = [float(x) for x in MOTION.findall(code)]
+    return round(min(ts), 3) if ts else None
+
+
+def holds(scenes):
+    """The opening's fixed-length scenes: the brand sting lasts STING seconds and the teaser one TEASER_SHOT per shot.
+    The next scene comes in when they end (earlier than its word, never before its own actions)."""
+    from .checks import STING, TEASER_SHOT
+    for i, (s, nxt) in enumerate(zip(scenes, scenes[1:])):
+        if s['type'] == 'brand' and s.get('sting'):
+            lo, hi, want = STING[0], STING[1], sum(STING) / 2
+        elif s['type'] == 'teaser':
+            n = max(len(s.get('shots') or []), 1)
+            lo, hi, want = TEASER_SHOT[0] * min(n, 2), TEASER_SHOT[1] * n, sum(TEASER_SHOT) / 2 * n
+        else:
+            continue
+        after = scenes[i + 2]['t'] if i + 2 < len(scenes) else float('inf')
+        if nxt['t'] > s['t'] + hi:
+            nxt['t'] = round(s['t'] + want, 3)
+        elif nxt['t'] < s['t'] + lo and all(m >= s['t'] + lo for m in nxt['marks']) and s['t'] + lo < after:
+            nxt['t'] = round(s['t'] + lo, 3)
+    return scenes
 
 
 def fill_gaps(scenes, speech):
@@ -774,6 +808,8 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     def put(at, kind, g):
         x = sfx(kind) * g; a = int(max(at, 0) * sr); bus[a:a + len(x)] += x[:len(bus) - a]; log.append(dict(at=round(at, 2), sound=kind))
     g = cfg('brand.sfx_gain'); g = .17 if g is None else float(g)
+    if g > 0 and scenes and scenes[0].get('_settle'):
+        put(0, 'rise', g * .8)  # a short riser under the cold open's first move
     for k, s in enumerate(scenes):
         if g <= 0: break
         if k: put(s['t'] - .12, 'pass', g * .76)
@@ -850,12 +886,13 @@ def build(unit: Path):
                 got[0]['cut'] = True  # the next story starts: a full-frame transition
             story = key or story; scenes += got
     scenes[0]['t'] = 0.0
+    holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
     fill_gaps(scenes, speech)
     bad = gaps(scenes, speech)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
-    types = {s['type'] for s in scenes} - {'brand'}
+    types = {s['type'] for s in scenes} - {'brand', 'teaser'}
     need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
     if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
     if fmt == 'episode':
@@ -935,7 +972,8 @@ def build(unit: Path):
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
-               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2))
+               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
+               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30])
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
@@ -1056,3 +1094,10 @@ PIECES_CSS += _media.CSS + """
 .dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
 """
 DRESSABLE = {'device', 'phones', 'browser', 'video'}
+
+# and the scenes of the opening (teaser: the stories to come, in quick shots)
+from . import scenes_hook as _hook  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _hook.MORE})
+SOUND.update(_hook.SOUND)
+PIECES_CSS += _hook.CSS

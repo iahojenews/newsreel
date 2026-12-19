@@ -14,6 +14,8 @@ The script is heard, not read. Each story is a story and each turn sounds like c
 | middle | a short subscribe request right after the first big payoff |
 | end | close the idea in 1–2 sentences, ask the question for the comments (the same as `youtube.pinned_comment`) and point to **one** related video of the channel (`youtube.end_screen.video_id`); the last turn is the `legal_notice` |
 
+The picture follows the same parts: the first turn opens on its content scene (never the logo card), the loop turn opens on a teaser strip of the stories to come and the identification turn on a 1.2–1.8 s logo sting ([scenes.md](scenes.md) §The cold open). Mark those turns with `"part": "hook"`, `"loop"` or `"identification"` when the words alone do not show it (the identification is otherwise found by the channel's or the narrator's name; the loop by a question or the locale's `hook.loop_cues`, between 10 and 40 s). The first on-screen text shares a keyword with the title.
+
 No sign-off ("to recap", "to sum up", "that's it for today": the validator fails them; the list per language is in the locale). No padding: length comes from the questions answered, up to `editorial.max_duration_seconds`.
 
 ## Each story is a story
