@@ -125,25 +125,72 @@ def _ask(s, prompt: str, schema: dict, max_tokens: int = 6000) -> dict:
 BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 
 
-def _get(url: str, timeout: int = 20) -> bytes:
-    """A feed or page. Some sites answer 403 to anything that is not a browser: then once more as one.
-    Some send gzip even when it was not asked for (g1): it is opened here."""
-    import gzip
+MAX_BODY = 3_000_000           # what a feed or page may weigh as sent
+MAX_INFLATED = 15_000_000      # and once ungzipped
+
+
+def _public_host(url: str) -> None:
+    """Refuses a link that is not http(s), or whose host is this computer, the local network or a reserved address.
+    The research reads links found in pages and feeds: they only ever lead to the public web."""
+    import ipaddress
+    import socket
     import urllib.error
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        raise urllib.error.URLError(f'not a web address: {url[:80]}')
+    host = parts.hostname
+    try:
+        addrs = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addrs = {ipaddress.ip_address(a[4][0].split('%')[0]) for a in socket.getaddrinfo(host, parts.port or None)}
+        except (socket.gaierror, UnicodeError, OSError):
+            if urllib.request.getproxies().get(parts.scheme):
+                return  # only the proxy resolves names here: it reaches the public web, never this network
+            raise urllib.error.URLError(f'unknown host: {host}') from None
+    for a in addrs:
+        a = a.ipv4_mapped or a if isinstance(a, ipaddress.IPv6Address) else a
+        if not a.is_global or a.is_multicast:
+            raise urllib.error.URLError(f'not a public address: {host}')
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    """Each redirect is checked like the first address."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _public_host(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_PublicRedirects)
+
+
+def inflate(body: bytes, limit: int = MAX_INFLATED) -> bytes:
+    """A gzip body opened up to `limit` bytes: a small file that would grow without end is cut there."""
+    import zlib
+    d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        out = d.decompress(body, limit)
+    except zlib.error:
+        return body
+    return out
+
+
+def _get(url: str, timeout: int = 20) -> bytes:
+    """A feed or page from the public web (see _public_host). Some sites answer 403 to anything that is not a browser:
+    then once more as one. Some send gzip even when it was not asked for (g1): it is opened here, within a limit."""
+    import urllib.error
+    _public_host(url)
     for ua in (UA, BROWSER_UA):
         req = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': '*/*'})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - http(s) only, checked by the callers
-                body = r.read(3_000_000)
+            with _OPENER.open(req, timeout=timeout) as r:  # noqa: S310 - http(s) to public hosts only, checked above
+                body = r.read(MAX_BODY)
             break
         except urllib.error.HTTPError as e:
             if e.code != 403 or ua == BROWSER_UA:
                 raise
     if body[:2] == b'\x1f\x8b':
-        try:
-            body = gzip.decompress(body)
-        except OSError:
-            pass
+        body = inflate(body)
     return body
 
 

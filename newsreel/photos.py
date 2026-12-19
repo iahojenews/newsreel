@@ -192,16 +192,28 @@ def page_media(html: str, base: str) -> tuple[list[str], str | None]:
     return imgs[:8], video
 
 
+def video_format(data: bytes) -> str | None:
+    """ffmpeg's input format for an MP4/MOV or WebM file, read from its first bytes; None for anything else."""
+    if data[4:8] == b'ftyp':
+        return 'mov'
+    if data[:4] == b'\x1a\x45\xdf\xa3':
+        return 'matroska'
+    return None
+
+
 def silent_clip(data: bytes, out: Path, seconds: float = 15) -> bool:
     """The company's video as a short clip without sound (H.264, 1280 wide); False when ffmpeg cannot read it."""
     import subprocess
     import tempfile
 
     from .util import tool
+    fmt = video_format(data)
+    if not fmt:
+        return False  # only the containers a page serves its video in, never whatever ffmpeg could guess
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'in'
         src.write_bytes(data)
-        r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
+        r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-protocol_whitelist', 'file', '-f', fmt, '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
                             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)],
                            capture_output=True)
     return r.returncode == 0 and out.is_file() and out.stat().st_size > 20_000
