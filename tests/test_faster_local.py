@@ -97,3 +97,14 @@ def test_portuguese_channel_uses_the_bundled_voice(monkeypatch):
     from newsreel import tts
     monkeypatch.setattr(tts, 'cfg', lambda k, d=None: 'pt-BR' if k == 'channel.language' else d)
     assert tts.house_voice(None).name == 'house-pt.wav'
+
+
+def test_draft_without_ids_gets_one_headline_per_turn():
+    from newsreel import make
+    turns = [{'id': '', 'text': 'Olá, este é o noticiário.'}, {'id': '', 'text': 'O Brasil aprovou a lei de inteligência artificial hoje.'},
+             {'id': '', 'text': 'A empresa Pocket lança um agente para empresas no Brasil.'}, {'id': '', 'text': 'Obrigado e até amanhã.'}]
+    make.unique_ids(turns)
+    texts = {'t2': {'title': 'Lei aprovada no Brasil', 'labels': ['Brasil']}, 't3': {'title': 'Pocket lança agente', 'labels': ['Pocket']}}
+    out = make.auto_scenes(turns, 'Edição', texts)
+    titles = {s.get('title') for t in out for s in t['scenes'] if s['type'] != 'brand'}
+    assert {'Lei aprovada no Brasil', 'Pocket lança agente'} <= titles
