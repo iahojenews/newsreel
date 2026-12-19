@@ -11,7 +11,7 @@ Each archetype is an arm with a Beta posterior over its click-through rate, star
 prior (Beta(1, 19), centred near 5% CTR). Configuration (`config/channel.json`):
 
 ```json
-"ml": {"bandit": {"archetypes": ["big-number", "question", "face", "before-after", "object", "contrast"],
+"ml": {"bandit": {"archetypes": ["big-number", "question", "face", "before-after", "object", "contrast", "paradox", "evidence"],
                   "exploration_floor": 0.05, "min_impressions": 1000}}
 ```
 

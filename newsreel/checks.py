@@ -9,7 +9,8 @@
    repeat sentences from previous episodes; the repository segment shows its address on screen.
 
 4. Hook: the first seconds show the title's promise in a content scene that moves at once; the logo card
-   comes back only as a short sting at the identification turn (checks.hook, run by `nr validate`).
+   comes back only as a short sting at the identification turn (checks.hook, run by `nr validate`). Every title
+   candidate is proven in the first PROOF_SECONDS, and a Short's cover states the title's hook (#205).
 
 Language-specific word lists come from the delivery language (newsreel/locales, see i18n.py).
 Reports store a hash of the script: if the script changes afterwards, validation asks for a re-run.
@@ -413,6 +414,63 @@ def loop_turn(turns: list[dict], starts: list[float] | None = None) -> int | Non
     return None
 
 
+PROOF_SECONDS = 5.0  # the title is proven in the first seconds of the video (#205): a title word is said or shown there
+TITLE_PROOF = ('warn', 'block')  # editorial.title_proof: how the title and cover proofs (#205) count in nr validate and nr package
+
+
+def title_proof() -> str:
+    """`editorial.title_proof`: `warn` (default for now) lists an unproven title, a cover that misses the title's hook and
+    a title that is not a question, a duel or a number under `warnings`; `block` makes them errors."""
+    v = cfg('editorial.title_proof') or 'warn'
+    if v not in TITLE_PROOF:
+        raise SystemExit(f'editorial.title_proof must be one of {", ".join(TITLE_PROOF)}, not "{v}".')
+    return v
+
+
+def opening(d: dict, seconds: float = PROOF_SECONDS) -> dict:
+    """What the viewer hears and sees in the first `seconds`: the turns that start before then (the first turn at
+    least), their spoken text and the on-screen text of their content scenes (the logo card left out)."""
+    turns = d.get('script_turns') or []
+    starts = est_starts(turns)
+    picked = [k for k, at in enumerate(starts) if at < seconds] or ([0] if turns else [])
+    scenes = [s for k in picked for s in turns[k].get('scenes') or [] if s.get('type') != 'brand']
+    return {'turns': [turns[k].get('id') for k in picked], 'spoken': ' '.join(turns[k].get('text') or '' for k in picked),
+            'screen': ' '.join(on_screen(s) for s in scenes), 'scenes': scenes}
+
+
+def proves(title: str, op: dict) -> bool:
+    """The opening (opening()) says or shows a word of the title: the click is paid off at once."""
+    return bool(keywords(title) & keywords(op['spoken'] + ' ' + op['screen']))
+
+
+def promise_problems(d: dict) -> list[str]:
+    """Each title candidate (title_options, the A/B/C pairs) is proven in the first PROOF_SECONDS: a title the
+    cold open does not pay off is bait, and the test would measure the bait."""
+    if not d.get('script_turns'):
+        return []
+    op = opening(d); out = []
+    for o in d.get('title_options') or []:
+        t = str(o.get('title') or '').strip()
+        if t and not proves(t, op):
+            out.append(f'Title option {o.get("id")} ("{t}") shares no word with the first {PROOF_SECONDS:g} s '
+                       f'("{(op["screen"] or op["spoken"])[:60]}"); the cold open must pay off every title: '
+                       'reword the title with what the first seconds say or show, or drop it.')
+    return out
+
+
+def cover_problems(d: dict) -> list[str]:
+    """A Short's cover is its first frame in the feed and is read without sound: its words state the hook of the
+    title (share a word with it)."""
+    lines = (d.get('cover') or {}).get('lines') or []
+    title = (d.get('youtube') or {}).get('title') or d.get('title') or ''
+    if d.get('format') != 'short' or not lines or not title:
+        return []
+    words = ' '.join(lines).replace('*', '')
+    if not keywords(words) & keywords(title):
+        return [f'The cover ("{words}") shares no word with the title ("{title}"); muted, the first frame must state the hook.']
+    return []
+
+
 def hook(d: dict, report: dict | None = None) -> list[str]:
     """The opening's problems, in plain words (empty: the first seconds work). `report`: video/scene-report.json when
     the scenes were built (it measures the time to the first motion)."""
@@ -447,6 +505,7 @@ def hook(d: dict, report: dict | None = None) -> list[str]:
             out.append('The first frame of the Short has no headline: it is the feed preview, give it on-screen text.')
         if not _has_object(first):
             out.append('The first frame of the Short shows no object (no card, value or photo): give the first scene its object.')
+    out += promise_problems(d) if not short else cover_problems(d)
     if report is not None:
         fm = report.get('first_motion')
         if fm is None:

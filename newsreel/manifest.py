@@ -314,7 +314,13 @@ def validate(path: Path, release=False):
         shotlist = director.load(path, d)
     except SystemExit as exc:
         shotlist = None; err('shots', str(exc))
-    for p in hook({**d, 'script_turns': director.apply(turns, shotlist)} if shotlist else d, built): err('hook', p)
+    opened = {**d, 'script_turns': director.apply(turns, shotlist)} if shotlist else d
+    from .checks import cover_problems, promise_problems, title_proof
+    proof = set(promise_problems(opened) if d.get('format') != 'short' else cover_problems(opened))
+    soft = []  # editorial.title_proof: warn (default) lists the title and cover proofs (#205) without failing
+    for p in hook(opened, built):
+        if p in proof and title_proof() == 'warn': soft.append({'code': 'title_proof', 'message': p})
+        else: err('hook', p)
     for p in director.coherence(shotlist) if shotlist else []: err('shots', p)
     if d.get('format') == 'short':  # the day's Shorts open differently (first shot and opening sound, #181)
         from .checks import short_variety
@@ -334,7 +340,7 @@ def validate(path: Path, release=False):
         for p in longform.problems(d): err('longform', p)
 
     if not release:
-        return {'ok': not errors, 'errors': errors}
+        return {'ok': not errors, 'errors': errors, **({'warnings': soft} if soft else {})}
 
     # the mute test: a Short read without sound states its hook in the first seconds (kinetic.mute_problems)
     for p in kinetic.mute_problems(d, built): err('mute_test', p)
@@ -376,6 +382,7 @@ def validate(path: Path, release=False):
         m = folder / 'video' / 'master.json'
         if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Audio not mastered (newsreel render does it).')
     warnings = edit_check(path, video, err)
+    if soft: warnings = {'warnings': soft + warnings.get('warnings', [])}
     if d.get('format') == 'short':
         if not (folder / out.get('cover', '_')).is_file(): err('cover', 'Short cover missing (newsreel cover).')
         desc = folder / out.get('description', '_')

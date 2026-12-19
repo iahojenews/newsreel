@@ -32,7 +32,10 @@ def scene(kind, t, n_marks, **more):
 def story(start=0.0):
     """Seven scenes of one story, 4 s apart (kinds that animate one element per word)."""
     kinds = [('counter', 1), ('price', 3), ('switches', 3), ('towers', 3), ('flow', 3), ('terminal', 3), ('price', 2)]
-    return [scene(k, start + 4 * i, n, items=_items(max(n, 1))) for i, (k, n) in enumerate(kinds)]
+    out = [scene(k, start + 4 * i, n, items=_items(max(n, 1))) for i, (k, n) in enumerate(kinds)]
+    for s in out[1:]:  # the items share their numbers, which would make every change a match (transitions.py)
+        s['transition'] = 'move'
+    return out
 
 
 def staged(sc, fmt='short', quality='full', on=True, speech=None):
@@ -110,14 +113,17 @@ def test_the_previous_object_stays_in_view_while_the_camera_moves(icons):
     js, body, rig = staged(sc)
     code = ''.join(js)
     assert body.count('class="stg"') == len(sc) and 'tl.to("#world"' in code
-    for i in range(1, len(sc)):
+    moved = [i for i in range(1, len(sc)) if sc[i]['_move'] in camera.MOVES]  # the transition plan leaves most changes to the camera
+    assert len(moved) >= .6 * (len(sc) - 1)
+    for i in moved:
         a = sc[i]['_move_at']
         # dimmed (not gone) from the start of the move, hidden only after the camera has landed
         assert re.search(rf'tl\.fromTo\("#s{i - 1}",\{{opacity:1.*?"opacity": {camera.DIM}.*?\}},{a:.3f}\);', code)
         hide = float(re.search(rf'tl\.set\("#s{i - 1}",\{{autoAlpha:0[^}}]*\}},(\d+\.\d+)\)', code).group(1))
         assert hide > a + sc[i]['_move_d'] - .05
     assert camera.problems(sc) == []
-    assert not any(r[0] == 'leave' for r in js.used)  # no card flies away between two scenes of a story
+    leaves = [r[2] for r in js.used if r[0] == 'leave']  # no card flies away before a camera move
+    assert not any(f'#s{i - 1}' in leaves for i in moved)
 
 
 def test_every_scene_with_two_actions_pushes_to_a_target(icons):

@@ -48,6 +48,14 @@ default, `local-first-check` says so, with the patch that closes it when one exi
 3. Re-run `local-first-check`: `ok: true` means no step needs a paid licence under this
    configuration. The `pending` steps remain listed — they are the roadmap, not a footnote.
 
+## Evidence shots (#189)
+
+The document shot (the official page on screen, the quote highlighted) is captured on this machine with the
+headless Chrome the renderer already has (`hyperframes browser path`) through the puppeteer-core HyperFrames
+installs (`newsreel/templates/evidence/capture.mjs`, `newsreel/evidence.py`): no second browser is downloaded, no
+screenshot or scraping service is called and nothing is paid. The page's scripts are off during the capture and the
+result is a still of one passage plus the measured boxes of the quoted words, kept in the episode folder.
+
 ## Visual pack (#194)
 
 Official photos and clips can be shown with depth, as a cutout hero, framed on the subject's face and cut on

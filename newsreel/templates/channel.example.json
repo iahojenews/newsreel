@@ -37,7 +37,7 @@
   },
   "ml": {
     "bandit": {
-      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast"],
+      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast", "paradox", "evidence"],
       "exploration_floor": 0.05,
       "min_impressions": 1000
     }
@@ -106,6 +106,8 @@
       50
     ],
     "thumbnail_max_words": 3,
+    "thumbnail_set": "hook",
+    "title_proof": "warn",
     "forbidden_closings": [],
     "legal_notice": ""
   },
@@ -325,11 +327,12 @@
       "monotony_band": 0.25,
       "monotony_min_shots": 6,
       "kind_cap": 0.35,
-      "transition_cap": 0.75,
+      "transition_cap": 0.4,
+      "transition_run": 3,
       "entrance_cap": 0.75,
       "seconds_per_word": 0.25,
       "max_words": 12,
-      "evidence_kinds": ["quote", "photo", "video", "browser", "chat", "code", "terminal", "receipt", "gallery", "envelope", "idcard"],
+      "evidence_kinds": ["evidence", "quote", "photo", "video", "browser", "chat", "code", "terminal", "receipt", "gallery", "envelope", "idcard"],
       "phone_inches": 6.0,
       "min_text_mm": 0.8,
       "min_contrast": 3.0,
@@ -345,6 +348,7 @@
       "silence_db": -50.0,
       "hook_seconds": 5.0,
       "banding_share": 0.25,
+      "flat_share": 0.4,
       "episode": {},
       "short": {
         "max_still_seconds": 2.0,
@@ -379,6 +383,8 @@
       "check": "warn"
     },
     "vision": true,
+    "evidence_per_story": 1,
+    "evidence_blur": [],
     "learn_from_retention": "suggest"
   }
 }

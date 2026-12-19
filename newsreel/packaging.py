@@ -7,6 +7,14 @@ SEO of the upload (description intro, chapters from the real times, tags and has
   chapters           [{start, title}]           from the turns' measured start times (voice done first)
   description_intro, tags (<= 500 characters in all), hashtags (3)
 `make()` runs plan(), draws the thumbnails (art.thumbs) and writes the description (manifest.description).
+
+The thumbnail set (`editorial.thumbnail_set`, #205). `hook` (the default) builds the three pairs from the cold open:
+(A) two paradox words in tension beside the hero object, (B) one big true number beside the object, (C) the
+evidence frame, the official photo the opening shows with the region that proves the promise ringed. Each title
+is a question, a duel or a number (`title_pattern`) and must be paid off in the first PROOF_SECONDS
+(checks.promise_problems, run by `nr validate`). A concept whose data is missing or not in the edition (a number
+the story does not state, paradox words the opening does not say, no official photo) falls back to the subject.
+`classic` keeps the earlier set: A the subject with its name, B and C any other concept.
 """
 from __future__ import annotations
 
@@ -20,11 +28,13 @@ SCHEMA = {'type': 'object', 'additionalProperties': False,
           'properties': {
               'options': {'type': 'array', 'minItems': 3, 'maxItems': 3, 'items': {
                   'type': 'object', 'additionalProperties': False,
-                  'required': ['title', 'concept', 'thumb_words', 'highlight', 'support', 'icon', 'number', 'versus', 'hypothesis'],
-                  'properties': {'title': {'type': 'string'}, 'concept': {'type': 'string', 'enum': ['subject', 'number', 'versus', 'question']},
+                  'required': ['title', 'pattern', 'concept', 'thumb_words', 'highlight', 'support', 'icon', 'number', 'versus',
+                               'paradox', 'hypothesis'],
+                  'properties': {'title': {'type': 'string'}, 'pattern': {'type': 'string', 'enum': ['question', 'duel', 'number']},
+                                 'concept': {'type': 'string', 'enum': ['subject', 'number', 'versus', 'question', 'paradox', 'evidence']},
                                  'thumb_words': {'type': 'string'}, 'highlight': {'type': 'string'}, 'support': {'type': 'string'},
                                  'icon': {'type': 'string'}, 'number': {'type': 'string'}, 'versus': {'type': 'string'},
-                                 'hypothesis': {'type': 'string'}}}},
+                                 'paradox': {'type': 'string'}, 'hypothesis': {'type': 'string'}}}},
               'description_intro': {'type': 'string'},
               'tags': {'type': 'array', 'items': {'type': 'string'}},
               'hashtags': {'type': 'array', 'items': {'type': 'string'}}}}
@@ -33,16 +43,18 @@ PROMPT = """You package a video for {platform}. Channel: {channel}. Promise: {pr
 Video title now: {title}
 What it covers:
 {summary}
-
+{opening}
 Write 3 title and thumbnail pairs to test against each other. All three sell the SAME main story: the first one
 listed below (the episode's headline). Never another story of the episode: a test of three different stories
 measures nothing. Each pair tests one different idea (its hypothesis) AND one different visual concept, so the test
 compares three clearly different images of that one story, not three wordings:
-A is the clearest factual title with the recognizable name (concept "subject"); B and C each take another concept.
+{pairs}
 The title and the thumbnail of a pair make the same promise, and the video must deliver it: no bait.
-- title: {title_min} to {title_max} characters, no channel name, no emoji.
+- title: {title_min} to {title_max} characters, no channel name, no emoji. {title_rule}
+- pattern: how the title is built: "question" (the viewer's own doubt), "duel" (two sides) or "number" (one true number).
 - concept: "subject" (the recognizable product, company or person, big), "number" (one true number that is the
-  result, like "2 HORAS" or "US$ 20"), "versus" (two sides in conflict) or "question" (the viewer's own doubt).
+  result, like "2 HORAS" or "US$ 20"), "versus" (two sides in conflict), "question" (the viewer's own doubt),
+  "paradox" (two words in tension next to the one hero object) or "evidence" (the proof the video shows, big).
 - thumb_words: 1 to {max_words} words, huge on the thumbnail. They add to the title instead of repeating it, and
   they are concrete: a name, a number, a change the viewer feels ("PHOTOSHOP SEM IA", "LIMITE DE 2H"). For A,
   the product or company name comes first. Plain words the viewer uses, not technical ones ("algoritmos").
@@ -55,6 +67,8 @@ The title and the thumbnail of a pair make the same promise, and the video must 
   big on its own: do not repeat it in thumb_words.
 - versus: for concept "versus", the two sides as "LEFT|RIGHT", one word each if possible (two at most), like
   "ADOBE|DESIGNERS"; otherwise empty. Do not repeat the sides in thumb_words.
+- paradox: for concept "paradox", two words in tension as "WORD|WORD", both said or shown in the cold open below,
+  like "PROVADA|ILEGÍVEL" or "LEGAL|PROIBIDO"; they are the thumbnail's words. Otherwise empty.
 - hypothesis: one sentence on what this pair tests.
 Then the SEO of the upload, from what the video says only:
 - description_intro: 2 or 3 sentences that say what the viewer learns, with the main names and terms people search.
@@ -117,6 +131,77 @@ def _clean_tags(tags: list[str], most: int = 500) -> list[str]:
 
 
 THUMB_KEYS = ('lines', 'support', 'icon', 'archetype', 'named')
+SETS = ('hook', 'classic')
+CLASSIC_PAIRS = ('A is the clearest factual title with the recognizable name (concept "subject"); B and C each take '
+                 'another concept.')
+HOOK_PAIRS = ('The three pairs come from the cold open (the first seconds below), in this order: A is concept "paradox" '
+              '(two words in tension from the cold open, beside the hero object), B is concept "number" (one true number the '
+              'story states, big, beside the object), C is concept "evidence" (the official photo or screenshot the cold open '
+              'shows, big, with 1 to 3 words on what to look at). Use the three title patterns (question, duel, number) across '
+              'the pairs where the story allows; never force a number or a duel the story does not have.')
+TITLE_RULE = ('The first {proof:g} seconds of the video prove it: the title uses a word the cold open below says or shows, '
+              'so the click is paid off at once.')
+DUEL = re.compile(r'(?:^|\s)(?:vs\.?|versus|x|contra|against|or|ou|oder)(?=\s)', re.I)
+QUESTION_STARTS = ('why', 'how', 'what', 'who', 'which', 'when', 'is', 'are', 'does', 'can', 'will', 'por que', 'porque',
+                   'como', 'quem', 'qual', 'quando', 'o que', 'vale', 'pode', 'cómo', 'qué', 'quién', 'pourquoi', 'comment', 'warum', 'wie')
+
+
+def _dangling() -> set:
+    from .make import DANGLING
+    return set(DANGLING)
+
+
+def thumbnail_set() -> str:
+    v = cfg('editorial.thumbnail_set') or 'hook'
+    return v if v in SETS else 'hook'
+
+
+def title_pattern(title: str) -> str:
+    """How a title is built: "duel" (two sides: "Adobe x designers", "A or B?"), "number" (a digit), "question" (ends
+    with "?" or opens with a question word), else "statement"."""
+    t = ' ' + str(title or '').strip() + ' '
+    if DUEL.search(t):
+        return 'duel'
+    if re.search(r'\d', t):
+        return 'number'
+    low = t.strip().lower()
+    if low.endswith('?') or low.startswith('¿') or any(low.startswith(q + ' ') for q in QUESTION_STARTS):
+        return 'question'
+    return 'statement'
+
+
+def known_numbers(*texts) -> set:
+    """Every number written in the texts, separators dropped (1.300 = 1,300 = 1300): a thumbnail's number must be one."""
+    return {re.sub(r'[.,\s]', '', m) for t in texts for m in re.findall(r'\d[\d.,]*\d|\d', str(t or ''))}
+
+
+def evidence_photo(d: dict, op: dict | None = None, folder: Path | None = None):
+    """(file, credit, region) of the evidence the cold open shows: the first official photo of its scenes (with a
+    credit), else the main story's official photo. `region` is "x,y,w,h" (fractions of the image): the scene's or the
+    story photo's own `region`, else the faces the vision pack found (newsreel/vision.py), else None."""
+    from . import archetypes as ar
+    from . import art
+    pick = None
+    for s in (op or {}).get('scenes') or []:
+        if s.get('credit') and isinstance(s.get('image'), str) and s['image']:
+            pick = (s['image'], s['credit'], s.get('region')); break
+    if not pick:
+        main = next((x for x in d.get('stories') or [] if x.get('included', True)), {})
+        ph = main.get('photo') or {}
+        if ph.get('file') and ph.get('credit'):
+            pick = (ph['file'], ph['credit'], ph.get('region'))
+        else:
+            got = art.official_photo(d)
+            pick = (got[0], got[1], None) if got else None
+    if not pick:
+        return None
+    reg = ar.region(pick[2]) if pick[2] else None
+    if reg is None and folder is not None:
+        from . import vision
+        cached = vision._cache(folder / pick[0]) if (folder / pick[0]).is_file() else {}
+        f = cached.get('faces') or {}
+        reg = vision.focus(f.get('faces'), f.get('wh')) if f.get('wh') else None
+    return pick[0], pick[1], ','.join(f'{v:.4f}' for v in reg) if reg else None
 
 
 def known_words(*texts) -> set:
@@ -180,28 +265,44 @@ def _lines(words: list[str], highlight: str) -> list[str]:
 
 
 def thumb_spec(o: dict, k: int, maxw: int, photo=None, known: set | None = None, icon: str | None = None,
-               name: str = '') -> dict:
+               name: str = '', mode: str = 'classic', numbers: set | None = None, hook_words: set | None = None,
+               evidence=None) -> dict:
     """The thumbnail of option `k` from the writer's answer: words, icon and an archetype for its concept.
 
     Option A is always the subject (with the episode's official photo when there is one); each option gets its
     own palette, so A, B and C differ at a glance. A concept whose data is missing (a number without a digit,
-    a "versus" without two sides) falls back to the subject, never to a made-up number."""
+    a "versus" without two sides) falls back to the subject, never to a made-up number.
+
+    `mode` "hook" (#205): no option is forced to the subject; "paradox" takes two words of the cold open
+    (`hook_words`, known_words() of the opening) and "evidence" the official photo `evidence` = (file, credit,
+    region). `numbers` (known_numbers() of the edition): a number the edition does not state is refused."""
     from . import archetypes as ar
     from . import art
     words = (o.get('thumb_words') or '').upper().split()[:maxw]
     if not words or not grounded(words, known):
         words = _from_title(o.get('title') or '', maxw, known)
-    concept = 'subject' if k == 0 else (o.get('concept') or 'subject')
+    concept = 'subject' if k == 0 and mode != 'hook' else (o.get('concept') or 'subject')
     named = False
-    if k == 0 and name:  # A is the subject: its name is on it, on top of the words
+    if k == 0 and name and mode != 'hook':  # A is the subject: its name is on it, on top of the words
         before = words; words = with_name(words, name, known); named = words != before
     number = (o.get('number') or '').strip().upper()
     versus = [x.split() for x in re.split(r'\||\s+(?:VS\.?|X|VERSUS|CONTRA)\s+', (o.get('versus') or '').strip().upper())]
     versus = [' '.join(x[:2]) if len(' '.join(x[:2])) <= 10 else (x[0] if x else '') for x in versus]  # big enough to read
     if len(versus) > 2:
         versus = [versus[0], versus[-1]]
-    if concept == 'number' and not re.search(r'\d', number):
-        concept = 'subject'
+    if concept == 'number' and (not re.search(r'\d', number) or (numbers is not None and re.sub(r'\D', '', number)
+                                                                   and not known_numbers(number) & numbers)):
+        concept = 'subject'  # no digit, or a number the edition never states: never a made-up number
+    paradox = [x.strip() for x in re.split(r'\||/', (o.get('paradox') or '').strip().upper()) if x.strip()]
+    if concept == 'paradox' and (len(paradox) != 2 or sum(len(x.split()) for x in paradox) > maxw
+                                 or not grounded(paradox, hook_words if hook_words else known)
+                                 or not art.legibility([paradox[0], f'*{paradox[1]}*'],
+                                                       ar.normalize({'archetype': 'paradox_hero', 'paradox': 'A|B'}, {}))['ok']):
+        concept = 'subject'  # the two words must both come from the cold open, and read on a phone
+    if concept == 'evidence' and not evidence:
+        concept = 'subject'  # no official photo with its credit: no evidence frame
+    if concept == 'paradox':
+        words = list(paradox)
     if concept == 'versus' and (len(versus) != 2 or not all(versus) or not grounded(versus, known)):
         concept = 'subject'
     digits = re.sub(r'\D', '', number)
@@ -213,22 +314,40 @@ def thumb_spec(o: dict, k: int, maxw: int, photo=None, known: set | None = None,
         words = [w for w in words if w.strip('?!.,') not in sides]  # may end empty: the sides say it all
     if concept == 'question' and not words[-1].endswith('?'):
         words[-1] += '?'
-    name, arm = ar.CONCEPTS[concept]
-    arch = {'archetype': name, 'colour': ar.VARIANT_PALETTES[k % len(ar.VARIANT_PALETTES)], 'concept': arm}
+    arch_name, arm = ar.CONCEPTS[concept]
+    arch = {'archetype': arch_name, 'colour': ar.VARIANT_PALETTES[k % len(ar.VARIANT_PALETTES)], 'concept': arm}
     if concept == 'number':
         arch['number'] = number[:12]
     elif concept == 'versus':
         arch['versus'] = '|'.join(versus)
     elif concept == 'subject' and photo:
         arch.update(archetype='official_photo_hero', photo_file=photo[0], credit=photo[1])
-    lines = _lines(words, o.get('highlight') or '') if words else []
+    elif concept == 'paradox':
+        arch['paradox'] = '|'.join(paradox)
+        if photo:  # the hero object is the official photo when there is one
+            arch.update(composition='official_photo', photo_file=photo[0], credit=photo[1])
+    elif concept == 'evidence':
+        arch.update(photo_file=evidence[0], credit=evidence[1])
+        if evidence[2]:
+            arch['region'] = evidence[2]
+    if concept == 'paradox':  # one word per line, the second (the turn) in the box
+        lines = [paradox[0], f'*{paradox[1]}*']
+    else:
+        lines = _lines(words, o.get('highlight') or '') if words else []
     spec = ar.normalize(arch, {})
-    keep = {name, number, *(versus or [])}
+    keep = {name, number, *(versus or []), *(paradox if concept == 'paradox' else [])}
     while lines and len(words) > 1 and not art.legibility(lines, spec)['ok']:  # too long for a phone: the longest
         drop = max((w for w in words if w not in keep and not re.search(r'\d', w)), key=len, default=None)  # other word goes
         if drop is None:
             break
         words = [w for w in words if w != drop]; lines = _lines(words, o.get('highlight') or '')
+    if lines and concept not in ('paradox', 'versus') and not art.legibility(lines, spec)['ok']:
+        # one word still too long for a phone ("FERRAMENTAS"): the shortest grounded word of the pair that reads
+        pool = [w.strip('.,:;!') for w in (o.get('thumb_words') or '').upper().split() + (o.get('title') or '').upper().split()]
+        pool = [w for w in pool if len(w) >= 3 and w.lower() not in _dangling() and grounded([w], known)
+                and art.legibility([w], spec)['ok'] and not re.search(r'\d', w)]
+        if pool:
+            words = [max(pool, key=len)]; lines = _lines(words, words[0])
     return {'lines': lines, 'named': named, 'support': (o.get('support') or '').strip().upper()[:28],
             'icon': o.get('icon') if art.icon_ok(o.get('icon')) else (icon or 'lucide:sparkles'), 'archetype': arch}
 
@@ -238,9 +357,16 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
     unit = Path(unit).resolve(); d = read(unit)
     lo, hi = cfg('editorial.title_chars') or [30, 60]
     maxw = cfg('editorial.thumbnail_max_words') or 3
+    from . import checks
+    mode = thumbnail_set()
+    op = checks.opening(d)
+    heard = ' '.join(x for x in (op['spoken'], op['screen']) if x.strip())
+    opening_block = (f'Cold open (the first {checks.PROOF_SECONDS:g} s, heard and seen): {heard[:800]}\n' if heard else '')
     prompt = PROMPT.format(platform='YouTube', channel=cfg('channel.name') or '', promise=cfg('channel.promise') or '',
                            language=d.get('language') or cfg('channel.language') or 'en-US', title=d.get('title') or '',
-                           summary=_summary(d), title_min=lo, title_max=hi, max_words=maxw)
+                           summary=_summary(d), title_min=lo, title_max=hi, max_words=maxw,
+                           pairs=HOOK_PAIRS if mode == 'hook' else CLASSIC_PAIRS,
+                           title_rule=TITLE_RULE.format(proof=checks.PROOF_SECONDS) if heard else '', opening=opening_block)
     from . import learn
     past = learn.brief()
     if past:  # what the channel's past posts showed: option A leans on it, B and C still test new ideas
@@ -257,10 +383,20 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
     main_name = subject_name(main.get('title') or d.get('title') or '')
     known = known_words(d.get('title'), _summary(d), ' '.join(t.get('text', '') for t in d.get('script_turns') or []),
                         *(o.get('title') for o in (data.get('options') or [])[:3]))
+    hook_words = known_words(op['spoken'], op['screen']) if heard else None
+    numbers = known_numbers(d.get('title'), _summary(d), heard, *(st.get('summary') for st in d.get('stories') or []),
+                            ' '.join(t.get('text', '') for t in d.get('script_turns') or []))
+    evidence = evidence_photo(d, op, unit.parent) if mode == 'hook' else None
     opts = [{'id': 'ABC'[k], 'title': o['title'].strip()[:100], 'hypothesis': o['hypothesis'].strip(),
-             'thumb': thumb_spec(o, k, maxw, photo, known, art.scene_icon(d), main_name)} for k, o in enumerate((data.get('options') or [])[:3])]
+             'thumb': thumb_spec(o, k, maxw, photo, known, art.scene_icon(d), main_name, mode=mode, numbers=numbers,
+                                 hook_words=hook_words, evidence=evidence)} for k, o in enumerate((data.get('options') or [])[:3])]
     if not opts:
         raise SystemExit('The writer did not return title options.')
+    for o in opts:  # what the pair is, for the record of what shipped (thumbnails.record) and the retention table
+        o['pattern'] = title_pattern(o['title'])
+        o['concept'] = o['thumb']['archetype'].get('concept')
+        if heard:
+            o['proven'] = checks.proves(o['title'], op)
     d['title_options'] = [{k: v for k, v in o.items() if k != 'thumb'} for o in opts]
     d['thumbnail'] = {**(d.get('thumbnail') or {}), **opts[0]['thumb']}
     d['thumbnail_variants'] = [{'id': o['id'], 'hypothesis': o['hypothesis'], **({} if o['id'] == 'A' else o['thumb'])} for o in opts]
@@ -272,7 +408,12 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
     if ch:
         d['chapters'] = ch
     write(unit, d)
-    return {'options': d['title_options'], 'chapters': len(ch), 'tags': len(d['tags']), 'usd': ans.get('usd', 0)}
+    problems = checks.promise_problems(d) + [f'Title option {o["id"]} ("{o["title"]}") is not a question, a duel or a number'
+                                             for o in d['title_options'] if mode == 'hook' and o['pattern'] == 'statement']
+    soft = checks.title_proof() == 'warn'  # editorial.title_proof: warn (default) lists them, block fails nr package
+    return {'options': d['title_options'], 'set': mode, 'problems': [] if soft else problems,
+            **({'warnings': problems} if soft and problems else {}), 'chapters': len(ch), 'tags': len(d['tags']),
+            'usd': ans.get('usd', 0)}
 
 
 COVER_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['thumb_words', 'highlight', 'icon'],
@@ -347,7 +488,9 @@ def make(unit: Path, spec=None) -> dict:
     """plan(), then the thumbnails and the description; a step that fails is reported, the others still run."""
     from . import art, manifest
     unit = Path(unit).resolve(); out = {'problems': []}
-    out.update(plan(unit, spec))
+    got = plan(unit, spec)
+    out['problems'] += got.pop('problems', [])
+    out.update(got)
     for name, fn in (('thumbnails', lambda: art.thumbs(unit)), ('description', lambda: manifest.description(unit))):
         try:
             out[name] = fn()
