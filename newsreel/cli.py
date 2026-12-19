@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from . import util
-from .util import ENGINE, FONTS, MODELS, ROOT, cfg, episodes_dir, project_path, read, tool, venv_python
+from .util import ENGINE, FONTS, MODELS, ROOT, cfg, engine_current, engine_versions, episodes_dir, project_path, read, tool, venv_python
 
 
 def out(x, ok=True):
@@ -48,6 +48,8 @@ def doctor():
     chk('.venv (video, Whisper)', venv_python('.venv'), 'the installer creates it')
     chk('.venv-tts (VoxCPM)', venv_python('.venv-tts'), 'the installer creates it (needs ~8 GB of disk)')
     chk('engine/ HyperFrames', (ENGINE / 'node_modules/hyperframes/bin/hyperframes.mjs').exists(), 'cd engine && npm ci')
+    pin, have = engine_versions()
+    if have: chk(f'engine/ HyperFrames {have} is the pinned {pin}', engine_current(), 'the app was updated: cd engine && npm ci (or run: newsreel setup-install engine)')
     chk('engine/ icons', (ENGINE / 'node_modules/@iconify-json/lucide/icons.json').exists(), 'cd engine && npm ci')
     for f in ('display', 'body'):
         fam = cfg(f'brand.fonts.{f}'); chk(f'font {fam}', list(FONTS.glob(f'{fam}*.ttf')), f'put {fam}*.ttf in brand/fonts/ (or run newsreel demo)')

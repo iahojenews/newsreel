@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from .util import ENGINE, ROOT, cfg, data_dir, episodes_dir, read
+from .util import ENGINE, ROOT, cfg, data_dir, engine_current, episodes_dir, read
 from .util import brand_dir, brand_rel
 
 UI = Path(__file__).resolve().parent / 'ui'
@@ -753,7 +753,7 @@ def _parts(model=None):
         have = model in (hardware.installed_models() or [])
         first = [{'key': 'model', 'action': 'local-ai', 'model': model, 'cli': f'setup-install local --model {model}',
                   'label': 'Language model', 'about': 'Writes the scripts on this computer (Ollama).', 'ok': have}]
-    here = {'engine': ENGINE_BIN.exists(), 'fonts': all(onboard.font_installed(cfg(f'brand.fonts.{k}') or d) for k, d in (('display', 'Sora'), ('body', 'Manrope'))),
+    here = {'engine': ENGINE_BIN.exists() and engine_current(), 'fonts': all(onboard.font_installed(cfg(f'brand.fonts.{k}') or d) for k, d in (('display', 'Sora'), ('body', 'Manrope'))),
             'voice': bool(previews.voice_model().get('available')), 'captions': importlib.util.find_spec('whisper') is not None}
     return first + [{'key': k, 'action': a, 'cli': cli, 'label': label, 'about': about, 'ok': here[k]} for k, a, cli, label, about in onboard.PARTS]
 
