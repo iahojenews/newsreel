@@ -1,0 +1,1 @@
+- Settings > Voice: choose the male or the female voice that comes with Newsreel for a channel without a recorded voice.

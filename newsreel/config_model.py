@@ -141,6 +141,7 @@ class Voice(Section):
     cfg: float = Field(2.0, ge=0.0, le=10.0)
     steps: int = Field(20, ge=1, le=200)
     pause_ms: int = Field(110, ge=0, le=2000)
+    default_voice: Literal['male', 'female'] = 'male'  # the voice that comes with Newsreel, when no one recorded theirs
 
 
 PROVIDER = Literal['claude-code', 'codex-cli', 'anthropic-api', 'openai-compatible']

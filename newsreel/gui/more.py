@@ -556,6 +556,8 @@ class VoicePage(Page):
         self.cfgv = QDoubleSpinBox(); self.cfgv.setRange(0, 10); self.cfgv.setSingleStep(.1)
         self.steps = QSpinBox(); self.steps.setRange(1, 200)
         self.pause = QSpinBox(); self.pause.setRange(0, 2000); self.pause.setSuffix(' ms')
+        self.kind = QComboBox(); self.kind.addItem(t('Male voice'), 'male'); self.kind.addItem(t('Female voice'), 'female')
+        f.addRow(t('Voice without a recording'), self.kind)
         f.addRow(t('Speed'), self.speed); f.addRow(t('Guidance (cfg)'), self.cfgv); f.addRow(t('Steps'), self.steps)
         f.addRow(t('Pause between sentences'), self.pause)
         save = QPushButton(t('Save')); save.clicked.connect(self.save); f.addRow('', save)
@@ -695,6 +697,7 @@ class VoicePage(Page):
         v = cfg('voice') or {}
         self.speed.setValue(float(v.get('speed', 1.0))); self.cfgv.setValue(float(v.get('cfg', 2.0)))
         self.steps.setValue(int(v.get('steps', 20))); self.pause.setValue(int(v.get('pause_ms', 110)))
+        self.kind.setCurrentIndex(max(0, self.kind.findData(v.get('default_voice') or 'male')))
         st = voice_samples.state(); self.takes.clear()
         for r in st['rows']:
             mark = '✓' if r.get('ok') else ('!' if r.get('file') else '○')
@@ -755,7 +758,7 @@ class VoicePage(Page):
 
     def save(self):
         self.result.show_save(cm.save({'voice': {'speed': self.speed.value(), 'cfg': self.cfgv.value(), 'steps': self.steps.value(),
-                                                 'pause_ms': self.pause.value()}}))
+                                                 'pause_ms': self.pause.value(), 'default_voice': self.kind.currentData()}}))
 
     def sample(self):
         from .jobs import start

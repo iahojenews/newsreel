@@ -96,17 +96,19 @@ HOUSE_LINES = {'pt': 'Olá! Este é o noticiário de hoje, com as notícias expl
 
 def house_voice(voxcpm, host_id: str = 'main') -> Path:
     """The channel's own voice when no one recorded theirs: the default voice that comes with Newsreel for the channel's
-    language (newsreel/voices/house-<lang>.wav), else one sentence said once with a fixed seed, kept in
+    language (newsreel/voices/house-<lang>-<male|female>.wav, voice.default_voice), else one sentence said once with a fixed seed, kept in
     data/voice/, and given to the model as the reference of every turn, so the whole episode (and every episode
     after it) has the same voice."""
     lang = (cfg('channel.language') or 'en').split('-')[0].lower()
-    bundled = Path(__file__).parent / 'voices' / f'house-{lang}.wav'  # the default voice chosen for this language
-    if bundled.exists():
-        return bundled
+    kind = cfg('voice.default_voice') or 'male'  # Settings > Voice: the male or the female voice that comes with Newsreel
+    for name in (f'house-{lang}-{kind}.wav', f'house-{lang}.wav'):
+        bundled = Path(__file__).parent / 'voices' / name
+        if bundled.exists():
+            return bundled
     import numpy as np
     import soundfile as sf
     from .util import data_dir
-    f = data_dir() / 'voice' / f'house-{host_id}.wav'
+    f = data_dir() / 'voice' / f'house-{host_id}-{kind}.wav'
     if f.exists():
         return f
     f.parent.mkdir(parents=True, exist_ok=True)
