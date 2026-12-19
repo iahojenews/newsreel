@@ -183,6 +183,11 @@ def description(path: Path):
         text += ['', i18n.label('sources')] + [f'{srcs[i].get("description_label") or srcs[i]["publisher"]}: {source_link(srcs[i])}' for i in used_sources(ep)]
         text += ['', ep['legal_notice']]
     body = '\n'.join(text).strip() + '\n'
+    over = len(body) - limit
+    if over > 0 and len(text[0]) > over + 60:  # the intro gives up its last words, at a sentence or a word
+        cut = text[0][:len(text[0]) - over - 1]
+        cut = cut[:cut.rfind('. ') + 1] if cut.rfind('. ') > len(cut) // 2 else cut[:cut.rfind(' ')].rstrip(',;:') + '…'
+        text[0] = cut; body = '\n'.join(text).strip() + '\n'
     if len(body) > limit:
         raise ValueError(f'Description has {len(body)} characters; limit {limit}. Use short labels (description_label) and only the sources shown on screen.')
     if '<' in body or '>' in body:
