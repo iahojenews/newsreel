@@ -79,6 +79,7 @@ def test_house_voice_is_made_once_and_kept(tmp_path, monkeypatch):
     import numpy as np
     from newsreel import tts, util
     monkeypatch.setattr(util, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(tts, 'cfg', lambda k, d=None: 'xx' if k == 'channel.language' else d)  # no bundled voice
     calls = []
 
     class V:
@@ -90,3 +91,9 @@ def test_house_voice_is_made_once_and_kept(tmp_path, monkeypatch):
             calls.append(seed); return np.zeros(1600, dtype=np.float32) + .1
     a = tts.house_voice(V(), 'main'); b = tts.house_voice(V(), 'main')
     assert a == b and a.exists() and calls == [20261218]
+
+
+def test_portuguese_channel_uses_the_bundled_voice(monkeypatch):
+    from newsreel import tts
+    monkeypatch.setattr(tts, 'cfg', lambda k, d=None: 'pt-BR' if k == 'channel.language' else d)
+    assert tts.house_voice(None).name == 'house-pt.wav'
