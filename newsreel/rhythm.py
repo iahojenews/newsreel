@@ -72,7 +72,7 @@ DEFAULTS = {
     'tolerance': 0.3,            # a section's density may miss its range by this share
     'monotony_band': 1.0,        # every gap inside a band this wide: monotonous
     'merge_seconds': 0.45,       # changes closer than this count as one
-    'check': 'fail',             # fail | warn | off: what a failed nr check-rhythm does to produce
+    'check': 'warn',             # fail | warn | off: what a failed nr check-rhythm does to produce (fail once milestone #193 is in)
 }
 
 

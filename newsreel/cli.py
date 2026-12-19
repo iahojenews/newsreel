@@ -124,8 +124,8 @@ def produce(unit: Path, draft=False, skip_tts=False):
 
 
 def rhythm_gate(unit: Path) -> dict:
-    """nr check-rhythm inside produce, before the render: prints the text timeline; `video.rhythm.check` fail (default)
-    stops on a problem, warn lists it, off skips the check."""
+    """nr check-rhythm inside produce, before the render: prints the text timeline; `video.rhythm.check` fail
+    stops on a problem, warn (default for now) lists it, off skips the check."""
     from . import rhythm
     mode = rhythm.settings()['check']
     if mode == 'off':

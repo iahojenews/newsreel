@@ -118,7 +118,7 @@ The edit has an arc, not a flat rhythm (`newsreel/rhythm.py`). `nr edit-plan <un
 | more than `reset_seconds` pass without an `interrupt` or a `rehook` | 120 s |
 | every gap between changes falls inside `monotony_band` | 1 s |
 
-It prints a text timeline of the edit (one character a second: `.` nothing, `:` one change, `|` more, a beat's letter where it starts) and writes `video/rhythm-report.json`, with `arc.ratio` (changes per second in the hook over the body; the demo's automatic scenes: 3.0). `video.rhythm.check`: `fail` (default) stops `produce`, `warn` lists the problems, `off` skips the check.
+It prints a text timeline of the edit (one character a second: `.` nothing, `:` one change, `|` more, a beat's letter where it starts) and writes `video/rhythm-report.json`, with `arc.ratio` (changes per second in the hook over the body; the demo's automatic scenes: 3.0). `video.rhythm.check`: `fail` stops `produce`, `warn` (default for now) lists the problems, `off` skips the check; it becomes `fail` once the new edit (milestone #193) is in the engine.
 
 ## Inspection
 

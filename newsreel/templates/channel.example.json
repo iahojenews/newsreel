@@ -374,7 +374,7 @@
       "tolerance": 0.3,
       "monotony_band": 1.0,
       "merge_seconds": 0.45,
-      "check": "fail"
+      "check": "warn"
     },
     "vision": true,
     "learn_from_retention": "suggest"
