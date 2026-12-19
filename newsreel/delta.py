@@ -49,10 +49,18 @@ def build_manifest(root: Path, names: list[str], version: str, repo: str, commit
     return {'version': version, 'repo': repo, 'commit': commit, 'files': files}
 
 
-def fetch_manifest(url: str, opener=urllib.request.urlopen) -> dict:
+def fetch_manifest(url: str, opener=urllib.request.urlopen, digest: str | None = None) -> dict:
+    """The release's file list, checked against the SHA-256 the release lists for it (`digest`, 'sha256:<hex>')."""
+    import hashlib
+    m = re.fullmatch(r'sha256:([0-9a-f]{64})', str(digest or ''))
+    if not m:
+        raise ValueError('the release does not list a checksum for its file list')
     req = urllib.request.Request(url, headers={'User-Agent': 'newsreel-desktop'})
     with opener(req, timeout=30) as r:
-        m = json.loads(r.read())
+        raw = r.read()
+    if hashlib.sha256(raw).hexdigest() != m.group(1):
+        raise ValueError('the file list does not match its checksum')
+    m = json.loads(raw)
     if not isinstance(m, dict) or not isinstance(m.get('files'), dict) or not m.get('commit') or not m.get('version'):
         raise ValueError('not a newsreel file list')
     # files come only from this project's repository, at a commit named by its hash (never a branch or a path)

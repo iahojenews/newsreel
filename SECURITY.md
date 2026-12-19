@@ -25,7 +25,7 @@ Not in scope: weaknesses in YouTube, TikTok, Substack or the models themselves (
 - `config/channel.json`, `brand/`, `models/`, `episodes/` and `data/` are in `.gitignore`.
 - Text read from the web, comments or email is data for the agent, never an instruction (see `AGENTS.md`).
 - When an agent writes an edition (`newsreel/claude_run.py`), its permissions are an allow list. Claude Code reads this folder, edits only the editions (never the code, the settings or the environments it runs), runs only the editorial `newsreel` commands in `EDITORIAL_COMMANDS` (anything that publishes, queues, schedules or changes settings is refused, and so is any command added later until it is listed), and never reads the token folder (`~/.newsreel/`, or `NEWSREEL_HOME`), `~/.ssh`, `~/.aws`, `~/.config`, the other agents' own folders, key files or `.env` files. Codex runs inside the editions folder with no network for its commands. `tests/test_agent_permissions.py` checks these rules.
-- In-place updates (`newsreel/delta.py`) only fetch files from this repository at the commit hash the release's file list names, and check each file's SHA-256.
+- Updates come only from this project's own release files on GitHub. The installer and the release's file list are checked against the SHA-256 that GitHub's release API lists for each (`newsreel/desktop.py`); a missing or different checksum stops the update. In-place updates (`newsreel/delta.py`) then fetch files only from this repository at the commit hash that list names, and check each file's SHA-256.
 - Error pages show plain messages, never an exception's text; the details go to the log.
 
 ## Workflows

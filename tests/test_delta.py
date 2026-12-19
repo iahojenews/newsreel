@@ -1,5 +1,6 @@
 """In-place updates: only the files that changed are downloaded, checked and installed; anything unsafe falls back
 to the full installer."""
+import hashlib
 import io
 import json
 import types
@@ -123,32 +124,42 @@ def test_check_update_finds_the_file_list_and_update_in_place(installed, tmp_pat
     app, new = installed
     monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
     monkeypatch.setattr(desktop, 'version', lambda: '0.3.4')
+    m = _manifest(new, list(NEW))
+    listing = json.dumps(m).encode()
+    gh = 'https://github.com/iahojenews/newsreel/releases/download/v0.4.0'
     rel = {'tag_name': 'v0.4.0', 'prerelease': False, 'html_url': 'https://x/v0.4.0', 'assets': [
-        {'name': 'newsreel-0.4.0-windows-setup.exe', 'browser_download_url': 'https://x/setup.exe', 'size': 6_000_000},
-        {'name': 'newsreel-0.4.0-files.json', 'browser_download_url': 'https://x/files.json', 'size': 30_000}]}
+        {'name': 'newsreel-0.4.0-windows-setup.exe', 'browser_download_url': f'{gh}/newsreel-0.4.0-windows-setup.exe',
+         'size': 6_000_000, 'digest': 'sha256:' + 'a' * 64},
+        {'name': 'newsreel-0.4.0-files.json', 'browser_download_url': f'{gh}/newsreel-0.4.0-files.json', 'size': 30_000,
+         'digest': 'sha256:' + hashlib.sha256(listing).hexdigest()}]}
     u = desktop.check_update(force=True, opener=lambda req, timeout=10: io.BytesIO(json.dumps([rel]).encode()),
                              now=lambda: 1, platform_key='nt')
-    assert u['state'] == 'new' and u['files_url'] == 'https://x/files.json' and u['tag'] == '0.4.0'
-    m = _manifest(new, list(NEW))
+    assert u['state'] == 'new' and u['files_url'] == f'{gh}/newsreel-0.4.0-files.json' and u['tag'] == '0.4.0'
     raw = _raw_opener(new, [])
 
     def op(req, timeout=60):
-        return io.BytesIO(json.dumps(m).encode()) if req.full_url == 'https://x/files.json' else raw(req, timeout)
+        return io.BytesIO(listing) if req.full_url == u['files_url'] else raw(req, timeout)
     monkeypatch.setattr(delta, 'mac_bundle', lambda: None)
     r = desktop.update_in_place(u, opener=op, log=lambda _m: None, root=app)
     assert r and r['version'] == '0.4.0' and (app / 'VERSION').read_text() == '0.4.0\n'
     assert desktop.update_in_place({**u, 'files_url': None}) is None
     assert desktop.update_in_place({**u, 'tag': '0.5.0'}, opener=op, log=lambda _m: None, root=app) is None  # list of another version
+    assert desktop.update_in_place({**u, 'files_digest': 'sha256:' + 'b' * 64}, opener=op, log=lambda _m: None, root=app) is None
 
 
 def test_a_file_list_from_another_repository_or_ref_is_refused():
     def op(m):
         return lambda req, timeout=30: io.BytesIO(json.dumps(m).encode())
+    def sha(m):
+        return 'sha256:' + hashlib.sha256(json.dumps(m).encode()).hexdigest()
     good = {'version': '0.4.0', 'repo': 'iahojenews/newsreel', 'commit': 'abc123', 'files': {}}
-    assert delta.fetch_manifest('https://x/files.json', op(good))['commit'] == 'abc123'
+    assert delta.fetch_manifest('https://x/files.json', op(good), digest=sha(good))['commit'] == 'abc123'
     for bad in ({**good, 'repo': 'someone/else'}, {**good, 'commit': 'main'}, {**good, 'commit': '../../x/y/main'}):
         with pytest.raises(ValueError):
-            delta.fetch_manifest('https://x/files.json', op(bad))
+            delta.fetch_manifest('https://x/files.json', op(bad), digest=sha(bad))
+    for digest in (None, sha({**good, 'commit': 'def456'})):  # no checksum, or the list changed
+        with pytest.raises(ValueError):
+            delta.fetch_manifest('https://x/files.json', op(good), digest=digest)
 
 
 def test_mac_update_also_replaces_the_bundle_icon_and_name(installed, tmp_path):
