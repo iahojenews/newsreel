@@ -173,5 +173,19 @@
     ],
     "legal_notice": "Dieses Video wurde mit Hilfe künstlicher Intelligenz erstellt, mit synthetischer Stimme und Bildern. Die Quellen stehen in der Beschreibung.",
     "follow_line": "Folge uns, um KI Tag für Tag zu verstehen"
+  },
+  "hook": {
+    "loop_cues": [
+      "du wirst sehen",
+      "wir sehen",
+      "in diesem video",
+      "in dieser folge",
+      "heute beantworten wir",
+      "bis zum ende",
+      "am ende",
+      "zwei dinge",
+      "drei dinge",
+      "was sich ändert"
+    ]
   }
 }

@@ -217,5 +217,20 @@
     ],
     "legal_notice": "Este vídeo foi produzido com apoio de inteligência artificial, incluindo voz e recursos visuais sintéticos. As fontes estão na descrição.",
     "follow_line": "Siga para entender a IA de cada dia"
+  },
+  "hook": {
+    "loop_cues": [
+      "você vai ver",
+      "vamos ver",
+      "neste vídeo",
+      "neste episódio",
+      "hoje a gente responde",
+      "até o fim",
+      "no final",
+      "fica até",
+      "duas coisas",
+      "três coisas",
+      "o que muda"
+    ]
   }
 }

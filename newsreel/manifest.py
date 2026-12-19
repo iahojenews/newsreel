@@ -305,6 +305,12 @@ def validate(path: Path, release=False):
     from .experiments import stamp_problems
     for p in stamp_problems(d): err('experiment', p)
 
+    # the first seconds (checks.hook): a content scene opens, moves at once and shows the title's promise
+    from .checks import hook
+    rep_f = folder / 'video' / 'scene-report.json'
+    built = read(rep_f) if rep_f.exists() else ({} if release and (folder / d.get('outputs', {}).get('video', '_')).is_file() else None)
+    for p in hook(d, built): err('hook', p)
+
     from . import longform
     if d.get('format') != 'short' and longform.is_longform(d):
         for p in longform.problems(d): err('longform', p)
