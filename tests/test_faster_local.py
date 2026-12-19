@@ -46,9 +46,12 @@ def test_scene_word_the_turn_no_longer_says_is_left_out():
 
 
 def test_app_made_edition_is_held_only_by_what_breaks_the_upload(tmp_path, monkeypatch):
-    from newsreel import manifest
+    from newsreel import factcheck, manifest
     errs = [{'code': 'qa_pending', 'message': 'Review pending'}, {'code': 'voice_check', 'message': 'failed'}]
     monkeypatch.setattr(manifest, 'load_unit', lambda p: ({'production_pending': []}, {}, p))
+    monkeypatch.setattr(factcheck, 'passed', lambda u: False)  # the key alone waives nothing
+    assert manifest.publishable(tmp_path, lambda p, release: {'ok': False, 'errors': errs})['errors'] == errs
+    monkeypatch.setattr(factcheck, 'passed', lambda u: True)  # the pipeline checked these words
     v = manifest.publishable(tmp_path, lambda p, release: {'ok': False, 'errors': errs})
     assert not v['ok'] and [e['code'] for e in v['errors']] == ['voice_check'] and v['waived'] == ['qa_pending']
     monkeypatch.setattr(manifest, 'load_unit', lambda p: ({}, {}, p))  # not made by the app: the full check
