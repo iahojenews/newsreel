@@ -21,7 +21,6 @@ import ipaddress
 import json
 import secrets
 import subprocess
-import os
 import sys
 import time
 import urllib.parse
@@ -64,9 +63,8 @@ def serve_token(host: str) -> str:
         pass
     token = secrets.token_urlsafe(24)
     try:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(token, encoding='utf-8')
-        os.chmod(f, 0o600)
+        from . import vault
+        vault.write_private(f, token)  # 0600 from the start
     except OSError:
         pass
     return token
