@@ -2,6 +2,7 @@
 exactly, the policy (official only, robots.txt, no login or paywall, personal data blurred) and the planner."""
 import json
 import shutil
+import subprocess
 import urllib.error
 from pathlib import Path
 
@@ -26,7 +27,12 @@ def _english():
 def _browser():
     if not (ENGINE / 'node_modules' / 'puppeteer-core').exists():
         return None
-    return evidence.browser()
+    exe = evidence.browser()
+    try:  # a browser that cannot start here (the devcontainer lacks Chrome's system libraries) skips the real capture
+        ok = exe and subprocess.run([exe, '--version'], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    return exe if ok else None
 
 
 real = pytest.mark.skipif(_browser() is None or not shutil.which('node'), reason='needs the engine (puppeteer-core) and its Chrome')
