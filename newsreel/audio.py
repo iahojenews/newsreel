@@ -298,7 +298,7 @@ def _swap(src: Path, dst: Path, tries: int = 60, wait: float = 2.0):
 SILENT_LUFS = -50.0  # quieter than this, a whole episode is silence (speech sits near -20)
 
 
-def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.0):
+def master(mp4: Path, report: Path, target=-14.0, max_tp=-1.5):
     raw = mp4.with_suffix('.raw.mp4')
     if not raw.exists() or raw.stat().st_mtime < mp4.stat().st_mtime - 1:
         raw.unlink(missing_ok=True); _swap(mp4, raw)

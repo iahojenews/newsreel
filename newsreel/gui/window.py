@@ -772,7 +772,14 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QFileDialog
         from .. import channels
         f, _ = QFileDialog.getOpenFileName(self, t('Replace this channel with a template...'), '', 'Newsreel (*.zip)')
-        if not f or QMessageBox.question(self, t('Channel'), t('Replace the settings of this channel? A backup is kept, and the accounts stay.')) != QMessageBox.Yes:
+        if not f:
+            return
+        try:
+            changes = '\n'.join(channels.summary(channels.read_template(f)))
+        except (SystemExit, OSError, ValueError) as e:
+            QMessageBox.warning(self, t('Channel'), str(e)); return
+        if QMessageBox.question(self, t('Channel'), t('Replace the settings of this channel? A backup is kept, and the accounts stay.')
+                                + '\n\n' + changes) != QMessageBox.Yes:
             return
         try:
             r = channels.import_here(f)

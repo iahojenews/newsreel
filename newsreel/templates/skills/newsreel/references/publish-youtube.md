@@ -39,6 +39,8 @@ Every API error comes back as `error` with `reason`, `hint` and `retry_later`:
 - `rateLimitExceeded`: wait a few minutes and run again.
 - `uploadLimitExceeded`: the channel's own upload limit (not the quota); try in 24 h or use the browser.
 - If the video was uploaded but a later step failed (e.g. quota ran out at the thumbnail), the video is recorded and the step goes to `distribution_pending` with the reason.
+- A dropped connection, a timeout or a 5xx answer during the upload is retried on the same upload session (up to 5 times per chunk, 1 to 16 s apart). If it still fails early in the upload, nothing was created: `retry_later` is true and the queue tries again later. If it fails while the last part was being sent, the stage is `upload_unknown`: the video may be on the channel, the queue sends the job to a person (`NEEDS_CHECK`), and the manifest keeps `youtube.upload_unknown` so the next attempt looks for a video with the same title on the channel before uploading again.
+- The scheduled worker (`nr queue-run`) never opens a browser to sign in. When the saved sign-in cannot be renewed, the job comes back with stage `auth` and `needs: reconnect`, waits (tried once an hour, without using up its attempts) and shows in `nr queue-status` until YouTube is connected again in Publishing > Accounts.
 
 ## Through the browser
 

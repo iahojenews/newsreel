@@ -1800,12 +1800,13 @@ def resume(unit: Path, preview: bool = False) -> dict:
                 fc = factcheck.fix(unit, _spec('factcheck'))
                 fixed = sum(1 for x in fc.get('fixes', []) if x.get('action'))
                 progress('script', 'Facts fixed', detail=f"{fixed} changes, {fc['unsupported']} still without a source")
-        except (llm.LLMError, SystemExit) as e:
+        except Exception as e:  # noqa: BLE001 - whatever stopped it, the edition waits for a person
+            factcheck.failed(unit, e)
             progress('script', 'Fact check could not run', detail=str(e)[:200])
     st = state(unit)
     if st['factcheck'] and not st['factcheck_ok'] and not st['approved'] and cfg('review.fact_fix', True):
         from . import factcheck
-        if 'fixes' not in (factcheck.load(unit) or {}):
+        if 'fixes' not in (factcheck.load(unit) or {}) and (factcheck.load(unit) or {}).get('status') != 'failed':
             progress('script', 'Fixing the sentences without a source')
             try:
                 factcheck.fix(unit, _spec('factcheck'))
@@ -1813,7 +1814,9 @@ def resume(unit: Path, preview: bool = False) -> dict:
                 progress('script', 'The facts could not be fixed', detail=str(e)[:200])
             st = state(unit)
     if not preview and not st['approved'] and (needs_review() or (st['factcheck'] and not st['factcheck_ok'])):
+        from . import factcheck
         why = 'Waiting for your review of the script' if st['factcheck_ok'] or not st['factcheck'] else \
+            'Waiting for your review: the fact check could not run' if (factcheck.load(unit) or {}).get('status') == 'failed' else \
             'Waiting for your review: some claims have no source'
         d = read(unit); d['status'] = 'awaiting-review'; write(unit, d)
         missing = ''
@@ -1838,6 +1841,9 @@ def auto_schedule(unit: Path) -> list[str]:
     times: the episode on YouTube, each made Short on every platform turned on and connected. Nothing when they approve."""
     if cfg('schedule.approve_before_publishing') is not False:
         return []
+    from . import factcheck
+    if cfg('review.fact_check', True) and not factcheck.passed(unit):
+        raise RuntimeError('the fact check of this script did not pass, so it waits for you to publish it')
     from datetime import datetime, timedelta, timezone
 
     from . import autorun, oauth, pubqueue, youtube_api
@@ -1904,7 +1910,8 @@ def finish(unit: Path, preview: bool = False) -> dict:
                 fc = factcheck.check(unit, _spec('factcheck'))
                 if not fc['ok'] and cfg('review.fact_fix', True):
                     factcheck.fix(unit, _spec('factcheck'))
-            except (llm.LLMError, SystemExit) as e:
+            except Exception as e:  # noqa: BLE001 - whatever stopped it, the edition stops for the facts
+                factcheck.failed(unit, e)
                 progress('script', 'Fact check could not run', detail=str(e)[:200])
             if not (factcheck.load(unit) or {}).get('ok'):
                 progress('script', 'Stopped: the rewritten script has claims without a source', ok=False, stop='facts', unit=str(unit))
@@ -1939,6 +1946,12 @@ def finish(unit: Path, preview: bool = False) -> dict:
         out = scenes.render(unit, True, preview=True)
         progress('render', 'Preview ready', ok=True, done=True, preview=out['video'])
         return {'ok': True, 'unit': str(unit), 'preview': out['video']}
+    progress('render', 'Checking the mix against the voice')
+    from . import sound
+    mc = sound.mix_check(unit)
+    if not mc['ok']:
+        progress('render', 'Stopped: the music or effects cover the voice', ok=False, stop='mix', unit=str(unit))
+        return {'ok': False, 'unit': str(unit), 'stop': 'mix check', 'mix': mc}
     progress('render', 'Rendering the video')
     scenes.render(unit, False)
     pending = list((read(unit).get('research') or {}).get('warnings') or [])

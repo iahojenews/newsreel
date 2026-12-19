@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from . import util
-from .util import ENGINE, FONTS, MODELS, ROOT, cfg, episodes_dir, project_path, read, tool, venv_python
+from .util import ENGINE, FONTS, MODELS, ROOT, cfg, engine_current, engine_versions, episodes_dir, project_path, read, tool, venv_python
 
 
 def out(x, ok=True):
@@ -48,6 +48,8 @@ def doctor():
     chk('.venv (video, Whisper)', venv_python('.venv'), 'the installer creates it')
     chk('.venv-tts (VoxCPM)', venv_python('.venv-tts'), 'the installer creates it (needs ~8 GB of disk)')
     chk('engine/ HyperFrames', (ENGINE / 'node_modules/hyperframes/bin/hyperframes.mjs').exists(), 'cd engine && npm ci')
+    pin, have = engine_versions()
+    if have: chk(f'engine/ HyperFrames {have} is the pinned {pin}', engine_current(), 'the app was updated: cd engine && npm ci (or run: newsreel setup-install engine)')
     chk('engine/ icons', (ENGINE / 'node_modules/@iconify-json/lucide/icons.json').exists(), 'cd engine && npm ci')
     for f in ('display', 'body'):
         fam = cfg(f'brand.fonts.{f}'); chk(f'font {fam}', list(FONTS.glob(f'{fam}*.ttf')), f'put {fam}*.ttf in brand/fonts/ (or run newsreel demo)')
@@ -101,6 +103,9 @@ def produce(unit: Path, draft=False, skip_tts=False):
             return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s (range {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
     steps.append({'captions': audio.captions(unit)})
     project, rep = scenes.build(unit); steps.append({'build': rep})
+    from . import sound
+    m = sound.mix_check(unit); steps.append({'mix_check': m['ok']})
+    if not m['ok']: return dict(ok=False, steps=steps, stop='the mix covers the voice or misses its loudness: see video/mix-check.json', mix=m)
     steps.append({'render': scenes.render(unit, draft)})
     return dict(ok=True, steps=steps, note='Check frames of the MP4 and the "heard" field of audio/voice-check.json before publishing.')
 
@@ -155,6 +160,7 @@ def main(argv=None):
         a = sub.add_parser(name, help=h); a.add_argument('unit', type=Path)
         if name == 'cover': a.add_argument('--podcast', action='store_true')
     a = sub.add_parser('voice-check', help='checks each synthesized turn'); a.add_argument('unit', type=Path); a.add_argument('--fix', action='store_true')
+    a = sub.add_parser('mix-check', help='the mixed track keeps every word of the voice (Whisper on a sample of turns) and its loudness'); a.add_argument('unit', type=Path)
     a = sub.add_parser('render', help='MP4 + -14 LUFS master'); a.add_argument('unit', type=Path); a.add_argument('--draft', action='store_true')
     a = sub.add_parser('snapshot', help='project frame at a moment'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
     a = sub.add_parser('produce', help='checks + voice + voice check + captions + scenes + render'); a.add_argument('unit', type=Path)
@@ -435,6 +441,8 @@ def main(argv=None):
         from . import audio; audio.run_tts(x.unit.resolve()); return 0
     if c == 'voice-check':
         from . import audio; r = audio.voice_check(x.unit, x.fix); return out(r, r['pass_'])
+    if c == 'mix-check':
+        from . import sound; r = sound.mix_check(x.unit); return out(r, r['ok'])
     if c == 'captions':
         from . import audio; return out(audio.captions(x.unit))
     if c == 'build':
