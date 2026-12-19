@@ -10,6 +10,8 @@ is a step here, each one a local command the wizard runs as a job with live outp
     newsreel setup-install ollama        Ollama itself (Homebrew or the official app on macOS, winget on Windows)
     newsreel setup-install ollama-model --model <tag>   `ollama pull <tag>` of a model from the catalog
     newsreel setup-install local --model <tag>          both: Ollama if missing, then the model
+    newsreel setup-install vision [--dry-run]  the visual pack: face, cutout, depth and shot models (sizes said first;
+                                         skipped on the low-disk profile; newsreel/catalog/vision.json)
     newsreel hardware                    the machine and the best local LLM per task (newsreel/catalog/llm.json)
 
 Progress lives in data/setup.json: which steps are done and when. Steps can be repeated.

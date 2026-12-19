@@ -28,7 +28,8 @@ Types (number of words in `on`):
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
-  photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  photo    (n)   image (in the episode folder), credit, [look]                 the official photo, full screen, with its credit;
+                                                                               look: flat|depth|cutout (visual pack, vision.py)
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
@@ -496,7 +497,10 @@ def weigh(p, s, t, e, js):
 
 def photo(p, s, t, e, js):
     """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
-    an accent on each action word and the company's credit."""
+    an accent on each action word and the company's credit. With the visual pack (vision.prepare) it has depth,
+    a cutout hero or a face-aware push-in instead (scenes_media.photo_look)."""
+    if s.get('_look'):
+        return _media.photo_look(p, s, t, e, js)
     W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
     if W_ > BW:  # the episode: the frame itself, the headline below the photo
         x, y, w, h = 300, 100, 1320, 650
@@ -920,6 +924,8 @@ def build(unit: Path):
             s['src'] = bring(s.get('video') or s['image'])
         if s.get('images'):
             s['srcs'] = [bring(x) for x in s['images']]
+    from . import vision  # the visual pack, when installed: depth, cutout, faces, shots (nothing changes without it)
+    vision.prepare(scenes, unit.parent, bring, speech)
     music = music if music and music.exists() else None
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
