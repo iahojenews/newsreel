@@ -83,3 +83,30 @@ class Scan(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_token_files_are_private_from_the_moment_they_exist(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    import pytest
+
+    from newsreel import vault
+    if os.name == 'nt':
+        pytest.skip('POSIX modes')
+    folder = tmp_path / 'home'; folder.mkdir(mode=0o755); os.chmod(folder, 0o755)
+    seen = []
+    real = os.replace
+
+    def watch(a, b):  # the moment before the file takes its name: already 0600
+        seen.append(stat.S_IMODE(os.stat(a).st_mode)); return real(a, b)
+    old = os.umask(0o022)
+    try:
+        monkeypatch.setattr(vault.os, 'replace', watch)
+        vault.write_private(folder / 'x-token.json', '{"a": 1}')
+    finally:
+        os.umask(old)
+    assert seen == [0o600] and stat.S_IMODE((folder / 'x-token.json').stat().st_mode) == 0o600
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700  # an existing folder is closed too
+    vault.write_private(folder / 'x-token.json', '{"a": 2}')  # a later save replaces it the same way
+    assert (folder / 'x-token.json').read_text() == '{"a": 2}'

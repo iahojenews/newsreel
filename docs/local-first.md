@@ -47,3 +47,43 @@ default, `local-first-check` says so, with the patch that closes it when one exi
    page.
 3. Re-run `local-first-check`: `ok: true` means no step needs a paid licence under this
    configuration. The `pending` steps remain listed — they are the roadmap, not a footnote.
+
+## Visual pack (#194)
+
+Official photos and clips can be shown with depth, as a cutout hero, framed on the subject's face and cut on
+their own shots, by small open models that run on this machine (`newsreel/vision.py`, catalog in
+`newsreel/catalog/vision.json`). The pack is optional: without it the edition builds exactly as before.
+
+| Model | Task | Licence | Download | Tier |
+|---|---|---|---|---|
+| YuNet 2023mar | face boxes (framing, privacy blur) | MIT | 0.23 MB | basic |
+| BEN2 Base (ONNX) | subject cutout | MIT | ~220 MB | basic |
+| Depth Anything V2 **Small** (ONNX) | depth map for 2.5D parallax | Apache-2.0 | ~99 MB | basic |
+| PySceneDetect | shot boundaries of official clips | BSD-3-Clause | (Python package) | basic |
+| SAM 2.1 Hiera tiny | following one object through a clip | Apache-2.0 | ~156 MB (+ PyTorch) | capable only |
+| Runtimes: OpenCV headless, ONNX Runtime | | Apache-2.0, MIT | ~50 MB, ~15 MB | basic |
+
+- **Never downloaded:** Depth Anything V2 Base, Large and Giant (CC-BY-NC-4.0, non-commercial). The catalog has
+  an allow-list of licences (MIT, Apache-2.0, BSD-3-Clause) and `vision.plan` refuses any entry outside it; a
+  test checks every entry. MediaPipe is not in the pack (it serves presenter footage); an upscaler is a follow-up.
+- **Tiers** (`hardware.vision_tier`): `low-disk` under 10 GB free (the pack is skipped), `basic` everywhere
+  else, `capable` (SAM 2 too) with an NVIDIA/AMD card of 6 GB or more, or Apple's GPU where the voice already
+  runs on it. The SAM 2 scenes (an outline or a label that follows an object) come with the camera and shot
+  list issues; today it is catalogued and installed only.
+- **Install:** `newsreel setup-install vision --dry-run` says every download with its licence and its real
+  size (read from the server before downloading); without `--dry-run` it installs. The SHA-256 of each file
+  is recorded in `models/vision/installed.json`. `newsreel doctor` and `newsreel vision-status` list what is
+  present.
+- **Cost:** everything runs once per media file before the build and is cached beside it
+  (`images/<file>.vision.json` keeps the seconds each model took); nothing runs per frame during the render.
+  `newsreel vision <unit>` runs the models on a unit's photos and clips and prints those timings.
+
+| Per official photo (1280–2000 px) | CPU-only Windows PC | M1 Pro (MPS) |
+|---|---|---|
+| YuNet faces | to be measured with `newsreel vision` | to be measured |
+| BEN2 cutout (1024²) | to be measured | to be measured |
+| Depth Anything V2 Small (518²) + planes | to be measured | to be measured |
+| PySceneDetect, 15 s clip | to be measured | to be measured |
+
+The timings are filled in from the first runs on the reference machines (the cache keeps them); the models
+could not be downloaded in the environment where this was written.

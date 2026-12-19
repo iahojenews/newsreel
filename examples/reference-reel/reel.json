@@ -1,0 +1,8 @@
+{
+  "about": "The reference reel of the edit check (scripts/reference_reel.py): the first eight turns (0-44 s) of the example Short, rendered at 10 fps.",
+  "source": "examples/openui",
+  "unit": "shorts/github/short.json",
+  "turns": ["o-01", "o-02", "o-03", "o-04", "o-05", "o-06", "o-07", "o-08"],
+  "fps": 10,
+  "golden_at": [1.0, 8.0, 14.0, 20.0, 27.0, 31.0, 37.0, 42.0]
+}

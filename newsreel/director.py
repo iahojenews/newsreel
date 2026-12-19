@@ -38,6 +38,7 @@ SIZES = ('wide', 'medium', 'close', 'insert', 'full-type', 'evidence', 'media')
 MODES = ('object', 'type', 'media', 'chart', 'hero')
 # shot lengths the planner aims at (seconds): quicker in the opening (OPENING seconds), then the body
 OPENING, OPENING_SHOT, BODY_SHOT, MIN_SHOT = 15.0, 2.2, 3.2, 1.0
+READ = .26  # seconds a word on screen needs (the edit check's seconds_per_word is 0.25): a shot is never shorter
 MAX_SHOTS_PER_TURN = 3
 MEDIA = {'photo', 'clip', 'gallery', 'spotlight', 'compare'}
 EVIDENCE = {'quote', 'browser', 'code', 'terminal', 'chat', 'receipt', 'envelope', 'idcard', 'search'}
@@ -49,7 +50,7 @@ OPENERS = {'brand', 'teaser'}  # the opening's fixed shots (#180): one shot each
 METAPHORS = {'weigh', 'stairs', 'funnel', 'puzzle', 'orbit', 'podium', 'conveyor', 'gears', 'route', 'target', 'trophy',
              'thermometer', 'battery', 'sliders'}
 # how each size frames a scene drawn for the medium size (scale, transform origin); hero draws its own sizes
-FRAMING = {'wide': (.82, '50% 50%'), 'close': (1.28, '50% 42%'), 'insert': (.46, '100% 0%')}
+FRAMING = {'wide': (.76, '18% 55%'), 'close': (1.3, '50% 40%'), 'insert': (.46, '100% 0%')}  # wide: off-centre, on a third
 HERO_LEAD = ('close', 'full-type', 'insert')  # a story's later lead-ins take turns (its first one establishes: wide)
 
 
@@ -210,6 +211,18 @@ def hero_scene(sub: dict, size: str, title: str, items: list[str] | None = None,
     return sc
 
 
+def drawn_words(sc: dict) -> int:
+    """The words a scene puts on screen (check_edit.screen_words); a hero counts only what it draws at its size."""
+    from .check_edit import screen_words
+    if sc.get('type') != 'hero':
+        return screen_words(sc)
+    size = sc.get('size') or 'medium'
+    keys = {'full-type': ('value', 'name') if sc.get('value') else ('name', 'label'), 'insert': ('name', 'value'),
+            'close': () if sc.get('image') or sc.get('video') or sc.get('src') else ('name',)}.get(size, ('name', 'value') if sc.get('value') else ('name', 'label'))
+    return (screen_words({'title': sc.get('title')}) + sum(screen_words({'x': sc[k]}) for k in keys if sc.get(k))
+            + sum(screen_words({'x': x.get('label')}) for x in sc.get('items') or []))
+
+
 def shows(sc: dict, sub: dict | None) -> bool:
     """Does the scene show the story's subject: its hero, its official media, or text that names it."""
     from .checks import keywords, on_screen
@@ -324,12 +337,15 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
                        'subject': sub['id'] if sub and shows(sc, sub) else None, 'scene': scene, '_t': ts, '_end': te, 'beat': 'show'}
             out = [content]
             prev_hero = bool(shots) and shots[-1]['kind'] == 'hero'
+            own_read = READ * drawn_words({**scene, 'type': kind})
             # 1. the subject leads in (never at frame 0, never right after the subject itself, never over its own media)
             if want >= 2 and sub and not first_scene and kind != 'hero' and kind not in MEDIA and not prev_hero:
-                hi = min((ms[0] - .3) if ms else te - MIN_SHOT, ts + target)
-                b = _between(ws, ts + MIN_SHOT, hi, min(ts + target, hi))
+                lead_size = 'wide' if not leads[sid] else HERO_LEAD[(leads[sid] - 1) % len(HERO_LEAD)]
+                lead_read = READ * drawn_words(hero_scene(sub, lead_size, sc.get('title') or '', said=t.get('text') or ''))
+                own_read = READ * max(0, drawn_words({**scene, 'type': kind}) - drawn_words({'type': 'x', 'title': sc.get('title')}))
+                hi = min((ms[0] - .3) if ms else te - MIN_SHOT - own_read, ts + max(target, lead_read))
+                b = _between(ws, ts + max(MIN_SHOT, lead_read), hi, min(ts + max(target, lead_read), hi))
                 if b is not None and b > ia:
-                    lead_size = 'wide' if not leads[sid] else HERO_LEAD[(leads[sid] - 1) % len(HERO_LEAD)]
                     leads[sid] += 1
                     content['from_word'] = phrase_at(ws, b, ws[ia][1] if ws else 0)
                     content['_t'] = ws[b][1]
@@ -347,7 +363,7 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
             # 2. back to the subject (or closer on the result) after the last action
             if len(out) < want:
                 c0 = out[-1]['_t']
-                lo = max((ms[-1] + .8) if ms else c0 + MIN_SHOT, c0 + MIN_SHOT)
+                lo = max((ms[-1] + .8) if ms else c0 + MIN_SHOT, c0 + max(MIN_SHOT, own_read))
                 own = sub and kind != 'hero' and kind not in MEDIA
                 if te - lo >= MIN_SHOT and (own or sum(x['kind'] == kind for x in out) < 2):  # a scene shows in at most 2 shots
                     b = _between(ws, lo, te - MIN_SHOT, max(lo, te - target))
@@ -371,8 +387,9 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
                 x = out[n]
                 if sum(y['kind'] == x['kind'] for y in out) >= 2:  # three shots of one scene in a row read as one composition
                     break
-                b = _between(ws, x['_t'] + MIN_SHOT, x['_end'] - MIN_SHOT, x['_t'] + length / 2)
-                if b is None or length < 2 * MIN_SHOT:
+                need = max(MIN_SHOT, own_read if x is content else 0)
+                b = _between(ws, x['_t'] + need, x['_end'] - MIN_SHOT, max(x['_t'] + length / 2, x['_t'] + need))
+                if b is None or length < need + MIN_SHOT:
                     break
                 after_last = not ms or ws[b][1] > ms[-1]
                 rf = {**base, 'from_word': phrase_at(ws, b, x['_t']), 'kind': x['kind'], 'size': 'close' if after_last else 'wide',
@@ -512,9 +529,9 @@ def apply(turns: list[dict], shotlist: dict | None) -> list[dict]:
             scenes, refr = [], []
             for s in mine:
                 if s.get('reframe'):
-                    refr.append({'at': s.get('from_word'), 'size': s['size'], 'shot': s.get('id')})
+                    refr.append({'at': s.get('from_word'), 'size': s['size'], 'shot': s.get('id'), 'beat': s.get('beat')})
                     continue
-                sc = {**(s.get('scene') or {}), 'type': s['kind'], 'size': s['size'], 'shot': s.get('id')}
+                sc = {**(s.get('scene') or {}), 'type': s['kind'], 'size': s['size'], 'shot': s.get('id'), 'beat': s.get('beat')}
                 sc.pop('at', None)
                 if s.get('from_word'):
                     sc['at'] = s['from_word']
@@ -628,3 +645,36 @@ def frame(js, s: dict, sid: str, first: bool = False) -> None:
     for at, size in s.get('reframes') or []:
         k, o = FRAMING.get(size, (1, '50% 50%'))
         js.append(f'tl.set("#{sid}",{{scale:{k},transformOrigin:"{o}"}},{at:.3f});')
+
+
+def timeline(tl: list[dict], scenes: list[dict]) -> list[dict]:
+    """check_edit.scene_timeline's per-shot list with what the shot list knows: each entry gets its `size`, `mode`,
+    `beat`, `story`, `subject` (the scene shows the story's subject) and `shot`; a reframe inside a scene becomes an
+    entry of its own (transition "reframe"), so the edit check and the retention report (#192) read real shots.
+    A scene the shot list did not direct gets its kind's size, and no beat."""
+    from .check_edit import screen_words
+    out = []
+    for i, e in enumerate(tl):
+        s = scenes[i] if i < len(scenes) and e.get('type') == scenes[i]['type'] else None
+        if s is None:
+            out.append(e)
+            continue
+        size = s.get('size') or size_of(s['type'])
+        words = e.get('words')
+        if s['type'] == 'hero':  # what the hero draws at its size, not every field it carries
+            words = drawn_words({**s, 'size': size})
+        if i and scenes[i - 1].get('title') == s.get('title') and isinstance(words, int):  # the headline stays: not read again
+            words = max(0, words - screen_words({'title': s.get('title')}))
+        base = {**e, 'words': words, 'size': size, 'mode': mode_of(s['type'], size), 'beat': s.get('beat'), 'story': s.get('_story'),
+                'subject': bool(s.get('subject_shown') or s['type'] == 'hero'), 'shot': s.get('shot'), 'hero_3d': False}
+        cuts = sorted(r for r in (s.get('reframes') or []) if e['t'] < r[0] < e['end'])
+        if not cuts:
+            out.append(base)
+            continue
+        base['end'] = cuts[0][0]
+        out.append(base)
+        for k, (at, sz) in enumerate(cuts):
+            end = cuts[k + 1][0] if k + 1 < len(cuts) else e['end']
+            out.append({**base, 't': at, 'end': end, 'size': sz, 'mode': mode_of(s['type'], sz), 'transition': 'reframe',
+                        'entrance': 'reframe', 'beat': 'detail', 'marks': 0, 'words': 0})  # the same text, closer: nothing new to read
+    return out

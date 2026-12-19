@@ -50,7 +50,7 @@ nr produce episodes/<date>/episode.json
 Runs voice, voice check (re-synthesizes with another seed what does not match), aligned captions, scenes and render with a -14 LUFS master. It stops at the first failure and says what to fix. Then:
 
 1. **Read the `heard` field of every turn** in `audio/voice-check.json`. The score passes turns whose meaning changed (a word heard as a similar-sounding one). Rewrite the turn (another first word, spell out an acronym; see [languages.md](languages.md)) and run `nr produce` again: only changed turns are synthesized.
-2. Inspect frames: `nr snapshot <unit> --at <s>` in the middle of each scene of the first 2 minutes and at each story change; then frames of the final MP4. Cut text, a wrong intermediate number in a counter, a missing source credit: fix and render again.
+2. `nr check-edit <unit>` and open `video/edit-report.html`: stretches where nothing moves, look-alike shots, a monotonous rhythm, too much text, text too small or faint on a phone, the mix ([scenes.md](scenes.md) §Inspection). Fix the edit and render again; `nr validate --release` runs the same check. Then look at a few frames of the final MP4 for what the check cannot see: cut text, a wrong intermediate number in a counter, a missing source credit.
 3. `nr thumbs` (A/B/C thumbnails and mobile previews). Look at the 168x94 previews: the text must be readable.
 4. Chapters with the real times (`chapters`), links ([links.md](links.md)), `nr description`.
 5. `nr references episodes/<date>/episode.json` (every used source opened and matched, [research.md](research.md) §References).

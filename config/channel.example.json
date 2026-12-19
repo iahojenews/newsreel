@@ -302,6 +302,57 @@
   "video": {
     "min_scene_types_episode": 8,
     "min_scene_types_short": 5,
-    "burn_captions_episode": false
+    "burn_captions_episode": false,
+    "motion_blur": false,
+    "check": {
+      "release": "warn",
+      "sample_fps": 10,
+      "window_seconds": 0.5,
+      "still_energy": 0.05,
+      "max_still_seconds": 3.0,
+      "first_motion_seconds": 0.3,
+      "opening_seconds": 3.0,
+      "opening_energy": 0.4,
+      "cut_energy": 1.0,
+      "composition_distance": 0.25,
+      "same_composition_share": 0.4,
+      "same_composition_run": 3,
+      "shot_median_seconds": [1.0, 12.0],
+      "monotony_band": 0.25,
+      "monotony_min_shots": 6,
+      "kind_cap": 0.35,
+      "transition_cap": 0.75,
+      "entrance_cap": 0.75,
+      "seconds_per_word": 0.25,
+      "max_words": 12,
+      "evidence_kinds": ["quote", "photo", "video", "browser", "chat", "code", "terminal", "receipt", "gallery", "envelope", "idcard"],
+      "phone_inches": 6.0,
+      "min_text_mm": 0.8,
+      "min_contrast": 3.0,
+      "max_frames": 80,
+      "safe_areas": {},
+      "target_lufs": -14.0,
+      "lufs_tolerance": 1.0,
+      "max_true_peak": -1.0,
+      "min_voice_music_db": 9.0,
+      "sfx_max_run": 4,
+      "sfx_max_share": 0.5,
+      "max_silence_seconds": 1.5,
+      "silence_db": -50.0,
+      "hook_seconds": 5.0,
+      "banding_share": 0.25,
+      "episode": {},
+      "short": {
+        "max_still_seconds": 2.0,
+        "shot_median_seconds": [0.8, 6.0],
+        "safe_areas": {
+          "bottom": [0.0, 0.83, 1.0, 1.0],
+          "right_buttons": [0.86, 0.45, 1.0, 0.83],
+          "top_bar": [0.0, 0.0, 1.0, 0.045]
+        }
+      }
+    },
+    "vision": true,
+    "learn_from_retention": "suggest"
   }
 }

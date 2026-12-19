@@ -152,6 +152,49 @@ class UvPinned(unittest.TestCase):
             self.assertIn('github.com/astral-sh/uv/releases/download/', text)
         self.assertEqual(re.search(r'UV_VERSION=([\d.]+)', sh).group(1), re.search(r"\$UvVersion = '([\d.]+)'", ps).group(1))
 
+    def test_the_uv_installer_runs_only_after_its_checksum_matches(self):
+        import re
+        sh = (ROOT / 'packaging/mac/launcher.sh').read_text(encoding='utf-8')
+        ps = (ROOT / 'packaging/windows/install.ps1').read_text(encoding='utf-8-sig')
+        self.assertRegex(sh, r'UV_INSTALLER_SHA256=[0-9a-f]{64}')
+        self.assertRegex(ps, r"\$UvInstallerSha256 = '[0-9a-f]{64}'")
+        for text in (sh, ps):
+            self.assertNotRegex(text, r'\| *(env [^|]*)?sh\b|\| *iex')  # never piped straight into a shell
+        self.assertIn('shasum -a 256', sh); self.assertIn('Get-FileHash', ps)
+        self.assertTrue(re.search(r'sh "\$UVI"', sh))
+
+
+class LockedPackages(unittest.TestCase):
+    """The installers and the in-place update install pinned packages, each checked against its hash."""
+
+    def test_installers_use_the_lock_with_hashes(self):
+        sh = (ROOT / 'packaging/mac/launcher.sh').read_text(encoding='utf-8')
+        ps = (ROOT / 'packaging/windows/install.ps1').read_text(encoding='utf-8-sig')
+        for text in (sh, ps):
+            self.assertIn('--require-hashes -r packaging', text)
+            self.assertIn('--no-deps -e .', text)
+
+    def test_every_dependency_of_the_app_is_locked_with_a_hash(self):
+        import re
+        try:
+            import tomllib
+        except ImportError:  # Python 3.10: the 3.12 run checks it
+            self.skipTest('tomllib needs Python 3.11')
+        lock = (ROOT / 'packaging/requirements.lock').read_text(encoding='utf-8')
+        pinned = {}
+        for block in re.split(r'\n(?=[A-Za-z0-9])', lock):
+            m = re.match(r'([A-Za-z0-9._-]+)==\S+', block)
+            if m:
+                pinned[re.sub(r'[-_.]+', '-', m.group(1).lower())] = '--hash=sha256:' in block
+        self.assertTrue(pinned and all(pinned.values()), 'every pinned package carries its hash')
+        project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
+        deps = list(project.get('dependencies') or [])
+        for extra in ('ui', 'research', 'desktop', 'gui', 'api'):
+            deps += project['optional-dependencies'][extra]
+        for d in deps:
+            name = re.sub(r'[-_.]+', '-', re.match(r'[A-Za-z0-9._-]+', d).group(0).lower())
+            self.assertIn(name, pinned, f'{name} is not in packaging/requirements.lock: run scripts/lock_requirements.py')
+
 
 class Devcontainer(unittest.TestCase):
     """Issue #13: Codespaces / VS Code get Python 3.12, Node 22.19+, FFmpeg and the deps."""

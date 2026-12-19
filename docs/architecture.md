@@ -9,8 +9,8 @@ Newsreel is a local-first content platform — subject, theme and frequency are 
 
 ```
            research            script               voice                    video                    release
-nr init → sources/stories → script_turns + scenes → tts → voice-check → captions → build → render → thumbs/cover → validate --release → publish
-            nr history       check-speech            (VoxCPM2) (Whisper)  (Whisper)  (HyperFrames + GSAP)  (FFmpeg)          YouTube · TikTok · Substack
+nr init → sources/stories → script_turns + scenes → tts → voice-check → captions → build → render → check-edit → thumbs/cover → validate --release → publish
+            nr history       check-speech            (VoxCPM2) (Whisper)  (Whisper)  (HyperFrames + GSAP)  (FFmpeg + numpy)            YouTube · TikTok · Substack
                              check-voice-text                                                                               nr podcast-check
                              check-depth
 ```
@@ -25,7 +25,7 @@ episodes/2026-12-07/
   research/               evidence collected by the agent
   script/                 dossier.json, article.json and the check reports
   audio/                  one cached WAV per turn, final.wav, report.json, voice-check.json, captions-aligned.json
-  video/                  the HyperFrames project, scene-report.json, master.json, thumbnail-variants.json
+  video/                  the HyperFrames project, scene-report.json (with the per-shot timeline), edit-report.json + .html, master.json, thumbnail-variants.json
   deliverables/           the MP4, thumbnails, .srt, description, article, podcast cover
   shorts/<slug>/          the same structure for each Short
 ```
@@ -37,6 +37,7 @@ Nothing about your channel is committed: `config/channel.json`, `episodes/`, `da
 |---|---|
 | `cli.py` | the `newsreel` command; `produce` chains the steps and stops at the first failure |
 | `manifest.py` | coverage window, manifest creation, UTM links, description, `validate` (every release rule) |
+| `check_edit.py` | the edit check (`nr check-edit`, part of `validate --release`): motion energy, shots, composition sameness, rhythm, text load, legibility, safe areas, audio, hook and banding measured on the rendered MP4 with FFmpeg and numpy; its functions (`motion_curve`, `detect_shots`, `layout_signature`, `shot_timeline`) are reused by other reports. `scripts/reference_reel.py` guards the engine with a fixed reel |
 | `i18n.py` + `locales/*.json` | the delivery language: word lists for the checks, number format, on-screen labels, defaults |
 | `checks.py` | natural speech, voice text, depth (dossier, word floors, repeats of the last 7 episodes) |
 | `history.py` | editorial history; blocks a story already covered unless it is a documented follow-up |

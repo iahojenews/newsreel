@@ -211,7 +211,7 @@ def test_sizes_and_reframes_are_cuts_on_the_timeline():
     js = scenes.Js()
     director.frame(js, {'type': 'device', 't': 4.0, 'size': 'wide', 'reframes': [(5.5, 'close')]}, 's3')
     code = ''.join(js)
-    assert 'tl.set("#s3",{scale:0.82' in code and 'tl.set("#s3",{scale:1.28,transformOrigin:"50% 42%"},5.500)' in code
+    assert 'tl.set("#s3",{scale:0.76' in code and 'tl.set("#s3",{scale:1.3,transformOrigin:"50% 40%"},5.500)' in code
     js = scenes.Js()
     director.frame(js, {'type': 'hero', 't': 4.0, 'size': 'close'}, 's3')
     assert not js  # the hero draws its own sizes
@@ -231,3 +231,18 @@ def test_rows_and_stats():
     assert [(r['kind'], r['size']) for r in rs] == [('counter', 'medium'), ('counter', 'close'), ('hero', 'wide')]
     st = director.stats(rs, 20.0, opening=3)
     assert st['median_opening'] == 2.0 and st['median_body'] == 16.0 and st['shots'] == 3
+
+
+def test_the_scene_timeline_carries_the_shot_traits():
+    sc = [{'type': 'counter', 't': 0.0, 'size': 'medium', 'beat': 'show', '_story': 'a', 'shot': 't1.1', 'subject_shown': True,
+           'reframes': [(2.0, 'close')]},
+          {'type': 'hero', 't': 4.0, 'size': 'full-type', 'beat': 'detail', '_story': 'a', 'shot': 't2.1'},
+          {'type': 'flow', 't': 6.0}]
+    tl = [{'t': 0.0, 'end': 4.0, 'type': 'counter', 'transition': None}, {'t': 4.0, 'end': 6.0, 'type': 'hero', 'transition': 'push'},
+          {'t': 6.0, 'end': 8.0, 'type': 'flow', 'transition': 'push'}, {'t': 8.0, 'end': 9.0, 'type': 'end', 'hold': True}]
+    out = director.timeline(tl, sc)
+    assert [(x['t'], x['type'], x.get('size'), x.get('transition')) for x in out] == [
+        (0.0, 'counter', 'medium', None), (2.0, 'counter', 'close', 'reframe'), (4.0, 'hero', 'full-type', 'push'),
+        (6.0, 'flow', 'medium', 'push'), (8.0, 'end', None, None)]
+    assert out[0]['end'] == 2.0 and out[0]['subject'] and out[2]['mode'] == 'type' and out[2]['beat'] == 'detail'
+    assert out[3]['beat'] is None and out[0]['hero_3d'] is False

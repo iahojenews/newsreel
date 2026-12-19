@@ -1,4 +1,8 @@
-"""Preregistered 7-day batch plans for the Phase 5 experiments (#76-#85).
+"""Preregistered 7-day batch plans for the Phase 5 experiments (#76-#85) and the editing variants of #193.
+
+`EDIT_PLANS` (registered by #192, keyed by id): cold open vs logo open, loop ending vs end card, progress cue on/off,
+captions v2 vs v1, camera vs card swap. Episodes are read on retention at 30 s, Shorts on average view percentage,
+both in their 48 h window; the second metric of the issue is recorded as `secondary`.
 
 Each plan is a complete, ready-to-freeze preregistration for the registry in
 `newsreel/experiments.py` (#24): one variable, control vs treatment, a fixed
@@ -162,11 +166,46 @@ PLANS = {p['issue']: p for p in [
 ]}
 
 
+def _edit_plan(issue, slug, title, hypothesis, variable, control, treatment, unit, spec_field, styles, secondary):
+    window = 'youtube_episode_48h' if unit == 'episode' else 'youtube_short_48h'
+    metric = 'retention_30s' if unit == 'episode' else 'average_view_percentage'
+    guard = [f'Secondary metric, read in the same window and never used to pick the winner: {secondary}',
+             'Only this editing choice changes between the variants; stories, title and thumbnail rules stay the same',
+             'Retention by shot (nr retention) explains a result; it never replaces the decision rule']
+    return _plan(issue, slug, title, hypothesis, variable, control, treatment, unit, metric, window, guard,
+                 spec_field=spec_field, styles=styles, secondary=secondary, milestone=193)
+
+
+# The editing variants of milestone #193 (#192 registers them). Keyed by id: #181 has two.
+EDIT_PLANS = {p['id']: p for p in [
+    _edit_plan(180, 'cold-open-vs-logo-open', 'Cold open (strongest fact first) vs logo open',
+               'Opening on the strongest fact instead of the logo raises retention at 30 s because the viewer sees the payoff first',
+               'opening', 'logo_open: the brand card opens the video', 'cold_open: the strongest fact in the first 5 s, the logo as a short sting later',
+               'episode', 'opening', {'control': 'logo_open', 'treatment': 'cold_open'}, 'average_view_percentage'),
+    _edit_plan(181, 'short-loop-vs-end-card', 'Short with a loop ending vs an end card',
+               'A Short whose last frame flows into its first is rewatched more, raising average view percentage',
+               'format', 'end_card: a follow card after the last word', 'loop: the ending cuts back into the opening, no end card',
+               'short', 'ending', {'control': 'end_card', 'treatment': 'loop'}, 'shorts_viewed_pct (viewed vs swiped away, Studio)'),
+    _edit_plan(181, 'short-progress-cue', 'Short with a progress cue vs without',
+               'A visible progress cue keeps viewers to the end of a Short because they see how little is left',
+               'format', 'off: no progress cue', 'on: a progress cue across the Short',
+               'short', 'progress_cue', {'control': 'off', 'treatment': 'on'}, 'shorts_viewed_pct (viewed vs swiped away, Studio)'),
+    _edit_plan(187, 'captions-v2-vs-v1', 'Kinetic captions with emphasis (v2) vs plain captions (v1)',
+               'Captions that act with the voice and mark the key word raise average view percentage of a Short',
+               'format', 'v1: plain word-highlight captions', 'v2: kinetic captions with emphasis',
+               'short', 'captions', {'control': 'v1', 'treatment': 'v2'}, 'shorts_viewed_pct (viewed vs swiped away, Studio)'),
+    _edit_plan(185, 'camera-vs-card-swap', 'One continuous camera over a stage vs a card swap per scene',
+               'A continuous camera move between scenes keeps more viewers at 30 s than swapping one card for another',
+               'format', 'card_swap: each scene replaces the previous card', 'camera: one camera travels over a stage between scenes',
+               'episode', 'camera', {'control': 'card_swap', 'treatment': 'camera'}, 'average_view_percentage (youtube_episode_7d)'),
+]}
+
+
 def plan(issue_or_id) -> dict:
     if isinstance(issue_or_id, str) and not issue_or_id.isdigit():
-        found = next((p for p in PLANS.values() if p['id'] == issue_or_id), None)
+        found = EDIT_PLANS.get(issue_or_id) or next((p for p in PLANS.values() if p['id'] == issue_or_id), None)
         if not found:
-            raise SystemExit(f'No Phase 5 plan {issue_or_id!r} (issues {sorted(PLANS)})')
+            raise SystemExit(f'No plan {issue_or_id!r} (Phase 5 issues {sorted(PLANS)}; editing plans {sorted(EDIT_PLANS)})')
         return found
     issue = int(issue_or_id)
     if issue not in PLANS:
@@ -283,6 +322,11 @@ def validate_unit(issue_or_id, unit: dict, variant: str,
         return out
     spec = _spec_of(p, unit, variant)
     issue = p['issue']
+    if p.get('styles'):  # an editing plan (#192): the unit's spec field names the variant's style
+        want = p['styles'][variant]
+        if spec.get('style') != want:
+            out.append(f"{variant} {p['spec_field']}.style must be {want}, not {spec.get('style')!r}")
+        return out
     if issue == 81:
         style = spec.get('style')
         if variant == 'treatment':

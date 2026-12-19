@@ -14,6 +14,9 @@ A video on YouTube or a social network is never downloaded: only a file the comp
 Media are downloaded whole or not at all (#201): a photo up to MAX_IMAGE bytes, a video up to MAX_VIDEO streamed to
 disk, and a download that hits its limit or ends short of its Content-Length is refused. A photo is kept only when
 it is complete (its end marker is there and, with Pillow installed, it decodes in full), never half an image.
+
+With the optional visual pack (vision.py) the build blurs the faces of bystanders (anyone who is not the subject of
+the story) in the copy the video shows; a cutout or a depth move is still the company's photo, never generated.
 """
 from __future__ import annotations
 
@@ -58,20 +61,57 @@ def _key(name: str) -> str:
     return re.sub(r'[^a-z0-9]', '', _fold(name.split()[0]))
 
 
+# Suffixes under which a name is registered one level deeper (amazon.com.br, bbc.co.uk): the registrable domain
+# takes three labels there. Kept short on purpose: a host under a suffix not listed reads as two labels, which can only
+# make a domain look less like an official one.
+SECOND_LEVEL = {'com', 'co', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'gouv'}
+DOMAINS_FILE = Path(__file__).with_name('official_domains.json')
+
+
+def registrable(host: str) -> str:
+    """The domain a company registers: news.samsung.com -> samsung.com, aboutamazon.com.br -> aboutamazon.com.br."""
+    labels = [x for x in host.lower().strip('.').split('.') if x]
+    if len(labels) >= 3 and labels[-2] in SECOND_LEVEL and len(labels[-1]) == 2:
+        return '.'.join(labels[-3:])
+    return '.'.join(labels[-2:])
+
+
+def official_domains() -> dict[str, set[str]]:
+    """{company key: its own domains}: the list kept in the repository plus video.official_domains of the channel."""
+    import json
+    try:
+        base = json.loads(DOMAINS_FILE.read_text(encoding='utf-8')).get('domains') or {}
+    except (OSError, ValueError):
+        base = {}
+    try:
+        from .util import cfg
+        extra = cfg('video.official_domains') or {}
+    except Exception:  # noqa: BLE001 - no settings: the repository's list
+        extra = {}
+    out: dict[str, set[str]] = {}
+    for src in (base, extra if isinstance(extra, dict) else {}):
+        for name, doms in src.items():
+            out.setdefault(_key(str(name)), set()).update(str(d).lower().strip('.') for d in (doms or []) if d)
+    return out
+
+
+def _listed(host: str, domains: set[str]) -> bool:
+    """The host is one of the company's domains or below one (news.samsung.com under samsung.com)."""
+    return any(host == d or host.endswith('.' + d) for d in domains)
+
+
 def owner(url: str, names: list[str], outlets: set[str]) -> str | None:
-    """The company whose own site `url` is (its host holds the company's name: apple.com, aboutamazon.com), else None.
-    An outlet of the story, a social network or a link shortener is never official."""
-    host = _host(url); low = url.lower()
+    """The company whose own site `url` is, else None. Only a domain the company is listed with in
+    official_domains.json (or the channel's video.official_domains) counts: a host that only looks like the
+    company's (apple.example.io, apple-news.com, apple.com.example.io) never does. An outlet of the story, a social
+    network or a link shortener is never official."""
+    host = _host(url).split(':')[0]; low = url.lower()
     if not url.startswith('https://') or any(x in low for x in NOT_OFFICIAL) or any(host == o or host.endswith('.' + o) for o in outlets):
         return None
-    labels = host.split('.')
-    site = '.'.join(labels[:-2] if len(labels) > 2 and len(labels[-2]) <= 3 else labels[:-1])  # amazon.com.br -> amazon
-    parts = [x.replace('-', '') for x in site.split('.')]
+    known = official_domains()
     for n in names:
         k = _key(n)
-        # the name itself (samsung.com, news.samsung.com) or with a press word around it (aboutamazon.com), never a name
-        # that only contains it (pocketoption.com is not Pocket)
-        if len(k) >= 3 and any(x == k or x in {a + k for a in AFFIX} | {k + a for a in AFFIX} for x in parts):
+        if len(k) >= 2 and k in known and _listed(host, known[k]):
             return n
     return None
 
@@ -160,6 +200,15 @@ def page_media(html: str, base: str) -> tuple[list[str], str | None]:
     return imgs[:8], video
 
 
+def video_format(data: bytes) -> str | None:
+    """ffmpeg's input format for an MP4/MOV or WebM file, read from its first bytes; None for anything else."""
+    if data[4:8] == b'ftyp':
+        return 'mov'
+    if data[:4] == b'\x1a\x45\xdf\xa3':
+        return 'matroska'
+    return None
+
+
 def silent_clip(data: bytes | Path, out: Path, seconds: float = 15) -> bool:
     """The company's video (bytes or a downloaded file) as a short clip without sound (H.264, 1280 wide);
     False when ffmpeg cannot read it."""
@@ -167,13 +216,21 @@ def silent_clip(data: bytes | Path, out: Path, seconds: float = 15) -> bool:
     import tempfile
 
     from .util import tool
+    if isinstance(data, Path):
+        with data.open('rb') as f:
+            head = f.read(16)
+    else:
+        head = data[:16]
+    fmt = video_format(head)
+    if not fmt:
+        return False  # only the containers a page serves its video in, never whatever ffmpeg could guess
     with tempfile.TemporaryDirectory() as tmp:
         if isinstance(data, Path):
             src = data
         else:
             src = Path(tmp) / 'in'
             src.write_bytes(data)
-        r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
+        r = subprocess.run([tool('ffmpeg'), '-y', '-v', 'error', '-protocol_whitelist', 'file', '-f', fmt, '-i', str(src), '-t', str(seconds), '-an', '-vf', 'scale=1280:-2,fps=30',
                             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)],
                            capture_output=True)
     return r.returncode == 0 and out.is_file() and out.stat().st_size > 20_000

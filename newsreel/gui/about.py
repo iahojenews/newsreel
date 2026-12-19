@@ -138,7 +138,7 @@ def install_full(parent, u: dict):
         dlg.close()
         if not stop:
             QMessageBox.warning(parent, t('Update'), t('The download failed. Try again later.') + f'\n\n{msg}')
-    in_background(desktop.download_update, u['url'], progress, done=done, failed=failed)
+    in_background(desktop.download_update, u['url'], progress, digest=u.get('digest'), done=done, failed=failed)
 
 
 class _Progress(QObject):

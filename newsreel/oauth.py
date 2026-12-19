@@ -3,7 +3,8 @@ gets the token back on this computer (a loopback address, RFC 8252). No password
 
 Each platform needs a developer app of the channel's owner (a client ID, and a secret for some), saved once
 with `save_app()`. Then `connect(platform)` opens the platform's sign-in page, waits for the answer on
-http://127.0.0.1:8765/callback, trades the code for the token and keeps it in the vault (newsreel/vault.py),
+http://127.0.0.1:8765/callback (Google, whose Desktop clients take any loopback port, on a free port picked for each
+sign-in), trades the code for the token and keeps it in the vault (newsreel/vault.py),
 where the publishers already look for it.
 
 Platforms that sign in this way: YouTube (Google), TikTok, X and LinkedIn straight to the loopback address;
@@ -38,7 +39,7 @@ PROVIDERS = {
         'authorize': 'https://accounts.google.com/o/oauth2/v2/auth', 'token': 'https://oauth2.googleapis.com/token',
         'scopes': ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl',
                    'https://www.googleapis.com/auth/yt-analytics.readonly'],
-        'extra': {'access_type': 'offline', 'prompt': 'consent'}, 'pkce': 'S256',
+        'extra': {'access_type': 'offline', 'prompt': 'consent'}, 'pkce': 'S256', 'any_port': True,  # a Desktop client: any loopback port
         'console': 'https://console.cloud.google.com/apis/credentials',
         'fields': ('client_id', 'client_secret'),
         'steps': ['Create a project in Google Cloud and turn on "YouTube Data API v3".',
@@ -141,7 +142,11 @@ def provider(platform):
     return OF.get(platform, platform)
 
 
-def redirect_of(prov):
+def redirect_of(prov, port: int | None = None):
+    """Where the platform sends its answer. A platform that takes any loopback port (any_port) answers on the free port
+    this sign-in listens on; the others on the fixed address registered with them (REDIRECT) or the relay page."""
+    if port and PROVIDERS[prov].get('any_port'):
+        return f'http://127.0.0.1:{port}/callback'
     return PROVIDERS[prov].get('redirect', REDIRECT)
 
 
@@ -195,10 +200,10 @@ def save_app(platform, form: dict):
     return vault.save(p['app'], value)
 
 
-def authorize_url(platform, app: dict, state: str, challenge: str | None):
+def authorize_url(platform, app: dict, state: str, challenge: str | None, port: int | None = None):
     platform = provider(platform); p = PROVIDERS[platform]
     scopes = p['scopes'] + history_scopes(platform, app)
-    q = {p.get('id_name', 'client_id'): app[p['fields'][0]], 'response_type': 'code', 'redirect_uri': redirect_of(platform),
+    q = {p.get('id_name', 'client_id'): app[p['fields'][0]], 'response_type': 'code', 'redirect_uri': redirect_of(platform, port),
          'scope': p.get('sep', ' ').join(scopes), 'state': state, **p.get('extra', {})}
     if app.get('config_id'):  # Facebook Login for Business: the configuration carries the permissions
         q.pop('scope'); q['config_id'] = app['config_id']
@@ -230,10 +235,10 @@ def _post(url, data: dict, headers=None):
             return {'error': f'http_{e.code}'}
 
 
-def exchange(platform, app: dict, code: str, verifier: str | None, post=_post, now=None):
+def exchange(platform, app: dict, code: str, verifier: str | None, post=_post, now=None, port: int | None = None):
     """Trades the code for the token and returns what the vault keeps for that platform."""
     platform = provider(platform); p = PROVIDERS[platform]; now = now or datetime.now(timezone.utc)
-    body = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_of(platform), p.get('id_name', 'client_id'): app[p['fields'][0]]}
+    body = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_of(platform, port), p.get('id_name', 'client_id'): app[p['fields'][0]]}
     if verifier:
         body['code_verifier'] = verifier
     if app.get('broker'):  # the broker adds the secret, makes the trade (and, for Meta and Threads, the long-lived token)
@@ -280,13 +285,21 @@ def _linkedin_urn(token):
 
 
 class _Answer(http.server.BaseHTTPRequestHandler):
+    """The sign-in's answer. Only a request that carries this sign-in's `state` ends it: any other request to the
+    address (another page, another program on this computer) is refused and the sign-in keeps waiting."""
     got: dict = {}
+    expect: str = ''
 
     def do_GET(self):  # noqa: N802 - http.server's name
+        import hmac
         u = urllib.parse.urlparse(self.path)
         if u.path != '/callback':
             self.send_response(404); self.end_headers(); return
-        type(self).got.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()})
+        answer = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        if not type(self).expect or not hmac.compare_digest(str(answer.get('state', '')), type(self).expect):
+            self.send_response(400); self.send_header('Content-Type', 'text/plain; charset=utf-8'); self.end_headers()
+            self.wfile.write(b'Not an answer to this sign-in.'); return
+        type(self).got.update(answer)
         ok = 'code' in type(self).got
         page = ('<h2>Newsreel</h2><p>' + ('Account connected. You can close this tab and go back to Newsreel.' if ok
                                           else 'The sign-in did not finish. Go back to Newsreel and try again.') + '</p>')
@@ -330,13 +343,15 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
         raise SystemExit(THREADS_BLOCKED)
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce(p['pkce']) if p.get('pkce') else (None, None)
-    handler = type('Answer', (_Answer,), {'got': {}})
+    handler = type('Answer', (_Answer,), {'got': {}, 'expect': state})
+    want = 0 if p.get('any_port') else PORT  # a free port nobody can aim at in advance, where the platform allows it
     try:
-        server = http.server.HTTPServer(('127.0.0.1', PORT), handler)
+        server = http.server.HTTPServer(('127.0.0.1', want), handler)
     except OSError:
         raise SystemExit(f'Port {PORT} is busy: close the other sign-in and try again.') from None
     server.timeout = 1
-    url = authorize_url(platform, app, state, challenge)
+    port = server.server_address[1] if p.get('any_port') else None
+    url = authorize_url(platform, app, state, challenge, port)
     if open_url:
         open_url(url)
     else:
@@ -357,7 +372,7 @@ def connect(platform, open_url=None, timeout=300, cancel: threading.Event | None
         raise SystemExit('The answer did not match this sign-in (state). Try again.')
     if 'code' not in got:
         raise SystemExit(f'{p["label"]} did not authorize: {got.get("error_description") or got.get("error") or "no code"}')
-    value = exchange(platform, app, got['code'], verifier)
+    value = exchange(platform, app, got['code'], verifier, port=port)
     if platform == 'linkedin':
         value['person_urn'] = _linkedin_urn(value['access_token'])
     if platform == 'meta':

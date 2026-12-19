@@ -168,3 +168,32 @@ def test_story_media_become_scenes():
     assert out[1]['scenes'][-1]['type'] == 'clip' and out[1]['scenes'][-1]['video'] == ph['video']
     assert out[2]['scenes'][-1].get('image') == ph['file']  # never two media scenes in a row: the laptop shows the photo
     assert out[3]['scenes'][-1]['type'] == 'spotlight' and out[3]['scenes'][-1]['image'] == 'images/st1-1.jpg'  # one not shown yet
+
+
+def test_the_research_fetcher_reads_only_the_public_web(monkeypatch):
+    import gzip
+    import socket
+    import urllib.error
+
+    import pytest
+
+    from newsreel import make
+    for url in ('file:///etc/passwd', 'ftp://example.com/x', 'http://127.0.0.1:8765/', 'http://[::1]/', 'http://10.0.0.1/',
+                'http://192.168.1.1/', 'http://169.254.169.254/latest/meta-data/', 'http://0.0.0.0/'):
+        with pytest.raises(urllib.error.URLError):
+            make._get(url)
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda *a, **k: [(2, 1, 6, '', ('192.168.0.5', 80))])
+    monkeypatch.setattr(make.urllib.request, 'getproxies', lambda: {})
+    with pytest.raises(urllib.error.URLError, match='public'):
+        make._get('https://router.example/')  # a name that points into the local network
+    bomb = gzip.compress(b'\0' * 50_000_000)
+    with pytest.raises(make.Incomplete):
+        make.inflate(bomb)
+    assert make.inflate(gzip.compress(b'page')) == b'page'
+
+
+def test_a_page_video_is_read_only_as_mp4_or_webm(tmp_path):
+    from newsreel import photos
+    assert photos.video_format(b'\0\0\0\x18ftypmp42') == 'mov' and photos.video_format(b'\x1a\x45\xdf\xa3') == 'matroska'
+    assert photos.video_format(b'#EXTM3U\nfile:///etc/passwd') is None
+    assert photos.silent_clip(b'#EXTM3U\nfile:///etc/passwd', tmp_path / 'x.mp4') is False

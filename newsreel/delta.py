@@ -10,6 +10,14 @@ Whenever this cannot be done safely (a clone of the repository, a changed file t
 not match, no way to reinstall the packages, a Mac app bundle that cannot be written), plan() says why and the app
 downloads the full installer as before. Nothing in the app folder changes until every file has arrived and passed
 its check. The channel's data (packaging/keep.txt) is never in the list, so it is never touched.
+
+The update is applied whole or not at all (#202). The files it replaces or removes are kept aside first; the new
+files go in, then the Python packages are reinstalled (pip reads the new pyproject.toml), and only after that are
+FILES.json and VERSION written. If the package step (or copying the files) fails, the kept files are put back,
+the files it added are removed, the old packages are reinstalled from the old pyproject.toml when it had changed,
+and VERSION still names the old version, so the next check offers the update again. A marker
+(`.update-pending.json`) is written before the switch and removed at the end: when the app died in the middle,
+plan() sees it and runs the package step again.
 """
 from __future__ import annotations
 
@@ -30,8 +38,9 @@ from .util import ROOT
 FILES = 'FILES.json'  # the installed app's own list (written by packaging/build_installers.py)
 RAW = 'https://raw.githubusercontent.com/{repo}/{commit}/'
 REPO = 'iahojenews/newsreel'
-EXTRAS = '.[ui,research,desktop,gui]'  # the same as packaging/windows/install.ps1 and packaging/mac/launcher.sh
-DEPS = ('pyproject.toml',)  # a change here reinstalls the Python packages
+LOCK = 'packaging/requirements.lock'  # the packages pinned with their hashes, as the installers install them
+DEPS = ('pyproject.toml', LOCK)  # a change here reinstalls the Python packages
+PENDING = '.update-pending.json'  # written before the switch, removed when files, packages and VERSION are all in
 
 
 def sha256(p: Path) -> str:
@@ -49,10 +58,18 @@ def build_manifest(root: Path, names: list[str], version: str, repo: str, commit
     return {'version': version, 'repo': repo, 'commit': commit, 'files': files}
 
 
-def fetch_manifest(url: str, opener=urllib.request.urlopen) -> dict:
+def fetch_manifest(url: str, opener=urllib.request.urlopen, digest: str | None = None) -> dict:
+    """The release's file list, checked against the SHA-256 the release lists for it (`digest`, 'sha256:<hex>')."""
+    import hashlib
+    m = re.fullmatch(r'sha256:([0-9a-f]{64})', str(digest or ''))
+    if not m:
+        raise ValueError('the release does not list a checksum for its file list')
     req = urllib.request.Request(url, headers={'User-Agent': 'newsreel-desktop'})
     with opener(req, timeout=30) as r:
-        m = json.loads(r.read())
+        raw = r.read()
+    if hashlib.sha256(raw).hexdigest() != m.group(1):
+        raise ValueError('the file list does not match its checksum')
+    m = json.loads(raw)
     if not isinstance(m, dict) or not isinstance(m.get('files'), dict) or not m.get('commit') or not m.get('version'):
         raise ValueError('not a newsreel file list')
     # files come only from this project's repository, at a commit named by its hash (never a branch or a path)
@@ -137,14 +154,15 @@ def mac_refresh(root: Path, bundle: Path, version: str, run=subprocess.run) -> l
 
 
 def find_installer(root: Path = ROOT) -> list[str] | None:
-    """How to reinstall the Python packages: uv (as the installers do), or the environment's own pip."""
+    """How to install Python packages here: uv (as the installers do), or the environment's own pip. The packages
+    come from LOCK with --require-hashes, then newsreel itself without dependencies (reinstall_packages)."""
     exe = 'uv.exe' if os.name == 'nt' else 'uv'
     for uv in (shutil.which('uv'), str(Path.home() / '.local' / 'bin' / exe)):
         if uv and Path(uv).exists():
-            return [uv, 'pip', 'install', '--python', sys.executable, '-e', EXTRAS]
+            return [uv, 'pip', 'install', '--python', sys.executable]
     try:
         import pip  # noqa: F401 - the environments are made with --seed
-        return [sys.executable, '-m', 'pip', 'install', '-e', EXTRAS]
+        return [sys.executable, '-m', 'pip', 'install']
     except ImportError:
         return None
 
@@ -173,7 +191,7 @@ def plan(manifest: dict, root: Path = ROOT, bundle: Path | None = None, installe
     except (OSError, ValueError):
         old = {}  # installed before the list existed: nothing is removed, as the Windows installer does
     out['delete'] = sorted(n for n in old if n not in files and _safe(n) and (root / n).is_file())
-    out['deps'] = any(n in out['fetch'] for n in DEPS)
+    out['deps'] = any(n in out['fetch'] for n in DEPS) or (root / PENDING).exists()  # an update that died midway: again
     if out['deps'] and not installer(root):
         out['why'] = 'the Python packages changed and neither uv nor pip is available'; return out
     if bundle is not None and not os.access(bundle, os.W_OK):
@@ -209,8 +227,16 @@ def _put(src: Path, dst: Path):
     os.replace(tmp, dst)
 
 
-def install_into(root: Path, manifest: dict, p: dict, staged: Path):
-    """Copies the downloaded files into an app folder, removes the ones that went away and writes VERSION last."""
+def switch_files(root: Path, p: dict, staged: Path, backup: Path) -> list[str]:
+    """Puts the downloaded files in and removes the ones that went away, keeping every file it replaces or removes
+    in `backup`. Returns the files that did not exist before (removed again by roll_back)."""
+    added = []
+    for n in [*p['fetch'], *p['delete']]:
+        if (root / n).is_file():
+            (backup / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / n, backup / n)
+        elif n in p['fetch']:
+            added.append(n)
     for n in p['fetch']:
         _put(staged / n, root / n)
     for n in p['delete']:
@@ -218,8 +244,33 @@ def install_into(root: Path, manifest: dict, p: dict, staged: Path):
             (root / n).unlink()
         except OSError:
             pass
+    return added
+
+
+def roll_back(root: Path, p: dict, backup: Path, added: list[str]):
+    """Puts the app folder back as it was before switch_files."""
+    for n in [*p['fetch'], *p['delete']]:
+        if (backup / n).is_file():
+            _put(backup / n, root / n)
+    for n in added:
+        try:
+            (root / n).unlink()
+        except OSError:
+            pass
+
+
+def finish(root: Path, manifest: dict):
+    """The last step: the app folder now says it is the new version."""
     (root / FILES).write_text(json.dumps(manifest), encoding='utf-8')
     (root / 'VERSION').write_text(manifest['version'] + '\n', encoding='utf-8')
+
+
+def install_into(root: Path, manifest: dict, p: dict, staged: Path):
+    """Copies the downloaded files into an app folder, removes the ones that went away and writes VERSION last
+    (no package step: apply() is the whole update)."""
+    with tempfile.TemporaryDirectory(prefix='newsreel-backup-') as keep:
+        switch_files(root, p, staged, Path(keep))
+    finish(root, manifest)
 
 
 def mirror(root: Path, bundle: Path, manifest: dict):
@@ -243,12 +294,15 @@ def mirror(root: Path, bundle: Path, manifest: dict):
 
 
 def reinstall_packages(root: Path, version: str, installer=find_installer, run=subprocess.run):
-    cmd = installer(root)
+    base = installer(root)
     env = {**os.environ, 'SETUPTOOLS_SCM_PRETEND_VERSION': version}
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
-    r = run(cmd, cwd=root, env=env, capture_output=True, text=True, creationflags=flags)
-    if r.returncode:
-        raise OSError('the Python packages did not install: ' + (r.stderr or r.stdout or '')[-600:])
+    if not (Path(root) / LOCK).is_file():
+        raise OSError(f'{LOCK} is missing: the full installer brings it')
+    for cmd in ([*base, '--require-hashes', '-r', LOCK], [*base, '--no-deps', '-e', '.']):
+        r = run(cmd, cwd=root, env=env, capture_output=True, text=True, creationflags=flags)
+        if r.returncode:
+            raise OSError('the Python packages did not install: ' + (r.stderr or r.stdout or '')[-600:])
 
 
 def windows_version(version: str):
@@ -284,16 +338,37 @@ def windows_name():
 
 def apply(manifest: dict, p: dict, root: Path = ROOT, bundle: Path | None = None, progress=None,
           opener=urllib.request.urlopen, installer=find_installer, run=subprocess.run) -> dict:
-    """Downloads and installs what plan() listed. Returns {'files', 'bytes', 'deps'}."""
+    """Downloads and installs what plan() listed, whole or not at all. Returns {'files', 'bytes', 'deps'}.
+    Raises OSError when it failed; the app folder is then as it was before (see the module notes)."""
     with tempfile.TemporaryDirectory(prefix='newsreel-update-') as tmp:
-        staged = Path(tmp)
+        staged, backup = Path(tmp) / 'new', Path(tmp) / 'old'
+        staged.mkdir(); backup.mkdir()
         download(manifest, p['fetch'], staged, progress, opener)  # nothing changes until all of it is here and checked
-        install_into(root, manifest, p, staged)
+        marker = root / PENDING
+        marker.write_text(json.dumps({'version': manifest['version']}), encoding='utf-8')
+        added = []
+        try:
+            added = switch_files(root, p, staged, backup)
+            if p['deps']:
+                reinstall_packages(root, manifest['version'], installer, run)
+        except BaseException as e:
+            roll_back(root, p, backup, added)
+            restored = ''
+            if p['deps'] and any(n in p['fetch'] for n in DEPS):  # pip may have changed some packages already
+                try:
+                    old = (root / 'VERSION').read_text(encoding='utf-8').strip()
+                    reinstall_packages(root, old, installer, run); restored = ' The previous packages were reinstalled.'
+                except (OSError, subprocess.SubprocessError):  # VERSION is still the old one: the update is offered again
+                    restored = ' The previous packages could not be reinstalled; the next update installs them again.'
+            marker.unlink(missing_ok=True)
+            if not isinstance(e, Exception):
+                raise
+            raise OSError(f'The update did not finish and was undone ({e}).{restored}') from e
+        finish(root, manifest)
+        marker.unlink(missing_ok=True)
     if bundle is not None:
         mirror(root, bundle, manifest)
         mac_refresh(root, bundle, manifest['version'], run)
-    if p['deps']:
-        reinstall_packages(root, manifest['version'], installer, run)
     windows_version(manifest['version'])
     return {'files': len(p['fetch']) + len(p['delete']), 'bytes': p['bytes'], 'deps': p['deps']}
 

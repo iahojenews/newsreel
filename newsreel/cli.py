@@ -67,7 +67,11 @@ def doctor():
     import importlib.util
     ui = [m for m in ('fastapi', 'jinja2', 'pydantic', 'uvicorn', 'multipart') if importlib.util.find_spec(m) is None]
     chk('ui extra (newsreel serve)', not ui, f'optional, for the local web UI: pip install -e ".[ui]" (missing: {", ".join(ui)})')
-    optional = ('logo', 'local VoxCPM model', 'ui extra (newsreel serve)')
+    from . import vision  # the visual pack (#194): optional, each model listed with its licence
+    for m in vision.status():
+        chk(f"vision {m['task']}: {m['id']} ({m['license']})", m['present'],
+            'optional: newsreel setup-install vision (without it, official photos keep the flat look)')
+    optional = ('logo', 'local VoxCPM model', 'ui extra (newsreel serve)', *(r['item'] for r in rows if r['item'].startswith('vision ')))
     return dict(ready=all(r['ok'] for r in rows if r['item'] not in optional), checks=rows)
 
 
@@ -169,6 +173,8 @@ def main(argv=None):
     a = sub.add_parser('snapshot', help='project frame at a moment'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
     a = sub.add_parser('produce', help='checks + voice + voice check + captions + scenes + render'); a.add_argument('unit', type=Path)
     a.add_argument('--draft', action='store_true'); a.add_argument('--skip-tts', action='store_true')
+    a = sub.add_parser('check-edit', help='measures the rendered video: motion, sameness, rhythm, text, legibility, audio (video/edit-report.json + .html)')
+    a.add_argument('unit', type=Path); a.add_argument('--report', action='store_true', help='only measure and write the report; never fail')
     a = sub.add_parser('validate', help='validation (use --release before publishing)'); a.add_argument('unit', type=Path); a.add_argument('--release', action='store_true')
     sub.add_parser('related', help='Shorts without "Related video"')
     a = sub.add_parser('utm', help='adds utm_source to URLs'); a.add_argument('urls', nargs='+')
@@ -242,7 +248,7 @@ def main(argv=None):
     a = sub.add_parser('experiment-end', help='close a running experiment with its result and decision'); a.add_argument('id')
     a.add_argument('--status', choices=['concluded', 'abandoned'], default='concluded'); a.add_argument('--result', required=True); a.add_argument('--decision', required=True)
     a = sub.add_parser('experiment-log', help='write the log of every experiment (tested, adopted, discarded)'); a.add_argument('--out', type=Path)
-    a = sub.add_parser('experiment-plan', help='Phase 5 preregistered 7-day batch plan (#76-#85): show it, --create its prereg.yaml, or print the schedule with --start')
+    a = sub.add_parser('experiment-plan', help='preregistered 7-day batch plan, Phase 5 (#76-#85) or an editing plan by id (#192; "list" names them): show it, --create its prereg.yaml, or print the schedule with --start')
     a.add_argument('issue'); a.add_argument('--create', action='store_true'); a.add_argument('--start', help='YYYY-MM-DD, first day of the 7-day batch')
     a.add_argument('--logo-file', help='official logo file (#76/#79; without it the logo plan does not run)')
     a = sub.add_parser('experiment-analyze', help='aggregate results by archetype/topic with 95%% CIs, one fixed window (#86); --issue reads a batch by its decision rule')
@@ -263,6 +269,12 @@ def main(argv=None):
     a.add_argument('platform', choices=['youtube', 'tiktok']); a.add_argument('video'); a.add_argument('--window')
     a.add_argument('--set', nargs='+', required=True, metavar='METRIC=VALUE')
     sub.add_parser('metrics-export', help='one versioned CSV per platform + DEFINITIONS.md in data/metrics/')
+    a = sub.add_parser('retention', help='retention by shot (#192): the stored YouTube curve over the edit (video/retention-report.json + .html); --all: per-feature table across editions')
+    a.add_argument('unit', type=Path, nargs='?'); a.add_argument('--all', action='store_true', help='aggregate every published video (data/retention/table.json)')
+    a.add_argument('--curve', type=Path, help='JSON [[ratio, audienceWatchRatio], ...] instead of the stored curve')
+    a.add_argument('--promote', type=Path, metavar='LOG', help='run the off-policy gate for the retention-informed policy (JSONL {arm, propensity, reward}); apply mode needs it to pass')
+    a.add_argument('--policy', help='JSON object of the target policy (with --promote)'); a.add_argument('--incumbent', type=float, help='value of the current policy (with --promote)')
+    a.add_argument('--min-records', type=int, default=30)
     a = sub.add_parser('metrics-report', help='median of a metric in one window, per experiment variant'); a.add_argument('--window', required=True); a.add_argument('--metric', required=True)
     a = sub.add_parser('master-check', help='measure the delivered MP4 against the master contract and each platform')
     a.add_argument('unit', type=Path, nargs='?'); a.add_argument('--all', action='store_true', help='every edition, into data/master-measurements.csv')
@@ -279,7 +291,7 @@ def main(argv=None):
     sub.add_parser('app', help='the installed app: native windows (Qt, gui extra); without Qt, the desktop window')
     a = sub.add_parser('serve', help='local web UI (needs the ui extra): 127.0.0.1 and a new token on every start')
     a.add_argument('--host', default='127.0.0.1', help='default 127.0.0.1; another address only on a private network/VPN you trust')
-    a.add_argument('--port', type=int, default=8765); a.add_argument('--open', action='store_true', help='open the browser')
+    a.add_argument('--port', type=int, default=8766); a.add_argument('--open', action='store_true', help='open the browser')
     sub.add_parser('preview-brand', help='A/B/C thumbnails of the demo episode with the saved brand (never touches real editions)')
     a = sub.add_parser('preview-voice', help='one sentence with the saved voice settings, only if the model is already downloaded'); a.add_argument('--text')
     def llm_args(a):
@@ -312,7 +324,11 @@ def main(argv=None):
     a.add_argument('before_label'); a.add_argument('after_label'); a.add_argument('--out', type=Path)
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
-    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local', 'vision')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    a.add_argument('--dry-run', action='store_true', help='vision: list the downloads and their sizes only')
+    a = sub.add_parser('vision', help='run the local vision models on the official photos and clips of a unit (cached)')
+    a.add_argument('unit', type=Path)
+    sub.add_parser('vision-status', help='the visual pack: which models are present, their licences and sizes, and what this machine would get')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
     a = sub.add_parser('autoproduce', help='what the scheduled task runs: makes an episode when one is due (never publishes)')
     a.add_argument('--no-wait', action='store_true', help='start the production and return at once')
@@ -435,6 +451,8 @@ def main(argv=None):
         from . import history; r = history.check(x.unit); return out(r, r['ok'])
     if c == 'links': r = m.links_pending(read(x.unit)); return out(r, r['ok'])
     if c == 'utm': return out([m.with_utm(u) for u in x.urls])
+    if c == 'check-edit':
+        from . import check_edit; r = check_edit.run(x.unit, x.report); return out(r, r['ok'])
     if c.startswith('check-'):
         from . import checks; r = checks.run(c[6:], x.unit.resolve()); return out(r, r['ok'])
     if c == 'tts':
@@ -563,6 +581,10 @@ def main(argv=None):
         if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
     if c == 'hardware':
         from . import hardware; return out(hardware.recommend())
+    if c == 'vision':
+        from . import vision; return out(vision.analyze(x.unit))
+    if c == 'vision-status':
+        from . import vision; return out({'models': vision.status(), 'plan': vision.plan(), 'excluded': vision.catalog()['excluded']})
     if c == 'make':
         from . import make
         return make.main(([f'--topic={x.topic}'] if x.topic else []) + (['--today', x.today] if x.today else [])
@@ -584,6 +606,8 @@ def main(argv=None):
         if x.part == 'voice': return out(onboard.install_voice(True if x.cuda else None))
         if x.part == 'captions': return out(onboard.install_captions())
         if x.part == 'ollama': return out(onboard.install_ollama())
+        if x.part == 'vision':
+            from . import vision; return out(vision.install(dry_run=x.dry_run))
         if not x.model: raise SystemExit(f'--model is required for {x.part}')
         return out(onboard.install_local_ai(x.model) if x.part == 'local' else onboard.pull_model(x.model))
     if c == 'app':
@@ -628,6 +652,16 @@ def main(argv=None):
             return out(mt.manual(x.platform, x.video, nums, x.window))
         if c == 'metrics-export': return out(mt.export())
         if c == 'metrics-report': return out(mt.report(x.window, x.metric))
+    if c == 'retention':
+        from . import retention as rt
+        if x.promote:
+            if not (x.policy and x.incumbent is not None): p.error('--promote needs --policy and --incumbent')
+            try: r = rt.promote(x.promote, json.loads(x.policy), x.incumbent, min_records=x.min_records)
+            except ValueError as e: raise SystemExit(str(e)) from None
+            return out(r, r['promote'])
+        if x.all: return out(rt.report_all())
+        if not x.unit: p.error('retention needs a unit or --all')
+        r = rt.report(x.unit, x.curve); return out(r, r['ok'])
     if c == 'references':
         from . import references; r = references.check(x.unit); return out(r, r['ok'])
     if c == 'thumb-published':
@@ -653,6 +687,7 @@ def main(argv=None):
             from . import metrics as mt
             return mt.readings()
         if c == 'experiment-plan':
+            if x.issue == 'list': return out({'phase5': {k: v['id'] for k, v in plans.PLANS.items()}, 'editing': sorted(plans.EDIT_PLANS)})
             if x.create: return out(plans.create(x.issue, logo_file=x.logo_file))
             if x.start: return out({'plan': plans.plan(x.issue)['id'], 'schedule': plans.schedule(x.issue, x.start)})
             return out(plans.plan(x.issue))

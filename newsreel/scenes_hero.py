@@ -11,18 +11,10 @@ recognizing it; its card carries `data-subject` so a transition can carry it fro
 """
 from html import escape
 
-from .scenes import BH, BW, CYAN, GOLD, MINT, PINK, POP, SOFT, box, ico, mk, size, txt
+from .motion import enters
+from .scenes import BH, BW, CYAN, GOLD, MINT, PINK, SOFT, box, ico, mk, size, txt
 
 C4 = (CYAN, PINK, GOLD, MINT)
-
-
-def _enter(js, sel, t, d=.55):
-    """The entrance: the motion language's arrival when the engine has it, else a plain settle."""
-    arrive = getattr(js, 'arrive', None)
-    if arrive:
-        arrive(sel, t)
-    else:
-        js.f(sel, dict(opacity=0, scale=.88, z=-260), POP, t, d)
 
 
 def _media(s, p, cls='pim', style=''):
@@ -36,6 +28,7 @@ def _media(s, p, cls='pim', style=''):
     return f'<img class="{cls}" id="{p}m" src="{escape(src)}"{st}>'
 
 
+@enters('grow')  # the subject grows into place: the same entrance in every shot of its story
 def hero(p, s, t, e, js):
     sz = s.get('size') or 'medium'
     name, value, label = s.get('name') or '', s.get('value') or '', s.get('label') or ''
@@ -63,9 +56,9 @@ def hero(p, s, t, e, js):
         foot = (f'<div class="cc" style="top:{h - 230}px;height:230px">{txt(name, w - 80, 74)}'
                 f'{txt(value or label, w - 80, 44 if value else 34, f"color:{GOLD if value else SOFT};margin-top:10px")}</div>')
         out = box(f'{p}c', x, y, w, h, top + foot, 'card pcard' if media else 'card', f'data-subject="{subj}"')
-    _enter(js, f'#{p}c', t)
+    js.arrive(f'#{p}c', t)
     if media and sz in ('close', 'wide', 'medium'):  # the camera leans in on the real thing
-        js.f(f'#{p}m', dict(scale=1), dict(scale=1.08), t, max(e - t, .8))
+        js.f(f'#{p}m', dict(scale=1), dict(scale=1.08), t, max(e - t, .8), 'drift')
     marks = s.get('marks') or []
     if items and sz != 'insert':
         n = len(items); wd = (BW - 40 - (n - 1) * 20) / n
@@ -73,10 +66,10 @@ def hero(p, s, t, e, js):
             q = f'{p}i{k}'; a = mk(marks, k, t, e) if k < len(marks) else t + .2 + .15 * k
             out += box(q, 20 + k * (wd + 20), BH - 150, wd, 130, f'<div class="cc">{txt(it.get("label") or "", wd - 30, 40)}</div>',
                        'card', f'border-color:{C4[k % 4]}')
-            js.f(f'#{q}', dict(opacity=0, y=90), dict(opacity=1, y=0), a - .1, .4)
+            js.arrive(f'#{q}', a - .1, to=dict(y=0), from_=dict(y=90), d='base')
     else:
         for k in range(len(marks)):
-            js.pulse(f'#{p}c', mk(marks, k, t, e), 1.05)
+            js.emphasize(f'#{p}c', mk(marks, k, t, e), 1.05)
     if s.get('credit') and media:
         from .scenes_media import _credit
         out += _credit(p, s, 20, BH - 16, BW - 40)

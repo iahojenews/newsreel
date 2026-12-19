@@ -4,6 +4,7 @@
 # uv; then it opens the app (newsreel app). Everything stays in the user's folder: no administrator rights.
 set -u
 UV_VERSION=0.14.0  # the uv installer comes from that GitHub release, never from a "latest" script (same in install.ps1)
+UV_INSTALLER_SHA256=1cf969be5fcc047c827961e3d01261692caa370a456a3c422cdb1e8baed247f3  # of uv-installer.sh $UV_VERSION: run only if it matches
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 APP="$HOME/Library/Application Support/Newsreel"
 mkdir -p "$APP"
@@ -24,12 +25,18 @@ if [ "$NEW" != "$OLD" ] || [ ! -x "$APP/.venv/bin/python" ]; then
   UV="$RES/uv"
   "$UV" --version >/dev/null 2>&1 || UV="$(command -v uv || true)"
   if [ -z "$UV" ]; then
-    curl -LsSf "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh" | env UV_NO_MODIFY_PATH=1 sh || fail "Não foi possível instalar o uv."
+    UVI="$(mktemp)"
+    curl -LsSf -o "$UVI" "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh" || fail "Não foi possível baixar o uv."
+    [ "$(shasum -a 256 "$UVI" | cut -d' ' -f1)" = "$UV_INSTALLER_SHA256" ] || { rm -f "$UVI"; fail "O instalador do uv não confere com o esperado."; }
+    env UV_NO_MODIFY_PATH=1 sh "$UVI" || fail "Não foi possível instalar o uv."
+    rm -f "$UVI"
     UV="$HOME/.local/bin/uv"
   fi
   cd "$APP" || exit 1
   [ -x .venv/bin/python ] || "$UV" venv --seed --python 3.12 .venv || fail "Não foi possível criar o ambiente Python."
-  SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python -e ".[ui,research,desktop,gui,api]" \
+  # the exact versions this release was tested with, each checked against its hash (scripts/lock_requirements.py)
+  "$UV" pip install --python .venv/bin/python --require-hashes -r packaging/requirements.lock \
+    && SETUPTOOLS_SCM_PRETEND_VERSION="$NEW" "$UV" pip install --python .venv/bin/python --no-deps -e . \
     || fail "A instalação das dependências falhou."
 fi
 cd "$APP" || exit 1

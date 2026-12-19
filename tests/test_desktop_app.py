@@ -30,10 +30,13 @@ def _opener(*releases):
     return op
 
 
+GH = 'https://github.com/iahojenews/newsreel/releases/download'
+
+
 def _rel(tag, asset_ver, pre=False):
     name = f'newsreel-{asset_ver}-windows-setup.exe'
     return {'tag_name': tag, 'prerelease': pre, 'html_url': f'https://x/{tag}',
-            'assets': [{'name': name, 'browser_download_url': f'https://x/{name}', 'size': 1}]}
+            'assets': [{'name': name, 'browser_download_url': f'{GH}/{tag}/{name}', 'size': 1, 'digest': 'sha256:' + 'a' * 64}]}
 
 
 def _fail(req, timeout=10):
@@ -149,3 +152,33 @@ def test_mac_bundle_refresh_runs_at_start_on_a_mac_only(monkeypatch, tmp_path):
     assert desktop.mac_bundle_refresh('darwin') == ['newsreel.icns'] and seen == [(app, bundle, '0.4.0')]
     from newsreel.util import ROOT
     assert 'desktop.mac_bundle_refresh' in (ROOT / 'newsreel' / 'gui' / 'app.py').read_text(encoding='utf-8')
+
+
+def test_an_update_comes_only_from_this_projects_releases_with_its_checksum(tmp_path, monkeypatch):
+    import hashlib
+
+    import pytest
+    monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(desktop, 'version', lambda: '0.1.0')
+    good = _rel('v0.3.0', '0.3.0')
+    for bad_url in ('https://evil.example/newsreel-0.3.0-windows-setup.exe',
+                    'https://github.com/someone/else/releases/download/v1/newsreel-0.3.0-windows-setup.exe'):
+        r = {**good, 'assets': [{**good['assets'][0], 'browser_download_url': bad_url}]}
+        assert desktop.check_update(force=True, opener=_opener(r), now=lambda: 1, platform_key='nt')['url'] is None
+    no_digest = {**good, 'assets': [{k: v for k, v in good['assets'][0].items() if k != 'digest'}]}
+    assert desktop.check_update(force=True, opener=_opener(no_digest), now=lambda: 2, platform_key='nt')['url'] is None
+    saved = tmp_path / 'update-check.json'  # a saved answer changed on disk is checked again
+    desktop.check_update(force=True, opener=_opener(good), now=lambda: 3, platform_key='nt')
+    d = json.loads(saved.read_text()); d['url'] = 'https://evil.example/x.exe'; saved.write_text(json.dumps(d))
+    assert desktop.check_update(opener=_fail, now=lambda: 4, platform_key='nt')['url'] is None
+
+    body = b'installer bytes'
+    url = f'{GH}/v0.3.0/newsreel-0.3.0-windows-setup.exe'
+    op = lambda req, timeout=60: io.BytesIO(body)  # noqa: E731
+    path = desktop.download_update(url, opener=op, digest='sha256:' + hashlib.sha256(body).hexdigest())
+    assert path.read_bytes() == body and path.name == 'newsreel-setup.exe'
+    for kw in ({'digest': 'sha256:' + 'b' * 64}, {'digest': None}):
+        with pytest.raises(OSError):
+            desktop.download_update(url, opener=op, **kw)
+    with pytest.raises(OSError):
+        desktop.download_update('https://evil.example/../../newsreel-x.exe', opener=op, digest='sha256:' + 'a' * 64)
