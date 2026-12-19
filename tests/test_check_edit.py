@@ -334,8 +334,9 @@ def test_reference_reel_baseline_and_comparison():
     spec = json.loads((ROOT / 'examples' / 'reference-reel' / 'reel.json').read_text(encoding='utf-8'))
     assert set(base['golden']) == {f'{t:.1f}' for t in spec['golden_at']}
     assert rr.compare(base, base) == []
+    base['summary']['top_composition_share'] = min(base['summary']['top_composition_share'], .8)  # room to rise (a looping reel reads 100%)
     worse = json.loads(json.dumps(base))
-    worse['summary']['top_composition_share'] = min(1.0, base['summary']['top_composition_share'] + .2)
+    worse['summary']['top_composition_share'] = base['summary']['top_composition_share'] + .2
     worse['summary']['longest_same_run'] += 2
     worse['summary']['mean_motion'] = base['summary']['mean_motion'] * .5
     at = next(iter(base['golden'])); g = np.array(base['golden'][at]); worse['golden'][at] = (g[::-1, ::-1]).tolist()
