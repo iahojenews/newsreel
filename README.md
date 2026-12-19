@@ -24,7 +24,7 @@ Everything runs locally, with open tools:
 |---|---|
 | Voice (cloned from your reference) | [VoxCPM2](https://github.com/OpenBMB/VoxCPM) |
 | Voice check and captions | [Whisper](https://github.com/openai/whisper) |
-| Scenes and render | [HyperFrames](https://www.npmjs.com/package/hyperframes) + GSAP + Iconify |
+| Scenes and render | [HyperFrames](https://www.npmjs.com/package/hyperframes) + GSAP + Iconify, with 3D scenes in [three.js](https://threejs.org) |
 | Audio (-14 LUFS master) | FFmpeg |
 | Publishing | the official APIs, connected from the app with each platform's own sign-in: YouTube, TikTok, Threads, Instagram, Facebook, Bluesky, X and LinkedIn (or your browser, with Claude in Chrome) |
 | Writing | a local model (Ollama, llama.cpp, LM Studio), Claude, or a hybrid of both — your choice, measured on a golden set |
@@ -214,6 +214,9 @@ O **Newsreel** é um app gratuito e de código aberto para **macOS e Windows** q
 
 Newsreel was created by **Felipe Venturini** ([@felipe-venturini](https://github.com/felipe-venturini)), with the help and support of **Sioux** ([@sioux1to1](https://github.com/sioux1to1)).
 
+
+The 3D scenes (`spin`, `columns`, `swarm`) are drawn with [three.js](https://github.com/mrdoob/three.js) by Ricardo Cabello (mrdoob) and the three.js authors, under the MIT License. The render copies its license file next to the library in every video project (`assets/three/LICENSE`).
+
 ## Contributing, security and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md); for LLMs and agents, [llms.txt](llms.txt); the [privacy policy](https://newsreel.iahoje.news/privacy.html) and [terms](https://newsreel.iahoje.news/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper: MIT; fonts: OFL).
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md); for LLMs and agents, [llms.txt](llms.txt); the [privacy policy](https://newsreel.iahoje.news/privacy.html) and [terms](https://newsreel.iahoje.news/terms.html) cover the app and its publishing accounts; changes are in [CHANGELOG.md](CHANGELOG.md). Code under [MIT](LICENSE). The example media (audio and video in `examples/openui` and `docs/`) belongs to the IA Hoje channel and is under [CC BY-NC 4.0](examples/LICENSE-MEDIA.md): use it to test, not to republish. Models and libraries the installer downloads have their own licenses (VoxCPM2 and HyperFrames: Apache-2.0; Whisper, GSAP and three.js: MIT; fonts: OFL).

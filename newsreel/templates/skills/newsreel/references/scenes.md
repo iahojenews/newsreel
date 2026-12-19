@@ -51,8 +51,29 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | a ranking, rows to compare | `table` (full-frame diagram) |
 | the punchline in two or three words, nothing else | `stamp` (full-type shot) |
 | one number alone, with its unit and source | `figure` (full-type shot) |
+| a product or chip as the hero, the places it runs | `spin` (3D) |
+| a few real numbers compared with depth | `columns` (3D) |
+| many things coming together into one | `swarm` (3D) |
 
 Unrelated metaphors (`weigh`, `stairs`, `funnel`, `puzzle`, `orbit`, `podium`, `conveyor`, `gears`, `route`, `target`, `trophy`, `thermometer`, `battery`, `sliders`) only when the sentence itself compares or speaks in an image (the locale's `director.comparison_cues`: "like", "than", "versus"...); otherwise the director shows the subject with the scene's labels instead.
+
+## 3D scenes
+
+`spin`, `columns` and `swarm` are drawn with [three.js](https://threejs.org) (MIT License; credits in the README and in About). Fields are at the top of `newsreel/scenes3d.py`:
+
+```json
+{"type": "spin", "title": "Where it *runs*", "shape": "phone", "icon": "lucide:layout-dashboard", "name": "OpenUI",
+ "items": [{"icon": "simple-icons:whatsapp", "label": "WhatsApp"}, {"icon": "simple-icons:slack", "label": "Slack"}], "on": ["WhatsApp", "Slack"]}
+{"type": "columns", "title": "Stars *in a day*", "items": [{"label": "OpenUI", "value": "1,306"}], "on": ["1,300"]}
+{"type": "swarm", "title": "AI *builds the screen*", "icon": "lucide:layout-dashboard", "label": "chart · table · button", "on": ["builds", "chart"]}
+```
+- `spin` (family `from-source`): `shape` is `phone` or `chip`; it rises with a turn, and up to 4 items come out of it to their place beside it, each on its word (no items: 1 word, it lights up).
+- `columns` (family `grow`): 1 to 5 real values from the sources; each column grows on its word and counts up to its value, never past it. Never a made-up comparison.
+- `swarm` (family `assemble`): particles assemble into the icon on the 1st word while the camera dives in; each further word is an accent.
+- They use the motion language inside the canvas: the same CustomEase curves and durations as `motion.py`, read from GSAP at render time, and their action sounds play on the words (`js.cue`).
+- They frame their own shot size: `wide`, `medium`, `close` and each reframe move the 3D camera instead of scaling the canvas (`director.frame` leaves them alone); `insert` stays the stage's small card.
+- Labels on the 3D canvas are short (16 to 24 characters); a longer one fails the build.
+- The drawing is a pure function of timeline time (HyperFrames `hf-seek`), with no clock, timer or `Math.random`: frames render out of order and in parallel. One WebGL renderer serves every 3D scene. Render uses the GPU when there is one and falls back to software WebGL, slower but identical.
 
 ## Kinetic titles
 

@@ -13,7 +13,7 @@ from .. import desktop, util
 from .common import in_background, t
 
 CREDITS = (('Voice', 'VoxCPM2 (OpenBMB)'), ('Captions and the voice check', 'Whisper (OpenAI)'),
-           ('Local language models', 'Ollama'), ('Video engine', 'HyperFrames, Node.js, Chromium'),
+           ('Local language models', 'Ollama'), ('Video engine', 'HyperFrames, Node.js, Chromium'), ('3D scenes', 'three.js (MIT)'),
            ('Audio and video', 'FFmpeg'), ('Fonts', 'Google Fonts (SIL Open Font License)'),
            ('Interface', 'Qt for Python (PySide6, LGPL)'))
 
