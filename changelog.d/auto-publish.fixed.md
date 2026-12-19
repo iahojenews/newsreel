@@ -1,0 +1,2 @@
+- Production without per-episode approval schedules the publishing itself: the episode on YouTube and Facebook, the Shorts on YouTube, Instagram and TikTok, at the channel's times, spaced from now when those times have passed.
+- Turns written in another language than the edition's are translated before the voice; a description over the limit shortens its intro; a long stretch without action gets camera accents across it.

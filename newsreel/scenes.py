@@ -722,11 +722,10 @@ def fill_gaps(scenes, speech):
         if not bad:
             return
         for a, n in bad:
-            if n > 2 * MAX_GAP:
-                continue
             s = next((x for x in reversed(scenes) if x['t'] <= a + .01), scenes[0])
-            s.setdefault('beat_marks', []).append(round(a + n / 2, 3)); s['beat_marks'].sort()
-            print(f'[render] {n:.2f}s without action at {a:.2f}s: a camera accent in its middle', flush=True)
+            k = math.ceil(n / (MAX_GAP * .8))  # a long stretch (words the captions could not place) gets one every ~2.9 s
+            s.setdefault('beat_marks', []).extend(round(a + n * i / k, 3) for i in range(1, k)); s['beat_marks'].sort()
+            print(f'[render] {n:.2f}s without action at {a:.2f}s: {k - 1} camera accents across it', flush=True)
 
 
 def chunks(aligned, longest=18, most=3):

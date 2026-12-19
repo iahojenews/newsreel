@@ -546,8 +546,8 @@ def test_a_short_stretch_without_action_gets_a_camera_accent():
     scenes.fill_gaps(sc, 9.0)  # 3.0 -> 6.74 is 3.74 s without action
     assert scenes.gaps(sc, 9.0) == [] and sc[0]['beat_marks'] == [4.87]
     long = [{'type': 'flow', 't': 0.0, 'marks': [1.0], 'beat_marks': []}]
-    scenes.fill_gaps(long, 12.0)  # 11 s: the scene really has too little, the gate still says so
-    assert scenes.gaps(long, 12.0)
+    scenes.fill_gaps(long, 12.0)  # 11 s (words the captions could not place): accents across it, nothing stops
+    assert scenes.gaps(long, 12.0) == [] and len(long[0]['beat_marks']) >= 3
 
 
 def test_a_card_never_repeats_the_headline():
