@@ -58,6 +58,8 @@ def prepare(work: Path) -> Path:
 def render(short: Path, fps: int) -> tuple[Path, dict]:
     from newsreel import scenes
     scenes.FONTS = ROOT / 'newsreel' / 'fonts'
+    from newsreel.make import direct
+    direct(short, force=True)  # the shot list (#183), as make.finish and nr produce build it
     _, rep = scenes.build(short)
     out = short.parent / 'reel.mp4'
     scenes.hf(short.parent / 'video' / 'project', ['render', '--quality', 'draft', '--fps', str(fps), '--workers', '1', '-o', str(out)], 'render.log')

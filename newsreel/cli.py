@@ -106,6 +106,8 @@ def produce(unit: Path, draft=False, skip_tts=False):
         if not cfg('shorts.min_seconds') - 1 <= secs <= cfg('shorts.max_seconds'):
             return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s (range {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
     steps.append({'captions': audio.captions(unit)})
+    from .make import direct
+    steps.append({'direct': len(direct(unit)['shots'])})
     project, rep = scenes.build(unit); steps.append({'build': rep})
     from . import sound
     m = sound.mix_check(unit); steps.append({'mix_check': m['ok']})
@@ -138,6 +140,8 @@ def demo(draft=False):
         raise SystemExit(f'demo material not found in {src}: run "newsreel demo-media" first')
     if not dst.exists(): shutil.copytree(src, dst)
     unit = dst / 'shorts' / 'github' / 'short.json'
+    from .make import direct
+    direct(unit)  # the shot list (video/shots.json): the build follows it
     _, rep = scenes.build(unit)
     r = scenes.render(unit, draft)
     return dict(ok=True, video=r['video'], build=rep, master=r,
@@ -158,7 +162,7 @@ def main(argv=None):
     a = sub.add_parser('short-init', help='creates the manifest of a Short'); a.add_argument('--episode', type=Path, required=True); a.add_argument('--slug', required=True); a.add_argument('--stories', nargs='+', required=True)
     for name, h in (('history', 'compares stories with previous editions'), ('links', 'UTM targets to shorten'),
                     ('check-speech', 'natural speech'), ('check-voice-text', 'voice text'), ('check-depth', 'depth and dossier'),
-                    ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'), ('package', '3 title and thumbnail pairs, chapters, tags and description'),
+                    ('tts', 'synthesizes the voice'), ('captions', 'aligned captions'), ('direct', 'writes the shot list (video/shots.json) the build follows'), ('build', 'builds the scenes'), ('thumbs', 'A/B/C thumbnails'), ('package', '3 title and thumbnail pairs, chapters, tags and description'),
                     ('description', 'video description'), ('article', 'podcast article'), ('cover', 'Short or podcast cover'),
                     ('podcast-check', 'is the episode in the RSS feed and podcast apps?')):
         a = sub.add_parser(name, help=h); a.add_argument('unit', type=Path)
@@ -472,6 +476,11 @@ def main(argv=None):
         from . import sound; r = sound.mix_check(x.unit); return out(r, r['ok'])
     if c == 'captions':
         from . import audio; return out(audio.captions(x.unit))
+    if c == 'direct':
+        from .make import direct
+        r = direct(x.unit)
+        return out({'shots': len(r['shots']), 'subjects': {k: v.get('name') for k, v in r['subjects'].items()},
+                    'file': str(x.unit.resolve().parent / 'video' / 'shots.json'), 'problems': r['problems']}, not r['problems'])
     if c == 'build':
         from . import scenes; _, r = scenes.build(x.unit); return out(r)
     if c == 'snapshot':

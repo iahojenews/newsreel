@@ -232,5 +232,28 @@
       "três coisas",
       "o que muda"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "como",
+      "tipo",
+      "feito",
+      "parece",
+      "igual",
+      "mais que",
+      "menos que",
+      "maior",
+      "menor",
+      "versus",
+      "contra",
+      "comparado",
+      "em vez de",
+      "do que",
+      "balança",
+      "escada",
+      "funil",
+      "degrau",
+      "quebra-cabeça"
+    ]
   }
 }

@@ -187,5 +187,21 @@
       "drei dinge",
       "was sich ändert"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "wie",
+      "als",
+      "mehr als",
+      "weniger als",
+      "größer",
+      "kleiner",
+      "gegen",
+      "verglichen",
+      "statt",
+      "waage",
+      "treppe",
+      "trichter"
+    ]
   }
 }
