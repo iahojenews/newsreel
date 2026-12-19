@@ -79,7 +79,7 @@ The manifest does not prove the pixels, so the pixels are measured: `nr check-ed
 | 2 | Time to first motion, motion in the first 3 s | the first move after `first_motion_seconds` (0.3 s), or the opening's mean energy under `opening_energy` |
 | 3 | Composition: where the visual mass of a frame sits (a coarse grid of how far each pixel stands out from the background), one frame per shot | more than `same_composition_share` (40%) of the shots share one composition, or `same_composition_run` (3) in a row do |
 | 4 | Shot lengths per section (chapters) | the median outside `shot_median_seconds`, or monotony: (p90 − p10) / median under `monotony_band` |
-| 5 | Scene kind, transition and entrance of each shot (the scene report's `timeline`) | one of them above `kind_cap` / `transition_cap` / `entrance_cap` |
+| 5 | Scene kind, transition and entrance of each shot (the scene report's `timeline`) | one of them above `kind_cap` / `transition_cap` (40%) / `entrance_cap`, or one transition kind `transition_run` (3) times in a row |
 | 6 | Words on screen per shot | N words on screen for less than N × `seconds_per_word` (0.25 s), or more than `max_words` (12) outside an evidence kind (`evidence_kinds`: quote, photo, browser, code...) |
 | 7 | Text found in the pixels (no OCR): letter height on a 6-inch phone, contrast over the pixels around it | letters under `min_text_mm` (0.8 mm), contrast under `min_contrast` (3:1) |
 | 8 | Safe areas (Shorts): text under the platforms' title, buttons or status bar (`safe_areas`, fractions of the frame) | a line of text inside one |
@@ -109,6 +109,26 @@ Every scene moves with the same small vocabulary (`newsreel/motion.py`), not wit
 - **Living idle**: between actions an object drifts slowly and does a small thing of its own every ~3 s (a light sweeps the card, a needle trembles, a caret blinks, a glow breathes) instead of a sine wobble.
 - **Hold**: a deliberate still after a reveal (`js.hold`, at most 2 s) is not filled with camera accents; the holds and each scene's family go to `video/scene-report.json`, and the edit check reads the family as the shot's entrance (`video.check.entrance_cap`).
 
+## Transitions
+
+A scene change says something (`newsreel/transitions.py`; `scenes.plan_transitions` plans the whole edition before the beat snap). Kinds:
+
+| Kind | What the viewer sees | Sound |
+|---|---|---|
+| `cut` | a hard cut, no animation; hard cuts come in bursts where the shots are short (≤ 2.2 s), on the music's beat when there is one | none |
+| `move` | the camera travels from one scene to the next (`camera.transition` when the camera module offers it, else `js.move`) | slow whoosh |
+| `match` | a shared element (the same number, icon, official media or subject) stays on screen and travels into its place in the next scene | shimmer |
+| `morph` | the outgoing scene closes into a rounded shape the next one opens from | paper |
+| `wipe-by-object` | the outgoing object flies at the camera and its motion uncovers the next scene from the side it left | fast whoosh |
+| `chapter` | every story change, episode and Short: a 1.06 s full-frame card with "2 of 3" and the story's 2–4 word label (its `label`, else the first words of its `title`) in the story's accent colour (`--story` on the page) | sub drop, plus the music's sting |
+| `inset` | a shot list's `insert` shot over the one before it | small pop |
+
+Rules (the build writes them to `video/scene-report.json` under `transitions`, with each change's kind, direction and shared element; `nr check-edit` measures them again with `transition_cap` 40% and `transition_run` 3):
+- two adjacent scenes that share a tagged element get `match`: `scenes.ico` tags icons (`data-el="icon:lucide:phone"`), `transitions.tag_html` tags numbers (`number:1306`, the same value across separators and words like "thousand") and official media (`media:photo.jpg`), and a hero card's `data-subject` counts as `subject:<id>`. A single digit and the neutral icons (sparkles, star, check...) are not shared facts;
+- no kind three times in a row and none on more than 40% of the edition's transitions (a story change is always a chapter);
+- the next scene enters moving the way the outgoing one leaves (`_dir`: where the layout moves, else the way a slide exits, else the direction before);
+- a scene may ask for a kind with `"transition": "match"` (or another); the rules above still win. `sound-log.json` has one `kind: "transition"` entry per scene change naming its kind.
+
 ## Creating a new type
 
 When a story needs an object no type shows: write a function `def name(p, s, t, e, js)` in `scenes.py` following the existing ones (the object's HTML + its animation pinned to `s['marks']`), declare its entrance family with `@motion.enters('drop')` (or another), register it in `SCENES` and `SOUND` (the effect its marks play until it calls `sound.motion()`; `arrive`, `move` and `leave` already do; see Sound below), and test with `nr build` + `nr snapshot`. Animate with the primitives instead of a raw `fromTo`:
@@ -132,7 +152,7 @@ Use only palette colors (the reference ones in the code are swapped for the chan
 Sound follows what moves, not the scene kind alone (`newsreel/sound.py`, settings in [docs/configuration.md](../../../../docs/configuration.md) §Sound):
 
 - a mark something animates plays its scene's effect, panned where the object sits; a motion primitive or camera move that calls `sound.motion(primitive, at, x=..., size=..., direction=...)` takes that mark's place (`arrive` pops by size, `whip` whooshes its way, a hard cut, `hold` and `leave` are silent);
-- a scene change plays its transition (`transition: "cut"` on a scene plays nothing); a story change sweeps with the wipe, gets a sting and lifts the music on a bar line;
+- a scene change plays its transition's own sound (§Transitions; a hard cut plays nothing); a story change's chapter card gets a sub drop, a sting and lifts the music on a bar line;
 - a scene with `reveal: true` (or a `reveal` beat in `video/edit-plan.json`) gets a riser into its first mark, the music ducked to near silence before it, an impact on the word and a tail. The build fails when one of these is missing, or when one effect waveform plays more than `brand.sfx_max_repeat` times.
 
 `video/project/sound-log.json` lists every sound with `at`, `sound`, `kind` (`sfx`, `music`, `duck`) and `cause`; effects add `family`, `variant`, `waveform` (same id = identical samples), `scene`, `pan`, `gain`. `nr mix-check <unit>` confirms the mix keeps every word of the voice.

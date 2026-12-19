@@ -49,7 +49,8 @@ DEFAULTS = {
     'monotony_band': 0.25,          # fail when (p90 - p10) / median of the shot lengths is under this
     'monotony_min_shots': 6,
     'kind_cap': 0.35,               # no scene kind on more than this share of the shots
-    'transition_cap': 0.75,         # no transition kind on more than this share of the transitions
+    'transition_cap': 0.40,         # no transition kind on more than this share of the transitions (transitions.CAP)
+    'transition_run': 3,            # nor this many times in a row (transitions.RUN + 1)
     'entrance_cap': 0.75,           # no entrance kind on more than this share of the entrances
     'seconds_per_word': 0.25,       # a text of N words needs N x this on screen
     'max_words': 12,                # words on screen at once, outside an evidence shot
@@ -366,6 +367,13 @@ def variety_problems(shots: list[dict], s: dict) -> list[dict]:
         sh = shares(vals); top = max(sh, key=sh.get)
         if sh[top] > cap:
             out.append(problem('variety', f'The {label} "{top}" is on {sh[top]:.0%} of the shots (cap {cap:.0%}); vary it.'))
+    run, n = s.get('transition_run', 3), 1
+    for i, x in enumerate(shots[1:], 1):
+        k, p = x.get('transition'), shots[i - 1].get('transition')
+        n = n + 1 if k and k == p and k != 'chapter' else 1
+        if n == run:
+            out.append(problem('variety', f'{tc(shots[i - run + 1]["start"], x["end"])}: the transition "{k}" {run} times in a row; '
+                               'vary the cut (match, move, morph, wipe-by-object).', [shots[i - run + 1]['start'], x['end']]))
     return out
 
 

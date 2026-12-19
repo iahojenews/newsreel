@@ -18,7 +18,8 @@ motion: `motion()` is what a motion primitive or camera move calls; a hard cut p
 
 `sound-log.json` (in the HyperFrames project) is a list, one entry per sound, always with `at` (seconds) and `sound`
 (the name). Effects (`kind: "sfx"`) also carry `family`, `variant`, `waveform` (an id of the exact samples: two
-entries with the same id sound identical), `cause`, `scene`, `pan` and `gain`; music events (`kind: "music"`: a
+entries with the same id sound identical), `cause`, `scene`, `pan` and `gain` (and `transition`, the kind, on a scene
+change's effect); one entry per scene change (`kind: "transition"`, `sound` null) names its kind; music events (`kind: "music"`: a
 section change or a sting) and ducks (`kind: "duck"`) carry `cause` too. Count repetition by `waveform`.
 
 Settings (`brand`):
@@ -95,13 +96,13 @@ def snap(t: float, g: dict | None, tol: float = SNAP) -> float:
 
 
 def snap_cuts(scenes: list, g: dict | None, tol: float = SNAP) -> int:
-    """Story-change cuts and burst accents land on the music's beat when that moves them by less than tol; a cut never
+    """Story-change cuts, hard cuts and burst accents land on the music's beat when that moves them by less than tol; a cut never
     goes past its scene's first word nor before the previous scene. Returns how many moved."""
     if not g:
         return 0
     moved = 0
     for i, s in enumerate(scenes):
-        if i and s.get('cut'):
+        if i and (s.get('cut') or s.get('transition') == 'cut'):  # a story change or a hard cut
             lo = scenes[i - 1]['t'] + .3
             hi = min(s['marks']) if s.get('marks') else s['t'] + tol
             t = snap(s['t'], g, tol)
@@ -334,7 +335,10 @@ MOTION = {'arrive': ('pop', None), 'grow': ('pop', None), 'drop': ('impact', 'so
           'interrupt': ('glitch', ''), 'whip': ('whoosh', 'fast'), 'leave': None, 'cascade': None, 'hold': None,
           'push': None, 'pull': None, 'pan': None, 'orbit': None, 'rack': None}
 TRANSITION = {'cut': None, 'dissolve': None, 'push': ('whoosh', 'slow'), 'wipe': ('whoosh', 'fast-right'),
-              'wipe-back': ('whoosh', 'fast-left'), 'iris': ('whoosh', 'slow'), 'whip': ('whoosh', 'fast')}
+              'wipe-back': ('whoosh', 'fast-left'), 'iris': ('whoosh', 'slow'), 'whip': ('whoosh', 'fast'),
+              # the kinds of newsreel/transitions.py: each its own sound, a hard cut none
+              'move': ('whoosh', 'slow'), 'match': ('shimmer', ''), 'morph': ('paper', ''), 'wipe-by-object': ('whoosh', 'fast'),
+              'chapter': ('sub-drop', ''), 'inset': ('pop', 'small')}
 # the scene modules still name a sound per scene kind for the marks they animate (until their scenes call motion());
 # these are the v2 families those names play
 LEGACY = {'pass': ('whoosh', 'slow'), 'rise': ('shimmer', ''), 'thud': ('impact', 'soft'), 'drop': ('sub-drop', ''),
@@ -557,20 +561,22 @@ def plan(scenes: list, sound_of: dict, used: set, reveals=(), cues=(), gain: flo
             break
         if k:
             if s.get('cut'):
-                kind = cut_kinds[cuts % len(cut_kinds)]; cuts += 1
+                kind = s.get('transition') or cut_kinds[cuts % len(cut_kinds)]; cuts += 1
             else:
                 kind = s.get('transition') or 'push'
             m = TRANSITION.get(kind, TRANSITION['push'])
             if m:
                 fam, var = m; a, b = _x(scenes[k - 1]), _x(s)
                 if var in ('fast', 'slow'):
-                    var = f'{var}-{"left" if b < a else "right"}'
+                    left = s['_dir'] < 0 if s.get('_dir') else b < a  # the way the edit moves (transitions.directions)
+                    var = f'{var}-{"left" if left else "right"}'
                 if var.endswith('left'):
                     a, b = (max(a, .8), min(b, -.8)) if var.startswith('fast') else (a if a != b else .5, b if a != b else -.5)
                 else:
                     a, b = (min(a, -.8), max(b, .8)) if var.startswith('fast') else (a if a != b else -.5, b if a != b else .5)
                 put(s['t'] - (.2 if var.startswith('fast') else .38), fam, var, a, gain * (.85 if s.get('cut') else .55),
                     'story change' if s.get('cut') else f'transition {kind}', f's{k}', pan_to=b, send=.8)
+                out[-1]['transition'] = kind
         name = KIND.get(s['type']) or LEGACY.get(sound_of.get(s['type'], 'pop'), ('pop', 'medium'))
         for j, m in enumerate(s['marks']):
             if round(m, 3) not in used or round(m, 2) in taken:
