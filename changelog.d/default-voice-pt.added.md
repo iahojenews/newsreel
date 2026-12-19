@@ -1,0 +1,1 @@
+- Portuguese channels without a recorded voice use a default voice that comes with Newsreel (newsreel/voices/house-pt.wav).
