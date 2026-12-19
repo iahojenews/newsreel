@@ -1,0 +1,1 @@
+- Every scene of a local edition showed the same headline and cards: the draft's turns had empty ids, and the on-screen text written per turn was kept under one empty id. The turns get their ids before the on-screen text and before the extra turns are placed.

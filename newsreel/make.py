@@ -785,6 +785,7 @@ def _add_turns(unit: Path, s, missing: int) -> bool:
     """Asks for about `missing` more words as new turns, each placed after the turn it follows: a reply of a few
     hundred words instead of the whole script written again. True when turns were added."""
     d = read(unit); turns = d['script_draft']['script_turns']
+    unique_ids(turns)  # a draft written with empty ids: "after" needs ids to place the new turns
     note = (f'\n\nThe script below is about {missing} words short of the length the channel owner chose. Write only NEW turns '
             f'that add about {missing} words: more context, what changes, who is affected and what to watch next, always from '
             'the sources. Give each new turn a new id and, in "after", the id of the turn it goes after. Do not repeat or '
@@ -1360,6 +1361,7 @@ def script(unit: Path, reuse_draft: bool = False) -> dict:
     for t in d['script_draft']['script_turns']:
         said = spoken_text(t, known)
         turns.append({**t, 'voice_text': said, 'text': said})
+    unique_ids(turns)  # the on-screen text is kept by turn id: with the draft's empty ids every scene got one turn's headline
     d['script_turns'] = auto_scenes(turns, d.get('title') or '', need=min_kinds(d.get('format'))); d['status'] = 'scripted'
     write(unit, d)
     ok = revise(unit, s)
