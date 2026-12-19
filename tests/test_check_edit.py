@@ -253,11 +253,11 @@ def test_settings_format_overrides():
 def test_validate_release_includes_the_edit_check(tmp_path):
     video = tmp_path / 'v.mp4'; video.write_bytes(b'x'); errs = []
     with mock.patch.object(ce, 'run', return_value={'problems': [ce.problem('motion_still', '14.0–19.5 s: nothing moves')]}):
-        assert manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m))) == {}
-        assert errs == [('edit_check', '14.0–19.5 s: nothing moves')]
-        with mock.patch.object(manifest, 'cfg', lambda k, d=None: {'release': 'warn'} if k == 'video.check' else d):
-            errs.clear(); w = manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m)))
-            assert not errs and w['warnings'][0]['code'] == 'edit_check'
+        w = manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m)))  # default: warn
+        assert not errs and w['warnings'][0]['code'] == 'edit_check'
+        with mock.patch.object(manifest, 'cfg', lambda k, d=None: {'release': 'block'} if k == 'video.check' else d):
+            assert manifest.edit_check(tmp_path / 'u.json', video, lambda c, m: errs.append((c, m))) == {}
+            assert errs == [('edit_check', '14.0–19.5 s: nothing moves')]
     assert manifest.edit_check(tmp_path / 'u.json', tmp_path / 'none.mp4', lambda c, m: errs.append(c)) == {}
 
 

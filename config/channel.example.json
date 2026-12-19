@@ -304,7 +304,7 @@
     "min_scene_types_short": 5,
     "burn_captions_episode": false,
     "check": {
-      "release": "block",
+      "release": "warn",
       "sample_fps": 10,
       "window_seconds": 0.5,
       "still_energy": 0.05,

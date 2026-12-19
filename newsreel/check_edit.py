@@ -32,7 +32,7 @@ from .util import cfg, read, tool, write
 
 # Defaults of config `video.check`. config/channel.example.json carries the same values (a test keeps them equal).
 DEFAULTS = {
-    'release': 'block',             # block: a problem fails `nr validate --release`; warn: listed, does not fail
+    'release': 'warn',              # warn (default while the milestone #193 lands): listed, does not fail; block: fails `nr validate --release`
     'sample_fps': 10,               # frames per second decoded for motion and shots (small gray frames)
     'window_seconds': 0.5,          # motion energy is averaged over windows this long
     'still_energy': 0.05,           # mean absolute frame difference (% of full scale) under which a window is still

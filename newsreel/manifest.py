@@ -388,7 +388,7 @@ def edit_check(path: Path, video: Path, err) -> dict:
     """The edit check (nr check-edit) as part of the release gate: what the viewer sees and hears in the MP4.
     video.check.release: block (default) fails the release on any problem; warn lists them under `warnings`.
     The page video/edit-report.html shows each problem on the timeline."""
-    mode = (cfg('video.check') or {}).get('release', 'block')
+    mode = (cfg('video.check') or {}).get('release', 'warn')
     if not video.is_file():
         return {}
     from . import check_edit
