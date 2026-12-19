@@ -23,7 +23,7 @@ classifiers = [
 ]
 [project.optional-dependencies]
 whisper = ["openai-whisper==20250625", "mlx-whisper==0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'"]
-api = ["google-api-python-client>=2.150", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
+api = ["google-api-python-client>=2.150", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.4.4"]
 vault = ["keyring>=25"]
 llm = ["anthropic>=2.0"]
 # Third-party scheduler adapter (#72): standard library only; the extra exists so the
