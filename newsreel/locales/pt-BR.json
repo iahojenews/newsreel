@@ -232,5 +232,42 @@
       "três coisas",
       "o que muda"
     ]
+  },
+  "type": {
+    "negations": [
+      "não",
+      "nunca",
+      "nem",
+      "nada",
+      "ninguém",
+      "nenhum",
+      "nenhuma",
+      "sem",
+      "jamais"
+    ],
+    "units": [
+      "%",
+      "reais",
+      "real",
+      "dólares",
+      "dólar",
+      "euros",
+      "anos",
+      "meses",
+      "dias",
+      "horas",
+      "minutos",
+      "segundos",
+      "vezes",
+      "pontos",
+      "pessoas",
+      "usuários",
+      "estrelas",
+      "GB",
+      "MB",
+      "TB",
+      "km",
+      "kg"
+    ]
   }
 }

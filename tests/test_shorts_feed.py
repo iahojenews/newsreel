@@ -28,9 +28,10 @@ def _cfg(monkeypatch, **values):
 
 # ---------- safe areas: one table, the layout outside it
 def test_the_check_reads_the_union_of_the_platform_masks():
-    assert ce.DEFAULTS['short']['safe_areas'] == ce.union_masks()
+    from newsreel import master
+    assert ce.DEFAULTS['short']['safe_areas'] == ce.union_masks() == master.safe_union()
     u = ce.union_masks()
-    for areas in ce.PLATFORM_MASKS.values():
+    for areas in master.SAFE_AREAS.values():
         for name, (x0, y0, x1, y1) in areas.items():
             a = u[name]
             assert a[0] <= x0 and a[1] <= y0 and a[2] >= x1 and a[3] >= y1
@@ -38,14 +39,15 @@ def test_the_check_reads_the_union_of_the_platform_masks():
 
 def test_no_element_of_the_short_sits_under_a_platform_mask():
     assert ce.boxes_under_masks(ss.BOX, W, H) == []
-    for areas in ce.PLATFORM_MASKS.values():  # nor under any single platform's
+    from newsreel import master
+    for areas in master.SAFE_AREAS.values():  # nor under any single platform's
         assert ce.boxes_under_masks(ss.BOX, W, H, areas) == []
 
 
 def test_the_object_area_takes_the_safe_width_and_most_of_the_safe_height():
     _, top, _, bottom = ce.safe_box(W, H)
-    x, y, w, h = ss.BOX['cam']
-    assert .55 <= h / (bottom - top) <= .65
+    x, y, w, h = ss.BOX['stage']
+    assert .55 <= h / (bottom - top) <= .65 and ss.BOX['cam'][1] + ss.BOX['cam'][3] == y + h
     column = ce.union_masks()['right_buttons'][0] * W
     assert x <= 60 and column - (x + w) < 30  # from the left margin to the button column
     first = min(b[1] for b in ss.BOX.values()); last = max(b[1] + b[3] for b in ss.BOX.values())
@@ -57,7 +59,9 @@ def test_layout_css_places_the_boxes():
     x, y, w, h = ss.BOX['cam']
     assert f'#cam{{position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px' in css
     assert scenes.LAYOUT['short']['css'] == css
-    assert f'width:{ss.BOX["cap"][2]}px' in css
+    from newsreel import kinetic
+    c = kinetic.CAPTION_SHORT
+    assert f'.cap{{position:absolute;z-index:4;left:{c["left"]}px;width:{c["width"]}px;top:{c["top"]}px' in css
 
 
 def test_masks_are_drawn_on_a_snapshot():

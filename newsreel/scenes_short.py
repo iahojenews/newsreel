@@ -3,9 +3,10 @@ arrangements of the scene kinds that stand in a row in the episode, official med
 of the end card, and an optional progress cue.
 
 Layout. `BOX` is where every element of the Short stands (pixels of the 1080x1920 frame); none of it overlaps the
-platforms' masks (`check_edit.PLATFORM_MASKS`, one table for the layout and the check; a test keeps them apart). The
-object area (`cam`) takes the safe width left of the button column and about 58% of the safe height; the headline
-sits above it, the captions and the follow line below it. `layout_css()` writes it for scenes.LAYOUT['short'].
+platforms' masks (`master.SAFE_AREAS`, one table for the layout, the captions and the check; a test keeps them apart). The
+object area (`cam`, with the band above it where kinetic puts a label title: `stage`) takes the safe width left of the
+button column and about 60% of the safe height; the headline sits above it, the follow line and the captions (the box
+of kinetic.CAPTION_SHORT, #187) below it. `layout_css()` writes it for scenes.LAYOUT['short'].
 
 Vertical kinds. In the Short, `variant(s)` swaps the kinds whose objects stand side by side (towers, phones, split,
 versus, timeline, price) for a stacked arrangement of the same objects, actions and entrance family, and shows an
@@ -33,22 +34,26 @@ import math
 import re
 from html import escape
 
-from . import i18n, vision
+from . import i18n, kinetic, vision
 from .motion import enters
 from .scenes import BH, BW, CYAN, GOLD, INK, MINT, PINK, SOFT, TONE, box, fit, ico, mk, number, size, txt
 
 W, H = 1080, 1920
 C4 = (CYAN, PINK, GOLD, MINT)
-# x, y, width, height in frame pixels; the masks (union of the platforms) are top 0-144, bottom 1517-1920 and the
-# button column x 940-1080 between y 806 and 1555
+# x, y, width, height in frame pixels. The masks (master.safe_union(): YouTube Shorts, TikTok and Reels together) are
+# the top 0-86, the bottom 1594-1920 and the button column x 929-1080 between y 864 and 1594. The caption box is the
+# kinetic captions' (kinetic.CAPTION_SHORT); `stage` is the object area with the band above it where a scene's title
+# stands when it is not beside it (kinetic's label variant).
+_C = kinetic.CAPTION_SHORT
 BOX = {
-    'progress': (56, 154, 968, 8),
-    'logo': (56, 174, 420, 56),
-    'src': (56, 240, 968, 34),
-    'hd': (56, 284, 968, 190),
-    'cam': (40, 486, BW, BH),
-    'cap': (56, 1316, 870, 96),
-    'follow': (56, 1424, 870, 84),
+    'progress': (56, 96, 968, 8),
+    'logo': (56, 116, 420, 56),
+    'src': (56, 182, 968, 34),
+    'hd': (56, 228, 968, 190),
+    'cam': (40, 440, BW, BH),
+    'stage': (40, 348, BW, BH + 92),
+    'follow': (80, 1340, 840, 84),
+    'cap': (_C['left'], _C['top'], _C['width'], 96),
 }
 LOOP_LEAST, LOOP_PLAIN = .5, .8  # s after the last word: the shortest loop tail, and the tail without a beat grid
 FOLLOW_LEAST = 1.6  # s: the follow line stays at least this long, even over a short last sentence
@@ -57,14 +62,14 @@ FOLLOW_LEAST = 1.6  # s: the follow line stays at least this long, even over a s
 def layout_css() -> str:
     """The Short's page layout (scenes.LAYOUT['short']['css']) from BOX."""
     (px, py, pw, ph), (lx, ly, _, lh), (sx, sy, sw, _), (hx, hy, hw, _) = BOX['progress'], BOX['logo'], BOX['src'], BOX['hd']
-    (cx, cy, cw, chh), (kx, ky, kw, _), (fx, fy, fw, fh) = BOX['cam'], BOX['cap'], BOX['follow']
+    (cx, cy, cw, chh), (fx, fy, fw, fh) = BOX['cam'], BOX['follow']
     return f"""
 #cam{{position:absolute;left:{cx}px;top:{cy}px;width:{cw}px;height:{chh}px;perspective:1500px}}
 .hd{{left:{hx}px;width:{hw}px;top:{hy}px;font-size:80px;text-align:center;text-shadow:0 6px 24px rgba(2,4,24,.55)}}
 .logo{{position:absolute;z-index:3;left:{lx}px;top:{ly}px;height:{lh}px}}.src{{position:absolute;z-index:3;left:{sx}px;top:{sy}px;width:{sw}px;font-size:27px;font-weight:650;color:#AEBBE0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}}
 #disc{{position:absolute;left:-90px;top:{cy + 640}px;width:1200px;height:330px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.28),rgba(85,206,237,.05) 70%,transparent)}}
 #disc i{{position:absolute;inset:40px 110px;border:3px solid rgba(85,206,237,.4);border-radius:50%}}#disc i+i{{inset:80px 250px;border-color:rgba(255,122,217,.5)}}
-.cap{{position:absolute;z-index:4;left:{kx}px;width:{kw}px;top:{ky}px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}}
+.cap{{position:absolute;z-index:4;left:{_C['left']}px;width:{_C['width']}px;top:{_C['top']}px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}}
 .cap span{{display:inline-block;margin:0 .02em;color:#8E9BCB}}
 #end{{position:absolute;z-index:6;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:50px;visibility:hidden;opacity:0;background:radial-gradient(90% 60% at 50% 45%,#1B2A86,#070B24)}}
 #prog{{position:absolute;z-index:4;left:{px}px;top:{py}px;width:{pw}px;height:{ph}px;display:flex;gap:14px}}
@@ -226,8 +231,8 @@ def _bleed_box(s) -> tuple[str, str]:
 
 
 def _credit(p, s):
-    cx, cy = BOX['cam'][:2]; kx, ky, kw, _ = BOX['cap']
-    return (f'<div class="pcr" id="{p}cr" style="left:{kx - cx}px;top:{ky - cy - 44}px;width:{kw}px">'
+    cx, cy = BOX['cam'][:2]; fx, fy, fw, _ = BOX['follow']
+    return (f'<div class="pcr" id="{p}cr" style="left:{fx - cx}px;top:{fy - cy - 44}px;width:{fw}px">'
             f'{escape(i18n.label("image_credit", label=s["credit"]))}</div>')
 
 

@@ -3,10 +3,10 @@
 One file per unit goes to every platform, so it has to fit all of them. The contract:
 
 - Short (vertical master): 1080x1920, H.264 + AAC, at most 300 MB, `moov` atom before `mdat`
-  (fast start, so uploads and players can read it while streaming), captions burned into the image.
-  Composed for every platform at once: nothing that matters under the union of their overlays
-  (check_edit.PLATFORM_MASKS), and no end card by default: the last frame loops into the first
-  (scenes_short), so its length is the narration plus a tail of 0.5-2.6 s, within shorts.min/max_seconds.
+  (fast start, so uploads and players can read it while streaming), captions burned into the image,
+  every text inside the safe areas of YouTube Shorts, TikTok and Reels (`SAFE_AREAS`).
+  No end card by default: the last frame loops into the first (scenes_short), so its length is the
+  narration plus a tail of 0.5-2.6 s, within shorts.min/max_seconds.
 - Episode: 1920x1080, H.264 + AAC, fast start; captions as the .srt sidecar (burned only when
   `video.burn_captions_episode` is true).
 
@@ -39,6 +39,26 @@ PLATFORMS = {
     'tiktok': {'formats': ('short',), 'max_seconds': 600, 'max_bytes': 4 * 1024 * MB, 'caption_max': 2200},
     'substack': {'formats': ('episode',), 'max_seconds': None, 'max_bytes': None},
 }
+
+# Safe areas of the vertical master: where each app draws its own UI over the video (title and handle at the bottom,
+# like/comment/share buttons on the right, the header on top), as [x0, y0, x1, y1] fractions of the 1080x1920 frame.
+# Captions, titles and anything the viewer must read stay out of every one of them (kinetic.CAPTION_SHORT, the edit
+# check's `safe_area`). Measured on the apps' overlays (checked 2026-12); confirm against the platforms' guides.
+SAFE_AREAS = {
+    'youtube_shorts': {'top_bar': [0.0, 0.0, 1.0, 0.045], 'bottom': [0.0, 0.83, 1.0, 1.0], 'right_buttons': [0.86, 0.45, 1.0, 0.83]},
+    'tiktok': {'top_bar': [0.0, 0.0, 1.0, 0.04], 'bottom': [0.0, 0.835, 1.0, 1.0], 'right_buttons': [0.87, 0.47, 1.0, 0.83]},
+    'reels': {'top_bar': [0.0, 0.0, 1.0, 0.04], 'bottom': [0.0, 0.84, 1.0, 1.0], 'right_buttons': [0.88, 0.5, 1.0, 0.83]},
+}
+
+
+def safe_union() -> dict:
+    """The masks of all platforms merged by name (the widest of each): one Short fits every app."""
+    out: dict = {}
+    for areas in SAFE_AREAS.values():
+        for name, (x0, y0, x1, y1) in areas.items():
+            a = out.get(name)
+            out[name] = [x0, y0, x1, y1] if a is None else [min(a[0], x0), min(a[1], y0), max(a[2], x1), max(a[3], y1)]
+    return out
 
 
 def moov_first(path: Path):

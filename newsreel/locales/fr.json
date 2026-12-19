@@ -198,5 +198,40 @@
       "trois choses",
       "ce qui change"
     ]
+  },
+  "type": {
+    "negations": [
+      "ne",
+      "pas",
+      "jamais",
+      "rien",
+      "personne",
+      "aucun",
+      "aucune",
+      "sans",
+      "ni",
+      "non"
+    ],
+    "units": [
+      "%",
+      "dollars",
+      "euros",
+      "ans",
+      "mois",
+      "jours",
+      "heures",
+      "minutes",
+      "secondes",
+      "fois",
+      "points",
+      "personnes",
+      "utilisateurs",
+      "étoiles",
+      "Go",
+      "Mo",
+      "To",
+      "km",
+      "kg"
+    ]
   }
 }

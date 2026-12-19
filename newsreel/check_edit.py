@@ -28,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import master
 from .util import cfg, read, tool, write
 
 # Defaults of config `video.check`. config/channel.example.json carries the same values (a test keeps them equal).
@@ -72,33 +73,18 @@ DEFAULTS = {
     'short': {
         'max_still_seconds': 2.0,
         'shot_median_seconds': [0.8, 6.0],
-        'safe_areas': {'bottom': [0.0, 0.79, 1.0, 1.0], 'right_buttons': [0.87, 0.42, 1.0, 0.81], 'top_bar': [0.0, 0.0, 1.0, 0.075]},
+        'safe_areas': master.safe_union(),  # YouTube Shorts, TikTok and Reels together (master.SAFE_AREAS)
         'min_content_height': 0.8,  # median share of the safe area's height that the content spans in sampled frames
         'loop_tolerance': 0.03,     # a loop ending: mean difference of the last frame from frame 0 (share of full scale)
     },
 }
 
-# What each platform draws over a vertical video, as [x0, y0, x1, y1] fractions of the frame: the header and tabs
-# at the top, title, channel and caption at the bottom, the like/comment/share column on the right. Measured on
-# screenshots of the apps (2026-12); confirm against the platforms' current overlays before tightening. This table
-# is the one definition: `union_masks()` gives DEFAULTS['short']['safe_areas'] (a test keeps them equal), the Short's
-# layout (scenes_short.BOX) stays out of it, and `draw_masks` paints it on a frame for a snapshot.
-PLATFORM_MASKS = {
-    'youtube_shorts': {'top_bar': [0.0, 0.0, 1.0, 0.06], 'bottom': [0.0, 0.80, 1.0, 1.0], 'right_buttons': [0.87, 0.50, 1.0, 0.80]},
-    'tiktok': {'top_bar': [0.0, 0.0, 1.0, 0.075], 'bottom': [0.0, 0.81, 1.0, 1.0], 'right_buttons': [0.87, 0.42, 1.0, 0.81]},
-    'reels': {'top_bar': [0.0, 0.0, 1.0, 0.06], 'bottom': [0.0, 0.79, 1.0, 1.0], 'right_buttons': [0.87, 0.52, 1.0, 0.79]},
-}
-
-
-def union_masks(masks: dict | None = None) -> dict:
-    """One area per kind (top_bar, bottom, right_buttons) that covers it on every platform: what one master that goes
-    to all of them must keep clear."""
-    out: dict = {}
-    for areas in (masks or PLATFORM_MASKS).values():
-        for name, (x0, y0, x1, y1) in areas.items():
-            a = out.get(name)
-            out[name] = [x0, y0, x1, y1] if a is None else [min(a[0], x0), min(a[1], y0), max(a[2], x1), max(a[3], y1)]
-    return {k: [round(v, 4) for v in out[k]] for k in sorted(out)}
+# The platforms' masks are master.SAFE_AREAS (one table for the layout and the check): their union is
+# DEFAULTS['short']['safe_areas'], the Short's layout (scenes_short.BOX) stays out of it, and `draw_masks` paints them
+# on a frame for a snapshot.
+def union_masks() -> dict:
+    """One area per kind (top_bar, bottom, right_buttons) that covers it on every platform (master.safe_union)."""
+    return master.safe_union()
 
 
 def safe_box(width: int, height: int, areas: dict | None = None) -> tuple[int, int, int, int]:
@@ -125,7 +111,7 @@ def draw_masks(rgb: np.ndarray, masks: dict | None = None) -> np.ndarray:
     shows what the apps cover."""
     out = rgb.astype(np.float32).copy(); h, w = out.shape[:2]
     colours = [(255, 80, 80), (80, 200, 255), (255, 200, 60), (160, 255, 120)]
-    for k, areas in enumerate((masks or PLATFORM_MASKS).values()):
+    for k, areas in enumerate((masks or master.SAFE_AREAS).values()):
         c = np.array(colours[k % len(colours)], np.float32)
         for x0, y0, x1, y1 in areas.values():
             a, b, cc, d = int(x0 * w), int(y0 * h), max(int(x1 * w), int(x0 * w) + 1), max(int(y1 * h), int(y0 * h) + 1)
