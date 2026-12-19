@@ -309,7 +309,13 @@ def validate(path: Path, release=False):
     from .checks import hook
     rep_f = folder / 'video' / 'scene-report.json'
     built = read(rep_f) if rep_f.exists() else ({} if release and (folder / d.get('outputs', {}).get('video', '_')).is_file() else None)
-    for p in hook(d, built): err('hook', p)
+    from . import director
+    try:  # the shot list (video/shots.json) is what the build draws: the opening and the coherence are checked on it
+        shotlist = director.load(path, d)
+    except SystemExit as exc:
+        shotlist = None; err('shots', str(exc))
+    for p in hook({**d, 'script_turns': director.apply(turns, shotlist)} if shotlist else d, built): err('hook', p)
+    for p in director.coherence(shotlist) if shotlist else []: err('shots', p)
 
     from . import longform
     if d.get('format') != 'short' and longform.is_longform(d):

@@ -46,7 +46,7 @@ nr init                    creates the edition (episodes/YYYY-MM-DD/episode.json
   research + history       sources, stories (nr history)
   packaging                3 titles + 3 thumbnails (nr thumbs)
   script                   script_turns with voice_text, emotion, pause and scenes; script/dossier.json
-nr produce <unit>          check-speech → check-voice-text → check-depth → tts → voice-check --fix → captions → build → render
+nr produce <unit>          check-speech → check-voice-text → check-depth → tts → voice-check --fix → captions → direct (shot list) → build → render
   inspection               nr snapshot + MP4 frames + the "heard" field of audio/voice-check.json
 nr description / article / cover
 nr validate --release
@@ -56,4 +56,4 @@ A **unit** is the episode (`episode.json`) or a Short (`shorts/<slug>/short.json
 
 ## File formats
 
-The manifest, turns, scenes and dossier are in [file-formats.md](references/file-formats.md). Scene types are at the top of `newsreel/scenes.py` and in [scenes.md](references/scenes.md).
+The manifest, turns, scenes and dossier are in [file-formats.md](references/file-formats.md). Scene types are at the top of `newsreel/scenes.py` and in [scenes.md](references/scenes.md); the shot list (`video/shots.json`) in both.

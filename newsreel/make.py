@@ -1500,6 +1500,16 @@ def vary(out: list[dict], need: int) -> list[dict]:
     return out
 
 
+def direct(unit: Path, force: bool = False) -> dict:
+    """The shot list of a unit (video/shots.json, newsreel/director.py): each story's subject and, for each turn, the
+    shots that show it (size, kind, camera, transition, beat). Runs after pace() and before the build, which follows it.
+    A list a person edited is kept while the script's words stay the same (force=True plans it again). Returns the list
+    and its problems (director.coherence)."""
+    from . import director
+    got = director.write_plan(unit, force)
+    return {**got, 'problems': director.coherence(got)}
+
+
 def story_photos(d: dict) -> dict:
     return {st['id']: st['photo'] for st in d.get('stories') or [] if st.get('photo')}
 
@@ -2065,6 +2075,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
         audio.captions(unit)
     progress('render', 'Building the scenes')
     pace(unit)
+    direct(unit)
     scenes.build(unit)
     if preview:
         progress('render', 'Rendering a quick preview')

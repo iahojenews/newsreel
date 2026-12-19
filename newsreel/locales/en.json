@@ -221,5 +221,25 @@
       "three things",
       "two things"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "like",
+      "as if",
+      "than",
+      "versus",
+      "against",
+      "compared",
+      "bigger",
+      "smaller",
+      "instead of",
+      "more than",
+      "less than",
+      "scale",
+      "ladder",
+      "funnel",
+      "step by step",
+      "puzzle"
+    ]
   }
 }

@@ -30,6 +30,9 @@ Types (number of words in `on`):
   brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
   photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
+  hero     (n)   subject, name, icon, size [, value, label, image, items]  the story's subject at a shot size (scenes_hero.py)
+A scene may carry `size` (wide, medium, close, insert, full-type, evidence, media); with video/shots.json (make.direct,
+director.py) the build draws the shot list: several shots per turn, reframes, and the shot-based variety rules.
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
 In the episode each scene stands in one of FRAMES (object right, left or centered under the headline; a photo takes
@@ -44,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import director as _director
 from . import i18n
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
@@ -665,6 +669,8 @@ def layouts(scenes):
             s['layout'] = 'full'
         elif s['type'] == 'brand':
             s.setdefault('layout', 'right')
+        elif s.get('size') == 'insert' and prev:  # an inset stands over the shot before it: the camera does not move
+            s['layout'] = prev
         elif s.get('layout') not in FRAMES or s['layout'] == prev:
             pick = [x for x in TURN if x != prev]
             s['layout'] = pick[k % len(pick)]; k += 1
@@ -702,6 +708,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
             html = _media.dress(html, s, sid)
         body += f'<section class="sc" id="{sid}">{html}</section>'
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
+        _director.frame(js, s, sid, i == 0)  # the shot's size and the reframes inside it (video/shots.json)
+        same_head = i and scenes[i - 1].get('title') == s['title'] and scenes[i - 1].get('layout') == s.get('layout')
         first = js.first
         if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
             js.append(f'tl.fromTo("#{sid}",{{scale:{SETTLE}}},{{scale:1,duration:.9,ease:"power3.out"}},0);'); s['_settle'] = True
@@ -713,13 +721,16 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
             js.append(f'tl.fromTo("#disc",{{scale:.94}},{{scale:1,duration:.5,ease:"power2.out"}},{t});')
-        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:.4,stagger:.06,ease:E}},{t});'))
+        js.append(f'tl.set("#{hid}",{{autoAlpha:1}},{t});' + ('' if first or same_head else f'tl.fromTo("#{hid} .w",{{y:34,opacity:0}},{{y:0,opacity:1,duration:.4,stagger:.06,ease:E}},{t});'))
         for b in s.get('beat_marks', []):
             js.append(f'tl.to("#{sid}",{{z:"+=70",rotationY:"+=5",duration:.22,ease:"power2.out"}},{b:.3f}).to("#{sid}",{{z:"-=70",rotationY:"-=5",duration:.7,ease:"sine.inOut"}},{b + .22:.3f});')
             js.append(f'tl.to("#{hid}",{{scale:1.04,duration:.12,ease:"power2.out"}},{b:.3f}).to("#{hid}",{{scale:1,duration:.4,ease:B}},{b + .12:.3f});')
         if i + 1 < len(scenes):
+            if scenes[i + 1].get('size') == 'insert':  # an inset comes over this shot: it stays, dimmed, until the inset ends
+                js.to(f'#{sid}', dict(opacity=.4), end - .1, .2)
+                end = scenes[i + 2]['t'] if i + 2 < len(scenes) else speech
             js.to(f'#{sid}', dict(z=-900, rotationX=12, opacity=0), end - .24, .26, '"power2.in"'); js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .03:.3f});')
-            js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
+            js.append(f'tl.set("#{hid}",{{autoAlpha:0}},{scenes[i + 1]["t"] - .01:.3f});')
     return body, heads
 
 
@@ -865,21 +876,34 @@ def build(unit: Path):
     unit = unit.resolve(); d = read(unit); i18n.use(d); fmt = 'short' if d.get('format') == 'short' else 'episode'
     L = LAYOUT[fmt]; Wd, Hd = L['W'], L['H']
     aligned = read(unit.parent / 'audio' / 'captions-aligned.json')
-    turns = d['script_turns']
+    shotlist = _director.load(unit, d)  # video/shots.json (make.direct): the build follows it; without one, the turns' scenes
+    turns = _director.apply(d['script_turns'], shotlist)
     if not turns[0].get('scenes'): raise SystemExit('The first turn needs "scenes".')
     if fmt == 'episode' and (unit.parent / 'script' / 'natural-speech.json').exists():
         from .checks import digest
         if read(unit.parent / 'script' / 'natural-speech.json').get('hash') != digest(turns): raise SystemExit('The script changed after check-speech; run it again.')
-    scenes = []
+    scenes, reframes = [], []
     story = None
     for t in turns:
+        key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
         if t.get('scenes'):
             got = resolve(dict(lines=[t]), [t], aligned, zero_first=False)
-            key = tuple(t.get('story_ids') or ([t['story_id']] if t.get('story_id') else []))
             if key and story is not None and key != story and fmt == 'episode':
                 got[0]['cut'] = True  # the next story starts: a full-frame transition
+            for g in got:
+                g['_story'] = key[0] if key else None
             story = key or story; scenes += got
+        words = [w for c in aligned if c.get('turn_id') == t['id'] for w in c['words']]
+        for rf in t.get('reframes') or []:  # a cut to another size of the scene on screen, on its word
+            try:
+                reframes.append((round(find(words, rf['at'], t['start'], t['id']), 3), rf['size']))
+            except SystemExit as e:
+                print(f'[render] {e}: that reframe is left out', flush=True)
     scenes[0]['t'] = 0.0
+    for at, sz in reframes:
+        on = next((x for x in reversed(scenes) if x['t'] <= at), None)
+        if on is not None and at > on['t'] + .3:
+            on.setdefault('reframes', []).append((at, sz))
     holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
     duration = round(speech + (CTA if fmt == 'short' else .6), 3)
@@ -887,11 +911,18 @@ def build(unit: Path):
     bad = gaps(scenes, speech)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
     types = {s['type'] for s in scenes} - {'brand', 'teaser'}
-    need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
-    if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
     if fmt == 'episode':
-        same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand']
-        if same: raise SystemExit(f'Consecutive scenes of the same type: {same}')
+        layouts(scenes)
+    shot_rows = _director.rows(scenes, fmt)
+    if shotlist is not None:  # a directed edit: size, composition and visual modes vary (director.variety)
+        bad = _director.variety(shot_rows)
+        if bad: raise SystemExit('The shot list does not vary: ' + '; '.join(bad[:6]))
+    else:  # a script without a shot list (an older edition): the kinds vary, as before
+        need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
+        if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
+        if fmt == 'episode':
+            same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand']
+            if same: raise SystemExit(f'Consecutive scenes of the same type: {same}')
     project = unit.parent / 'video' / 'project'
     if not (project / 'hyperframes.json').exists():
         project.parent.mkdir(parents=True, exist_ok=True); hf(project.parent, ['init', project.name, '--skip-skills'], 'init.log')
@@ -974,7 +1005,9 @@ def build(unit: Path):
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
-               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30])
+               opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30],
+               shots=[{k: r[k] for k in ('t', 'kind', 'size', 'story', 'shot')} for r in shot_rows],
+               shot_stats=_director.stats(shot_rows, speech), directed=shotlist is not None)
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
@@ -1102,3 +1135,10 @@ from . import scenes_hook as _hook  # noqa: E402
 SCENES.update({f.__name__: f for f in _hook.MORE})
 SOUND.update(_hook.SOUND)
 PIECES_CSS += _hook.CSS
+
+# and the story's subject at a shot size (hero: planned by newsreel/director.py, video/shots.json)
+from . import scenes_hero as _hero  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _hero.MORE})
+SOUND.update(_hero.SOUND)
+PIECES_CSS += _hero.CSS

@@ -200,5 +200,20 @@
       "tre cose",
       "cosa cambia"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "come",
+      "più di",
+      "meno di",
+      "maggiore",
+      "minore",
+      "contro",
+      "rispetto a",
+      "invece di",
+      "bilancia",
+      "scala",
+      "imbuto"
+    ]
   }
 }

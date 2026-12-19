@@ -203,5 +203,24 @@
       "tres cosas",
       "qué cambia"
     ]
+  },
+  "director": {
+    "comparison_cues": [
+      "como",
+      "parece",
+      "igual",
+      "más que",
+      "menos que",
+      "mayor",
+      "menor",
+      "versus",
+      "contra",
+      "comparado",
+      "en vez de",
+      "que el",
+      "balanza",
+      "escalera",
+      "embudo"
+    ]
   }
 }
