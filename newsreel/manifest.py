@@ -336,13 +336,14 @@ def validate(path: Path, release=False):
             err('video_duration', f'Video is {dur:.0f}s; limit {d.get("max_duration_seconds") or cfg("editorial.max_duration_seconds")}s.')
         m = folder / 'video' / 'master.json'
         if not m.exists() or abs(read(m).get('output_lufs', 0) - read(m).get('target_lufs', -14)) > .5: err('master', 'Audio not mastered (newsreel render does it).')
+    warnings = edit_check(path, video, err)
     if d.get('format') == 'short':
         if not (folder / out.get('cover', '_')).is_file(): err('cover', 'Short cover missing (newsreel cover).')
         desc = folder / out.get('description', '_')
         if desc.is_file():
             for p in link_problems(desc.read_text(encoding='utf-8')): err('description_link', p)
         else: err('output_missing', 'Short description missing.')
-        return {'ok': not errors, 'errors': errors}
+        return {'ok': not errors, 'errors': errors, **warnings}
 
     # episode only
     if not turns or turns[-1].get('text', '').strip() != str(ep.get('legal_notice', '')).strip():
@@ -380,7 +381,23 @@ def validate(path: Path, release=False):
     for k in ('fact_check', 'visual_review', 'editorial_review'):
         q = ep.get('qa', {}).get(k, {})
         if q.get('status') != 'pass' or not q.get('method') or not q.get('notes'): err('qa_pending', f'Review pending: qa.{k}')
-    return {'ok': not errors, 'errors': errors}
+    return {'ok': not errors, 'errors': errors, **warnings}
+
+
+def edit_check(path: Path, video: Path, err) -> dict:
+    """The edit check (nr check-edit) as part of the release gate: what the viewer sees and hears in the MP4.
+    video.check.release: block (default) fails the release on any problem; warn lists them under `warnings`.
+    The page video/edit-report.html shows each problem on the timeline."""
+    mode = (cfg('video.check') or {}).get('release', 'block')
+    if not video.is_file():
+        return {}
+    from . import check_edit
+    r = check_edit.run(path)
+    if mode == 'warn':
+        return {'warnings': [{'code': 'edit_check', 'message': p['message']} for p in r['problems']]}
+    for p in r['problems']:
+        err('edit_check', p['message'])
+    return {}
 
 
 def related_pending():

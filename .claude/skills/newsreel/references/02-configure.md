@@ -34,7 +34,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | | `produce_mode` | `fixed` (produce at `produce_at`), `before` (`hours_before` the episode's publishing time; `produce_at` is derived) or `batch` (`batch_ahead` episodes made ahead, each waiting for approval) |
 | | `approve_before_publishing` | when true (default), a finished episode waits in the approval queue until the owner approves it |
 | `platforms` | `youtube`, `tiktok`, `substack`, `directories` | turns each platform on, how it publishes (`publish_via`), category, playlists, times, RSS feed and podcast directory pages |
-| `video` | `min_scene_types_*`, `burn_captions_episode` | minimum scene variety; burned-in captions in the episode |
+| `video` | `min_scene_types_*`, `burn_captions_episode`, `check` | minimum scene variety; burned-in captions in the episode; the edit check's thresholds and whether it blocks the release (`check.release`: block or warn; [scenes.md](scenes.md) §Inspection) |
 
 ## Accounts and logins
 

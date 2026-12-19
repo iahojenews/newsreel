@@ -43,7 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import i18n
+from . import check_edit, i18n
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
 W, H, CTA, MAX_GAP = 1080, 1920, 2.6, 3.6
@@ -704,7 +704,7 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
             js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
         if i and s.get('cut'):
-            cut(js, t, CUTS[cuts % len(CUTS)], W); cuts += 1
+            cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
         js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, .5)
@@ -935,7 +935,8 @@ def build(unit: Path):
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
     ev = sorted([s['t'] for s in scenes] + [m for s in scenes for m in s['marks']] + [speech])
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
-               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2))
+               longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2),
+               timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
