@@ -46,7 +46,8 @@ When something stops, Home says why in plain words, with *Open the script to fix
 
 Publishing › Accounts lists each platform with **Connect**. Connect opens the platform's own sign-in page (OAuth); Newsreel never sees a password. The @ of each network comes from the account connected (YouTube, TikTok, Instagram, Threads, X, Bluesky) and is not typed by hand; disconnecting removes it.
 
-- **YouTube, TikTok, X, LinkedIn:** the answer comes back to the app at `http://127.0.0.1:8765/callback`.
+- **YouTube:** the answer comes back to the app on a free local port picked for each sign-in (`http://127.0.0.1:<port>/callback`).
+- **TikTok, X, LinkedIn:** the answer comes back to the app at `http://127.0.0.1:8765/callback`.
 - **Facebook, Instagram, Threads:** Meta only answers to https addresses, so the answer goes to the project's page [`oauth/callback.html`](oauth/callback.html) on GitHub Pages, which hands it to the same local address. One Meta sign-in fills the Facebook Page and the Instagram professional account linked to it.
 - **Bluesky:** an app password, typed in the app.
 

@@ -16,7 +16,8 @@
 // Secrets (wrangler secret put ...): META_APP_SECRET, THREADS_APP_SECRET, GOOGLE_CLIENT_SECRET, TIKTOK_CLIENT_SECRET.
 // Public values (wrangler.toml [vars] or the dashboard): META_APP_ID, THREADS_APP_ID, REDIRECT_URI, GOOGLE_CLIENT_ID,
 // TIKTOK_CLIENT_KEY, and optionally GOOGLE_REDIRECT_URI / TIKTOK_REDIRECT_URI (default http://127.0.0.1:8765/callback,
-// the app's own loopback).
+// the app's own loopback). Google's Desktop client takes any loopback port, so without GOOGLE_REDIRECT_URI the Google
+// routes accept http://127.0.0.1:<port>/callback: the app signs in on a free port of its own choosing.
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 
@@ -117,7 +118,11 @@ function tiktokRefresh(form, env) {
   return tiktokCall({ grant_type: 'refresh_token', refresh_token: form.get('refresh_token') }, env);
 }
 
-const googleRoute = { handler: google, id: (env) => env.GOOGLE_CLIENT_ID, redirect: (env) => env.GOOGLE_REDIRECT_URI || LOOPBACK };
+const ANY_LOOPBACK = /^http:\/\/127\.0\.0\.1:\d{2,5}\/callback$/;
+const googleRoute = {
+  handler: google, id: (env) => env.GOOGLE_CLIENT_ID, redirect: (env) => env.GOOGLE_REDIRECT_URI || LOOPBACK,
+  allows: (env, uri) => (env.GOOGLE_REDIRECT_URI ? uri === env.GOOGLE_REDIRECT_URI : ANY_LOOPBACK.test(uri || '')),
+};
 const ROUTES = {
   meta: { handler: meta, id: (env) => env.META_APP_ID, redirect: (env) => env.REDIRECT_URI },
   threads: { handler: threads, id: (env) => env.THREADS_APP_ID, redirect: (env) => env.REDIRECT_URI },
@@ -150,7 +155,8 @@ export default {
     if (!route.id(env)) return json({ error: 'not_configured' }, 503);  // never send an empty app id with the secret
     if (!form.get('code')) return json({ error: 'missing_code' }, 400);
     // Only the project's own app and its own answer page: this Worker is no general-purpose secret oracle.
-    if (form.get('redirect_uri') !== route.redirect(env)) return json({ error: 'redirect_uri_not_allowed' }, 400);
+    const uri = form.get('redirect_uri');
+    if (!(route.allows ? route.allows(env, uri) : uri === route.redirect(env))) return json({ error: 'redirect_uri_not_allowed' }, 400);
     const idName = route.idName || 'client_id';
     if (form.get(idName) && form.get(idName) !== route.id(env)) return json({ error: `${idName}_not_allowed` }, 400);
     return route.handler(form, env);
