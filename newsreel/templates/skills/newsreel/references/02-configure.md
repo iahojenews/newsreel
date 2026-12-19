@@ -25,6 +25,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | | `min_words` | word floor per story (`lead`, `news`, `repo`, `special`) |
 | | `title_chars`, `thumbnail_max_words` | limits for the title and the thumbnail text |
 | | `thumbnail_set` | `hook` (default): the 3 thumbnails come from the cold open (paradox words, a big number, the evidence frame); `classic`: subject, then number, versus or question |
+| | `title_proof` | `warn` (default for now): the title and cover proofs of the first 5 seconds (references/packaging.md) are listed under `warnings`; `block`: they fail `nr validate` and `nr package` |
 | | `forbidden_closings` | sign-off phrases the validator fails. Empty = the locale's list |
 | | `legal_notice` | AI-use notice: the episode's last turn and the end of the description. Empty = the locale's text |
 | | `repo_segment` | turns on the daily trending-repository segment |

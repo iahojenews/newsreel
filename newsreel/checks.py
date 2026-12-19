@@ -415,6 +415,16 @@ def loop_turn(turns: list[dict], starts: list[float] | None = None) -> int | Non
 
 
 PROOF_SECONDS = 5.0  # the title is proven in the first seconds of the video (#205): a title word is said or shown there
+TITLE_PROOF = ('warn', 'block')  # editorial.title_proof: how the title and cover proofs (#205) count in nr validate and nr package
+
+
+def title_proof() -> str:
+    """`editorial.title_proof`: `warn` (default for now) lists an unproven title, a cover that misses the title's hook and
+    a title that is not a question, a duel or a number under `warnings`; `block` makes them errors."""
+    v = cfg('editorial.title_proof') or 'warn'
+    if v not in TITLE_PROOF:
+        raise SystemExit(f'editorial.title_proof must be one of {", ".join(TITLE_PROOF)}, not "{v}".')
+    return v
 
 
 def opening(d: dict, seconds: float = PROOF_SECONDS) -> dict:

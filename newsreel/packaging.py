@@ -410,7 +410,9 @@ def plan(unit: Path, spec=None, chat=None) -> dict:
     write(unit, d)
     problems = checks.promise_problems(d) + [f'Title option {o["id"]} ("{o["title"]}") is not a question, a duel or a number'
                                              for o in d['title_options'] if mode == 'hook' and o['pattern'] == 'statement']
-    return {'options': d['title_options'], 'set': mode, 'problems': problems, 'chapters': len(ch), 'tags': len(d['tags']),
+    soft = checks.title_proof() == 'warn'  # editorial.title_proof: warn (default) lists them, block fails nr package
+    return {'options': d['title_options'], 'set': mode, 'problems': [] if soft else problems,
+            **({'warnings': problems} if soft and problems else {}), 'chapters': len(ch), 'tags': len(d['tags']),
             'usd': ans.get('usd', 0)}
 
 

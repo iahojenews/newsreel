@@ -107,6 +107,7 @@
     ],
     "thumbnail_max_words": 3,
     "thumbnail_set": "hook",
+    "title_proof": "warn",
     "forbidden_closings": [],
     "legal_notice": ""
   },

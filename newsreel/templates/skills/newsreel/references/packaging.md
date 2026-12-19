@@ -8,7 +8,7 @@ Set these before the script: the script exists to pay off the promise.
 - A searched term or a recognizable name at the start. One promise, true, that the video keeps in the first seconds.
 - 3 variants with different angles (e.g. an action in the present, a result number, a consequence for the viewer), all true.
 - **Built as a question, a duel or a number** (`title_pattern`: "Por que...?", "Adobe x designers", "7 ferramentas..."); `nr package` records each option's `pattern` and lists an option that is none of them.
-- **Proven in the first 5 seconds** (#205): every title option shares a word with what the first 5 s say or show (the turns that start before 5 s and their on-screen text; `checks.promise_problems`, run by `nr validate`). A title the cold open does not pay off is bait: reword it with the opening's own words, or drop it. `nr package` records `proven` per option.
+- **Proven in the first 5 seconds** (#205): every title option shares a word with what the first 5 s say or show (the turns that start before 5 s and their on-screen text; `checks.promise_problems`, run by `nr validate`). A title the cold open does not pay off is bait: reword it with the opening's own words, or drop it. `nr package` records `proven` per option. For now these proofs warn: `editorial.title_proof` is `warn` by default (an unproven title, a cover without the title's hook and a title that is not a question, a duel or a number are listed under `warnings` by `nr validate` and `nr package`); `block` makes them errors.
 
 ## Thumbnail (`thumbnail` and `thumbnail_variants`)
 
