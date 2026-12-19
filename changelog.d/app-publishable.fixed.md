@@ -1,0 +1,1 @@
+- An edition the app made on its own can be published: the publishers hold it only for what would break the upload (voice not heard right, empty turns, missing video or description); other editions still need the full release check.

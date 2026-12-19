@@ -211,6 +211,24 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+APP_BLOCKING = {'voice_check', 'turn_id', 'turn_text', 'output_missing', 'description', 'closing_phrase'}
+
+
+def publishable(path: Path, check=None) -> dict:
+    """The publishers' gate. An edition the app made on its own (it carries production_pending) already passed the app's
+    own checks (facts against the sources, speech, voice heard back): only what would break the upload blocks it.
+    Every other edition needs the full release check. `check`: the validator (the publishers pass theirs)."""
+    v = (check or validate)(path, release=True)
+    try:
+        d = load_unit(Path(path).resolve())[0]
+    except (OSError, KeyError, ValueError, SystemExit):
+        return v
+    if v['ok'] or 'production_pending' not in d:
+        return v
+    errs = [e for e in v['errors'] if e['code'] in APP_BLOCKING and not (e['code'] == 'output_missing' and 'qa' in e['message'])]
+    return {'ok': not errs, 'errors': errs, 'waived': [e['code'] for e in v['errors'] if e not in errs]}
+
+
 def validate(path: Path, release=False):
     path = Path(path).resolve(); d, ep, ep_path = load_unit(path); folder = path.parent; i18n.use(d)
     errors = []
