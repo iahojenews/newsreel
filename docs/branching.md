@@ -60,7 +60,7 @@ All free for a public repository:
 | What | Where | Catches |
 |---|---|---|
 | Secret scanning with push protection | repository settings | a token committed by mistake (the push is refused) |
-| Dependabot security updates and version updates (monthly, a 7-day cooldown) | settings, [dependabot.yml](../.github/dependabot.yml) | vulnerable or outdated actions and Python packages |
+| Dependabot security updates and version updates (monthly, a 7-day cooldown, PRs into `release-beta`) | settings, [dependabot.yml](../.github/dependabot.yml) | vulnerable or outdated actions and Python packages |
 | CodeQL | settings (default setup) | vulnerable patterns in the Python and JavaScript |
 | Dependency review, pip-audit | [security.yml](../.github/workflows/security.yml) | a PR that adds a dependency with a known vulnerability; advisories published later (weekly run) |
 | zizmor | [security.yml](../.github/workflows/security.yml) | unsafe workflows: broad permissions, untrusted text in shell, unpinned actions |
