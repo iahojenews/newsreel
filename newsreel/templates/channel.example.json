@@ -306,6 +306,8 @@
     "min_scene_types_short": 5,
     "burn_captions_episode": false,
     "motion_blur": false,
+    "camera": true,
+    "camera_quality": "full",
     "check": {
       "release": "warn",
       "sample_fps": 10,

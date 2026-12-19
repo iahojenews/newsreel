@@ -634,17 +634,13 @@ def stage(js, plan: dict | None, scenes: list[dict], speech: float, fmt: str, W:
 
 
 def camera_fill(js, i: int, t: float, accent) -> None:
-    """The visual change that fills a stretch without one: the camera's move when the camera module offers one
-    (`newsreel.camera.fill(js, scene_index, t)`), else the scene's accent (`scenes.accent`)."""
-    try:
-        from . import camera  # the camera issue's module; absent until it lands
-        fill = getattr(camera, 'fill', None)
-    except ImportError:
-        fill = None
-    if fill is not None:
-        fill(js, i, t)
-    else:
-        accent(js, i, t)
+    """The visual change that fills a stretch without one: the camera's lens accent (`camera.accent`, #185) when the
+    camera is on and its lens is free, else the scene's accent (`scenes.accent`)."""
+    from . import camera
+    rig = getattr(js, 'rig', None)
+    if rig is not None and rig.on and camera.accent(js, rig, t):
+        return
+    accent(js, i, t)
 
 
 def meaning(scenes: list[dict], aligned: list[dict], lex: dict | None = None) -> dict:
