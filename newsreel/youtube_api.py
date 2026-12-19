@@ -108,7 +108,7 @@ def build_request(path: Path, privacy: str = 'schedule', now=None):
     folder = path.parent
     out = unit.get('outputs', {})
     yt = unit.get('youtube') or {}
-    title = (unit.get('title') if short else yt.get('title')) or yt.get('title') or ''
+    title = (unit.get('title') if short else yt.get('title')) or yt.get('title') or unit.get('title') or ''  # packaging may not have run
     desc_file = folder / out.get('description', '_')
     description = desc_file.read_text(encoding='utf-8') if desc_file.is_file() else ''
     status = {'selfDeclaredMadeForKids': bool(cfg('platforms.youtube.made_for_kids', False)),
