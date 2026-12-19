@@ -289,7 +289,8 @@ def publish(path: Path, privacy: str | None = None, dry_run: bool = False):
     blocked = env.publish_blocked('YouTube', dry_run)
     if blocked:
         return blocked
-    v = validate(path, release=True)
+    from .manifest import publishable
+    v = publishable(path, validate)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}
     req = build_request(path, privacy)

@@ -43,3 +43,13 @@ def test_scene_word_the_turn_no_longer_says_is_left_out():
     aligned = [{'turn_id': 't1', 'words': [{'text': 'Ouça', 'start': 0.0}, {'text': 'agora.', 'start': 0.5}]}]
     got = scenes.resolve({'lines': [turn]}, [turn], aligned, zero_first=False)
     assert got[0]['marks'] == [0.5]
+
+
+def test_app_made_edition_is_held_only_by_what_breaks_the_upload(tmp_path, monkeypatch):
+    from newsreel import manifest
+    errs = [{'code': 'qa_pending', 'message': 'Review pending'}, {'code': 'voice_check', 'message': 'failed'}]
+    monkeypatch.setattr(manifest, 'load_unit', lambda p: ({'production_pending': []}, {}, p))
+    v = manifest.publishable(tmp_path, lambda p, release: {'ok': False, 'errors': errs})
+    assert not v['ok'] and [e['code'] for e in v['errors']] == ['voice_check'] and v['waived'] == ['qa_pending']
+    monkeypatch.setattr(manifest, 'load_unit', lambda p: ({}, {}, p))  # not made by the app: the full check
+    assert manifest.publishable(tmp_path, lambda p, release: {'ok': False, 'errors': errs})['errors'] == errs
