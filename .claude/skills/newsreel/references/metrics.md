@@ -48,6 +48,31 @@ Every metric is read at a **fixed age** of the video, **once** (`newsreel/window
 - Without enough data, say so. Do not invent a trend.
 - What becomes a rule goes into the guide or into a code check, plus a dated line in `data/lessons.md`.
 
+## Reference profiles: targets measured on videos the owner admires (#196)
+
+The edit check's rhythm, sameness and text targets start from generic guidance. When the owner points to videos they want the channel to look like, measure them and let those numbers be the targets; the channel's own retention data corrects them later.
+
+1. The owner provides the file (newsreel never downloads videos from platforms). `nr reference-profile <video file> [--name NAME]` measures it with the edit check's functions and writes `data/reference-profiles/<name>.json` and `<name>.html`, a one-page timeline in the edit report's format with blank shot boxes. **Only measurements are stored**: never frames, thumbnails or audio of the reference.
+2. Read the profile: shot length per section (hook: first 15 s, setup: to 60 s, body), cuts per minute, composition sameness, motion energy, the share of time per visual mode, text on screen, the voice over the music bed and effect onsets per minute.
+3. `nr reference-profile --apply <name> [<name> ...]` shows the changes (the value in effect, then the new one) and asks before it writes; `--yes` confirms without the prompt (for a routine the owner authorized). It writes, for the profiles' format (`episode` or `short`, from the frame's orientation; `--format` overrides):
+   - `video.check.<format>.shot_median_seconds`: the range of the references' section medians, 20% wider on each side;
+   - `video.check.<format>.same_composition_share`: the largest share of one composition in the references, rounded up to 5%;
+   - `video.rhythm.<format>`: per section (`hook`, `setup`, `body`) `shot_seconds`, the 25th–75th percentile of the references' shot lengths; `mode_share`, the mean share of time per visual mode; `from`, the profiles used.
+   The channel file is validated and backed up first (`config/backups/`), and the previous values go to `data/reference-profiles/history.json`. `nr reference-profile --undo` puts back what the last `--apply` replaced (a value changed by hand since is left alone and listed).
+4. `nr check-edit <unit> --against <name>` adds the same measures to the render's edit report and prints, per measurement, the render's value, the reference's and the distance (|difference| / reference; for the visual modes, the share of time spent in other modes). It never fails the check: it says how far the edit is from the reference.
+
+How it measures (`newsreel/reference_profile.py`):
+
+| Measure | How |
+|---|---|
+| Shots | three detectors merged (boundaries within 0.6 s are one): the edit check's pixel cuts (frame against the frame 0.6 s before, over 3× its median; the check itself uses 4×), PySceneDetect when installed (optional, BSD-3-Clause, `pip install -e ".[vision]"`), and a composition-change detector on the edit check's layout signature, because a motion graphic often rebuilds the frame without a hard cut. On two newsreel renders with known scene cuts (21 cuts) the merge found 20 (95%) without PySceneDetect. |
+| Visual mode | one frame per shot (one every 4 s of a long shot, at most 240): a face over 1% of the frame (local YuNet model when installed; without it, faces are not measured) → face; little flat area and many colours (more than 20 of 512 colour bins to cover 90% of the frame) → real footage or screen; text and almost nothing else standing out from the background → type only; what stands out besides the text mostly thin strokes → diagram or chart; the rest → object on a background. Time is split by the mode of each sampled frame. |
+| Text | words per shot with Tesseract when it is installed (optional); without it, the share of the frame the text lines cover (the edit check's `text_lines`, no OCR) |
+| Motion | the edit check's motion energy curve, first motion and opening energy |
+| Audio | loudness; speech against the bed without a voice stem (in 2 s windows whose level varies more than 6 dB, the voice is the 90th percentile and the bed under it the 10th); effect density from sharp onsets in the high-passed level (coarse: a dense voice adds some) |
+
+The classifier is simple on purpose: read the shares as a direction (more real material, fewer cards), not as a precise count.
+
 ## Experiments
 
 A change tested on purpose is an **experiment**, preregistered before the first edition that uses it, so the result is read against what was decided beforehand and not against what looks good afterwards.

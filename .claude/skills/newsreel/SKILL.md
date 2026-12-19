@@ -27,6 +27,7 @@ These instructions, the code and its messages are in English. **What the audienc
 | Add a delivery language | [languages.md](references/languages.md) |
 | Produce a long-form video | `nr longform-init` / `longform-check` ([docs/long-form.md](../../../docs/long-form.md)) |
 | Learn from metrics, run an experiment, pick a thumbnail archetype | [metrics.md](references/metrics.md) (§Experiments, §Thumbnail bandit); promote a policy only after `nr ope-check` passes |
+| Set the edit targets from videos the owner admires | `nr reference-profile <video file>`, then `--apply` after the owner confirms ([metrics.md](references/metrics.md) §Reference profiles) |
 | Check what still needs a paid AI licence | `nr local-first-check` ([docs/local-first.md](../../../docs/local-first.md)) |
 
 ## Rules that always apply
@@ -47,7 +48,7 @@ nr init                    creates the edition (episodes/YYYY-MM-DD/episode.json
   packaging                3 titles + 3 thumbnails (nr thumbs)
   script                   script_turns with voice_text, emotion, pause and scenes; script/dossier.json
 nr produce <unit>          check-speech → check-voice-text → check-depth → tts → voice-check --fix → captions → direct (shot list) → build → render
-  inspection               nr check-edit (motion, sameness, rhythm, text, legibility, audio) + a few MP4 frames + the "heard" field of audio/voice-check.json
+  inspection               nr check-edit (motion, sameness, rhythm, text, legibility, audio; --against a reference profile) + a few MP4 frames + the "heard" field of audio/voice-check.json
 nr description / article / cover
 nr validate --release
   publishing (browser or API) and record in the manifest; nr podcast-check after the podcast post

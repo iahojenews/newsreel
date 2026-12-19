@@ -13,6 +13,7 @@ Every measurement is a plain function of arrays or of the scene timeline, so oth
 
 `nr check-edit <unit>` writes video/edit-report.json and video/edit-report.html (a one-page timeline with the
 thumbnails, the motion curve, the cuts, the sounds and each problem). `nr validate --release` runs it.
+`--against <profile>` compares the render with a reference profile (newsreel/reference_profile.py) per measurement.
 Thresholds are in config `video.check` (common values, then `episode` / `short` overrides). They are never
 loosened to make a video pass (the repository rule); they tighten as the engine improves.
 """
@@ -196,16 +197,18 @@ def opening_energy(frames: np.ndarray, fps: float, seconds: float = 3.0) -> floa
 
 
 # ------------------------------------------------------------------ 3-4. shots, composition, rhythm
-def detect_shots(frames: np.ndarray, fps: float, threshold: float = 1.0, lag: float = .6, min_gap: float = .5) -> list[float]:
+def detect_shots(frames: np.ndarray, fps: float, threshold: float = 1.0, lag: float = .6, min_gap: float = .5,
+                 median_factor: float = 4.0) -> list[float]:
     """Cut times found in the pixels. Each frame is compared with the frame `lag` s before it, so a cut made
     as a short transition (a push, a wipe) counts like a hard cut; a peak of that difference over `threshold` %
-    and over 4x its median across the video, highest within `min_gap` s around it, is one cut."""
+    and over `median_factor` x its median across the video (4: a background that keeps moving raises the bar),
+    highest within `min_gap` s around it, is one cut."""
     k = max(1, int(round(lag * fps)))
     if len(frames) <= k:
         return []
     f = frames.astype(np.int16)
     d = np.abs(f[k:] - f[:-k]).mean(axis=(1, 2)) / 2.55
-    thr = max(threshold, 4 * float(np.median(d))); w = max(1, int(round(min_gap * fps)))
+    thr = max(threshold, median_factor * float(np.median(d))); w = max(1, int(round(min_gap * fps)))
     peaks = [i for i in range(len(d)) if d[i] >= thr and d[i] >= d[max(0, i - w):i + w + 1].max() - 1e-9]
     groups: list[list[int]] = []
     for i in peaks:  # a hard cut is a plateau `lag` long: its middle is the cut
@@ -258,6 +261,16 @@ def composition_groups(sigs: list[np.ndarray], max_distance: float = .25) -> lis
         else:
             heads.append(s); out.append(len(heads) - 1)
     return out
+
+
+def shot_signatures(frames: np.ndarray, fps: float, shots: list[dict]) -> tuple[list[np.ndarray], list[dict]]:
+    """One layout signature per shot, on its frame at 70 % of the shot (after the entrance settles)."""
+    sigs, idx = [], []
+    for x in shots:
+        k = min(len(frames) - 1, int((x['start'] + .7 * x['length']) * fps))
+        if k >= 0 and len(frames):
+            sigs.append(layout_signature(frames[k])); idx.append(x)
+    return sigs, idx
 
 
 def sameness(groups: list[int]) -> dict:
@@ -630,11 +643,7 @@ def measure(video: Path, fmt: str, s: dict, *, scenes: list[dict] | None = None,
                                 f'{s["opening_energy"]}); open on a move, not a still card.', [0, s['opening_seconds']]))
 
     # 3 composition (one frame per shot, at 70 % of it, after the entrance settles)
-    sigs, idx = [], []
-    for x in shots:
-        k = min(len(frames) - 1, int((x['start'] + .7 * x['length']) * fps))
-        if k >= 0 and len(frames):
-            sigs.append(layout_signature(frames[k])); idx.append(x)
+    sigs, idx = shot_signatures(frames, fps, shots)
     groups = composition_groups(sigs, s['composition_distance'])
     for x, g, sg in zip(idx, groups, sigs):
         x['composition'] = g; x['signature'] = signature_list(sg)
@@ -760,9 +769,10 @@ def unit_paths(unit: Path) -> dict:
             'report': folder / 'video' / 'edit-report.json', 'html': folder / 'video' / 'edit-report.html'}
 
 
-def run(unit: Path, report_only: bool = False, override: dict | None = None) -> dict:
+def run(unit: Path, report_only: bool = False, override: dict | None = None, against: str | None = None) -> dict:
     """`nr check-edit <unit>`: measure the unit's rendered MP4, write edit-report.json and edit-report.html.
-    `report_only` (--report): measure and write, never fail."""
+    `report_only` (--report): measure and write, never fail. `against` (--against): a reference profile (#196) to
+    compare the render with, per measurement (reported, never fails)."""
     p = unit_paths(unit); d = p['data']; fmt = 'short' if d.get('format') == 'short' else 'episode'
     if not p['video'].is_file():
         return {'ok': False, 'problems': [problem('missing', f'No rendered video at {p["video"]}; run "newsreel render" first.')]}
@@ -772,10 +782,16 @@ def run(unit: Path, report_only: bool = False, override: dict | None = None) -> 
     log = read(p['sound_log']) if p['sound_log'].is_file() else None
     rep = measure(p['video'], fmt, s, scenes=scenes, unit=d, voice=p['voice'] if p['voice'].is_file() else None, sound_log=log)
     rep['settings'] = {k: v for k, v in s.items() if k not in ('episode', 'short')}
+    if against:
+        from . import reference_profile
+        rep['against'] = reference_profile.against(rep, p['video'], against, s)
     write(p['report'], rep)
     p['html'].write_text(html_report(rep, p['video'], sound_log=log), encoding='utf-8')
-    return {'ok': report_only or rep['ok'], 'measured_ok': rep['ok'], 'report': str(p['report']), 'html': str(p['html']),
-            'problems': rep['problems'], 'summary': summary(rep)}
+    out = {'ok': report_only or rep['ok'], 'measured_ok': rep['ok'], 'report': str(p['report']), 'html': str(p['html']),
+           'problems': rep['problems'], 'summary': summary(rep)}
+    if against:
+        out['against'] = rep['against']
+    return out
 
 
 def summary(rep: dict) -> dict:
@@ -786,8 +802,9 @@ def summary(rep: dict) -> dict:
 
 
 # ------------------------------------------------------------------ HTML timeline
-def html_report(rep: dict, video: Path | None = None, sound_log: list | None = None) -> str:
-    """One self-contained page: shot thumbnails on a time axis, the motion curve, cuts, sounds and the problems."""
+def html_report(rep: dict, video: Path | None = None, sound_log: list | None = None, heading: str = 'Edit report') -> str:
+    """One self-contained page: shot thumbnails on a time axis, the motion curve, cuts, sounds and the problems.
+    Without `video` the shots are drawn as blank boxes (a reference profile stores no frames)."""
     dur = max(rep['duration'], .1); W = 1200; px = W / dur
     curve = rep['motion']['curve']; top = max([p['energy'] for p in curve] + [1.0])
     pts = ' '.join(f'{p["t"] * px:.1f},{100 - 96 * p["energy"] / top:.1f}' for p in curve)
@@ -796,7 +813,7 @@ def html_report(rep: dict, video: Path | None = None, sound_log: list | None = N
     thumbs = ''
     for x in shots:
         uri = thumbnail(video, x['start'] + .7 * x['length'], 160) if video else ''
-        label = escape(f'{x["start"]:.1f}s {x.get("type") or ""} · c{x.get("composition", "")}')
+        label = escape(f'{x["start"]:.1f}s {x.get("type") or x.get("mode") or ""} · c{x.get("composition", "")}')
         img = f'<img src="{escape(uri)}" alt="">' if uri.startswith('data:image/jpeg;base64,') else '<div class="ph"></div>'
         thumbs += f'<figure style="left:{x["start"] * px:.1f}px;width:{max(x["length"] * px - 2, 6):.1f}px">{img}<figcaption>{label}</figcaption></figure>'
     marks = ''.join(f'<line x1="{c * px:.1f}" x2="{c * px:.1f}" y1="0" y2="100" class="cut"/>' for c in rep['shots']['pixel_cuts'])
@@ -806,15 +823,26 @@ def html_report(rep: dict, video: Path | None = None, sound_log: list | None = N
     probs = ''.join(f'<li><b>{escape(p["code"])}</b> {escape(p["message"])}</li>' for p in rep['problems']) or '<li>No problems.</li>'
     summ = ''.join(f'<dt>{escape(k)}</dt><dd>{escape(str(v))}</dd>' for k, v in summary(rep).items())
     th = f'<line x1="0" x2="{W}" y1="{thr:.1f}" y2="{thr:.1f}" class="thr"/>' if thr is not None else ''
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Edit report: {escape(rep['video'])}</title><style>
+    extra = ''
+    if rep.get('modes'):
+        extra += '<h2>Visual modes (share of time)</h2><dl>' + ''.join(
+            f'<dt>{escape(k)}</dt><dd>{v:.0%}</dd>' for k, v in rep['modes'].items()) + '</dl>'
+    if rep.get('sections'):
+        extra += '<h2>Shot length per section</h2><dl>' + ''.join(
+            f'<dt>{escape(r["name"])} ({r["start"]:g}–{r["end"]:g} s)</dt><dd>{r.get("shots", 0)} shots, median {r.get("median", "–")} s</dd>'
+            for r in rep['sections']) + '</dl>'
+    if rep.get('against'):
+        from .reference_profile import against_html
+        extra += against_html(rep['against'])
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{escape(heading)}: {escape(rep['video'])}</title><style>
 body{{font:14px/1.4 system-ui,sans-serif;margin:24px;background:#0d1024;color:#e8ecff}}h1{{font-size:20px}}
 .tl{{position:relative;width:{W}px;height:130px;margin:8px 0}}figure{{position:absolute;top:0;margin:0;overflow:hidden;border-left:1px solid #556}}
 figure img,.ph{{height:90px;display:block;background:#223}}figcaption{{font-size:11px;white-space:nowrap;color:#aab}}
 svg{{background:#151a3a;display:block}}.cut{{stroke:#ffb347;stroke-width:1}}.still{{fill:rgba(255,80,80,.3)}}.thr{{stroke:#f55;stroke-dasharray:4}}
 polyline{{fill:none;stroke:#55ceed;stroke-width:1.5}}circle{{fill:#ff7ad9}}dl{{display:grid;grid-template-columns:max-content auto;gap:2px 16px}}
-.ok{{color:#7f7}}.bad{{color:#f77}}</style></head><body>
-<h1>Edit report: {escape(rep['video'])} <span class="{'ok' if rep['ok'] else 'bad'}">{'pass' if rep['ok'] else f"{len(rep['problems'])} problem(s)"}</span></h1>
+.ok{{color:#7f7}}.bad{{color:#f77}}td,th{{padding:2px 10px;text-align:left}}</style></head><body>
+<h1>{escape(heading)}: {escape(rep['video'])} <span class="{'ok' if rep['ok'] else 'bad'}">{'pass' if rep['ok'] else f"{len(rep['problems'])} problem(s)"}</span></h1>
 <dl>{summ}</dl><h2>Shots</h2><div class="tl">{thumbs}</div>
 <h2>Motion (orange: cuts, red: still runs, pink: sounds)</h2>
 <svg width="{W}" height="100" viewBox="0 0 {W} 100">{marks}{th}<polyline points="{pts}"/>{sounds}</svg>
-<h2>Problems</h2><ul>{probs}</ul></body></html>"""
+{extra}<h2>Problems</h2><ul>{probs}</ul></body></html>"""
