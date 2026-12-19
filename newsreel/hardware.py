@@ -244,3 +244,22 @@ def recommend(hw: dict | None = None, cat: dict | None = None):
         {'provider': 'anthropic-api', 'about': 'Claude through the API (pay per use; key in the environment or `ant auth login`)'}],
         'checked': cat['checked'], 'note': cat['note'],
         'voice_note': 'The voice model (VoxCPM2) also uses the GPU; the routine runs LLM and voice one after the other.'}
+
+
+# The visual pack (#194, newsreel/catalog/vision.json): the basic models (faces, cutout, depth, shots) are small and run
+# on the processor; SAM 2, which follows an object through a clip, only where a graphics card or Apple's GPU carries it.
+SAM2_MIN_VRAM = 6 * GB
+
+
+def vision_tier(hw: dict) -> str:
+    """low-disk (the visual pack is skipped), basic, or capable (SAM 2 too)."""
+    from .vision import VISION_MIN_FREE_GB
+    disk = hw.get('disk_free_bytes')
+    if disk is not None and disk < VISION_MIN_FREE_GB * GB:
+        return 'low-disk'
+    accel = hw.get('accelerator') or 'cpu'
+    if accel in ('cuda', 'rocm') and (hw.get('vram_bytes') or 0) >= SAM2_MIN_VRAM:
+        return 'capable'
+    if accel == 'mps':  # already gated by MPS_MIN_RAM
+        return 'capable'
+    return 'basic'

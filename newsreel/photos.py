@@ -14,6 +14,9 @@ A video on YouTube or a social network is never downloaded: only a file the comp
 Media are downloaded whole or not at all (#201): a photo up to MAX_IMAGE bytes, a video up to MAX_VIDEO streamed to
 disk, and a download that hits its limit or ends short of its Content-Length is refused. A photo is kept only when
 it is complete (its end marker is there and, with Pillow installed, it decodes in full), never half an image.
+
+With the optional visual pack (vision.py) the build blurs the faces of bystanders (anyone who is not the subject of
+the story) in the copy the video shows; a cutout or a depth move is still the company's photo, never generated.
 """
 from __future__ import annotations
 

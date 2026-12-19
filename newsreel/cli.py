@@ -67,7 +67,11 @@ def doctor():
     import importlib.util
     ui = [m for m in ('fastapi', 'jinja2', 'pydantic', 'uvicorn', 'multipart') if importlib.util.find_spec(m) is None]
     chk('ui extra (newsreel serve)', not ui, f'optional, for the local web UI: pip install -e ".[ui]" (missing: {", ".join(ui)})')
-    optional = ('logo', 'local VoxCPM model', 'ui extra (newsreel serve)')
+    from . import vision  # the visual pack (#194): optional, each model listed with its licence
+    for m in vision.status():
+        chk(f"vision {m['task']}: {m['id']} ({m['license']})", m['present'],
+            'optional: newsreel setup-install vision (without it, official photos keep the flat look)')
+    optional = ('logo', 'local VoxCPM model', 'ui extra (newsreel serve)', *(r['item'] for r in rows if r['item'].startswith('vision ')))
     return dict(ready=all(r['ok'] for r in rows if r['item'] not in optional), checks=rows)
 
 
@@ -165,6 +169,8 @@ def main(argv=None):
     a = sub.add_parser('snapshot', help='project frame at a moment'); a.add_argument('unit', type=Path); a.add_argument('--at', type=float, required=True)
     a = sub.add_parser('produce', help='checks + voice + voice check + captions + scenes + render'); a.add_argument('unit', type=Path)
     a.add_argument('--draft', action='store_true'); a.add_argument('--skip-tts', action='store_true')
+    a = sub.add_parser('check-edit', help='measures the rendered video: motion, sameness, rhythm, text, legibility, audio (video/edit-report.json + .html)')
+    a.add_argument('unit', type=Path); a.add_argument('--report', action='store_true', help='only measure and write the report; never fail')
     a = sub.add_parser('validate', help='validation (use --release before publishing)'); a.add_argument('unit', type=Path); a.add_argument('--release', action='store_true')
     sub.add_parser('related', help='Shorts without "Related video"')
     a = sub.add_parser('utm', help='adds utm_source to URLs'); a.add_argument('urls', nargs='+')
@@ -308,7 +314,11 @@ def main(argv=None):
     a.add_argument('before_label'); a.add_argument('after_label'); a.add_argument('--out', type=Path)
     sub.add_parser('hardware', help='this computer (RAM, GPU/VRAM, disk) and the best local LLM per task')
     a = sub.add_parser('setup-install', help='install a part from the setup wizard: engine, fonts, voice or a local model')
-    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    a.add_argument('part', choices=('engine', 'fonts', 'voice', 'captions', 'ollama', 'ollama-model', 'local', 'vision')); a.add_argument('--cuda', action='store_true'); a.add_argument('--model')
+    a.add_argument('--dry-run', action='store_true', help='vision: list the downloads and their sizes only')
+    a = sub.add_parser('vision', help='run the local vision models on the official photos and clips of a unit (cached)')
+    a.add_argument('unit', type=Path)
+    sub.add_parser('vision-status', help='the visual pack: which models are present, their licences and sizes, and what this machine would get')
     sub.add_parser('setup-status', help='which setup wizard steps are done')
     a = sub.add_parser('autoproduce', help='what the scheduled task runs: makes an episode when one is due (never publishes)')
     a.add_argument('--no-wait', action='store_true', help='start the production and return at once')
@@ -431,6 +441,8 @@ def main(argv=None):
         from . import history; r = history.check(x.unit); return out(r, r['ok'])
     if c == 'links': r = m.links_pending(read(x.unit)); return out(r, r['ok'])
     if c == 'utm': return out([m.with_utm(u) for u in x.urls])
+    if c == 'check-edit':
+        from . import check_edit; r = check_edit.run(x.unit, x.report); return out(r, r['ok'])
     if c.startswith('check-'):
         from . import checks; r = checks.run(c[6:], x.unit.resolve()); return out(r, r['ok'])
     if c == 'tts':
@@ -554,6 +566,10 @@ def main(argv=None):
         if c == 'config-restore': r = cm.restore(x.name); return out(r, r['ok'])
     if c == 'hardware':
         from . import hardware; return out(hardware.recommend())
+    if c == 'vision':
+        from . import vision; return out(vision.analyze(x.unit))
+    if c == 'vision-status':
+        from . import vision; return out({'models': vision.status(), 'plan': vision.plan(), 'excluded': vision.catalog()['excluded']})
     if c == 'make':
         from . import make
         return make.main(([f'--topic={x.topic}'] if x.topic else []) + (['--today', x.today] if x.today else [])
@@ -575,6 +591,8 @@ def main(argv=None):
         if x.part == 'voice': return out(onboard.install_voice(True if x.cuda else None))
         if x.part == 'captions': return out(onboard.install_captions())
         if x.part == 'ollama': return out(onboard.install_ollama())
+        if x.part == 'vision':
+            from . import vision; return out(vision.install(dry_run=x.dry_run))
         if not x.model: raise SystemExit(f'--model is required for {x.part}')
         return out(onboard.install_local_ai(x.model) if x.part == 'local' else onboard.pull_model(x.model))
     if c == 'app':

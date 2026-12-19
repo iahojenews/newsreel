@@ -78,7 +78,8 @@ def test_scene_calls_name_eases_by_token():
             if pos is not None and len(node.args) > pos:
                 args.append(node.args[pos])
             for a in args:
-                if not (isinstance(a, ast.Constant) and a.value in motion.EASES):
+                opts = [a.body, a.orelse] if isinstance(a, ast.IfExp) else [a]  # 'drift' if f else 'linear'
+                if not all(isinstance(o, ast.Constant) and o.value in motion.EASES for o in opts):
                     bad.append(f'{name}:{node.lineno}: {ast.unparse(a)}')
     assert not bad, bad
 
@@ -244,3 +245,12 @@ def test_primitives_give_their_sound_on_an_action_mark(icons):
     js.arrive('#b', 4.0)  # no word there: silent
     js.emphasize('#c', 2.0)
     assert [(c['at'], c['family']) for c in sound.CUES] == [(2.0, 'impact'), (2.0, 'tick')]
+
+
+def test_the_edit_check_reads_the_family_as_the_entrance():
+    from newsreel import check_edit
+    sc = [{'type': 'counter', 't': 0.0, 'title': 'One', 'marks': [1.0], '_family': 'slide-from-edge'},
+          {'type': 'chat', 't': 3.0, 'title': 'Two', 'marks': [4.0], '_family': 'from-source', 'items': [{'label': 'Hi'}]}]
+    tl = check_edit.scene_timeline(sc, 6.0, 6.0)
+    assert [x['entrance'] for x in tl] == ['first', 'from-source']
+    assert [x['words'] for x in tl] == [1, 2]  # build-time fields are not words on screen

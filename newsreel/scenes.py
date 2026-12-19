@@ -28,7 +28,8 @@ Types (number of words in `on`):
   strike   (2)   before: {value,label}, after: {value,label}                   a struck-out value that becomes another
   weigh    (2–3) left/right: {icon,label,n}, icon, name                        a scale that tips
   brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
-  photo    (n)   image (in the episode folder), credit                         the official photo, full screen, with its credit
+  photo    (n)   image (in the episode folder), credit, [look]                 the official photo, full screen, with its credit;
+                                                                               look: flat|depth|cutout (visual pack, vision.py)
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
@@ -44,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import i18n, motion
+from . import check_edit, i18n, motion
 from . import sound as _sound
 from .util import ENGINE, FONTS, cfg, project_path, read, tool, write
 
@@ -521,7 +522,10 @@ def weigh(p, s, t, e, js):
 @motion.enters('grow')
 def photo(p, s, t, e, js):
     """The official photo of what the story is about, full screen: blurred behind, whole in a card, a slow push-in,
-    an accent on each action word and the company's credit."""
+    an accent on each action word and the company's credit. With the visual pack (vision.prepare) it has depth,
+    a cutout hero or a face-aware push-in instead (scenes_media.photo_look)."""
+    if s.get('_look'):
+        return _media.photo_look(p, s, t, e, js)
     W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
     if W_ > BW:  # the episode: the frame itself, the headline below the photo
         x, y, w, h = 300, 100, 1320, 650
@@ -754,7 +758,7 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
             js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
         if i and s.get('cut'):
-            cut(js, t, CUTS[cuts % len(CUTS)], W); cuts += 1
+            cut(js, t, CUTS[cuts % len(CUTS)], W); s.setdefault('transition', CUTS[cuts % len(CUTS)]); cuts += 1
         js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         if not first:
             js.f(f'#{sid}', dict(z=420, rotationX=-9, opacity=0), dict(z=0, rotationX=0, opacity=1), t - .02, 'base')
@@ -970,6 +974,8 @@ def build(unit: Path):
             s['srcs'] = [bring(x) for x in s['images']]
     blur = bool(cfg('video.motion_blur', False))  # HyperFrames' render-time motion blur replaces the motion language's smear
     js.smear = not blur
+    from . import vision  # the visual pack, when installed: depth, cutout, faces, shots (nothing changes without it)
+    vision.prepare(scenes, unit.parent, bring, speech)
     music = music if music and music.exists() else None
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
@@ -1029,7 +1035,8 @@ def build(unit: Path):
     rep = dict(format=fmt, duration=duration, scenes=len(scenes), types=sorted(types), actions=len(ev) - 1,
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
-               families=[s.get('_family') for s in scenes])
+               families=[s.get('_family') for s in scenes],
+               timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
