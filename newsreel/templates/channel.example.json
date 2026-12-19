@@ -302,6 +302,7 @@
   "video": {
     "min_scene_types_episode": 8,
     "min_scene_types_short": 5,
-    "burn_captions_episode": false
+    "burn_captions_episode": false,
+    "motion_blur": false
   }
 }
