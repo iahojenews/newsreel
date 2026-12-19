@@ -21,7 +21,6 @@ import ipaddress
 import json
 import secrets
 import subprocess
-import os
 import sys
 import time
 import urllib.parse
@@ -64,9 +63,8 @@ def serve_token(host: str) -> str:
         pass
     token = secrets.token_urlsafe(24)
     try:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(token, encoding='utf-8')
-        os.chmod(f, 0o600)
+        from . import vault
+        vault.write_private(f, token)  # 0600 from the start
     except OSError:
         pass
     return token
@@ -105,7 +103,7 @@ def known_message(e: Exception, known, fallback: str) -> str:
     return {m: m for m in known}.get(str(e), fallback)
 
 
-def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI:
+def create_app(token: str, host: str = '127.0.0.1', port: int = 8766) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     load_jobs()
     tpl = Jinja2Templates(directory=UI / 'templates')
@@ -773,7 +771,7 @@ def create_app(token: str, host: str = '127.0.0.1', port: int = 8765) -> FastAPI
     return app
 
 
-def serve(host='127.0.0.1', port=8765, open_browser=False):
+def serve(host='127.0.0.1', port=8766, open_browser=False):  # 8765 is the sign-in answers' port (oauth.PORT)
     import uvicorn
     if host in WILDCARD:
         print('WARNING: listening on every interface, answering only to 127.0.0.1/localhost. Use this inside a container '

@@ -303,6 +303,7 @@
     "min_scene_types_episode": 8,
     "min_scene_types_short": 5,
     "burn_captions_episode": false,
+    "motion_blur": false,
     "check": {
       "release": "warn",
       "sample_fps": 10,
@@ -351,6 +352,7 @@
         }
       }
     },
-    "vision": true
+    "vision": true,
+    "learn_from_retention": "suggest"
   }
 }

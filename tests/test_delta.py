@@ -1,5 +1,6 @@
 """In-place updates: only the files that changed are downloaded, checked and installed; anything unsafe falls back
 to the full installer."""
+import hashlib
 import io
 import json
 import types
@@ -42,6 +43,7 @@ def installed(tmp_path):
     (app / 'VERSION').write_text('0.3.4\n')
     (app / delta.FILES).write_text(json.dumps(_manifest(app, list(OLD), version='0.3.4')))
     _tree(app, {'config/channel.json': '{"mine": true}', 'episodes/2026-12-18/episode.json': '{}'})  # the channel's data
+    _tree(app, {'packaging/requirements.lock': 'pkg==1 --hash=sha256:x\n'})
     new = _tree(tmp_path / 'new', NEW)
     return app, new
 
@@ -81,6 +83,7 @@ def test_a_bad_download_changes_nothing(installed):
 def test_changed_packages_are_reinstalled(installed):
     app, new = installed
     (new / 'pyproject.toml').write_text('[p]\nnew = 1\n')
+    _tree(app, {'packaging/requirements.lock': 'pkg==1 --hash=sha256:x\n'})
     m = _manifest(new, list(NEW))
     p = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])
     assert p['ok'] and p['deps']
@@ -90,7 +93,8 @@ def test_changed_packages_are_reinstalled(installed):
         runs.append((cmd, kw['env']['SETUPTOOLS_SCM_PRETEND_VERSION'], kw['cwd']))
         return types.SimpleNamespace(returncode=0, stderr='', stdout='')
     delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
-    assert runs == [(['uv', 'pip', 'install'], '0.4.0', app)]
+    assert runs == [(['uv', 'pip', 'install', '--require-hashes', '-r', 'packaging/requirements.lock'], '0.4.0', app),
+                    (['uv', 'pip', 'install', '--no-deps', '-e', '.'], '0.4.0', app)]
     assert not delta.plan(m, app, installer=lambda _r: None)['deps']  # the plan is on the files, now current
     p2 = delta.plan({**m, 'files': {**m['files'], 'pyproject.toml': {**m['files']['pyproject.toml'], 'sha256': 'x'}}},
                     app, installer=lambda _r: None)
@@ -123,32 +127,42 @@ def test_check_update_finds_the_file_list_and_update_in_place(installed, tmp_pat
     app, new = installed
     monkeypatch.setattr(desktop, 'data_dir', lambda: tmp_path)
     monkeypatch.setattr(desktop, 'version', lambda: '0.3.4')
+    m = _manifest(new, list(NEW))
+    listing = json.dumps(m).encode()
+    gh = 'https://github.com/iahojenews/newsreel/releases/download/v0.4.0'
     rel = {'tag_name': 'v0.4.0', 'prerelease': False, 'html_url': 'https://x/v0.4.0', 'assets': [
-        {'name': 'newsreel-0.4.0-windows-setup.exe', 'browser_download_url': 'https://x/setup.exe', 'size': 6_000_000},
-        {'name': 'newsreel-0.4.0-files.json', 'browser_download_url': 'https://x/files.json', 'size': 30_000}]}
+        {'name': 'newsreel-0.4.0-windows-setup.exe', 'browser_download_url': f'{gh}/newsreel-0.4.0-windows-setup.exe',
+         'size': 6_000_000, 'digest': 'sha256:' + 'a' * 64},
+        {'name': 'newsreel-0.4.0-files.json', 'browser_download_url': f'{gh}/newsreel-0.4.0-files.json', 'size': 30_000,
+         'digest': 'sha256:' + hashlib.sha256(listing).hexdigest()}]}
     u = desktop.check_update(force=True, opener=lambda req, timeout=10: io.BytesIO(json.dumps([rel]).encode()),
                              now=lambda: 1, platform_key='nt')
-    assert u['state'] == 'new' and u['files_url'] == 'https://x/files.json' and u['tag'] == '0.4.0'
-    m = _manifest(new, list(NEW))
+    assert u['state'] == 'new' and u['files_url'] == f'{gh}/newsreel-0.4.0-files.json' and u['tag'] == '0.4.0'
     raw = _raw_opener(new, [])
 
     def op(req, timeout=60):
-        return io.BytesIO(json.dumps(m).encode()) if req.full_url == 'https://x/files.json' else raw(req, timeout)
+        return io.BytesIO(listing) if req.full_url == u['files_url'] else raw(req, timeout)
     monkeypatch.setattr(delta, 'mac_bundle', lambda: None)
     r = desktop.update_in_place(u, opener=op, log=lambda _m: None, root=app)
     assert r and r['version'] == '0.4.0' and (app / 'VERSION').read_text() == '0.4.0\n'
     assert desktop.update_in_place({**u, 'files_url': None}) is None
     assert desktop.update_in_place({**u, 'tag': '0.5.0'}, opener=op, log=lambda _m: None, root=app) is None  # list of another version
+    assert desktop.update_in_place({**u, 'files_digest': 'sha256:' + 'b' * 64}, opener=op, log=lambda _m: None, root=app) is None
 
 
 def test_a_file_list_from_another_repository_or_ref_is_refused():
     def op(m):
         return lambda req, timeout=30: io.BytesIO(json.dumps(m).encode())
+    def sha(m):
+        return 'sha256:' + hashlib.sha256(json.dumps(m).encode()).hexdigest()
     good = {'version': '0.4.0', 'repo': 'iahojenews/newsreel', 'commit': 'abc123', 'files': {}}
-    assert delta.fetch_manifest('https://x/files.json', op(good))['commit'] == 'abc123'
+    assert delta.fetch_manifest('https://x/files.json', op(good), digest=sha(good))['commit'] == 'abc123'
     for bad in ({**good, 'repo': 'someone/else'}, {**good, 'commit': 'main'}, {**good, 'commit': '../../x/y/main'}):
         with pytest.raises(ValueError):
-            delta.fetch_manifest('https://x/files.json', op(bad))
+            delta.fetch_manifest('https://x/files.json', op(bad), digest=sha(bad))
+    for digest in (None, sha({**good, 'commit': 'def456'})):  # no checksum, or the list changed
+        with pytest.raises(ValueError):
+            delta.fetch_manifest('https://x/files.json', op(good), digest=digest)
 
 
 def test_mac_update_also_replaces_the_bundle_icon_and_name(installed, tmp_path):
@@ -209,7 +223,8 @@ def test_a_failed_package_step_undoes_the_whole_update(installed):  # #202
         assert (app / n).read_text() == text
     assert not (app / 'newsreel/c.py').exists()
     assert (app / 'VERSION').read_text() == '0.3.4\n' and json.loads((app / delta.FILES).read_text())['version'] == '0.3.4'
-    assert runs == [('0.4.0', '[p]\nnew = 1\n'), ('0.3.4', '[p]\n')]  # new packages tried, then the old ones put back
+    # new packages tried (the locked ones failed), then the old ones put back: the lock, then newsreel itself
+    assert runs == [('0.4.0', '[p]\nnew = 1\n'), ('0.3.4', '[p]\n'), ('0.3.4', '[p]\n')]
     assert not (app / delta.PENDING).exists()
     again = delta.plan(m, app, installer=lambda _r: ['uv', 'pip', 'install'])  # the next check offers the same update
     assert again['ok'] and again['deps'] and 'pyproject.toml' in again['fetch']
@@ -239,4 +254,4 @@ def test_version_is_written_only_after_the_packages(installed):  # #202
         seen.append((app / 'VERSION').read_text())
         return types.SimpleNamespace(returncode=0, stderr='', stdout='')
     delta.apply(m, p, app, opener=_raw_opener(new, []), installer=lambda _r: ['uv', 'pip', 'install'], run=run)
-    assert seen == ['0.3.4\n'] and (app / 'VERSION').read_text() == '0.4.0\n'
+    assert seen == ['0.3.4\n', '0.3.4\n'] and (app / 'VERSION').read_text() == '0.4.0\n'  # the lock, then newsreel

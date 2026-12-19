@@ -639,3 +639,14 @@ def test_a_long_short_title_gets_smaller_type_instead_of_failing():
     assert 50 <= px < 72
     with pytest.raises(SystemExit):
         scenes.headline('h', 'Uma frase muito longa ' * 8)
+
+
+def test_only_a_companys_listed_domains_are_its_official_source():
+    from newsreel import photos
+    for url in ('https://apple.attacker.io/news/x', 'https://apple.xyz/press', 'https://newsapple.com', 'https://apple-news.com',
+                'https://apple.com.evil.io', 'https://pineapple.com', 'https://evilapple.com', 'http://www.apple.com/newsroom'):
+        assert photos.owner(url, ['Apple'], set()) is None, url
+    assert photos.owner('https://www.apple.com/newsroom/2026/x', ['Apple'], set()) == 'Apple'
+    assert photos.owner('https://www.aboutamazon.com.br/noticias/x', ['Amazon'], set()) == 'Amazon'
+    assert photos.owner('https://unknownstartup.com/blog', ['Unknownstartup'], set()) is None  # not listed: not official
+    assert photos.registrable('news.samsung.com') == 'samsung.com' and photos.registrable('a.amazon.com.br') == 'amazon.com.br'

@@ -9,7 +9,8 @@ version of the metric definitions (`DEFINITIONS`) it was read under.
 - YouTube (#25): YouTube Analytics API v2 (`reports.query`, scope yt-analytics.readonly): views,
   watch time, average view duration and percentage, likes, comments, shares, subscribers gained, and
   the retention curve (audienceWatchRatio by elapsedVideoTimeRatio) summarized as retention at 30 s
-  and at 25/50/75 %. Impressions and impressions CTR are not in the Analytics API (they come from
+  and at 25/50/75 %. The whole curve (100 points) is also kept on every pull in data/retention.jsonl for the
+  retention-by-shot report (newsreel/retention.py, #192). Impressions and impressions CTR are not in the Analytics API (they come from
   the Reporting API's reach reports or from Studio): record them with `metrics-manual`.
 - TikTok (#26): Display API `POST /v2/video/query/` (scope video.list): views, likes, comments,
   shares. If the API fails or the app lacks the scope, the window stays due and the weekly manual
@@ -43,6 +44,7 @@ DEFINITIONS = {
         'subscribers_gained': 'Subscriptions started from this video ("subscribersGained").',
         'retention_30s': 'audienceWatchRatio at the point nearest to 30 s (share of views still watching; can exceed 1 with rewatches).',
         'retention_25': 'audienceWatchRatio at 25 % of the video.', 'retention_50': 'audienceWatchRatio at 50 %.', 'retention_75': 'audienceWatchRatio at 75 %.',
+        'shorts_viewed_pct': 'Shorts only: share of feed impressions viewed rather than swiped away, in % (Studio "Viewed vs. swiped away"); manual: the YouTube Analytics API does not expose it.',
         'impressions': 'Thumbnail impressions (Studio or Reporting API reach report "video_thumbnail_impressions"); manual.',
         'impressions_ctr': 'Impressions click-through rate in % (Studio or "video_thumbnail_impressions_ctr"); manual. Below 1,000 impressions it concludes nothing.',
     },
@@ -170,15 +172,20 @@ def youtube_client():
     return build('youtubeAnalytics', 'v2', credentials=creds, cache_discovery=False)
 
 
-def youtube_read(client, video: str, start: str, end: str, seconds: float | None = None):
+def youtube_curve(client, video: str, start: str, end: str) -> list:
+    """The whole retention curve: [[elapsedVideoTimeRatio, audienceWatchRatio], ...] (100 points), or [] if unavailable."""
+    try:
+        return client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics='audienceWatchRatio',
+                                      dimensions='elapsedVideoTimeRatio', filters=f'video=={video}').execute().get('rows') or []
+    except Exception:  # noqa: BLE001 - retention is optional; the base numbers stand
+        return []
+
+
+def youtube_read(client, video: str, start: str, end: str, seconds: float | None = None, curve: list | None = None):
     r = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics=YT_METRICS, filters=f'video=={video}').execute()
     row = (r.get('rows') or [[0] * len(YT_KEYS)])[0]
     out = {k: v for k, v in zip(YT_KEYS, row)}
-    try:
-        ret = client.reports().query(ids='channel==MINE', startDate=start, endDate=end, metrics='audienceWatchRatio',
-                                     dimensions='elapsedVideoTimeRatio', filters=f'video=={video}').execute().get('rows') or []
-    except Exception:  # noqa: BLE001 - retention is optional; the base numbers stand
-        ret = []
+    ret = curve if curve is not None else youtube_curve(client, video, start, end)
     if ret:
         at = lambda x: min(ret, key=lambda r: abs(r[0] - x))[1]
         out.update(retention_25=at(.25), retention_50=at(.5), retention_75=at(.75))
@@ -248,8 +255,12 @@ def collect(platform: str | None = None, now: datetime | None = None, yt_client=
         try:
             client = yt_client or youtube_client()
             for u in yt:
-                pub = _ts(u['published_at'])
-                nums = youtube_read(client, u['video'], pub.date().isoformat(), now.date().isoformat(), u.get('seconds'))
+                pub = _ts(u['published_at']); start, end = pub.date().isoformat(), now.date().isoformat()
+                curve = youtube_curve(client, u['video'], start, end)
+                nums = youtube_read(client, u['video'], start, end, u.get('seconds'), curve=curve)
+                if curve:  # the whole curve, once per pull (#192)
+                    from . import retention
+                    retention.store({**u, 'published_at': pub}, now, curve, windows=u['open'])
                 for w in u['open']:
                     written.append(append(row(u, w, now, nums, 'youtube_analytics_api')))
         except Exception as e:  # noqa: BLE001

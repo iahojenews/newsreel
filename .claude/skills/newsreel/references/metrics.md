@@ -5,8 +5,8 @@ Each edition starts by looking at results and applies **1 or 2 changes**, never 
 ## Collecting (APIs first, Studio for the rest)
 
 - `nr metrics-due` lists, per published video, the windows open now, the ones missed and the next one.
-- `nr metrics-collect` reads every open window once and appends one line per video and window to `data/metrics.jsonl` (`newsreel/metrics.py`): **YouTube** through the YouTube Analytics API (views, watch time, average view duration and %, likes, comments, shares, subscribers gained, retention at 30 s and at 25/50/75 %; needs `pip install -e ".[api]"` and the `yt-analytics.readonly` authorization, token in `platforms.youtube.api.analytics_token`); **TikTok** through the Display API `video/query` (views, likes, comments, shares; token with the `video.list` scope).
-- What the APIs do not give is read by hand in the same window and recorded with `nr metrics-manual <platform> <video> --set impressions=... impressions_ctr=...` (YouTube impressions and CTR, TikTok average watch time and % who watched to the end). If the TikTok API fails, the **weekly fallback** is `nr metrics-manual tiktok <video> --window tiktok_7d --set views=... likes=...` from TikTok Studio once a week; missed windows stay missed, never back-filled with a later number.
+- `nr metrics-collect` reads every open window once and appends one line per video and window to `data/metrics.jsonl` (`newsreel/metrics.py`): **YouTube** through the YouTube Analytics API (views, watch time, average view duration and %, likes, comments, shares, subscribers gained, retention at 30 s and at 25/50/75 %, and the whole retention curve in `data/retention.jsonl`, see §Retention by shot; needs `pip install -e ".[api]"` and the `yt-analytics.readonly` authorization, token in `platforms.youtube.api.analytics_token`); **TikTok** through the Display API `video/query` (views, likes, comments, shares; token with the `video.list` scope).
+- What the APIs do not give is read by hand in the same window and recorded with `nr metrics-manual <platform> <video> --set impressions=... impressions_ctr=...` (YouTube impressions and CTR, a Short's viewed vs. swiped away as `shorts_viewed_pct`, TikTok average watch time and % who watched to the end). If the TikTok API fails, the **weekly fallback** is `nr metrics-manual tiktok <video> --window tiktok_7d --set views=... likes=...` from TikTok Studio once a week; missed windows stay missed, never back-filled with a later number.
 - `nr metrics-export` writes `data/metrics/youtube-v1.csv`, `tiktok-v1.csv` (versioned by schema) and `DEFINITIONS.md` (what each column means; the definition travels with the number). Views from different platforms are never added up.
 - `nr metrics-report --window youtube_episode_48h --metric views` gives the median per experiment variant, only from readings of that window.
 
@@ -85,6 +85,18 @@ A change tested on purpose is an **experiment**, preregistered before the first 
 
 Rules: at most 1 or 2 running experiments at once and never two on the same variable; a result below the minimum samples or impressions is "inconclusive", not a trend.
 
+## Retention by shot (#192)
+
+The retention curve says at which second viewers left or rewound; the edit says what was on screen then. `newsreel/retention.py` puts the two together.
+
+- **Stored on every pull.** `nr metrics-collect` keeps the whole curve of each YouTube video (100 points of `audienceWatchRatio` by `elapsedVideoTimeRatio`, the same `yt-analytics.readonly` scope, no new one) as one line per video and pull in `data/retention.jsonl`, next to the metrics rows. Nothing is overwritten: each pull keeps its date; the reports use the latest.
+- **Shorts.** Average view percentage comes from the API. **Viewed vs. swiped away is not in the YouTube Analytics API**: read it in Studio in the same window and record it with `nr metrics-manual youtube <video> --set shorts_viewed_pct=...`. No other scope is asked for it.
+- **`nr retention <unit>`** aligns the latest curve (or `--curve file.json`) with the per-shot `timeline` of `video/scene-report.json` (the edit check's shots) and writes `video/retention-report.json` and `.html`: the curve over the shot thumbnails, beats and sounds, with the three steepest drops and the three best holds named in plain words ("lost 6.0% of viewers during the 9 s terminal shot at 1:42"). Per shot: retention at start and end, what it lost, `rel_slope` (its slope minus the video's average slope, over the size of that average: 0 is the video's own pace, +1 lost nothing, -1 lost twice as fast) and `rewatch` (the curve rises at least `video.retention.bump`, 0.01, between two points inside it).
+- **`nr retention --all`** aggregates every published video with a curve and a timeline, episodes and Shorts apart, into `data/retention/table.json`: relative slope by scene kind, shot size, transition, shot length (<2, 2-4, 4-8, 8 s+), beat type, text load (words on screen), real media/evidence, 3D hero and section (opening, body, closing). Each video counts once per value (the mean of its shots), so the 95 % interval (t distribution) is across videos; each row has its videos and shots. A trait the edit did not record is `unknown`, never guessed.
+- **Minimums.** Under **5 videos** (`video.retention.min_videos`) the whole table says "not enough data" and nothing is ranked; a value needs shots in **3 videos** (`min_value_videos`). A value is "holds better" or "loses viewers faster" only when its interval leaves 0; otherwise "no clear difference". The opening drop (shots starting in the first 3 s) is left out except under `section`, and shots shorter than one curve step (duration / 100) are left out: the curve cannot see them.
+- **The planners read it, suggest-only first.** `video.learn_from_retention`: `suggest` (default) lists what the director and rhythm planners would change (`retention.planner_prior`, `retention.suggest`; the unit report shows it under "would change") and changes nothing; `apply` lets them weight choices (`prefer` 1.25, `cap` 0.75) **only after** `nr retention --promote <log> --policy '<json>' --incumbent <value>` ran the off-policy gate (the same `ope.promotion_gate` as `nr ope-check`) and it passed for the current table (`data/retention/gate.json` keeps the table's hash; a new table needs a new gate). Until then `apply` stays `suggest` and says why. `off` turns it off.
+- A drop during a shot is a hint about that shot, never proof of its cause; with a 10-minute episode one curve point covers 6 s. Changes still go through experiments (below): the editing variants of milestone #193 are registered as plans (`nr experiment-plan list`).
+
 ## Thumbnail bandit and off-policy evaluation (#90, #91)
 
 Once a channel has thumbnail readings, archetypes (big-number, question, face, before-after, object, contrast) are allocated by a Thompson Sampling bandit instead of taste:
@@ -152,4 +164,7 @@ type (suggestion only; a decision needs two completed batches, #87); from 100
 labelled episodes `nr experiment-model` trains the offline CTR/retention model
 (#88) and refuses below that. A third-party logo thumbnail (#76) never runs
 without `experiments.third_party_logo_opt_in: true` and an official logo file.
+The editing variants of milestone #193 are plans too, by id (`nr experiment-plan list`):
+`cold-open-vs-logo-open`, `short-loop-vs-end-card`, `short-progress-cue`,
+`captions-v2-vs-v1`, `camera-vs-card-swap`.
 Full definitions: [docs/experiments-phase5.md](../../../docs/experiments-phase5.md).

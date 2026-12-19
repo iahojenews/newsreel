@@ -10,6 +10,7 @@ the stories ahead flash by, TEASER_SHOT seconds each (checks.TEASER_SHOT), cut o
 from html import escape
 
 from .checks import TEASER_SHOT
+from .motion import enters
 from .scenes import BH, BW, CYAN, GOLD, MINT, PINK, box, ico, txt
 
 C4 = (CYAN, PINK, GOLD, MINT)
@@ -25,6 +26,7 @@ def plan(t: float, e: float, n: int) -> list[tuple[float, float]]:
     return [(round(t + k * d, 3), round(d if k < n - 1 else max(span - k * d, d), 3)) for k in range(n)]
 
 
+@enters('grow')
 def teaser(p, s, t, e, js):
     shots = s.get('shots') or []
     srcs = s.get('srcs') or []
@@ -43,7 +45,7 @@ def teaser(p, s, t, e, js):
             cls = 'card hot'
         out += box(q, 40, 60, BW - 80, min(BH - 120, 680), inner, cls, f'border-color:{c};visibility:hidden;opacity:0')
         js.append(f'tl.set("#{q}",{{autoAlpha:1}},{a:.3f});')  # a hard cut: no fade, no fly-in
-        js.f(f'#{q}', dict(scale=1.14), dict(scale=1), a, d, '"power2.out"')
+        js.arrive(f'#{q}', a, from_=dict(opacity=1, scale=1.14), d=d, ease_name='enter')  # grows into place after the cut
         if k < len(times) - 1:
             js.append(f'tl.set("#{q}",{{autoAlpha:0}},{a + d:.3f});')
     return out

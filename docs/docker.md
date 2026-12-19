@@ -55,5 +55,5 @@ docker compose run --rm newsreel publish-youtube episodes/2026-01-02/episode.jso
 docker compose up ui
 ```
 
-It prints a URL with a token; open it on the same computer. The port is published only on the host's `127.0.0.1` (`127.0.0.1:8765:8765`), and the server inside the container answers only to `127.0.0.1`/`localhost`. Never change it to `8765:8765`. Details in [ui-security.md](ui-security.md).
+It prints a URL with a token; open it on the same computer. The port is published only on the host's `127.0.0.1` (`127.0.0.1:8766:8766`), and the server inside the container answers only to `127.0.0.1`/`localhost`. Never change it to `8766:8766`. Details in [ui-security.md](ui-security.md).
 

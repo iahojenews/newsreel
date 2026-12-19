@@ -55,7 +55,7 @@ def test_exchange_keeps_the_shape_each_publisher_reads(store):
 def test_connect_gets_the_answer_on_the_loopback_address(store, monkeypatch):
     monkeypatch.setattr(oauth, 'PORT', 0)
     oauth.save_app('x', {'client_id': 'i'})
-    monkeypatch.setattr(oauth, 'exchange', lambda p, app, code, verifier: {'access_token': code})
+    monkeypatch.setattr(oauth, 'exchange', lambda p, app, code, verifier, port=None: {'access_token': code})
     monkeypatch.setattr(oauth, 'account', lambda p: {'username': 'me'})
     real = oauth.http.server.HTTPServer
     ports = {}
@@ -72,16 +72,30 @@ def test_connect_gets_the_answer_on_the_loopback_address(store, monkeypatch):
     assert r['ok'] and store['x'] == {'access_token': 'xyz'} and r['account'] == {'username': 'me'}
 
 
-def test_wrong_state_is_refused(store, monkeypatch):
+def test_a_request_without_this_sign_ins_state_does_not_end_it(store, monkeypatch):
     oauth.save_app('x', {'client_id': 'i'})
-    real = oauth.http.server.HTTPServer; ports = {}
+    monkeypatch.setattr(oauth, 'exchange', lambda p, app, code, verifier, port=None: {'access_token': code})
+    monkeypatch.setattr(oauth, 'account', lambda p: {'username': 'me'})
+    real = oauth.http.server.HTTPServer; ports = {}; refused = []
 
     class Server(real):
         def __init__(self, addr, handler):
             super().__init__(('127.0.0.1', 0), handler); ports['p'] = self.server_address[1]
-    with mock.patch.object(oauth.http.server, 'HTTPServer', Server), pytest.raises(SystemExit, match='state'):
-        oauth.connect('x', open_url=lambda u: threading.Timer(.2, lambda: urllib.request.urlopen(
-            f'http://127.0.0.1:{ports["p"]}/callback?code=x&state=forged', timeout=5).read()).start(), timeout=10)
+
+    def browser(url):
+        st = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)['state'][0]
+
+        def answer():
+            for q in ('x=1', 'code=x&state=forged', 'error=access_denied'):  # another page aiming at the address
+                try:
+                    urllib.request.urlopen(f'http://127.0.0.1:{ports["p"]}/callback?{q}', timeout=5).read()
+                except urllib.error.HTTPError as e:
+                    refused.append(e.code)
+            urllib.request.urlopen(f'http://127.0.0.1:{ports["p"]}/callback?code=real&state={st}', timeout=5).read()
+        threading.Timer(.2, answer).start()
+    with mock.patch.object(oauth.http.server, 'HTTPServer', Server):
+        r = oauth.connect('x', open_url=browser, timeout=10)
+    assert refused == [400, 400, 400] and r['ok'] and store['x'] == {'access_token': 'real'}
 
 
 def test_x_token_is_renewed_before_it_ends(store):
@@ -223,3 +237,47 @@ def test_the_threads_block_reads_as_a_next_step_in_the_app():
         pytest.skip('no Qt here')
     what, todo = forms.explain(oauth.THREADS_BLOCKED)
     assert '429' in what and 'another' in todo
+
+
+def test_youtube_signs_in_on_a_free_port_and_hands_that_address_to_google(store, monkeypatch):
+    oauth.save_app('youtube', {'client_id': 'g', 'client_secret': 's'})
+    seen = {}
+    monkeypatch.setattr(oauth, 'exchange', lambda p, app, code, verifier, port=None: (seen.update(port=port), {'token': code})[1])
+    monkeypatch.setattr(oauth, 'account', lambda p: {})
+
+    def browser(url):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        seen['redirect'] = q['redirect_uri'][0]
+        threading.Timer(.2, lambda: urllib.request.urlopen(f"{seen['redirect']}?code=c&state={q['state'][0]}", timeout=5).read()).start()
+    r = oauth.connect('youtube', open_url=browser, timeout=10)
+    port = int(urllib.parse.urlparse(seen['redirect']).port)
+    assert r['ok'] and port != oauth.PORT and seen['port'] == port
+    assert seen['redirect'] == f'http://127.0.0.1:{port}/callback' == oauth.redirect_of('youtube', port)
+    assert oauth.redirect_of('x', port) == oauth.REDIRECT  # an app registered on the fixed address keeps it
+
+
+def test_the_broker_takes_any_loopback_port_for_google_only():
+    import shutil
+    import subprocess
+    if not shutil.which('node'):
+        import pytest
+        pytest.skip('node is not installed')
+    from pathlib import Path
+    worker = (Path(__file__).resolve().parents[1] / 'broker' / 'worker.js').as_uri()
+    script = f"""
+const w = (await import({worker!r})).default;
+const env = {{GOOGLE_CLIENT_ID: 'g', TIKTOK_CLIENT_KEY: 't', META_APP_ID: 'm', REDIRECT_URI: 'https://site/cb'}};
+globalThis.fetch = async () => new Response('{{"access_token":"a"}}');
+const ask = async (path, uri) => (await w.fetch(new Request('https://b' + path, {{method: 'POST',
+  body: new URLSearchParams({{code: 'c', redirect_uri: uri}})}}), env)).status;
+console.log(JSON.stringify([
+  await ask('/token/youtube', 'http://127.0.0.1:53124/callback'),
+  await ask('/token/youtube', 'http://127.0.0.1:8765/callback'),
+  await ask('/token/youtube', 'https://evil.example/callback'),
+  await ask('/token/youtube', 'http://127.0.0.1:53124/callback/x'),
+  await ask('/token/tiktok', 'http://127.0.0.1:53124/callback'),
+]));
+"""
+    out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert oauth.json.loads(out.stdout) == [200, 200, 400, 400, 400]
