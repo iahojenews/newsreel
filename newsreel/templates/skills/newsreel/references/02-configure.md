@@ -18,6 +18,7 @@ Everything about your channel lives in `config/channel.json` (not committed). An
 | `brand` | `logo` | logo SVG (transparent background, light color). Empty = channel name as text |
 | | `colors` | 9 colors: background, surface, primary, accent, highlight, good, bad, text, soft text |
 | | `fonts.display`, `fonts.body` | families with a `.ttf` file in `brand/fonts/` (file name starts with the family) |
+| | `look` | `standard` (default) or `minimal`: near-black field, hairlines instead of cards, a small label at the top, no disc (set by the built-in style "Minimal"; [scenes.md](scenes.md) §Diagrams) |
 | | `follow_line` | closing line of the Shorts, shown over their last sentence (on the end card with `shorts.end_card`). Empty = the locale's default. Never name a platform: the same Short goes to several |
 | | `music` | optional track (a file you are licensed to use); plays low and ducks under speech |
 | `editorial` | `max_duration_seconds` | episode cap |

@@ -15,6 +15,7 @@ anonymous gradient sweep. Now each change gets a kind chosen for what it says, p
   chapter         a story change: a 0.8-1.2 s full-frame card that names the next story ("2 of 3" and its label) in
                   the story's accent colour, with its own sound
   inset           a small card over the shot before it (a shot list's `insert` size, newsreel/director.py)
+  step            a diagram's next step (newsreel/scenes_diagram.py): the same plate goes on, only what changes moves
 
 Rules (checked by `problems`, written to the scene report and measured again by nr check-edit):
   - a story change is always a `chapter`; two adjacent scenes that share a tagged element get `match`;
@@ -43,7 +44,7 @@ from html.parser import HTMLParser
 from . import motion
 
 KINDS = ('cut', 'move', 'match', 'morph', 'wipe-by-object', 'chapter')
-EXTRA = ('inset',)  # honoured when the shot list asks for it, never chosen by the plan
+EXTRA = ('inset', 'step')  # an inset when the shot list asks for it, a diagram's next step (scenes_diagram.link): never chosen by the plan
 CAP = .4  # no kind on more than this share of an edition's transitions
 RUN = 2  # at most this many of one kind in a row
 BURST_SHOT = 2.2  # s: a shot this short (or the one before it) is in a burst, where hard cuts belong
@@ -159,7 +160,9 @@ def plan(scenes: list, fmt: str = 'episode', speech: float | None = None, camera
         s['_asked'] = asked
         tag = shared(prev, s)
         burst = min(_length(scenes, i, speech), _length(scenes, i - 1, speech)) <= BURST_SHOT
-        if s.get('cut'):
+        if s.get('_continues'):  # a diagram's next step: the same plate goes on (scenes_diagram.link)
+            want = ['step']
+        elif s.get('cut'):
             want = ['chapter']
         elif s.get('size') == 'insert' or asked == 'inset':
             want = ['inset']
@@ -195,10 +198,10 @@ def problems(scenes: list) -> list:
     cap = cap_of(len(ks))
     forced = sum(1 for s in scenes[1:] if s.get('cut'))
     for k in dict.fromkeys(ks):
-        if ks.count(k) > cap and not (k == 'chapter' and ks.count(k) <= forced):
+        if ks.count(k) > cap and k != 'step' and not (k == 'chapter' and ks.count(k) <= forced):
             out.append(f'transition "{k}" on {ks.count(k)} of {len(ks)} scene changes (at most {cap})')
     for i in range(len(ks) - RUN):
-        if ks[i] == ks[i + 1] == ks[i + 2] and ks[i] != 'chapter':
+        if ks[i] == ks[i + 1] == ks[i + 2] and ks[i] not in ('chapter', 'step'):  # a diagram's steps run on
             out.append(f'transition "{ks[i]}" three times in a row from scene {i + 1}')
     out += [f'story change at {s["t"]:.2f}s is a "{s.get("transition")}", not a chapter' for s in scenes[1:]
             if s.get('cut') and s.get('transition') != 'chapter']

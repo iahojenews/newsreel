@@ -633,6 +633,7 @@ PIECES_CSS = """
 .pbg{background-size:cover;background-position:center;filter:blur(38px) brightness(.32) saturate(1.2)}
 .pcard{background:#0B1236;padding:0}.pimb{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.7)}.pim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .pcr{text-align:right;font:650 24px/1.2 BODY;color:#AEBBE0}
+#plate{position:absolute;inset:0;visibility:hidden;opacity:0;background:#070B24}
 #cut{position:absolute;inset:0;z-index:9;visibility:hidden;background:linear-gradient(100deg,#55CEED,#A98BFF 50%,#FF7AD9)}
 """ + _tx.CSS
 
@@ -658,7 +659,31 @@ def page_css(fmt, W, H):
             '.glow{position:absolute;border-radius:50%;width:900px;height:900px}#ga{background:radial-gradient(closest-side,rgba(10,134,216,.5),transparent)}'
             '#gb{background:radial-gradient(closest-side,rgba(142,26,176,.55),transparent)}.star{position:absolute;border-radius:50%;background:#C9E9FF}')
     css = base + PIECES_CSS + LAYOUT[fmt]['css']
+    if look() == 'minimal':
+        css += MINIMAL_CSS + MINIMAL_HD[fmt]
     return fontify(css)
+
+
+def look() -> str:
+    """The channel's look (brand.look): 'standard', or 'minimal' (styles.py: the Minimal style)."""
+    return 'minimal' if cfg('brand.look') == 'minimal' else 'standard'
+
+
+# the minimal look: a near-black field, hairlines instead of cards, two accents, a small label at the top, no disc
+MINIMAL_CSS = """
+#root{background:#070B24!important}.glow,.star,#disc{display:none!important}#plate{background:#070B24}
+.card,.phone{background:transparent!important;border:1.5px solid rgba(174,187,224,.42)!important;box-shadow:none!important;border-radius:12px!important}
+.card::after{display:none}.hot{border-color:#55CEED!important}.pill{background:transparent;border-width:1.5px}
+.hd .em{background:none;-webkit-background-clip:border-box;color:#55CEED}
+#cut{background:#070B24}
+"""
+MINIMAL_HD = {
+    'episode': '.hd{left:240px!important;top:74px!important;width:1440px!important;text-align:center!important;font-size:30px!important;'
+               'font-weight:650!important;letter-spacing:.08em;text-transform:uppercase;color:#AEBBE0}',
+    'short': '.hd{top:250px!important;font-size:34px!important;font-weight:650!important;letter-spacing:.08em;text-transform:uppercase;color:#AEBBE0}',
+}
+# in the minimal look the object stands nearer the middle (the label is at the top, not beside it)
+MINIMAL_CAM = {'right': dict(left=760, top=190), 'left': dict(left=280, top=190), 'center': dict(left=520, top=220, scale=.84)}
 
 
 def fontify(css):
@@ -682,6 +707,13 @@ FRAMES = {
     'full': dict(cam=dict(left=0, top=0, width=1920, height=1080, scale=1), hd='left:96px;top:800px;width:1728px;text-align:left;font-size:60px',
                  disc=dict(autoAlpha=0), hd_box=dict(width=1700, lines=2, base=60)),
 }
+# a diagram, a stamp or a figure fills the frame on a plain set, with a small label at the top
+FRAMES['plate'] = dict(cam=dict(left=0, top=0, width=1920, height=1080, scale=1),
+                       hd='left:240px;top:74px;width:1440px;text-align:center;font-size:30px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#AEBBE0',
+                       disc=dict(autoAlpha=0), hd_box=dict(width=1440, lines=2, base=30))
+SHORT_CAM = dict(left=70, top=400, width=880, height=800)  # LAYOUT['short'] #cam
+SHORT_PLATE = dict(cam=dict(left=0, top=330, width=1080, height=900),
+                   hd='top:250px;font-size:34px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#AEBBE0')
 TURN = ('right', 'left', 'center')
 FULL = {'photo', 'clip', 'evidence'}  # the real thing takes the whole frame in the episode
 CUTS = ('wipe', 'iris', 'wipe-back')
@@ -694,6 +726,8 @@ def layouts(scenes):
     for s in scenes:
         if s['type'] in FULL:
             s['layout'] = 'full'
+        elif s['type'] in _diagram.FULL:
+            s['layout'] = 'plate'
         elif s['type'] == 'brand':
             s.setdefault('layout', 'right')
         elif s.get('size') == 'insert' and prev:  # an inset stands over the shot before it: the camera does not move
@@ -764,8 +798,11 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0; js.family = s['_family']
         fr = FRAMES[s['layout']] if fmt == 'episode' else None
+        plate = s['type'] in _diagram.FULL
         if s['type'] in FULL:
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
+        elif plate:
+            s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (SHORT_PLATE['cam']['width'], SHORT_PLATE['cam']['height'])
         s['_t'], s['_d'] = t, max(end - t, .5)
         n0 = len(js)
         fn = (_short.variant(s) if fmt == 'short' else None) or SCENES[s['type']]  # the Short's vertical arrangement (#181)
@@ -777,6 +814,13 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
         body += _camera.slot_html(i, s['_slot'], f'<section class="sc" id="{sid}">{html}{inside}</section>')
         heads += beside; js.screen_text += seen
         _director.frame(js, s, sid, i == 0)  # the shot's size and the reframes inside it (video/shots.json)
+        was_plate = i and scenes[i - 1]['type'] in _diagram.FULL
+        if fmt != 'episode' and plate != bool(was_plate):  # a Short's plate takes the frame between the label and the captions
+            cam = SHORT_PLATE['cam'] if plate else SHORT_CAM
+            js.append(f'tl.set("#cam",{json.dumps(cam)},{max(t - .01, 0):.3f});tl.set("#disc",{{autoAlpha:{0 if plate else 1}}},{max(t - .01, 0):.3f});')
+        if plate != bool(was_plate) or (plate and i == 0):  # the plain set behind a plate
+            js.append(f'tl.to("#plate",{{autoAlpha:{1 if plate else 0},duration:{motion.DUR["quick"]},ease:{motion.ease("enter")}}},{max(t - .2, 0):.3f});')
+        step = _diagram.continues(s)  # the next step of the diagram just before: the same plate goes on
         first, mv = js.first, s['_move']
         nxt = scenes[i + 1] if i + 1 < len(scenes) else None
         if first and s['type'] != 'brand':  # the cold open moves from frame 0: the object starts large and settles
@@ -791,7 +835,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
         else:  # the world does not move: the scene comes in the way its transition kind says (transitions.py)
             if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
-                js.append(f'tl.set("#cam",{json.dumps(fr["cam"])},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
+                cam_ = {**fr['cam'], **(MINIMAL_CAM.get(s['layout'], {}) if look() == 'minimal' else {})}
+                js.append(f'tl.set("#cam",{json.dumps(cam_)},{max(t - .01, 0):.3f});tl.set("#disc",{json.dumps(fr["disc"])},{max(t - .01, 0):.3f});')
             if i == 0:
                 _camera.place(js, rig, s['_slot'], 0)
             elif rig.lens_until > 0:
@@ -801,7 +846,9 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             if i and s.get('transition') == 'match':  # the shared element travels into its place
                 heads += _tx.match(js, i, scenes[i - 1], s, htmls[i - 1], html, fmt)
             js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t});')
-            if not first:
+            if step:  # the same plate goes on: no exit, no entrance
+                js.append(f'tl.set("#{sid}",{{autoAlpha:1}},{t - .02:.3f});')
+            elif not first:
                 s['_prev_sid'] = f'#s{i - 1}'
                 _tx.enter(js, s, f'#{sid}', t)
         for b in s.get('beat_marks', []):
@@ -814,7 +861,9 @@ def stage(js, scenes, speech, hd, fmt='short', W=W, spoken=(), burned=False, rig
             j, back = pick
             _camera.push_to(js, rig, tg[j], s['marks'][j], back, (s['_slot']['w'], s['_slot']['h']))
             s['_push'] = (tg[j] or {}).get('id') or 'object'
-        if nxt is not None:
+        if nxt is not None and _diagram.continues(nxt):  # the diagram goes on: cut to its next step
+            js.append(f'tl.set("#{sid}",{{autoAlpha:0}},{end + .01:.3f});tl.set("#{hid}",{{autoAlpha:0}},{end - .01:.3f});')
+        elif nxt is not None:
             if nxt.get('size') == 'insert':  # an inset comes over this shot: it stays, dimmed, until the inset ends
                 js.to(f'#{sid}', dict(opacity=.4), end - .1, .2)
                 end = scenes[i + 2]['t'] if i + 2 < len(scenes) else speech
@@ -977,6 +1026,17 @@ def _chapters(scenes, turns, d, unit, fmt):
             ch.update(n=keys.index(ch['key']) + 1, total=len(keys), label=_tx.label_of(stories.get(ch['key'][0]), s.get('title', '')))
 
 
+def dossier_of(unit: Path, d: dict) -> dict:
+    """The edition's dossier (script/dossier.json of the episode; a Short reads its parent's), {} when there is none."""
+    folder = (unit.parent / d['parent']).resolve().parent if d.get('format') == 'short' and d.get('parent') else unit.parent
+    f = folder / 'script' / 'dossier.json'
+    try:
+        got = read(f) if f.exists() else {}
+    except (OSError, ValueError):
+        got = {}
+    return got if isinstance(got, dict) else {}
+
+
 def build(unit: Path):
     """HyperFrames project of the unit in <unit>/video/project. Fails idle stretches, unspoken words and oversized text."""
     unit = unit.resolve(); d = read(unit); i18n.use(d); fmt = 'short' if d.get('format') == 'short' else 'episode'
@@ -998,7 +1058,7 @@ def build(unit: Path):
                 got[0]['cut'] = True  # the next story starts: a chapter card names it (episode and Short)
                 got[0]['_chapter'] = {'key': key}
             for g in got:
-                g['_story'], g['_turn'] = (key[0] if key else None), t.get('id')
+                g['_story'], g['_turn'] = (key[0] if key else (d.get('story_ids') or [None])[0]), t.get('id')
             story = key or story; scenes += got
         words = [w for c in aligned if c.get('turn_id') == t['id'] for w in c['words']]
         for rf in t.get('reframes') or []:  # a cut to another size of the scene on screen, on its word
@@ -1013,6 +1073,9 @@ def build(unit: Path):
             on.setdefault('reframes', []).append((at, sz))
     _chapters(scenes, turns, d, unit, fmt)
     holds(scenes)
+    _diagram.link(scenes)
+    bad = _diagram.check_data(scenes, dossier_of(unit, d), turns)
+    if bad: raise SystemExit('Numbers outside the dossier: ' + '; '.join(bad))
     speech = turns[-1]['start'] + turns[-1]['duration']
     music = cfg('brand.music'); music = project_path(music) if music else None
     music = music if music and music.exists() else None
@@ -1033,7 +1096,8 @@ def build(unit: Path):
         need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
         if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
         if fmt == 'episode':
-            same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand']
+            same = [(a['type'], round(b['t'], 1)) for a, b in zip(scenes, scenes[1:]) if a['type'] == b['type'] and a['type'] != 'brand'
+                    and not _diagram.continues(b)]  # the next step of a diagram is the same diagram going on
             if same: raise SystemExit(f'Consecutive scenes of the same type: {same}')
     project = unit.parent / 'video' / 'project'
     if not (project / 'hyperframes.json').exists():
@@ -1044,6 +1108,8 @@ def build(unit: Path):
     (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'CustomEase.min.js', assets / 'CustomEase.min.js')  # the motion language's eases
+    for plug in _diagram.PLUGINS:  # strokes that draw, shapes that morph, a token on a path, type split in words and letters
+        shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / f'{plug}.min.js', assets / f'{plug}.min.js')
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
@@ -1137,14 +1203,14 @@ def build(unit: Path):
         follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
         end += f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
         js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:{motion.ease("settle")}}},{speech});')
-    code = (motion.preamble() + 'const tl=gsap.timeline({paused:true});const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
+    code = (motion.preamble() + _diagram.preamble() + 'const tl=gsap.timeline({paused:true});const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
             + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
     for bad_js in ('Math.random', 'Date.now', 'requestAnimationFrame', 'setTimeout', 'setInterval'):
         if bad_js in code: raise SystemExit(f'Animation outside the timeline ({bad_js}).')
     lang = escape(i18n.L()['code']); mblur = ' data-motion-blur="on"' if blur else ''
-    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script><style>{page_css(fmt, Wd, Hd)}</style></head><body>'
+    html = (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><script src="assets/CustomEase.min.js"></script>{_diagram.scripts()}<style>{page_css(fmt, Wd, Hd)}</style></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{Wd}" data-height="{Hd}" data-fps="30"{mblur}>'
-            f'<div id="far"><div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}</div><div id="disc"><i></i><i></i></div><img class="logo" src="assets/logo.svg">{srcs}'
+            f'<div id="far"><div class="glow" id="ga"></div><div class="glow" id="gb"></div>{stars}</div><div id="disc"><i></i><i></i></div><div id="plate"></div><img class="logo" src="assets/logo.svg">{srcs}'
             f'<div id="pulse"><div id="cam"><div id="lens"><div id="world">{body}</div></div></div><div id="near">{near}</div>{heads}</div>{cards}{caps}{end}<div id="cut"></div>'
             f'<audio id="voice" src="assets/mix.wav" data-start="0" data-duration="{duration}" data-track-index="6"></audio></div><script>{code}</script></body></html>')
     (project / 'index.html').write_text(recolor(html), encoding='utf-8')
@@ -1315,6 +1381,15 @@ from . import scenes_hero as _hero  # noqa: E402
 SCENES.update({f.__name__: f for f in _hero.MORE})
 SOUND.update(_hero.SOUND)
 PIECES_CSS += _hero.CSS
+
+# and the full-frame diagrams that build across shots, and the type and number shots (plot, graph, cells, pipeline,
+# scale, table, stamp, figure)
+from . import scenes_diagram as _diagram  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _diagram.MORE})
+SOUND.update(_diagram.SOUND)
+PIECES_CSS += _diagram.CSS
+FULL_FRAME = {'photo', 'clip'} | _diagram.FULL
 
 # and the Short edited for the feed: its layout, vertical arrangements, loop ending and progress cue (#181)
 from . import scenes_short as _short  # noqa: E402

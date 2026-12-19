@@ -355,7 +355,7 @@ TRANSITION = {'cut': None, 'dissolve': None, 'push': ('whoosh', 'slow'), 'wipe':
               'pan': ('whoosh', 'slow'), 'pull': ('whoosh', 'slow'), 'orbit': ('whoosh', 'slow'), 'rack': None,
               # the kinds of newsreel/transitions.py: each its own sound, a hard cut none
               'move': ('whoosh', 'slow'), 'match': ('shimmer', ''), 'morph': ('paper', ''), 'wipe-by-object': ('whoosh', 'fast'),
-              'chapter': ('sub-drop', ''), 'inset': ('pop', 'small')}
+              'chapter': ('sub-drop', ''), 'inset': ('pop', 'small'), 'step': None}  # a diagram's next step: what changes moves, quietly
 # the scene modules still name a sound per scene kind for the marks they animate (until their scenes call motion());
 # these are the v2 families those names play
 LEGACY = {'pass': ('whoosh', 'slow'), 'rise': ('shimmer', ''), 'thud': ('impact', 'soft'), 'drop': ('sub-drop', ''),

@@ -43,6 +43,14 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | the stories to come, in quick shots (the loop turn) | `teaser` (`shots: [{label, icon \| img}]`, `images`) |
 | the identification sting, mid-video CTA, legal notice | `brand` (never the opening) |
 | the story's subject itself: the product, the device, the company mark, the repository, the key number | `hero` (`size`; fields from the story's subject) |
+| a series over time, a curve that grows, a peak | `plot` (full-frame diagram) |
+| parts and links, who talks to whom, what fails | `graph` (full-frame diagram) |
+| a share of a whole ("37 of 100") | `cells` (full-frame diagram) |
+| a process with a token going through, a step that fails | `pipeline` (full-frame diagram) |
+| a quantity next to known ones, orders of magnitude | `scale` (full-frame diagram) |
+| a ranking, rows to compare | `table` (full-frame diagram) |
+| the punchline in two or three words, nothing else | `stamp` (full-type shot) |
+| one number alone, with its unit and source | `figure` (full-type shot) |
 
 Unrelated metaphors (`weigh`, `stairs`, `funnel`, `puzzle`, `orbit`, `podium`, `conveyor`, `gears`, `route`, `target`, `trophy`, `thermometer`, `battery`, `sliders`) only when the sentence itself compares or speaks in an image (the locale's `director.comparison_cues`: "like", "than", "versus"...); otherwise the director shows the subject with the scene's labels instead.
 
@@ -59,6 +67,33 @@ The title acts with the voice instead of sitting still beside the object (`newsr
 | `label` | a tag attached to the object, inside its scene, so it moves with it (never on full-frame media) |
 
 After the story's first scene the build alternates `build`, `label` and `lower-third` (never the same twice in a row). The first scene's title is whole at frame 0, whatever its style. `video/scene-report.json` lists the style of each scene (`titles`) and the text on screen in the first seconds (`screen_text`, read by the mute test in [shorts.md](shorts.md)).
+
+## Diagrams that build across shots, type and number shots
+
+`newsreel/scenes_diagram.py` (fields and state at its top). A diagram fills the frame on a plain set (`#plate`): thin lines, two accents, a small label at the top (the scene's `title`), no card and no disc. Its lines draw themselves (GSAP DrawSVGPlugin), a curve whose axis rescales morphs (MorphSVGPlugin), a token travels along the rail (MotionPathPlugin), and type arrives word by word or letter by letter (SplitText). The plugins come with the pinned gsap 3.15 and are copied into the project and registered once by the build; a frame rendered twice is the same frame (`tests/test_diagrams.py`, with `NEWSREEL_RENDER_TESTS=1`). In the Short the plate takes the frame between the label and the captions.
+
+**Steps instead of scenes.** Declare a diagram once, with an `id` and its `steps`; later turns advance it with the same `type` and `id` and a `step` number, so the same diagram carries 20–40 seconds:
+
+```json
+{"type": "plot", "id": "growth", "title": "Stars by year", "unit": "stars",
+ "series": [{"label": "Stars", "points": [["2022", "120"], ["2023", "480"], ["2024", "1,300"]]},
+            {"label": "Forks", "points": [["2022", "40"], ["2023", "900"], ["2024", "2,600"]]}],
+ "steps": [{"series": [0]}, {"mark": [[0, 2]]}, {"series": [0, 1]}], "on": ["grew"]}
+{"type": "plot", "id": "growth", "step": 2, "title": "The peak", "on": ["peak"]}
+{"type": "plot", "id": "growth", "step": 3, "title": "Forks passed them", "on": ["Forks"]}
+```
+- A step sets keys of the diagram's state (`plot`: `series`, `mark`, `range`; `graph`: `nodes`, `edges`, `lit`, `cut`; `cells`: `fill`; `pipeline`: `upto`, `token`, `lit`, `fail`; `scale`: `upto`; `table`: `rows`, `sort`, `asc`, `highlight`); what it does not name stays. Without `steps` a diagram gets three.
+- A step that comes right after its diagram continues it: no exit, no entrance, the transition is `step`; only what the step changes moves, one change per word of `on` (more changes share the last word). A plot pushes the camera to the point it marks, a pipeline to the stage that fails, a table to the row it highlights.
+- A diagram in a single turn (no `step`, an `id` no other turn uses) plays its steps there, one section per step, the `on` words shared out in order.
+- Two steps of one diagram in a row are not "two equal types in a row".
+
+**Real data only.** Every number a diagram, a `stamp` or a `figure` shows (values, x labels, counts, cells) must be in the dossier entry of its story (`script/dossier.json`: its answers and its `data` series) or in what the narration of that story says; the build stops on any other ("Numbers outside the dossier"). A plot shows no axis ticks, only the values of its data. A diagram with no numbers in the dossier is a qualitative one (`graph`, `pipeline`) and shows no values.
+
+**Type and number shots.** `stamp` shows two or three words full frame, each arriving on its spoken word (`split: "chars"`: letter by letter); `figure` shows one number alone, counting up (`mode: "count"`) or locking in digit by digit (`mode: "lock"`), its `unit` under it and its `source`. They are the `full-type` size of the shot list.
+
+**The planner.** `make.auto_scenes` (with the dossier) gives a story whose dossier has a numeric series (`data`), several numbers in one answer, a share of a whole or a process told in steps a diagram (`plot`, `table` or `scale`, `cells`, `pipeline`) on the turns that talk about it, one step each (`scenes_diagram.place`), and every story a `stamp` (2–3 words of a late turn that carry it: a number, a name, a verb of change or a negation first, inside one clause) and, when it says a number, a `figure` (`scenes_diagram.type_shots`).
+
+**The minimal look.** The built-in style `minimal` (`nr` style picker, `styles.py`) sets `brand.look: "minimal"`: a near-black field, hairline outlines instead of cards, two accents, the headline as a small label at the top, no glow, stars or disc. It suits faceless explainers and makes the diagrams the subject.
 
 ## The cold open (the first seconds)
 
@@ -110,8 +145,9 @@ Charts and quotes from the dossier: when `script/dossier.json` has `facts` (writ
 - The scene after a `brand` sting or a `teaser` enters when they end (1.2–1.8 s; 0.6–0.9 s a shot), earlier than its `at` word if needed (`scenes.holds`).
 - The longest stretch without a visual change depends on the section of the edit plan (`video.rhythm`): 3 s in the hook, 3.6 s in the setup, 6 s in the body (8 s on a photo, clip or chart that moves by itself); a declared `hold` is exempt; `brand` scenes are exempt. A stretch over the limit gets camera accents across it (`scenes.fill_gaps`; a lens punch of the camera, `camera.accent`, when the lens is free, else the scene's accent: `rhythm.camera_fill`); one still over it fails: add a scene or words in `on`. Without `video/edit-plan.json` the same per-section limits apply (no beats).
 - **Variety is of shots, not of widgets** (`director.variety`, with a shot list): the shot size changes at least every 2 shots (three in a row at one size fail); no more than 2 shots in a row share a composition (the same kind standing the same way); each story with 3 shots or more shows at least 3 visual modes among object, type (full type, the brand card), media or evidence, chart (a number scene) and hero (the subject). Changing the object every turn is not variety; the planner meets these rules itself and a hand-edited list that breaks one fails the build.
-- A script without a shot list (an older edition) keeps the old rule: at least `video.min_scene_types_episode` / `..._short` different kinds, and in the episode no two equal kinds in a row (`make.auto_scenes` with `need` and `make.vary` still meet it: a repeated type is swapped for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build).
+- A script without a shot list (an older edition) keeps the old rule: at least `video.min_scene_types_episode` / `..._short` different kinds, and in the episode no two equal kinds in a row (`make.auto_scenes` with `need` and `make.vary` still meet it: a repeated type is swapped for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build); two steps of one diagram in a row are not two equal kinds, and do not count as three shots of one composition.
 - **Coherence** (`director.coherence`, run by `nr direct` and `nr validate`, code `shots`): in each story at least half of the shots show its subject (the hero, its official media, or on-screen text that names it), and a card's icon matches its label (a brand's logo only on a card that names the brand; a subject icon only on a card about that subject).
+- A diagram, `stamp` or `figure` that shows a number neither the dossier of its story nor its narration holds fails ("Numbers outside the dossier").
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).
 - Dates, versions and ranges ("60 to 90 days") go in `terminal`: `counter` and `price` animate numbers and would show intermediate values.
 
@@ -121,7 +157,7 @@ The edit has an arc, not a flat rhythm (`newsreel/rhythm.py`). `nr edit-plan <un
 
 - **Sections** with a density target (one visual change every N s; `video.rhythm`): `hook` 0–15 s every 1.5–2.5 s, `setup` to 60 s every 2.5–4 s, then `story n`, `payoff` and `close` at body density, every 3–6 s. A reference profile (`nr reference-profile --apply`) replaces a section's range with the references' `shot_seconds`.
 - **Beats**: `burst` (4–6 punch-in cuts under 1 s each, on the frame, at the start of each story and at the two-thirds moment), `hold` (1 s of stillness before a reveal; the `reveal` beat after it gets the riser, the ducked music and the impact), `interrupt` (the spoken key word in full-frame type, inverted colours, for 1 s: one between 25 and 40 s, then before 120 s pass without one), `rehook` (1.2 s card with the locale's "Coming up" and the next story's headline, on the re-hook sentence), `progress` (the story index, `2 / 3`, at a story's start).
-- **Actions on meaning**: `pace()` and the automatic scenes put the object's actions on the number, the name, the verb of change or the negation (`rhythm.rank`; the locale's `rhythm.change_verbs` and `rhythm.negations`), one per interval of the section; a stretch with only filler words is left to the camera. Every sixth word is the last resort only. `video/scene-report.json` → `rhythm.meaning` gives the share of actions on such words (the automatic scenes of the demo edition: 71%).
+- **Actions on meaning**: `pace()` and the automatic scenes put the object's actions on the number, the name, the verb of change or the negation (`rhythm.rank`; the locale's `rhythm.change_verbs` and `rhythm.negations`), one per interval of the section; a stretch with only filler words is left to the camera. Every sixth word is the last resort only. `video/scene-report.json` → `rhythm.meaning` gives the share of actions on such words (the automatic scenes of the demo edition: 79%; a stamp's or a figure's words arrive as they are said and are left out). In a turn that ends on a stamp or a figure, `pace()` re-picks the scene before it, on the words said before the type shot starts.
 - With a shot list (`video/shots.json`), the plan lists each shot's section and the beats inside it, and the bursts start on a story's first shot. The retention prior (`video.learn_from_retention`) is read for the beats: in `apply` mode a beat type the channel's retention table caps loses its optional uses; its suggestions are listed under `retention`.
 
 `nr check-rhythm <unit>` (in `produce`, after the build and before the render) compares the plan with the visual changes the build made (`video/scene-report.json` → `rhythm.events`; changes closer than 0.45 s count as one; bursts and cards are contrast, not density) and fails when:

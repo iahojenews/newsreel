@@ -44,7 +44,10 @@ MEDIA = {'photo', 'clip', 'gallery', 'spotlight', 'compare'}
 EVIDENCE = {'evidence', 'quote', 'browser', 'code', 'terminal', 'chat', 'receipt', 'envelope', 'idcard', 'search'}
 CHART = {'counter', 'towers', 'price', 'strike', 'bars', 'gauge', 'calendar', 'clock', 'pie', 'linechart', 'thermometer',
          'battery', 'progress', 'scoreboard', 'coin', 'rating'}
-TYPE = {'brand'}
+TYPE = {'brand', 'stamp', 'figure'}  # the full-type shots (scenes_diagram.py)
+DIAGRAMS = {'plot', 'graph', 'cells', 'pipeline', 'scale', 'table'}  # full-frame diagrams that build across shots (scenes_diagram.py)
+CHART = CHART | DIAGRAMS
+PLATES = DIAGRAMS | {'stamp', 'figure'}  # they fill the frame themselves: no framing scale
 OPENERS = {'brand', 'teaser'}  # the opening's fixed shots (#180): one shot each, never split nor led in
 # unrelated metaphors: shown only when the sentence itself compares or speaks in images (else the subject is shown)
 METAPHORS = {'weigh', 'stairs', 'funnel', 'puzzle', 'orbit', 'podium', 'conveyor', 'gears', 'route', 'target', 'trophy',
@@ -257,7 +260,7 @@ def size_of(kind: str) -> str:
         return 'evidence'
     if kind in TYPE:
         return 'full-type'
-    if kind == 'teaser':
+    if kind == 'teaser' or kind in DIAGRAMS:
         return 'wide'
     return 'medium'
 
@@ -339,7 +342,7 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
             prev_hero = bool(shots) and shots[-1]['kind'] == 'hero'
             own_read = READ * drawn_words({**scene, 'type': kind})
             # 1. the subject leads in (never at frame 0, never right after the subject itself, never over its own media)
-            if want >= 2 and sub and not first_scene and kind != 'hero' and kind not in MEDIA and not prev_hero:
+            if want >= 2 and sub and not first_scene and kind != 'hero' and kind not in MEDIA and kind not in PLATES and not prev_hero:  # a diagram's steps stay back to back
                 lead_size = 'wide' if not leads[sid] else HERO_LEAD[(leads[sid] - 1) % len(HERO_LEAD)]
                 lead_read = READ * drawn_words(hero_scene(sub, lead_size, sc.get('title') or '', said=t.get('text') or ''))
                 own_read = READ * max(0, drawn_words({**scene, 'type': kind}) - drawn_words({'type': 'x', 'title': sc.get('title')}))
@@ -364,7 +367,7 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
             if len(out) < want:
                 c0 = out[-1]['_t']
                 lo = max((ms[-1] + .8) if ms else c0 + MIN_SHOT, c0 + max(MIN_SHOT, own_read))
-                own = sub and kind != 'hero' and kind not in MEDIA
+                own = sub and kind != 'hero' and kind not in MEDIA and kind not in PLATES  # a diagram goes on: a closer framing of it
                 if te - lo >= MIN_SHOT and (own or sum(x['kind'] == kind for x in out) < 2):  # a scene shows in at most 2 shots
                     b = _between(ws, lo, te - MIN_SHOT, max(lo, te - target))
                     if b is not None:
@@ -403,6 +406,12 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
             first_scene = False
     _fix_sizes(shots)
     _fix_modes(shots)
+    named = {(x.get('story'), (x.get('scene') or {}).get('id')) for x in shots if x['kind'] in PLATES and x.get('subject')}
+    for n, x in enumerate(shots):  # a diagram that names the subject keeps showing it in its later steps and framings
+        sid_ = (x.get('scene') or {}).get('id') or ((shots[n - 1].get('scene') or {}).get('id') if x.get('reframe') and n else None)
+        key = (x.get('story'), sid_)
+        if x['kind'] in PLATES and key[1] and key in named and sub_of(x, subs):
+            x['subject'] = sub_of(x, subs)
     for n, s in enumerate(shots):
         prev = shots[n - 1] if n else None
         new_story = prev is not None and s.get('story') and prev.get('story') and s['story'] != prev['story']
@@ -419,6 +428,11 @@ def plan(turns: list[dict], subs: dict[str, dict], words: dict, ends: dict | Non
     return [{k: s.get(k) for k in ('id', 'turn', 'from_word', 'to_word', 'story', 'subject', 'size', 'kind', 'mode', 'camera',
                                      'transition', 'beat')} | ({'reframe': True} if s.get('reframe') else {'scene': s['scene']})
             | {'start': round(s['_t'], 2), 'end': round(s['_end'], 2)} for s in shots]
+
+
+def sub_of(shot: dict, subs: dict) -> str | None:
+    sub = subs.get(shot.get('story')) if shot.get('story') else None
+    return sub['id'] if sub else None
 
 
 def _last_word(ws, end: float) -> str | None:
@@ -555,7 +569,7 @@ def rows(scenes: list[dict], fmt: str = 'episode') -> list[dict]:
     for s in scenes:
         lay = s.get('layout') or 'center'
         out.append({'t': s['t'], 'kind': s['type'], 'size': s.get('size') or size_of(s['type']), 'layout': lay,
-                    'story': s.get('_story'), 'shot': s.get('shot')})
+                    'story': s.get('_story'), 'shot': s.get('shot'), 'step': bool(s.get('_continues'))})
         for at, size in s.get('reframes') or []:
             out.append({'t': at, 'kind': s['type'], 'size': size, 'layout': lay, 'story': s.get('_story'), 'shot': s.get('shot')})
     out.sort(key=lambda r: r['t'])
@@ -568,6 +582,8 @@ def variety(rs: list[dict]) -> list[str]:
     media or evidence, chart, hero) when it has 3 shots or more."""
     bad = []
     for a, b, c in zip(rs, rs[1:], rs[2:]):
+        if b.get('step') or c.get('step') or a['kind'] == b['kind'] == c['kind'] in PLATES:
+            continue  # a diagram changing state across its steps and framings is the point, not sameness
         if a['size'] == b['size'] == c['size']:
             bad.append(f'{a["t"]:.1f}–{c["t"]:.1f} s: three shots in a row at size {a["size"]}; change the size of one (wide, close, insert...)')
         if (a['kind'], a['layout']) == (b['kind'], b['layout']) == (c['kind'], c['layout']):
@@ -639,7 +655,7 @@ def frame(js, s: dict, sid: str, first: bool = False) -> None:
     """The shot's size on the scene's section (a scene kind draws itself at the medium size; the hero draws its own
     sizes), then each reframe inside it: a cut to another size at its word, the same object going on."""
     size = s.get('size')
-    if size in FRAMING and s['type'] != 'hero' and not first:
+    if size in FRAMING and s['type'] != 'hero' and s['type'] not in PLATES and not first:
         k, o = FRAMING[size]
         js.append(f'tl.set("#{sid}",{{scale:{k},transformOrigin:"{o}"}},{max(s["t"] - .03, 0):.3f});')
     for at, size in s.get('reframes') or []:

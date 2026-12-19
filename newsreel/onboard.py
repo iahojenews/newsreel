@@ -50,6 +50,7 @@ PALETTES = {  # key -> (label, the nine brand colors)
     'ocean': ('Ocean', dict(zip(_C, ('#0B1320', '#1C2E4A', '#4CC9F0', '#F72585', '#FFD60A', '#80ED99', '#FF5D73', '#F5F7FA', '#A9B4C2')))),
     'ember': ('Ember', dict(zip(_C, ('#140F0D', '#3A2018', '#FF6B35', '#F7C59F', '#FFE066', '#7BD389', '#E63946', '#FFF8F0', '#CDB8A8')))),
     'forest': ('Forest', dict(zip(_C, ('#0D1512', '#1E3A2F', '#52B788', '#F4A261', '#E9C46A', '#95D5B2', '#E76F51', '#F1F7F3', '#A7BDB2')))),
+    'graphite': ('Graphite', dict(zip(_C, ('#0A0A0C', '#1A1B1F', '#3FB6C9', '#F26B4F', '#F2C66D', '#7FC8A9', '#F26B4F', '#EDEBE6', '#8C9099')))),
     'paper': ('Paper', dict(zip(_C, ('#F7F4EE', '#E8E1D5', '#1D3557', '#E63946', '#F4A261', '#2A9D8F', '#C1121F', '#14213D', '#5C677D')))),
 }
 

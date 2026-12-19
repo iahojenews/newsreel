@@ -345,25 +345,50 @@
    "duration": 5.8908125,
    "scenes": [
     {
-     "type": "device",
-     "title": "Página *de testes*",
-     "name": "openui.com",
-     "items": [
+     "type": "pipeline",
+     "id": "fluxo",
+     "title": "Como *funciona*",
+     "stages": [
       {
-       "icon": "lucide:globe",
-       "label": "Testes"
+       "label": "Você descreve"
       },
       {
-       "icon": "lucide:layout-dashboard",
-       "label": "A tela"
+       "label": "Modelo de IA"
+      },
+      {
+       "label": "OpenUI monta"
+      },
+      {
+       "label": "Tela pronta"
       }
      ],
+     "branch": {
+      "at": 1,
+      "label": "IA cobra à parte"
+     },
+     "steps": [
+      {
+       "upto": 4,
+       "token": 0
+      },
+      {
+       "token": 2,
+       "lit": [
+        2
+       ]
+      },
+      {
+       "fail": 1
+      }
+     ],
+     "step": 1,
      "on": [
       "testes",
+      "descreva",
       "montada"
      ],
      "beats": [
-      "descreva"
+      "Ela aparece"
      ]
     }
    ]
@@ -384,26 +409,14 @@
    "duration": 6.190375,
    "scenes": [
     {
-     "type": "split",
+     "type": "pipeline",
+     "id": "fluxo",
+     "step": 2,
      "title": "*2 ressalvas*",
-     "left": {
-      "icon": "lucide:code",
-      "label": "Quem programa",
-      "value": "é para",
-      "tone": "info"
-     },
-     "right": {
-      "icon": "lucide:languages",
-      "label": "Idioma",
-      "value": "inglês",
-      "tone": "warn"
-     },
      "on": [
+      "ressalvas",
       "programa",
       "inglês"
-     ],
-     "beats": [
-      "ressalvas"
      ]
     }
    ]
@@ -424,26 +437,15 @@
    "duration": 5.93225,
    "scenes": [
     {
-     "type": "price",
+     "type": "pipeline",
+     "id": "fluxo",
+     "step": 3,
      "title": "Código grátis, *IA paga*",
-     "items": [
-      {
-       "label": "Código",
-       "value": "grátis",
-       "tone": "good"
-      },
-      {
-       "label": "Modelo de IA",
-       "value": "cobra",
-       "tone": "warn"
-      }
-     ],
      "on": [
-      "grátis",
-      "chave"
+      "cobra"
      ],
      "beats": [
-      "cobra"
+      "chave"
      ]
     }
    ]
@@ -475,9 +477,16 @@
      "on": [
       "token"
      ],
-     "beats": [
-      "golpe",
-      "Salve"
+     "beats": []
+    },
+    {
+     "type": "stamp",
+     "title": "Token?",
+     "text": "É golpe",
+     "at": "Se alguém",
+     "on": [
+      "é",
+      "golpe"
      ]
     }
    ]
@@ -498,13 +507,11 @@
    "duration": 5.6011875,
    "scenes": [
     {
-     "type": "counter",
-     "title": "*1.306* estrelas num dia",
-     "icon": "lucide:star",
-     "name": "OpenUI",
-     "sub": "GitHub Trending",
-     "to": "1.306",
-     "label": "estrelas num dia",
+     "type": "figure",
+     "title": "*Estrelas* num dia",
+     "value": "1.300",
+     "unit": "estrelas num dia",
+     "source": "GitHub Trending",
      "at": "E lembra",
      "on": [
       "1.300"

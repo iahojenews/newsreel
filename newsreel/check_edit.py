@@ -427,7 +427,7 @@ def variety_problems(shots: list[dict], s: dict) -> list[dict]:
     out = []
     for key, cap, label in (('type', s['kind_cap'], 'scene kind'), ('transition', s['transition_cap'], 'transition'),
                             ('entrance', s['entrance_cap'], 'entrance')):
-        vals = [x.get(key) for x in shots if x.get(key) not in (None, 'first', 'brand', 'end')]
+        vals = [x.get(key) for x in shots if x.get(key) not in (None, 'first', 'brand', 'end', 'step')]  # a diagram's next step is no cut
         if len(vals) < 4:
             continue
         sh = shares(vals); top = max(sh, key=sh.get)
@@ -436,7 +436,7 @@ def variety_problems(shots: list[dict], s: dict) -> list[dict]:
     run, n = s.get('transition_run', 3), 1
     for i, x in enumerate(shots[1:], 1):
         k, p = x.get('transition'), shots[i - 1].get('transition')
-        n = n + 1 if k and k == p and k != 'chapter' else 1
+        n = n + 1 if k and k == p and k not in ('chapter', 'step') else 1
         if n == run:
             out.append(problem('variety', f'{tc(shots[i - run + 1]["start"], x["end"])}: the transition "{k}" {run} times in a row; '
                                'vary the cut (match, move, morph, wipe-by-object).', [shots[i - run + 1]['start'], x['end']]))

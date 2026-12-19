@@ -11,7 +11,8 @@ import pytest
 from newsreel import motion, scenes
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENE_FILES = ('scenes.py', 'scenes_more.py', 'scenes_extra.py', 'scenes_media.py', 'scenes_short.py', 'scenes_evidence.py')
+SCENE_FILES = ('scenes.py', 'scenes_more.py', 'scenes_extra.py', 'scenes_media.py', 'scenes_short.py', 'scenes_evidence.py',
+               'scenes_diagram.py')
 RAW_EASE = re.compile(r'["\'](power[0-4]|sine|back|elastic|bounce|expo|circ|quad|cubic|quart|quint|strong|steps)(\.(in|out|inOut)\b|\()'
                       r'|ease:\s*[EB]\b|ease:\s*"(?!nr-)|\'"none"\'')
 

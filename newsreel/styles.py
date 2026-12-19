@@ -10,14 +10,18 @@ import json
 from . import onboard
 from .util import ROOT, cfg
 
-BUILTIN = {  # id -> (label, palette, font pair, music mood)
+BUILTIN = {  # id -> (label, palette, font pair, music mood[, look])
     'newsroom': ('Newsroom', 'night', 'modern', 'focus'),
     'neon': ('Neon', 'ocean', 'technical', 'tech'),
     'warm-talk': ('Warm talk', 'ember', 'friendly', 'warm'),
     'nature': ('Nature', 'forest', 'editorial', 'calm'),
     'magazine': ('Magazine', 'paper', 'editorial', 'calm'),
     'bold': ('Bold', 'ember', 'bold', 'bright'),
+    # a faceless explainer: near-black field, hairlines, two accents, a small label at the top, no card and no disc;
+    # the full-frame diagrams (scenes_diagram.py) are the subject
+    'minimal': ('Minimal', 'graphite', 'technical', 'focus', 'minimal'),
 }
+LOOKS = ('standard', 'minimal')  # brand.look: how the stage is dressed (scenes.MINIMAL_CSS)
 
 
 def folder():
@@ -25,11 +29,11 @@ def folder():
 
 
 def _builtin(sid):
-    label, pal, fonts, mood = BUILTIN[sid]
+    label, pal, fonts, mood, *rest = BUILTIN[sid]
     pair = next(p for p in onboard.FONT_PAIRS if p[0] == fonts)
     cols = dict(onboard.PALETTES[pal][1]); cols['brand'] = cols['primary']
     return {'id': sid, 'label': label, 'own': False, 'colors': cols, 'fonts': {'display': pair[2], 'body': pair[3]},
-            'music': f'brand/music/{mood}.wav', 'mood': mood}
+            'music': f'brand/music/{mood}.wav', 'mood': mood, 'look': rest[0] if rest else 'standard'}
 
 
 def all_styles() -> list[dict]:
@@ -53,7 +57,7 @@ def get(sid: str) -> dict:
 def current(name: str) -> dict:
     b = cfg('brand') or {}
     return {'label': name.strip()[:40], 'colors': dict(b.get('colors') or {}), 'fonts': dict(b.get('fonts') or {}),
-            'music': b.get('music') or '', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain')}
+            'music': b.get('music') or '', 'look': b.get('look') or 'standard', 'music_gain': b.get('music_gain'), 'sfx_gain': b.get('sfx_gain')}
 
 
 def active() -> str | None:
@@ -61,13 +65,14 @@ def active() -> str | None:
     None after a change by hand. The owner's own styles win over a built-in one with the same look."""
     b = cfg('brand') or {}
     colors, fonts, music = b.get('colors') or {}, b.get('fonts') or {}, b.get('music') or ''
+    look = b.get('look') or 'standard'
 
     def same(want: dict, have: dict) -> bool:
         return all(str(have.get(k) or '').lower() == str(v or '').lower() for k, v in want.items())
 
     for x in sorted(all_styles(), key=lambda x: not x['own']):
         if x.get('colors') and same(x['colors'], colors) and same(x.get('fonts') or {}, fonts) \
-                and (x.get('music') or '') == music:
+                and (x.get('music') or '') == music and (x.get('look') or 'standard') == look:
             return x['id']
     return None
 
@@ -93,7 +98,7 @@ def patch(s: dict) -> dict:
     if s.get('mood'):
         from . import sound
         sound.write_bed(s['mood'], ROOT / 'brand' / 'music')
-    p = {'colors': s['colors'], 'fonts': s['fonts'], 'music': s.get('music') or ''}
+    p = {'colors': s['colors'], 'fonts': s['fonts'], 'music': s.get('music') or '', 'look': s.get('look') or 'standard'}
     for k in ('music_gain', 'sfx_gain'):
         if s.get(k) is not None:
             p[k] = s[k]

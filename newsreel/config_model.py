@@ -133,6 +133,7 @@ class Brand(Section):
     logo: str = ''
     colors: Colors
     fonts: Fonts
+    look: Literal['standard', 'minimal'] = 'standard'  # minimal: near-black field, hairlines, a small top label (scenes.MINIMAL_CSS)
 
 
 class Voice(Section):

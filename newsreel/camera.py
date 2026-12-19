@@ -46,7 +46,7 @@ TIMING = {'pan': ((.8, 1.1), 'travel'), 'push': ((.8, 1.0), 'travel'), 'pull': (
           'whip': ((.3, .4), 'travel'), 'orbit': ((1.0, 1.2), 'travel'), 'rack': ((.6, .8), 'travel')}
 ROTATION = ('pan', 'push', 'whip', 'pull', 'rack', 'orbit')  # the order the camera takes moves in when nothing asks
 CUT_KINDS = ('brand', 'teaser')  # fixed-length opening shots: hard cuts in and out
-OTHER_KINDS = ('cut', 'match', 'morph', 'wipe-by-object', 'chapter', 'inset')  # transitions.py kinds the camera does not travel
+OTHER_KINDS = ('cut', 'match', 'morph', 'wipe-by-object', 'chapter', 'inset', 'step')  # transitions.py kinds the camera does not travel
 PUSH_K = .42  # a pushed-to detail is this size of the previous object (a pull: the inverse)
 LEVELS = (-1, 2)  # how far pushes and pulls may nest (pushes minus pulls) before the camera must go the other way
 GAP = 1.12  # a pan lands the next object this many half-widths away: the previous one leaves the frame as it lands

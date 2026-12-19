@@ -1185,7 +1185,7 @@ def _scene(kind: str, head: str, labels: list[str], names: set) -> dict:
 
 
 def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos: dict | None = None, need: int = 0,
-                evidence: dict | None = None, facts: dict | None = None) -> list[dict]:
+                evidence: dict | None = None, facts: dict | None = None, dossier: dict | None = None) -> list[dict]:
     """A scene for each turn. Its headline and cards come from `texts` (scene_text: written from the story), else
     from the turn's first clause; the actions sit on spoken words (pace() re-times them from the voice). The first
     turn is the cold open: a content scene picked like any other (the strongest fact, never the logo card). The
@@ -1197,7 +1197,10 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
     labels do not fit. `evidence` (story id -> evidence.plan()'s capture) puts the official page on the turn that
     states the key fact (evidence.place). `facts` (story id -> the dossier's verified `numbers` and `quotes`,
     dossier_facts) feeds the charts and the quote: with it, a chart shows only those numbers, labelled with their
-    source, never values made from the turn's words, and a quote card shows the real quote and who said it."""
+    source, never values made from the turn's words, and a quote card shows the real quote and who said it.
+    With the `dossier` (script/dossier.json), a story with a numeric series, several numbers or a
+    process in it shows a full-frame diagram on the turns that talk about it, one step each (scenes_diagram.place);
+    every story gets a stamp and, when it says a number, a figure (scenes_diagram.type_shots)."""
     from . import checks
     out, texts, prev, photos, story, used = [], texts or {}, None, photos or {}, None, set()
     charted: set = set()  # the stories whose sourced numbers already made a chart
@@ -1287,8 +1290,9 @@ def auto_scenes(turns: list[dict], title: str, texts: dict | None = None, photos
         opening(t, k, ident, loop, turns, texts, photos, title, ws)
         prev = t['scenes'][-1]['type']; used.update(x['type'] for x in t['scenes'])
         out.append(t)
+    from . import scenes_diagram
     from .evidence import place
-    return vary(place(out, evidence or {}), need)
+    return scenes_diagram.type_shots(scenes_diagram.place(vary(place(out, evidence or {}), need), dossier))
 
 
 def _later(ws: list[str], skip: int, n: int) -> tuple[str | None, list[str]]:
@@ -1651,7 +1655,8 @@ def vary(out: list[dict], need: int) -> list[dict]:
         if not t.get('scenes'):
             continue
         sc = t['scenes'][-1]
-        if sc['type'] in ('brand', *MEDIA_KINDS) or sum(last(x) == sc['type'] for x in out) < 2:
+        if sc['type'] in ('brand', *MEDIA_KINDS, 'plot', 'graph', 'cells', 'pipeline', 'scale', 'table', 'stamp', 'figure') \
+                or sum(last(x) == sc['type'] for x in out) < 2:
             continue
         near = {last(out[j]) for j in (k - 1, k + 1) if 0 <= j < len(out)}
         text = t.get('text') or ''
@@ -1677,6 +1682,16 @@ def direct(unit: Path, force: bool = False) -> dict:
     from . import director
     got = director.write_plan(unit, force)
     return {**got, 'problems': director.coherence(got)}
+
+
+def dossier_of(unit: Path) -> dict:
+    """The edition's dossier (script/dossier.json), for the diagrams auto_scenes picks; {} without one."""
+    f = Path(unit).parent / 'script' / 'dossier.json'
+    try:
+        got = read(f) if f.exists() else {}
+    except (OSError, ValueError):
+        got = {}
+    return got if isinstance(got, dict) else {}
 
 
 def story_photos(d: dict) -> dict:
@@ -1706,23 +1721,38 @@ def pace(unit: Path, every: float | None = None) -> int:
             t['scenes'] = t['scenes'][1:]; changed += 1  # the voice came faster than planned: no logo in the first seconds
             if not t['scenes']:
                 t.pop('scenes')
-        sc = (t.get('scenes') or [None])[-1]
-        if not words or not sc or sc['type'] == 'brand':
+        scs = t.get('scenes') or []
+        if not words or not scs or scs[-1]['type'] == 'brand':
             continue
-        start = words[0]['start']
+        # the last scene that acts (a type shot, stamp or figure, arrives on its own words): its words end where a
+        # type shot after it starts
+        idx = max((k for k, x in enumerate(scs) if x['type'] not in ('brand', 'stamp', 'figure')), default=None)
+        if idx is None:
+            continue
+        sc = scs[idx]
+        start, stop = words[0]['start'], float('inf')
         if sc.get('at'):
             try:
                 start = scenes.find(words, sc['at'], start, t['id'])
             except SystemExit:  # the turn no longer says the scene's first word (its text was fixed): the scene starts with the turn
                 sc.pop('at', None); changed += 1
+        if idx + 1 < len(scs) and scs[idx + 1].get('at'):
+            try:
+                stop = scenes.find(words, scs[idx + 1]['at'], start, t['id'])
+            except SystemExit:
+                pass
         kinds = [k for _, k, _ in rhythm.rank([w['text'] for w in words], lex)]
         cand = [(w['start'], ' '.join(scenes.norm(w['text'])), rhythm.SCORE[k]) for w, k in zip(words, kinds)
-                if w['start'] > start + .01 and scenes.norm(w['text'])]
+                if start + .01 < w['start'] < stop - .01 and scenes.norm(w['text'])]
         cand = [c for c in cand if len(c[1]) > 1]
         spoken = [(w['start'], ' '.join(scenes.norm(w['text']))) for w in words]
         pick = rhythm.pick_actions(cand, start, step, 0, holds, spoken)  # a word said earlier would be found there instead
         key = 'lines' if sc['type'] == 'terminal' else 'items'
-        if isinstance(sc.get(key), list):
+        if sc['type'] in ('plot', 'graph', 'cells', 'pipeline', 'scale', 'table'):  # a diagram's data is never cut: one word per change
+            while len(pick) < min(3, len(cand)):
+                times = [start] + [cand[i][0] for i in pick]
+                pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
+        elif isinstance(sc.get(key), list):
             from .scenes_more import EXTRA_MARK
             extra = 1 if sc['type'] in ('merge', 'replace') else EXTRA_MARK.get(sc['type'], 0)  # a closing action (or the query)
             sc[key] = sc[key][:max(1, len(cand) - extra)]  # no more items than spoken words
@@ -1947,7 +1977,8 @@ def revise(unit: Path, s, rounds: int = 3) -> bool:
                 new = faithful(turns[t['id']]['text'], t['text'].strip())
                 if new:
                     turns[t['id']].update(text=new, voice_text=new)
-        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'), story_photos(d), min_kinds(d.get('format')))
+        d['script_turns'] = auto_scenes(list(turns.values()), d.get('title') or '', d.get('scene_text'), story_photos(d), min_kinds(d.get('format')),
+                                        dossier_of(unit))
         write(unit, d)
     per, general = _problems(unit)
     return not per and not general
@@ -1999,7 +2030,7 @@ def script(unit: Path, reuse_draft: bool = False) -> dict:
         print(f'  evidence capture skipped: {e}', flush=True)
     d = read(unit)
     d['script_turns'] = auto_scenes(d['script_turns'], d.get('title') or '', texts, story_photos(d), min_kinds(d.get('format')),
-                                    story_evidence(d), dossier_facts(unit)); write(unit, d)
+                                    story_evidence(d), dossier_facts(unit), dossier_of(unit)); write(unit, d)
     ok = not any(_problems(unit))
     return {'turns': len(d['script_turns']), 'by': r['by'], 'checks_ok': ok}
 

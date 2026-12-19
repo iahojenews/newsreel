@@ -51,6 +51,7 @@ VERSION = 1
 DENSITY = ('hook', 'setup', 'body')
 BEATS = ('burst', 'hold', 'reveal', 'interrupt', 'rehook', 'progress')
 MEANING = ('number', 'entity', 'change', 'negation')
+TYPE_SHOTS = ('stamp', 'figure')  # scenes_diagram.TYPE_SHOTS: words that arrive as they are said
 CONTRAST = ('cut', 'interrupt', 'rehook', 'progress')  # the beats' own changes: contrast on top of the steady density
 SCORE = {'number': 4, 'entity': 3, 'change': 2, 'negation': 2, 'content': 1, 'filler': 0}
 MOVING = {'photo', 'clip', 'gallery', 'spotlight', 'compare', 'linechart', 'bars', 'towers'}  # moves by itself
@@ -644,7 +645,8 @@ def camera_fill(js, i: int, t: float, accent) -> None:
 
 
 def meaning(scenes: list[dict], aligned: list[dict], lex: dict | None = None) -> dict:
-    """How many of the scenes' actions land on a number, a name, a verb of change or a negation (scene report)."""
+    """How many of the scenes' actions land on a number, a name, a verb of change or a negation (scene report). The
+    type shots (stamp, figure: newsreel/scenes_diagram.py) are left out: their words arrive as they are said."""
     lex = lex or lexicon()
     spoken = []
     for c in aligned or []:
@@ -655,6 +657,8 @@ def meaning(scenes: list[dict], aligned: list[dict], lex: dict | None = None) ->
     kinds: dict = {}
     n = hits = 0
     for s in scenes:
+        if s.get('type') in TYPE_SHOTS:  # a stamp's or a figure's words arrive as they are said: no action was chosen
+            continue
         for m in s.get('marks') or []:
             w = min(spoken, key=lambda x: abs(x[0] - m)) if spoken else None
             if not w or abs(w[0] - m) > .06:
