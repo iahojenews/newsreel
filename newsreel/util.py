@@ -20,6 +20,24 @@ CHANNEL = None                          # set by use_channel(): None is the defa
 CHANNEL_NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,39}$')
 EXAMPLE = ROOT / 'config' / 'channel.example.json'
 ENGINE = ROOT / 'engine'               # node_modules for HyperFrames, GSAP and icons
+
+
+def engine_versions():
+    """(pinned, installed) HyperFrames versions: engine/package.json against engine/node_modules. Installed is None
+    when it is not there. An in-place app update replaces package.json but leaves node_modules (packaging/keep.txt),
+    so the two differ until `npm ci` runs again."""
+    import json
+    def ver(path, pick):
+        try: return pick(json.loads(path.read_text(encoding='utf-8')))
+        except (OSError, ValueError, KeyError, TypeError): return None
+    return (ver(ENGINE / 'package.json', lambda d: d['dependencies']['hyperframes']),
+            ver(ENGINE / 'node_modules' / 'hyperframes' / 'package.json', lambda d: d['version']))
+
+
+def engine_current():
+    """True when the installed HyperFrames is the one engine/package.json pins."""
+    pinned, installed = engine_versions()
+    return installed is not None and installed == pinned
 MODELS = ROOT / 'models'               # Whisper and VoxCPM weights
 FONTS = ROOT / 'brand' / 'fonts'
 

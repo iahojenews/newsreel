@@ -123,3 +123,42 @@ automatically.
 **Consequences.** Until the owner runs the PoC and the rest of the measurements, Claude stays the
 writer and hybrid stays opt-in. The committed snapshot is all-pending by design; regenerate it, never
 fill numbers in by hand.
+
+### ADR-004: HyperFrames pinned at 0.10.49 (2026-12-19, #197)
+
+**Context.** `engine/package.json` pinned 0.10.23. The release notes of 0.10.24 to 0.10.49 (26 releases, 2026-12-08 to 2026-12-18) were read for what touches the scene engine. Only 0.10.31 lists a breaking change, and it is in the Studio/parsers packages (`@hyperframes/parsers/timeline-lanes-html` moved), which newsreel does not use. The commands newsreel calls (`init`, `render`, `snapshot`, `browser ensure`) keep the same flags; `render --help` differs only in one sentence about `--refuse-outside-files`.
+
+**What the renderer gained that matters here**
+
+| Area | Releases | Relevant to us |
+|---|---|---|
+| Speed | .35, .38–.42, .46 | faster standard x264 preset, direct yuv420 compositing, faster WAV slicing, parallel capture workers started together, large CSS blurs pre-baked in software capture, fewer repeated browser checks |
+| Disk and memory | .26, .31, .41, .46 | one copy of each remote download while planning (about half the disk), captured frames removed before the mux, no memory leak between renders in a long-lived process, capped concurrent ffprobe checks |
+| Fewer silent failures | .29, .34, .41, .47 | one worker when Chrome has no WebGL instead of refusing, clear failure when Linux has no fonts (instead of blank text), a Chrome that dies opening the render page says why, a watchdog that counts redraws as progress |
+| GPU encoding | .24, .31, .40 | a GPU render over 4096 px falls back to libx264; the hardware encoder is tried at the render's own size first; deferred GPU seeks |
+| Motion blur | .28, .37, .38, .42 | opt-in (`data-motion-blur="on"` on the root), fewer redraws of WebGL canvases, faster with large blurs |
+| Audio | .27, .33, .37 | audio reads wait for a fresh upload, parallel mixing, capped FX chains |
+| Chrome | .34 | renders on Chrome 160+ stay fast and correct; the repo pins chrome-headless-shell 158 |
+
+**Measured** (the demo Short `examples/openui`, 1080x1920, 76 s, 30 fps, 2,289 frames; Linux cloud container, 4 workers, `nr demo`, same machine and project for both versions, one run each):
+
+| | 0.10.23 | 0.10.49 |
+|---|---|---|
+| Draft render | 90.8 s | 91.0 s |
+| Delivery render | 128.0 s | 131.6 s |
+| Peak memory of the largest process | 416 MB / 419 MB | 416 MB / 419 MB |
+| Delivery MP4 | 76,135,307 B | 76,129,327 B |
+| `engine/node_modules` | 139 MB | 140 MB |
+| Draft frames bit-identical | 1,661 of 2,289 | |
+| Draft, lowest PSNR of any frame | 46.6 dB | |
+| Delivery, lowest PSNR of any frame | 52.2 dB (libx264 at 6 Mb/s, so the bytes differ; 6 of 2,289 frames identical) | |
+
+Same frame count, duration and audio. No visual regression: every frame is above 46 dB (differences below what an eye sees). Render time did not improve on this demo, which has no heavy blur or remote media, so the gains in the table are not claimed for it. The reference machines were not available to the session; render time and disk on the reference machines (issue acceptance, point 2) are still to be recorded there with `nr demo` on each version.
+
+**Decision per feature**
+
+- **Keep the pin exact** (`0.10.49`, no range). Upgrade by editing both `engine/package.json` and the lockfile in one PR (`scripts/sync_package_data.py` copies them into the package).
+- **Motion blur**: nothing of ours does it today (the only `blur()` in the scenes is a static CSS blur behind photos), so there is nothing to delete. It stays off by default; the camera/look milestone can switch it on per composition and measure it.
+- **Sub-compositions per story, renderer clips and transitions, audio mixing**: not evaluated in this change. Our scenes, transitions (`#cut`) and FFmpeg mix still do these, and nothing was removed. They are open for the milestone that needs them.
+
+**Upgrade of an existing install.** An in-place app update replaces `engine/package.json` and the lockfile (they are in the release's `files.json`) but leaves `engine/node_modules/` alone (`packaging/keep.txt`), so the old HyperFrames kept running and nothing said so. `util.engine_current()` now compares the pinned version with the installed one: `newsreel doctor` fails the check with the fix (`newsreel setup-install engine`, which runs `npm ci`), and the app's welcome screen lists the engine as not installed again until it is. `tests/test_engine_pin.py` covers it.
