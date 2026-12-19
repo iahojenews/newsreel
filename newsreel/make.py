@@ -125,20 +125,69 @@ def _ask(s, prompt: str, schema: dict, max_tokens: int = 6000) -> dict:
 BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 
 
-def _get(url: str, timeout: int = 20) -> bytes:
-    """A feed or page. Some sites answer 403 to anything that is not a browser: then once more as one.
-    Some send gzip even when it was not asked for (g1): it is opened here."""
-    import gzip
+PAGE_LIMIT = 8_000_000  # a feed or a page; anything longer is refused rather than cut
+
+
+class Incomplete(OSError):
+    """A download that hit its size limit or ended before its Content-Length: never used half-read (#201)."""
+
+
+def _open(url: str, timeout: int):
+    """The response for a URL. Some sites answer 403 to anything that is not a browser: then once more as one."""
     import urllib.error
     for ua in (UA, BROWSER_UA):
         req = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': '*/*'})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - http(s) only, checked by the callers
-                body = r.read(3_000_000)
-            break
+            return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 - http(s) only, checked by the callers
         except urllib.error.HTTPError as e:
             if e.code != 403 or ua == BROWSER_UA:
                 raise
+
+
+def _stream(r, url: str, limit: int, sink) -> int:
+    """Copies the response to `sink` in 1 MB pieces; raises Incomplete past `limit` or short of Content-Length."""
+    want = (r.headers.get('Content-Length') or '').strip()
+    if want.isdigit() and int(want) > limit:
+        raise Incomplete(f'{url}: {int(want):,} bytes, over the limit of {limit:,}')
+    got = 0
+    while True:
+        piece = r.read(1 << 20)
+        if not piece:
+            break
+        got += len(piece)
+        if got > limit:
+            raise Incomplete(f'{url}: over the limit of {limit:,} bytes')
+        sink(piece)
+    if want.isdigit() and got < int(want):
+        raise Incomplete(f'{url}: only {got:,} of {int(want):,} bytes arrived')
+    return got
+
+
+def fetch(url: str, limit: int, timeout: int = 30) -> bytes:
+    """A whole file kept in memory (a photo), or Incomplete."""
+    parts: list[bytes] = []
+    with _open(url, timeout) as r:
+        _stream(r, url, limit, parts.append)
+    return b''.join(parts)
+
+
+def download(url: str, dest, limit: int, timeout: int = 60) -> int:
+    """A whole file streamed to `dest` (a video); on any failure the partial file is removed and the error raised."""
+    from pathlib import Path
+    dest = Path(dest)
+    try:
+        with _open(url, timeout) as r, dest.open('wb') as f:
+            return _stream(r, url, limit, f.write)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+
+
+def _get(url: str, timeout: int = 20, limit: int = PAGE_LIMIT) -> bytes:
+    """A feed or page, whole or not at all (Incomplete).
+    Some send gzip even when it was not asked for (g1): it is opened here."""
+    import gzip
+    body = fetch(url, limit, timeout)
     if body[:2] == b'\x1f\x8b':
         try:
             body = gzip.decompress(body)
