@@ -36,6 +36,8 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | step by step, a process | `flow` |
 | a value that changed | `strike` |
 | pros and cons, weight on each side | `weigh` |
+| the key fact, as the official page says it | `evidence` (planned by the build's research, see §Evidence shots) |
+| a direct quote of a named person or organization | `quote` (the dossier's real quote and speaker, with the speaker's official photo when it has one) |
 | the stories to come, in quick shots (the loop turn) | `teaser` (`shots: [{label, icon \| img}]`, `images`) |
 | the identification sting, mid-video CTA, legal notice | `brand` (never the opening) |
 
@@ -61,6 +63,19 @@ The official media scenes (`photo`, `clip`, `gallery`, `spotlight`, `compare`, a
 
 A photo scene may set `"look": "flat"` (today's look, only the face focus), `"depth"` or `"cutout"` to ask for one; `video.vision: false` in the configuration turns the pack off for the channel. Privacy: the largest face is the subject, with any face at least half its area; every other face (a bystander) is blurred in the copy the video shows, and that photo keeps its blurred copy whole (no planes, no cutout). When even the largest face is under 0.5% of the photo (a crowd behind a product), every face is blurred. The policy is unchanged: only official media, with its credit; a cutout or a depth move is still that photo, and nothing generates imagery of real people or products.
 
+## Evidence shots (the receipts)
+
+The signature move of a news explainer: the real page on screen, the camera scrolls to the paragraph and pushes in, and a highlighter draws over the sentence as the narrator says it (`evidence`, `newsreel/scenes_evidence.py`). It proves the claim and it is motion with meaning, so use it for the fact the story stands on, not for colour.
+
+- **Planned, not drawn.** After the official photos, `evidence.plan` (in `nr make`'s script step) takes each story's official page (a source that is the company's own page, or the official page the outlet pointed to: the photo's page), finds the passage that states what one of the story's turns says (at least 3 shared words, numbers count twice, at most 20 words: a passage, not the article) and captures it with the renderer's own headless Chrome. The story keeps it as `evidence` and `make.auto_scenes` puts it on that turn: at most `video.evidence_per_story` (default 1; 0 turns it off), never on the cold open, the sign-off, a sting or the teaser, never next to another evidence shot. A repository story shows its real GitHub page (the README heading) on the turn after the terminal that shows its address.
+- **Exact highlight.** The quote is found by text in the captured page's DOM and each word's boxes are measured there (`boxes`), so the strokes cover exactly the quoted words; the highlight starts on the first word of `on` and has covered the quote by the second. A quote that is not on the page gives no shot (never a stand-in) and one plain line in the log says why, as does a page that is not official, is disallowed by `robots.txt`, answers an error, asks for a login or sits behind a paywall.
+- **Material.** `paper` (a news page) or `browser` (a product or repository page: the address bar shows the site). In the episode the page takes the whole frame, like a photo. "Source: <publisher>" stays under it for the whole shot.
+- **Privacy.** E-mail addresses and the names in `video.evidence_blur` (private people) are blurred in the still; a quote that holds any of them is never highlighted (no shot). Faces on the page go through the visual pack like an official photo's bystanders.
+- **The edit check.** `evidence` is an evidence kind (it may show more than `max_words`), and its timeline entry carries `beat: interrupt` for the rhythm plan and the retention report.
+- **The director** builds one from any source with `evidence.evidence_scene(url, folder, name, story, quote=...)` (or `selectors=` for a page element), which returns the scene or the reason there is none; it still needs `title`, `at` and two `on` words.
+
+Charts and quotes from the dossier: when `script/dossier.json` has `facts` (written by the research), `linechart`, `bars` and `towers` show only the story's verified numbers, each with its label and "Source: <publisher>" under the chart, on the turn that states one of them; without numbers there, no numeric chart is built (a turn's words never become chart values). A `quote` card takes the dossier's real quote and who said it.
+
 ## Rules the build checks
 
 - The scene after a `brand` sting or a `teaser` enters when they end (1.2–1.8 s; 0.6–0.9 s a shot), earlier than its `at` word if needed (`scenes.holds`).
@@ -80,7 +95,7 @@ The manifest does not prove the pixels, so the pixels are measured: `nr check-ed
 | 3 | Composition: where the visual mass of a frame sits (a coarse grid of how far each pixel stands out from the background), one frame per shot | more than `same_composition_share` (40%) of the shots share one composition, or `same_composition_run` (3) in a row do |
 | 4 | Shot lengths per section (chapters) | the median outside `shot_median_seconds`, or monotony: (p90 − p10) / median under `monotony_band` |
 | 5 | Scene kind, transition and entrance of each shot (the scene report's `timeline`) | one of them above `kind_cap` / `transition_cap` / `entrance_cap` |
-| 6 | Words on screen per shot | N words on screen for less than N × `seconds_per_word` (0.25 s), or more than `max_words` (12) outside an evidence kind (`evidence_kinds`: quote, photo, browser, code...) |
+| 6 | Words on screen per shot | N words on screen for less than N × `seconds_per_word` (0.25 s), or more than `max_words` (12) outside an evidence kind (`evidence_kinds`: evidence, quote, photo, browser, code...) |
 | 7 | Text found in the pixels (no OCR): letter height on a 6-inch phone, contrast over the pixels around it | letters under `min_text_mm` (0.8 mm), contrast under `min_contrast` (3:1) |
 | 8 | Safe areas (Shorts): text under the platforms' title, buttons or status bar (`safe_areas`, fractions of the frame) | a line of text inside one |
 | 9 | Audio: loudness, true peak, voice over music and effects per section, effect repetition (`video/project/sound-log.json`), silence | off −14 LUFS ± 1, true peak over −1 dBTP, voice less than 9 dB over the rest, the same effect 4 times in a row or over half of all effects, silence over 1.5 s that is not a declared hold |

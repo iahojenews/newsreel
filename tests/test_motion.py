@@ -11,7 +11,7 @@ import pytest
 from newsreel import motion, scenes
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENE_FILES = ('scenes.py', 'scenes_more.py', 'scenes_extra.py', 'scenes_media.py')
+SCENE_FILES = ('scenes.py', 'scenes_more.py', 'scenes_extra.py', 'scenes_media.py', 'scenes_evidence.py')
 RAW_EASE = re.compile(r'["\'](power[0-4]|sine|back|elastic|bounce|expo|circ|quad|cubic|quart|quint|strong|steps)(\.(in|out|inOut)\b|\()'
                       r'|ease:\s*[EB]\b|ease:\s*"(?!nr-)|\'"none"\'')
 
@@ -26,7 +26,8 @@ def sample(kind):
                 pct_label='of all', value='4.5', text='a short quote said out loud', lines=[{'text': 'npm i x'}] * 3, into='All',
                 items=_items(), left=side, right={**side, 'n': 2}, before={'value': '100', 'label': 'before'},
                 after={'value': '20', 'label': 'after'}, badge='Badge', then={'value': '7', 'label': 'then'},
-                src='assets/photos/a.jpg', srcs=['assets/photos/a.jpg'] * 3, credit='Acme', shots=[{'label': 'One', 'icon': 'lucide:star'}, {'label': 'Two', 'icon': 'lucide:star'}], marks=[1.0, 1.6, 2.2, 2.8, 3.4], beat_marks=[])
+                src='assets/photos/a.jpg', srcs=['assets/photos/a.jpg'] * 3, credit='Acme', shots=[{'label': 'One', 'icon': 'lucide:star'}, {'label': 'Two', 'icon': 'lucide:star'}], marks=[1.0, 1.6, 2.2, 2.8, 3.4], beat_marks=[],
+                size=[1280, 900], boxes=[[[100, 400, 60, 22]], [[166, 400, 80, 22]]], quote='two words', page='https://acme.example/news')
 
 
 @pytest.fixture(autouse=True)

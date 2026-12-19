@@ -53,7 +53,7 @@ DEFAULTS = {
     'entrance_cap': 0.75,           # no entrance kind on more than this share of the entrances
     'seconds_per_word': 0.25,       # a text of N words needs N x this on screen
     'max_words': 12,                # words on screen at once, outside an evidence shot
-    'evidence_kinds': ['quote', 'photo', 'video', 'browser', 'chat', 'code', 'terminal', 'receipt', 'gallery', 'envelope', 'idcard'],
+    'evidence_kinds': ['evidence', 'quote', 'photo', 'video', 'browser', 'chat', 'code', 'terminal', 'receipt', 'gallery', 'envelope', 'idcard'],
     'phone_inches': 6.0,            # the frame is scaled to fit a screen this big (diagonal, 16:9)
     'min_text_mm': 0.8,             # smallest letter (x-)height on that screen
     'min_contrast': 3.0,            # WCAG contrast of text over the pixels around it
@@ -310,7 +310,7 @@ def rhythm(lengths: list[float]) -> dict:
 
 
 # ------------------------------------------------------------------ 5-6. scene report: variety, text load
-SKIP_TEXT = {'type', 'icon', 'image', 'images', 'video', 'src', 'srcs', 'layout', 'tone', 'ui', 'cut', 'marks', 'beat_marks', 'color',
+SKIP_TEXT = {'type', 'icon', 'beat', 'material', 'size', 'boxes', 'page', 'image', 'images', 'video', 'src', 'srcs', 'layout', 'tone', 'ui', 'cut', 'marks', 'beat_marks', 'color',
              'transition', 'entrance', 'hold', 'start', 'end', 'length', 't', 'words'}
 
 
@@ -343,7 +343,8 @@ def scene_timeline(scenes: list[dict], speech: float, duration: float) -> list[d
         out.append({'t': round(s['t'], 3), 'end': round(end, 3), 'type': s['type'], 'title': str(s.get('title') or '').replace('*', ''),
                     'words': screen_words(s), 'marks': len(s.get('marks') or []),
                     'entrance': s.get('entrance') or ('first' if i == 0 else s.get('_family') or 'push-in'),  # the motion family
-                    'transition': None if i == 0 else s.get('transition') or ('cut' if s.get('cut') else 'push')})
+                    'transition': None if i == 0 else s.get('transition') or ('cut' if s.get('cut') else 'push'),
+                    **({'beat': s['beat']} if s.get('beat') else {})})  # an evidence shot is an interrupt beat (#189)
     if out and duration - speech > 1.0:  # a Short's end card: a declared hold after the last word
         out[-1]['end'] = round(speech, 3)
         out.append({'t': round(speech, 3), 'end': round(duration, 3), 'type': 'end', 'title': '', 'words': 0, 'marks': 0,

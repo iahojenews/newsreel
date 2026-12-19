@@ -30,6 +30,7 @@ Types (number of words in `on`):
   brand    (0)   title, sub                                                    channel logo (identification sting, CTA, notice; never the opening)
   photo    (n)   image (in the episode folder), credit, [look]                 the official photo, full screen, with its credit;
                                                                                look: flat|depth|cutout (visual pack, vision.py)
+  evidence (2)   image, size, boxes, quote, credit, page [, material]  the official page, the quote highlighted (scenes_evidence.py)
   teaser   (0)   shots: [{label, icon | img}], images              2-3 quick shots of the stories to come (scenes_hook.py)
   ...and 20 more in scenes_more.py (timeline, checklist, alert, chat, search, globe, calendar, bars, gauge, lock, stairs,
   deck, quote, funnel, launch, orbit, podium, versus, grid, clock).
@@ -216,6 +217,13 @@ def number(v):
     if not m: return None
     raw = m.group(0); dec = len(raw.split(dec_s)[1]) if dec_s in raw else 0
     return float(raw.replace(th_s, '').replace(dec_s, '.')), v[:m.start()], v[m.end():], dec, th_s in raw
+
+
+def source_line(p, s, top=BH - 40):
+    """'Source: <publisher>' under a chart or quote made of the dossier's sourced numbers or words (#189)."""
+    if not s.get('source'):
+        return ''
+    return f'<div class="pcr" id="{p}src" style="left:20px;top:{top}px;width:{BW - 40}px">{escape(i18n.label("source", label=s["source"]))}</div>'
 
 
 USED = set()  # the marks a scene really animates (mk() was asked for them): only these get a sound effect
@@ -463,7 +471,7 @@ def towers(p, s, t, e, js):
         a = mk(s['marks'], k, t, e); q = f'{p}t{k}'; ht = 300 + 400 * number(i['value'])[0] / top; c = [CYAN, PINK, GOLD, MINT][k % 4]
         h += box(q, x0 + k * (w + gap), BH - ht - 20, w, ht, f'<div class="top">{ico(i["icon"], 70, c)}{txt(i["value"], w - 36, 84, f"color:{c}", "num", q + "n")}{txt(i["label"], w - 30, 34, f"color:{SOFT}")}</div>', 'card', f'border-color:{c};transform-origin:50% 100%')
         js.arrive(f'#{q}', a - .1 if k else t + .05, to=dict(rotationY=-8), from_=dict(rotationY=30), axis='y', d=.8); js.count(f'#{q}n', i['value'], a - .05 if k else t + .1, .9)
-    return h
+    return h + source_line(p, s, BH + 4)
 
 
 @motion.enters('from-source')
@@ -683,6 +691,7 @@ FRAMES = {
                  disc=dict(autoAlpha=0), hd_box=dict(width=1700, lines=2, base=60)),
 }
 TURN = ('right', 'left', 'center')
+FULL = {'photo', 'clip', 'evidence'}  # the real thing takes the whole frame in the episode
 CUTS = ('wipe', 'iris', 'wipe-back')
 
 
@@ -691,7 +700,7 @@ def layouts(scenes):
     others take turns so that two scenes in a row never stand the same way."""
     prev, k = None, 0
     for s in scenes:
-        if s['type'] in ('photo', 'clip'):
+        if s['type'] in FULL:
             s['layout'] = 'full'
         elif s['type'] == 'brand':
             s.setdefault('layout', 'right')
@@ -744,7 +753,7 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0; js.family = s['_family']
         fr = FRAMES[s['layout']] if fmt == 'episode' else None
-        if s['type'] in ('photo', 'clip'):
+        if s['type'] in FULL:
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
         s['_t'], s['_d'] = t, max(end - t, .5)
         html = SCENES[s["type"]](sid, s, t, end, js)
@@ -1157,6 +1166,13 @@ PIECES_CSS += motion.CSS + _media.CSS + """
 .dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
 """
 DRESSABLE = {'device', 'phones', 'browser', 'video'}
+
+# and the document shot (evidence: the official page, scrolled to the passage, the quote highlighted)
+from . import scenes_evidence as _evidence  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _evidence.MORE})
+SOUND.update(_evidence.SOUND)
+PIECES_CSS += _evidence.CSS
 
 # and the scenes of the opening (teaser: the stories to come, in quick shots)
 from . import scenes_hook as _hook  # noqa: E402
