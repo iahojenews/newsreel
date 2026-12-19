@@ -202,3 +202,15 @@ def test_each_move_sounds_like_itself():
     heard = {e['cause'].split()[-1] for e in log if e['cause'].startswith('transition')}
     moved = {s['_move'] for s in sc[1:]}
     assert heard == moved - {'rack'}  # a focus pull is quiet; every other move whooshes its way
+
+
+def test_home_returns_the_camera_to_the_opening_slot_for_a_loop(icons):
+    sc = story()
+    js, _, rig = staged(sc)
+    camera.home(js, rig, sc[0]['_slot'], 30.0, .6)
+    code = ''.join(js)
+    tail = code[code.rindex('tl.to("#world"'):]
+    v = camera.view(sc[0]['_slot'])
+    assert f'"x": {v["x"]}' in tail and f'"scale": {v["scale"]}' in tail and ',30.000)' in tail
+    assert 'tl.to("#lens",{...{"scale": 1, "x": 0, "y": 0' in code[code.rindex('tl.to("#lens"'):]
+    assert rig.lens_until == 0.0 and rig.log[-1]['kind'] == 'home'

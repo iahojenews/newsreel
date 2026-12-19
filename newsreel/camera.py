@@ -281,6 +281,17 @@ def place(js, rig: Rig, sl: dict, t: float):
     _depth(js, rig, sl, t, 0)
 
 
+def home(js, rig: Rig, sl: dict, t: float, d: float):
+    """The camera goes back to slot `sl` over `d` s from `t`, lens and depth layers included: a Short that loops ends
+    framed as its frame 0 (the opening's slot), so the replay starts without a jump."""
+    js.to('#world', dict(view(sl), rotationY=0), t, d, 'travel')
+    js.to('#lens', dict(scale=1, x=0, y=0), t, d, 'travel')
+    rig.lens_until = 0.0
+    rig.depth = None  # force the depth layers back too
+    _depth(js, rig, sl, t, d)
+    rig.log.append(dict(kind='home', t=round(t, 3), d=round(d, 3)))
+
+
 def timing(kind: str, room: float) -> tuple[float, str]:
     """The duration of a move that fits `room` seconds (its range's top when there is room, its minimum at least)."""
     (lo, hi), e = TIMING[kind]

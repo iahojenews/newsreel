@@ -1088,7 +1088,13 @@ def build(unit: Path):
     if ending == 'loop':  # the follow line over the last sentence, then the opening shot comes back (#181)
         end += _short.follow(js, aligned, speech, i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
         fn0 = _short.variant(scenes[0]) or SCENES[scenes[0]['type']]
-        body += _short.loop_back(js, scenes, speech, duration, fn0, Js, SETTLE, src_ids)
+        copy = _short.loop_back(js, scenes, speech, duration, fn0, Js, SETTLE, src_ids)
+        s0 = scenes[0].get('_slot')
+        if s0:  # the copy stands in the opening's slot and the camera goes back to it: the last frame is frame 0 (#185)
+            copy = _camera.slot_html('z', s0, copy)
+            tail = duration - speech  # the camera lands a little before the last frame, whatever the render's fps
+            _camera.home(js, rig, s0, speech, max(min(tail - .15, tail * .75), .1))
+        body += copy
     elif fmt == 'short':
         follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
         end += f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
