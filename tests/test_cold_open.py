@@ -2,10 +2,18 @@
 shows a teaser of the stories to come, the first scene moves from frame 0, and `nr validate` checks it."""
 from unittest import mock
 
+import pytest
+
 from newsreel import checks, i18n, make, scenes, scenes_hook
 
 LONG = 'A Apple lançou hoje um recurso novo que muda o uso do celular para milhões de pessoas no Brasil e no mundo inteiro. '
 TITLE = 'OpenAI corta preço em 80%'
+
+
+@pytest.fixture(autouse=True)
+def _no_icon_sets(monkeypatch):
+    # CI has no icon sets installed (engine/node_modules): the drawing of an icon is not what these tests check.
+    monkeypatch.setattr(scenes.ml, 'icon', lambda name, size=64, color='currentColor': f'<svg data-icon="{name}"></svg>')
 
 
 def _turns():
