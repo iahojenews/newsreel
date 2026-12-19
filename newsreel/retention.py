@@ -18,6 +18,11 @@ the edit the viewer saw: the per-shot `timeline` of video/scene-report.json (wri
   `nr retention --promote` ran the off-policy gate (`ope.promotion_gate`, the same gate as `nr ope-check`) and it
   passed for the current table; otherwise the planners stay in `suggest` and only list what they would change.
 
+- packaging (#205): each video's shipped packaging (thumbnails.shipped: the thumbnail variant, its concept and how
+  the title is built) joined with its click-through (impressions_ctr, metrics-manual) and its retention at 30 s
+  (from the stored curve). `nr retention --all` groups both by variant, concept and title pattern under
+  `formats.<fmt>.packaging`, with the same minimums, so a packaging choice is measured, not taste.
+
 A correlation between what was on screen and when people left is a hint, never a cause: every number carries its
 sample size, and nothing is ranked under the minimum.
 """
@@ -239,6 +244,7 @@ def report(unit: Path, curve_file: Path | None = None, write_files: bool = True)
     rep = {'schema': SCHEMA, 'unit': str(unit), 'video': vid, 'format': 'short' if d.get('format') == 'short' else 'episode',
            'read_at': read_at, **{k: v for k, v in al.items() if k != 'shots'}, 'curve': normalize(curve),
            **highlights(al, s), 'shots': al['shots']}
+    rep['packaging'] = packaging_row(d, curve, duration, latest_ctr(vid) if vid else None)
     pr = planner_prior(rep['format'])
     rep['planner'] = {'mode': pr['mode'], 'effective': pr['effective'], 'note': pr['note'],
                       'would_change': suggest(al['shots'], pr) if pr['mode'] != 'off' else []}
@@ -311,6 +317,53 @@ def aggregate(videos: list[dict], s: dict | None = None) -> dict:
             'features': table}
 
 
+# ------------------------------------------------------------------ packaging (#205)
+PACKAGING = ('variant', 'concept', 'pattern')
+
+
+def latest_ctr(video: str, rows=None) -> float | None:
+    """The latest impressions click-through (%) recorded for a YouTube video (metrics-manual), or None."""
+    from . import metrics
+    got = [r for r in (rows if rows is not None else metrics.readings()) if r.get('platform') == 'youtube'
+           and r.get('video') == video and isinstance((r.get('metrics') or {}).get('impressions_ctr'), (int, float))]
+    return float(max(got, key=lambda r: r.get('read_at') or '')['metrics']['impressions_ctr']) if got else None
+
+
+def packaging_row(d: dict, curve, duration: float, ctr: float | None = None) -> dict:
+    """The packaging a video shipped with and what it did: click-through and retention at 30 s (None when unknown)."""
+    from .thumbnails import shipped
+    sh = shipped(d) or {}
+    pts = normalize(curve)
+    r30 = round(at(pts, min(30.0 / duration, 1.0)), 4) if pts and duration else None
+    variant = sh.get('variant') or ('ab_test' if sh.get('mode') == 'ab_test' else 'unknown')
+    return {'variant': variant, 'concept': sh.get('concept') or 'unknown', 'pattern': sh.get('pattern') or 'unknown',
+            'title': sh.get('title'), 'ctr': ctr, 'retention_30s': r30}
+
+
+def packaging_table(rows: list[dict], s: dict | None = None) -> dict:
+    """Click-through and 30 s retention by packaging variant, concept and title pattern, one value per video, with
+    the 95 % interval across videos and the same "not enough data" minimums as the shot table."""
+    s = {**DEFAULTS, **(s or {})}
+    enough = len(rows) >= s['min_videos']
+    out = {}
+    for feat in PACKAGING:
+        groups: dict = {}
+        for r in rows:
+            groups.setdefault(r.get(feat) or 'unknown', []).append(r)
+        table = []
+        for value, rs in groups.items():
+            row = {'value': value, 'videos': len(rs)}
+            for m in ('ctr', 'retention_30s'):
+                vals = [r[m] for r in rs if isinstance(r.get(m), (int, float))]
+                row[m] = interval(vals) if vals else {'n': 0, 'mean': None, 'ci95': None}
+            row['reading'] = 'measured' if enough and len(rs) >= s['min_value_videos'] else 'not enough data'
+            table.append(row)
+        table.sort(key=lambda r: (r['reading'] == 'not enough data', -(r['ctr']['mean'] or 0), str(r['value'])))
+        out[feat] = table
+    return {'videos': len(rows), 'status': 'ok' if enough else f'not enough data: {len(rows)} video(s), at least {s["min_videos"]} needed',
+            'features': out}
+
+
 def unit_path(u: dict) -> Path:
     ed = episodes_dir() / u['edition']
     return ed / 'episode.json' if u.get('format') == 'episode' or u.get('unit') == 'episode' else ed / 'shorts' / u['unit'] / 'short.json'
@@ -319,7 +372,9 @@ def unit_path(u: dict) -> Path:
 def collect_all() -> dict:
     """Every published YouTube video with a stored curve and a shot timeline, aligned, grouped by format."""
     from .metrics import published_units
-    s = settings(); groups: dict = {'episode': [], 'short': []}; skipped = []
+    from .metrics import readings
+    s = settings(); groups: dict = {'episode': [], 'short': []}; skipped = []; packs: dict = {'episode': [], 'short': []}
+    rows = readings()
     for u in published_units():
         if u['platform'] != 'youtube':
             continue
@@ -327,12 +382,14 @@ def collect_all() -> dict:
         path = unit_path(u)
         if not row or not path.is_file():
             skipped.append({'video': u['video'], 'why': 'no stored curve' if not row else 'manifest not found'}); continue
-        _, shots, duration, _ = unit_shots(path)
+        d, shots, duration, _ = unit_shots(path)
+        packs.setdefault(u['format'], []).append({'video': u['video'], **packaging_row(d, row['curve'], duration or float(u.get('seconds') or 0),
+                                                                                         latest_ctr(u['video'], rows))})
         if not shots:
             skipped.append({'video': u['video'], 'why': 'no shot timeline'}); continue
         al = align(row['curve'], shots, duration, s)
         groups.setdefault(u['format'], []).append({'video': u['video'], 'edition': u['edition'], 'unit': u['unit'], 'shots': al['shots']})
-    return {'groups': groups, 'skipped': skipped}
+    return {'groups': groups, 'packaging': packs, 'skipped': skipped}
 
 
 def report_all(write_table: bool = True) -> dict:
@@ -340,7 +397,8 @@ def report_all(write_table: bool = True) -> dict:
     got = collect_all(); s = settings()
     table = {'schema': SCHEMA, 'generated': datetime.now(timezone.utc).isoformat(timespec='seconds'),
              'measure': 'rel_slope: shot slope minus the video average slope, over |average slope| (0 = average, higher holds better)',
-             'formats': {fmt: aggregate(v, s) for fmt, v in got['groups'].items()}, 'skipped': got['skipped']}
+             'formats': {fmt: {**aggregate(v, s), 'packaging': packaging_table(got.get('packaging', {}).get(fmt) or [], s)}
+                         for fmt, v in got['groups'].items()}, 'skipped': got['skipped']}
     if write_table:
         f = folder() / 'table.json'; write(f, table); table['file'] = str(f)
     return table

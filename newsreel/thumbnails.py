@@ -5,7 +5,13 @@
 
     "thumbnail_published": {"mode": "single" | "ab_test", "variants": ["A"] | ["A", "B", "C"],
                             "files": {...}, "sha256": {...}, "hypotheses": {...},
-                            "set_at": "...", "via": "api" | "browser", "winner": null | "B"}
+                            "titles": {"A": "..."}, "patterns": {"A": "question"}, "concepts": {"A": "paradox"},
+                            "title": "...", "set_at": "...", "via": "api" | "browser", "winner": null | "B"}
+
+`titles`/`patterns`/`concepts` pair each variant with its title (title_options, the same letter), how the title is
+built (question, duel, number) and the thumbnail's concept (paradox, big-number, evidence, ...), so the retention
+report (`nr retention --all`, #192) groups click-through and 30 s retention by the packaging that shipped (#205).
+`shipped()` names it: the single variant, or the A/B test's winner once recorded.
 
 The YouTube API path records it on upload (the thumbnail it sets is matched by hash); in the browser
 the agent runs `newsreel thumb-published`. YouTube's A/B test picks the winner days later:
@@ -19,6 +25,26 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .util import episodes_dir, read, write
+
+
+def title_pattern(title: str) -> str:
+    from .packaging import title_pattern as tp
+    return tp(title)
+
+
+def shipped(d: dict) -> dict | None:
+    """The packaging the audience got: {variant, title, pattern, concept, mode}; variant None while an A/B test has
+    no winner (the test's arms were shown alike). None when nothing was recorded."""
+    rec = d.get('thumbnail_published') or {}
+    if not rec.get('variants'):
+        return None
+    v = rec.get('winner') or (rec['variants'][0] if rec.get('mode') == 'single' else None)
+    title = (rec.get('titles') or {}).get(v) if v else None
+    if v == 'A' and not title:
+        title = rec.get('title') or d.get('title')
+    return {'variant': v, 'mode': rec.get('mode'), 'title': title,
+            'pattern': (rec.get('patterns') or {}).get(v) or (title_pattern(title) if title else None),
+            'concept': (rec.get('concepts') or {}).get(v) or ((rec.get('archetypes') or {}).get(v) or {}).get('concept')}
 
 
 def registry(folder: Path):
@@ -46,6 +72,7 @@ def record(episode: Path, variants=None, mode=None, via='browser', winner=None, 
         cur['winner'] = winner; cur['winner_recorded_at'] = (now or datetime.now(timezone.utc)).isoformat()
         d['thumbnail_published'] = cur; write(episode, d); return cur
     variants = list(variants or [])
+    titles = {o.get('id'): o for o in d.get('title_options') or [] if o.get('id') and o.get('title')}
     if not variants:
         raise SystemExit('Say which variant went on air (A) or all tested ones (A B C).')
     unknown = [v for v in variants if v not in reg]
@@ -58,6 +85,11 @@ def record(episode: Path, variants=None, mode=None, via='browser', winner=None, 
     rec = {'mode': mode, 'variants': variants, 'files': {v: reg[v]['file'] for v in variants},
            'sha256': {v: reg[v]['sha256'] for v in variants}, 'hypotheses': {v: reg[v].get('hypothesis', '') for v in variants},
            'archetypes': {v: reg[v].get('archetype') for v in variants if reg[v].get('archetype')},
+           'titles': {v: titles[v]['title'] for v in variants if v in titles},
+           'patterns': {v: titles[v].get('pattern') or title_pattern(titles[v]['title']) for v in variants if v in titles},
+           'concepts': {v: reg[v].get('concept') or (reg[v].get('archetype') or {}).get('concept') or
+                        (reg[v].get('archetype') or {}).get('archetype') for v in variants},
+           'title': d.get('title'),
            'set_at': (now or datetime.now(timezone.utc)).isoformat(), 'via': via,
            'winner': winner if winner in variants else (variants[0] if mode == 'single' else None)}
     d['thumbnail_published'] = rec; write(episode, d)

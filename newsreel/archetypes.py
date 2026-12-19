@@ -31,9 +31,9 @@ import re
 from pathlib import Path
 
 LAYOUTS = ('text_left_object_right', 'text_right_object_left', 'centered_text',
-           'split_face_text', 'number_hero', 'logo_badge', 'brand_text_badge', 'versus_split')
+           'split_face_text', 'number_hero', 'logo_badge', 'brand_text_badge', 'versus_split', 'evidence_frame')
 COMPOSITIONS = ('single_object', 'no_face_object', 'face_closeup', 'big_number',
-                'logo_small', 'brand_name_text', 'generic_text', 'official_photo', 'question', 'versus')
+                'logo_small', 'brand_name_text', 'generic_text', 'official_photo', 'question', 'versus', 'evidence')
 # Named palettes, not free hex, so colour is an aggregable parameter. A spec may
 # still override the accent through the existing `accent` field.
 COLOURS = {
@@ -63,7 +63,11 @@ DEFAULT_BRAND = {'background': '#070B24', 'surface': '#1B2A86', 'primary': '#55C
                  'highlight': '#F2C66D', 'ink': '#F7F8FC', 'soft': '#AEBBE0'}
 # The visual concept of a variant (what the writer picks) -> its archetype and the bandit arm it feeds.
 CONCEPTS = {'subject': ('subject_hero', 'object'), 'number': ('big_number_hero', 'big-number'),
-            'versus': ('versus_split', 'contrast'), 'question': ('question_hook', 'question')}
+            'versus': ('versus_split', 'contrast'), 'question': ('question_hook', 'question'),
+            'paradox': ('paradox_hero', 'paradox'), 'evidence': ('evidence_frame', 'evidence')}
+# The thumbnail set made from the cold open (#205): paradox words + the hero object, a big number + the object, and
+# the evidence frame with its highlighted region. `packaging.HOOK_SET` puts them in this order.
+HOOK_CONCEPTS = ('paradox', 'number', 'evidence')
 EMOTIONS = ('surprise', 'concern', 'joy', 'curiosity', 'neutral')
 LOGO_EXTENSIONS = ('.png', '.svg', '.jpg', '.jpeg', '.webp')
 FACE_EXTENSIONS = LOGO_EXTENSIONS
@@ -105,11 +109,30 @@ ARCHETYPES = {
     # The viewer's own question, with a big question mark on the object.
     'question_hook': {'layout': 'text_left_object_right', 'colour': 'brand_primary',
                       'composition': 'question', 'required': (), 'issue': 80},
+    # #205: two words in tension ("PROVADA / ILEGÍVEL") beside the one hero object (the official photo when there is
+    # one). `paradox` is "WORD|WORD", both words from the cold open.
+    'paradox_hero': {'layout': 'text_left_object_right', 'colour': 'brand_dark', 'composition': 'single_object',
+                     'required': ('paradox',), 'issue': 205},
+    # #205: the evidence the cold open shows (an official photo or screenshot, with its credit), big, with the region
+    # that proves the promise ringed (`region` "x,y,w,h" as fractions of the image; none: the frame alone).
+    'evidence_frame': {'layout': 'evidence_frame', 'colour': 'brand_dark', 'composition': 'evidence',
+                       'required': ('photo_file', 'credit'), 'issue': 205},
 }
 
 # Parameters a spec may carry besides the taxonomy itself.
 PARAMS = ('cited_company', 'logo_file', 'face_file', 'emotion', 'number', 'brand_name',
-          'photo_file', 'credit', 'versus', 'concept')
+          'photo_file', 'credit', 'versus', 'concept', 'paradox', 'region')
+
+
+def region(value) -> list[float] | None:
+    """A highlighted region as [x, y, w, h] fractions of the image, from "x,y,w,h" or a list; None when invalid."""
+    try:
+        v = [float(x) for x in (value.split(',') if isinstance(value, str) else value)]
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if len(v) != 4 or not all(0 <= x <= 1 for x in v) or v[2] <= 0 or v[3] <= 0 or v[0] + v[2] > 1.0001 or v[1] + v[3] > 1.0001:
+        return None
+    return v
 
 
 def logo_opted_in(config: dict | None) -> bool:
@@ -157,6 +180,12 @@ def problems(spec, config: dict | None = None, root: Path | None = None) -> list
         sides = [x.strip() for x in str(spec['versus']).split('|')]
         if len(sides) != 2 or not all(sides):
             out.append('versus_split versus must be "LEFT|RIGHT"')
+    if name == 'paradox_hero' and spec.get('paradox'):
+        sides = [x.strip() for x in str(spec['paradox']).split('|')]
+        if len(sides) != 2 or not all(sides):
+            out.append('paradox_hero paradox must be "WORD|WORD"')
+    if spec.get('region') not in (None, '') and region(spec['region']) is None:
+        out.append('region must be "x,y,w,h", fractions of the image between 0 and 1')
     for key, exts in (('logo_file', LOGO_EXTENSIONS), ('face_file', FACE_EXTENSIONS), ('photo_file', FACE_EXTENSIONS)):
         value = spec.get(key)
         if value:

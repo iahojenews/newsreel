@@ -37,7 +37,7 @@
   },
   "ml": {
     "bandit": {
-      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast"],
+      "archetypes": ["big-number", "question", "face", "before-after", "object", "contrast", "paradox", "evidence"],
       "exploration_floor": 0.05,
       "min_impressions": 1000
     }
@@ -106,6 +106,7 @@
       50
     ],
     "thumbnail_max_words": 3,
+    "thumbnail_set": "hook",
     "forbidden_closings": [],
     "legal_notice": ""
   },

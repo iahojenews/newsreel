@@ -49,7 +49,7 @@ The app's local Shorts (`shorts_local.write_script`) hold the writer to the Shor
 
 ## Cover
 
-`cover` in `short.json`: `lines` (up to 3 big words) and `icon`. `nr cover` makes the 1080x1920 cover used on TikTok and as the YouTube thumbnail.
+`cover` in `short.json`: `lines` (up to 3 big words) and `icon`. `nr cover` makes the 1080x1920 cover used on TikTok and as the YouTube thumbnail. The cover is the first frame people see, muted: its words share a word with the title (`nr validate`), and `nr cover` refuses a cover that is not legible at 10 % size or has text under the platforms' buttons, caption or top bar.
 
 ## Test
 
