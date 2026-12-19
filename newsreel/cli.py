@@ -103,8 +103,11 @@ def produce(unit: Path, draft=False, skip_tts=False):
     if not v['pass_']: return dict(ok=False, steps=steps, stop='voice check failed: rewrite the start of the failed turns', voice=v)
     if d.get('format') == 'short':
         secs = read(unit)['duration_seconds']
-        if not cfg('shorts.min_seconds') - 1 <= secs <= cfg('shorts.max_seconds'):
-            return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s (range {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s)')
+        from .scenes_short import tail_least
+        tail = tail_least(d, scenes.CTA)  # the video runs on after the last word: the loop tail or the end card (#181)
+        if not (secs + tail >= cfg('shorts.min_seconds') and secs <= cfg('shorts.max_seconds')):
+            return dict(ok=False, steps=steps, stop=f'Short narration is {secs:.0f}s: with the {tail:g}s after the last word the video must '
+                                                    f'run {cfg("shorts.min_seconds")}–{cfg("shorts.max_seconds")}s')
     steps.append({'captions': audio.captions(unit)})
     project, rep = scenes.build(unit); steps.append({'build': rep})
     from . import sound

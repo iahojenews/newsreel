@@ -4,6 +4,9 @@ One file per unit goes to every platform, so it has to fit all of them. The cont
 
 - Short (vertical master): 1080x1920, H.264 + AAC, at most 300 MB, `moov` atom before `mdat`
   (fast start, so uploads and players can read it while streaming), captions burned into the image.
+  Composed for every platform at once: nothing that matters under the union of their overlays
+  (check_edit.PLATFORM_MASKS), and no end card by default: the last frame loops into the first
+  (scenes_short), so its length is the narration plus a tail of 0.5-2.6 s, within shorts.min/max_seconds.
 - Episode: 1920x1080, H.264 + AAC, fast start; captions as the .srt sidecar (burned only when
   `video.burn_captions_episode` is true).
 

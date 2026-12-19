@@ -1,7 +1,7 @@
 """Scene engine: 3D objects that do what the narration says, each action pinned to a spoken word.
 
 The same engine builds the episode (1920x1080: object on the right, headline on the left) and the Short
-(1080x1920: object in the center, big captions at the bottom). The result is a HyperFrames project (HTML
+(1080x1920: laid out for the feed by scenes_short.py: object area inside the platforms' safe areas, captions under it). The result is a HyperFrames project (HTML
 with a paused GSAP timeline) that `newsreel render` turns into an MP4.
 
 Each script turn may have `scenes`; a turn without `scenes` keeps the previous scene:
@@ -616,16 +616,7 @@ PIECES_CSS = """
 """
 
 LAYOUT = {
-    'short': dict(W=1080, H=1920, hd=dict(width=900, lines=2, base=72), min_types=5, css="""
-#cam{position:absolute;left:70px;top:400px;width:880px;height:800px;perspective:1500px}
-.hd{left:60px;width:960px;top:238px;text-align:center}
-.logo{position:absolute;left:70px;top:112px;height:64px}.src{position:absolute;left:70px;top:186px;font-size:27px;font-weight:650;color:#AEBBE0;right:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;visibility:hidden;opacity:0}
-#disc{position:absolute;left:-90px;top:1010px;width:1200px;height:330px;border-radius:50%;background:radial-gradient(closest-side,rgba(85,206,237,.28),rgba(85,206,237,.05) 70%,transparent)}
-#disc i{position:absolute;inset:40px 110px;border:3px solid rgba(85,206,237,.4);border-radius:50%}#disc i+i{inset:80px 250px;border-color:rgba(255,122,217,.5)}
-.cap{position:absolute;left:70px;width:940px;top:1268px;text-align:center;white-space:nowrap;font:800 78px/1.2 DISP;letter-spacing:-.02em;visibility:hidden;opacity:0;text-shadow:0 6px 24px rgba(2,4,24,.9)}
-.cap span{display:inline-block;margin:0 .02em;color:#8E9BCB}
-#end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:50px;visibility:hidden;opacity:0;background:radial-gradient(90% 60% at 50% 45%,#1B2A86,#070B24)}
-#ga{left:-260px;top:300px}#gb{left:480px;top:620px}"""),
+    'short': dict(W=1080, H=1920, hd=dict(width=940, lines=2, base=80), min_types=5, css=''),  # css: scenes_short.layout_css() (#181)
     'episode': dict(W=1920, H=1080, hd=dict(width=820, lines=3, base=70), min_types=8, css="""
 #cam{position:absolute;left:1000px;top:150px;width:880px;height:800px;perspective:1500px;transform:scale(.94);transform-origin:50% 0}
 .hd{left:96px;top:300px;width:840px;text-align:left;font-size:70px;line-height:1.1}
@@ -747,7 +738,8 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         if s['type'] in ('photo', 'clip'):
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
         s['_t'], s['_d'] = t, max(end - t, .5)
-        html = SCENES[s["type"]](sid, s, t, end, js)
+        fn = (_short.variant(s) if fmt == 'short' else None) or SCENES[s['type']]  # the Short's vertical arrangement (#181)
+        html = fn(sid, s, t, end, js)
         if s.get('src') and s['type'] in DRESSABLE:  # the story's official photo or video inside the drawn object
             html = _media.dress(html, s, sid)
         body += f'<section class="sc" id="{sid}">{html}</section>'
@@ -853,7 +845,7 @@ def reveals_of(scenes, project=None):
     return sorted({round(x, 3) for x in out})
 
 
-def mix(project, voice, scenes, duration, music=None, music_gain=.18):
+def mix(project, voice, scenes, duration, music=None, music_gain=.18, loop=False):
     """The edition's sound: effects bus (stereo, panned, room send), music in sections that follow the edit, voice
     on top; writes assets/sfx.wav, assets/music.wav, assets/mix.wav and sound-log.json."""
     from . import sound
@@ -870,7 +862,7 @@ def mix(project, voice, scenes, duration, music=None, music_gain=.18):
     ins = ['-i', str(voice), '-i', str(project / 'assets' / 'sfx.wav')]
     if music:
         bursts = [b for s in scenes for b in s.get('beat_marks', [])]
-        stem, mlog = sound.score(music, duration, changes, bursts, reveals, music_gain, cfg('brand.music_sections') is not False)
+        stem, mlog = sound.score(music, duration, changes, bursts, reveals, music_gain, cfg('brand.music_sections') is not False, loop=loop)
         sound.write_wav(project / 'assets' / 'music.wav', stem); log += mlog
         ins += ['-i', str(project / 'assets' / 'music.wav')]
     for e in log:
@@ -936,7 +928,14 @@ def build(unit: Path):
     scenes[0]['t'] = 0.0
     holds(scenes)
     speech = turns[-1]['start'] + turns[-1]['duration']
-    duration = round(speech + (CTA if fmt == 'short' else .6), 3)
+    music = cfg('brand.music'); music = project_path(music) if music else None
+    music = music if music and music.exists() else None
+    ending = _short.ending_style(d) if fmt == 'short' else None  # loop (default) or end_card (#181)
+    if ending == 'loop':  # no end card: the video ends on a strong beat after the last word, the replay starts the intro
+        g = _sound.grid_of(music) if music and cfg('brand.music_sections') is not False else None
+        duration = _sound.loop_end(speech, g, _short.LOOP_LEAST, CTA, _short.LOOP_PLAIN)
+    else:
+        duration = round(speech + (CTA if fmt == 'short' else .6), 3)
     types = {s['type'] for s in scenes} - {'brand', 'teaser'}
     need = cfg(f'video.min_scene_types_{fmt}', L['min_types'])
     if len(types) < need: raise SystemExit(f'Use at least {need} different scene types ({len(types)} now).')
@@ -952,14 +951,15 @@ def build(unit: Path):
     (assets / 'logo.svg').write_text(logo_svg(), encoding='utf-8')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'gsap.min.js', assets / 'gsap.min.js')
     shutil.copy2(ENGINE / 'node_modules' / 'gsap' / 'dist' / 'CustomEase.min.js', assets / 'CustomEase.min.js')  # the motion language's eases
-    music = cfg('brand.music'); music = project_path(music) if music else None
     mg = cfg('brand.music_gain')
     mg = (.5 if fmt == 'short' else .18) if mg is None else float(mg) * (2.5 if fmt == 'short' else 1)
     js, rnd, stars = Js(), random.Random(d.get('title') or unit.parent.name), ''
+    drift = (f'duration:{duration / 2:.3f},yoyo:true,repeat:1,ease:{motion.ease("drift")}' if ending == 'loop'  # a loop: the sky drifts and comes back to frame 0
+             else f'duration:{duration},ease:{motion.ease("linear")}')
     for k in range(34):
         z = rnd.uniform(.3, 1); stars += f'<i class="star" id="st{k}" style="left:{rnd.randint(0, Wd)}px;top:{rnd.randint(0, Hd)}px;width:{3 + 6 * z:.0f}px;height:{3 + 6 * z:.0f}px;opacity:{.15 + .4 * z:.2f}"></i>'
-        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:{motion.ease("linear")}}},0);')
-    js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:{motion.ease("linear")}}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:{motion.ease("linear")}}},0);')
+        js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},{drift}}},0);')
+    js.append(f'tl.to("#ga",{{x:300,y:140,{drift}}},0);tl.to("#gb",{{x:-280,y:-200,{drift}}},0);')
     USED.clear(); _sound.CUES.clear()
     def bring(rel: str) -> str:  # an official photo or video goes with the project
         f = (unit.parent / rel).resolve()
@@ -976,7 +976,8 @@ def build(unit: Path):
     js.smear = not blur
     from . import vision  # the visual pack, when installed: depth, cutout, faces, shots (nothing changes without it)
     vision.prepare(scenes, unit.parent, bring, speech)
-    music = music if music and music.exists() else None
+    if fmt == 'short':
+        _short.prepare(scenes, unit.parent)  # the photos' size, for the full-bleed crop
     if music and cfg('brand.music_sections') is not False:
         _sound.snap_cuts(scenes, _sound.grid_of(music))  # story cuts and bursts on the beat, never more than 80 ms off their word
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
@@ -984,7 +985,7 @@ def build(unit: Path):
         accent(js, i, b)
     bad = gaps(scenes, speech, js.holds)
     if bad: raise SystemExit(f'Stretches over {MAX_GAP}s without action (start, length): {bad}. Add a scene or words in "on".')
-    slog = mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music, min(mg, 1.0))  # after the scenes: their sounds follow what moves
+    slog = mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music, min(mg, 1.0), loop=ending == 'loop')  # after the scenes: their sounds follow what moves
     cap = cfg('brand.sfx_max_repeat'); cap = 3 if cap is None else int(cap)
     bad = _sound.check_log(slog, reveals_of(scenes, project), [s['t'] for i, s in enumerate(scenes) if i and s.get('cut')], cap,
                            bool(music) and cfg('brand.music_sections') is not False and _sound.mood_of(music) is not None)
@@ -992,21 +993,21 @@ def build(unit: Path):
     # source credit of each turn (stays until the next turn with other sources)
     ep = read((unit.parent / d['parent']).resolve()) if fmt == 'short' else d
     pubs = {s['id']: s.get('screen_label') or s['publisher'] for s in ep.get('sources', [])}
-    srcs, last = '', None
+    srcs, last, src_ids = '', None, []
     for i, t in enumerate(turns):
         ids = t.get('source_ids') or []
         label = ' · '.join(dict.fromkeys(pubs[x] for x in ids if x in pubs))
         if label == last: continue
         last = label
         if label:
-            srcs += f'<div class="src" id="src{i}">{escape(i18n.label("source", label=label))}</div>'
+            srcs += f'<div class="src" id="src{i}">{escape(i18n.label("source", label=label))}</div>'; src_ids.append(f'src{i}')
             js.append(f'tl.set("#src{i}",{{autoAlpha:1}},{t["start"]:.3f});')
         nxt = next((u['start'] for u in turns[i + 1:] if ' · '.join(dict.fromkeys(pubs[x] for x in (u.get('source_ids') or []) if x in pubs)) != label), duration)
         if label: js.append(f'tl.set("#src{i}",{{autoAlpha:0}},{nxt:.3f});')
     caps = ''
     if fmt == 'short' or cfg('video.burn_captions_episode', False):
         groups = chunks(aligned) if fmt == 'short' else chunks(aligned, 60, 10)
-        cap_w, cap_base, cap_low = (940, 78, 48) if fmt == 'short' else (1700, 44, 30)
+        cap_w, cap_base, cap_low = (_short.BOX['cap'][2], 78, 48) if fmt == 'short' else (1700, 44, 30)
         for i, g in enumerate(groups):
             a = g[0]['start']; b = min(groups[i + 1][0]['start'], g[-1]['end'] + .5) if i + 1 < len(groups) else speech
             fs = size(' '.join(w['text'] for w in g), cap_w - 60, cap_base, cap_low)
@@ -1016,9 +1017,15 @@ def build(unit: Path):
                 js.append(f'tl.to("#c{i}w{n}",{{color:"{CYAN}",duration:.05}},{w["start"]:.3f});')
                 if n + 1 < len(g): js.append(f'tl.to("#c{i}w{n}",{{color:"{INK}",duration:.12}},{g[n + 1]["start"]:.3f});')
     end = ''
-    if fmt == 'short':
+    if fmt == 'short' and _short.progress_style(d) == 'on':  # the A/B progress cue (#181), off by default
+        end += _short.progress(js, d, turns, speech)
+    if ending == 'loop':  # the follow line over the last sentence, then the opening shot comes back (#181)
+        end += _short.follow(js, aligned, speech, i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
+        fn0 = _short.variant(scenes[0]) or SCENES[scenes[0]['type']]
+        body += _short.loop_back(js, scenes, speech, duration, fn0, Js, SETTLE, src_ids)
+    elif fmt == 'short':
         follow = escape(i18n.setting('brand.follow_line') or i18n.label('follow', channel=cfg('channel.name')))
-        end = f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
+        end += f'<div id="end"><img src="assets/logo.svg" style="max-width:700px;max-height:260px"><div class="t" style="font-size:{size(follow, 940, 64, 36)}px">{follow}</div></div>'
         js.append(f'tl.set("#end",{{autoAlpha:1}},{speech});tl.fromTo("#end img",{{scale:.7,opacity:0}},{{scale:1,opacity:1,duration:.5,ease:{motion.ease("settle")}}},{speech});')
     code = (motion.preamble() + 'const tl=gsap.timeline({paused:true});const fmt=(v,d)=>{const p=v.toFixed(d).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+$)/g,' + json.dumps(i18n.L()['thousands']) + ');return p.join(' + json.dumps(i18n.L()['decimal']) + ')};'
             + ''.join(js) + f'tl.to({{}},{{duration:.001}},{duration - .001:.3f});window.__timelines=window.__timelines||{{}};window.__timelines.main=tl;')
@@ -1036,7 +1043,9 @@ def build(unit: Path):
                longest_without_action=round(max(b - a for a, b in zip(ev, ev[1:])), 2), first_motion=first_motion(code),
                opening=[dict(type=s['type'], t=s['t']) for s in scenes if s['t'] < 30], holds=js.holds,
                families=[s.get('_family') for s in scenes],
-               timeline=check_edit.scene_timeline(scenes, speech, duration))  # per shot, for nr check-edit and the retention report
+               timeline=check_edit.scene_timeline(scenes, speech, duration, 'loop' if ending == 'loop' else 'end'))  # per shot, for nr check-edit and the retention report
+    if fmt == 'short':  # what the experiments of #181 read, and the first shot the day's other Shorts must not repeat
+        rep.update(ending=ending, progress_cue=_short.progress_style(d), speech=round(speech, 3), opening_shot=_short.opening_of(scenes, slog))
     write(unit.parent / 'video' / 'scene-report.json', rep)
     return project, rep
 
@@ -1164,3 +1173,8 @@ from . import scenes_hook as _hook  # noqa: E402
 SCENES.update({f.__name__: f for f in _hook.MORE})
 SOUND.update(_hook.SOUND)
 PIECES_CSS += _hook.CSS
+
+# and the Short edited for the feed: its layout, vertical arrangements, loop ending and progress cue (#181)
+from . import scenes_short as _short  # noqa: E402
+
+LAYOUT['short']['css'] = _short.layout_css()

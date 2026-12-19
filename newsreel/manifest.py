@@ -310,6 +310,9 @@ def validate(path: Path, release=False):
     rep_f = folder / 'video' / 'scene-report.json'
     built = read(rep_f) if rep_f.exists() else ({} if release and (folder / d.get('outputs', {}).get('video', '_')).is_file() else None)
     for p in hook(d, built): err('hook', p)
+    if d.get('format') == 'short':  # the day's Shorts open differently (first shot and opening sound, #181)
+        from .checks import short_variety
+        for p in short_variety(folder): err('variety', p)
 
     from . import longform
     if d.get('format') != 'short' and longform.is_longform(d):

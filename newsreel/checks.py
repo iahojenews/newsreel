@@ -454,3 +454,25 @@ def hook(d: dict, report: dict | None = None) -> list[str]:
         elif fm > FIRST_MOTION:
             out.append(f'Nothing moves on screen until {fm:.2f}s; the first {FIRST_MOTION}s must already move.')
     return out
+
+
+def short_variety(folder) -> list[str]:
+    """The day's Shorts open differently (issue #181): the first shot's composition and the sounds of its first second
+    (`opening_shot` in each Short's video/scene-report.json) are not those of another Short of the same edition."""
+    folder = Path(folder); me = folder / 'video' / 'scene-report.json'
+    if not me.is_file():
+        return []
+    mine = read(me).get('opening_shot')
+    if not mine:
+        return []
+    out = []
+    for other in sorted(folder.parent.glob('*/video/scene-report.json')):
+        if other.parent.parent.resolve() == folder.resolve():
+            continue
+        theirs = read(other).get('opening_shot') or {}
+        name = other.parent.parent.name
+        if theirs.get('composition') == mine.get('composition'):
+            out.append(f'The first shot ({mine["composition"]}) is the same as the Short "{name}"\'s; open the day\'s Shorts differently.')
+        elif mine.get('sound') and theirs.get('sound') == mine.get('sound'):
+            out.append(f'The first second sounds the same as the Short "{name}"\'s ({", ".join(mine["sound"])}); vary the opening sound.')
+    return out
