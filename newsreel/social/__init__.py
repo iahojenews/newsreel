@@ -245,7 +245,8 @@ def publish(platform, path: Path, dry_run: bool = True, send=http, wait=None):
     blocked = env.publish_blocked(LABELS.get(platform, platform), dry_run)
     if blocked:
         return blocked
-    v = validate(path, release=True)
+    from ..manifest import publishable
+    v = publishable(path, validate)
     if not v['ok']:
         return {'ok': False, 'stage': 'validate --release', 'errors': v['errors']}
     try:
