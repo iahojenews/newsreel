@@ -110,3 +110,14 @@ def test_draft_without_ids_gets_one_headline_per_turn():
     out = make.auto_scenes(turns, 'Edição', texts)
     titles = {s.get('title') for t in out for s in t['scenes'] if s['type'] != 'brand'}
     assert {'Lei aprovada no Brasil', 'Pocket lança agente'} <= titles
+
+
+def test_scene_kind_follows_the_turn():
+    from newsreel import make
+    assert make.pick_kind('counter', 'Vendeu seiscentos mil aparelhos.', ['600 mil', 'aparelhos'], 'flow', 3) == 'counter'
+    assert make.pick_kind('counter', 'Vendeu muito.', ['aparelhos'], 'flow', 3) != 'counter'  # no number on a card
+    assert make.pick_kind(None, 'O plano custa noventa reais.', ['R$ 90'], 'flow', 3) == 'price'
+    assert make.pick_kind(None, 'A lei proíbe o uso.', ['lei'], 'flow', 3) == 'switches'
+    assert make.pick_kind('switches', 'A lei proíbe o uso.', ['lei'], 'switches', 3) != 'switches'  # never twice in a row
+    sc = make._rich_scene('strike', 'Preço caiu', ['R$ 90', 'R$ 60'], set())
+    assert sc['before']['value'] == 'R$ 90' and sc['after']['value'] == 'R$ 60'
