@@ -605,10 +605,11 @@ def is_news_channel() -> bool:
     return (cfg('content.type') or 'news-episode') == 'news-episode'
 
 
-def resume_cmd(unit, approve=False, preview=False):
-    """Goes on with an edition from the step where it stopped (after the review, a failure or for a preview)."""
+def resume_cmd(unit, approve=False, preview=False, accept=False):
+    """Goes on with an edition from the step where it stopped (after the review, a failure or for a preview).
+    `accept`: a person accepts the edit checks' problems of this edition (make.accept_checks)."""
     return [console_python(), '-W', 'ignore', '-m', 'newsreel', 'make', '--resume', str(unit),
-            *(['--approve'] if approve else []), *(['--preview'] if preview else [])]
+            *(['--approve'] if approve else []), *(['--preview'] if preview else []), *(['--accept-checks'] if accept else [])]
 
 
 def dub_production(unit, language):
@@ -616,8 +617,8 @@ def dub_production(unit, language):
     return start_job('dub', cmd=[console_python(), '-W', 'ignore', '-m', 'newsreel', 'dub', str(unit), language])
 
 
-def resume_production(unit, approve=False, preview=False):
-    return start_job('first-episode', cmd=resume_cmd(unit, approve, preview))
+def resume_production(unit, approve=False, preview=False, accept=False):
+    return start_job('first-episode', cmd=resume_cmd(unit, approve, preview, accept))
 
 
 def first_episode_cmd(writer: str, topic: str | None = None, today: str | None = None):

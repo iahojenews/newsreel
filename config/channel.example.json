@@ -107,7 +107,7 @@
     ],
     "thumbnail_max_words": 3,
     "thumbnail_set": "hook",
-    "title_proof": "warn",
+    "title_proof": "auto",
     "forbidden_closings": [],
     "legal_notice": ""
   },
@@ -311,7 +311,7 @@
     "camera": true,
     "camera_quality": "full",
     "check": {
-      "release": "warn",
+      "release": "auto",
       "sample_fps": 10,
       "window_seconds": 0.5,
       "still_energy": 0.05,
@@ -380,7 +380,7 @@
       "tolerance": 0.3,
       "monotony_band": 1.0,
       "merge_seconds": 0.45,
-      "check": "warn"
+      "check": "auto"
     },
     "vision": true,
     "evidence_per_story": 1,

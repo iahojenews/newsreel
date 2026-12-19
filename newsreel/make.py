@@ -2121,6 +2121,16 @@ def approve(unit: Path, note: str = '') -> dict:
     return d['review']
 
 
+def accept_checks(unit: Path, note: str = '') -> dict:
+    """A person looked at the problems the new edit checks found (rhythm, edit check, title proofs) and lets this
+    edition go on: with `auto`, they warn for it from now on (checks.accepted)."""
+    d = read(unit)
+    d['review'] = {**(d.get('review') or {}), 'accepted_checks': True, 'accepted_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                   **({'accept_note': note} if note else {})}
+    write(unit, d)
+    return d['review']
+
+
 def resume(unit: Path, preview: bool = False) -> dict:
     """Goes on from the first step that is not done: research, script, fact check, review, voice, captions, video."""
     from . import ledger
@@ -2298,7 +2308,7 @@ def finish(unit: Path, preview: bool = False) -> dict:
     from .cli import rhythm_gate
     rg = rhythm_gate(unit)
     if rg.get('stop'):
-        progress('render', 'Stopped: the edit misses its rhythm', ok=False, stop='rhythm', unit=str(unit),
+        progress('render', 'Stopped: the edit misses its rhythm', ok=False, stop='checks', unit=str(unit),
                  detail='; '.join(p['message'] for p in rg['problems'][:3]))
         return {'ok': False, 'unit': str(unit), 'stop': 'rhythm check', 'rhythm': rg['problems']}
     if preview:
@@ -2369,6 +2379,7 @@ def main(argv=None) -> int:
     a.add_argument('--resume', type=Path, help='episode.json of an edition to go on with from where it stopped')
     a.add_argument('--approve', action='store_true', help='with --resume: the script is reviewed, go on with the voice')
     a.add_argument('--preview', action='store_true', help='with --resume: a quick draft video instead of the final one')
+    a.add_argument('--accept-checks', action='store_true', help='with --resume: a person accepts the edit checks\' problems and it goes on')
     x = a.parse_args(argv)
     try:
         if x.resume:
@@ -2376,6 +2387,8 @@ def main(argv=None) -> int:
                 progress_file().unlink()  # a new run: the old state would read as this one's
             if x.approve:
                 approve(x.resume)
+            if x.accept_checks:
+                accept_checks(x.resume)
             r = resume(x.resume, x.preview)
         else:
             r = make(x.topic, x.today)

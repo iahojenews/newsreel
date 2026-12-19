@@ -1647,5 +1647,9 @@
   "Translating the sentences written in another language": "Traduzindo as frases escritas em outro idioma",
   "Male voice": "Voz masculina",
   "Female voice": "Voz feminina",
-  "Voice without a recording": "Voz sem gravação"
+  "Voice without a recording": "Voz sem gravação",
+  "Accept and go on": "Aceitar e seguir",
+  "Fix the script and try again, or accept them and go on. (Set the channel to publish without your approval and these problems only warn.)": "Corrija o roteiro e tente de novo, ou aceite e siga. (Se o canal publicar sem a sua aprovação, esses problemas só geram aviso.)",
+  "Production stopped for your look: the edit check found problems in the edit ({found}).": "A produção parou para você olhar: a checagem da edição encontrou problemas ({found}).",
+  "You looked at the problems the edit check found and this episode goes on as it is.": "Você viu os problemas que a checagem da edição encontrou e este episódio segue como está."
 }

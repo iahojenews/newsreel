@@ -132,9 +132,20 @@ class Queue(unittest.TestCase):
         self.assertEqual(self.calls, []); self.assertEqual(self.job()['state'], 'PUBLISHED')
 
     def test_lock_blocks_a_second_worker(self):
-        (self.root / 'data' / 'publish-queue.lock').write_text('1')
-        with self.assertRaises(SystemExit):
-            q.run(now=T0, publishers=self.publisher())
+        with q.Lock(self.root / 'data' / 'publish-queue.lock'):
+            with self.assertRaises(SystemExit):
+                q.run(now=T0, publishers=self.publisher())
+
+    def test_lock_left_by_a_dead_worker_is_taken_over(self):  # #198
+        q.add(self.unit, 'youtube', now=T0)
+        jobs = q.load(); jobs['jobs'][0]['state'] = 'RUNNING'; q.save(jobs)  # the worker died mid-upload
+        lock = self.root / 'data' / 'publish-queue.lock'; lock.write_text('999999')
+        r = q.run(now=T0, publishers=self.publisher())
+        self.assertEqual(self.calls, []); self.assertEqual(self.job()['state'], 'NEEDS_CHECK')
+        self.assertIn('taken over', r['note'])
+        self.assertEqual(lock.read_text(), '')  # a clean exit leaves no PID behind
+        r = q.run(now=T0, publishers=self.publisher())
+        self.assertNotIn('note', r)
 
     def test_dry_run_calls_nothing(self):
         q.add(self.unit, 'youtube', now=T0)

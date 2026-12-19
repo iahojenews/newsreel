@@ -18,7 +18,8 @@ Idempotence, in three layers:
    `newsreel queue-resolve <id> --published <video id>` or `--not-published` after checking.
 
 The publishers themselves still validate (`validate --release`) and refuse duplicates. A file lock
-keeps two workers from running at once. Every change to the queue file (add, cancel, resolve and each
+keeps two workers from running at once; the system releases it when a worker dies, so a crash or a shutdown
+mid-upload does not stop later runs (#198). Every change to the queue file (add, cancel, resolve and each
 step of the worker) is a short read-modify-write under a second lock (`publish-queue.write.lock`), and
 the worker re-reads the file and changes only its own job by id, so a job queued, cancelled or resolved
 from the app while an upload runs is kept (#199). Publishing still needs the owner's authorization (SKILL.md
@@ -196,20 +197,61 @@ def default_publishers():
 
 
 class Lock:
+    """Keeps two queue workers from running at once (#198).
+
+    The lock is an OS lock on `publish-queue.lock` (`fcntl.flock` / `msvcrt.locking`), so the system releases
+    it when the worker dies: a computer shut down or put to sleep mid-upload, a killed process or a crash
+    no longer leaves a lock that stops every later run. The file stays and holds the last worker's PID;
+    `took_over` is true when the previous worker left without cleaning up (its RUNNING jobs go to NEEDS_CHECK)."""
+
     def __init__(self, path: Path):
-        self.path = path
+        self.path = path; self.took_over = False; self.fd = None
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.path, os.O_CREAT | os.O_RDWR)
         try:
-            self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
+            _os_lock(fd)
+        except OSError:
+            os.close(fd)
             age = _now().timestamp() - self.path.stat().st_mtime
-            raise SystemExit(f'Another queue worker is running ({self.path}, {age / 60:.0f} min old). If it died, delete the lock file.') from None
-        os.write(self.fd, str(os.getpid()).encode()); return self
+            raise SystemExit(f'Another queue worker is running ({self.path}, started {age / 60:.0f} min ago).') from None
+        self.fd = fd
+        self.took_over = bool(os.read(fd, 64).strip())  # a clean exit empties the file: a PID left here means a worker died
+        os.lseek(fd, 0, os.SEEK_SET); os.ftruncate(fd, 0); os.write(fd, str(os.getpid()).encode())
+        return self
 
     def __exit__(self, *exc):
-        os.close(self.fd); self.path.unlink(missing_ok=True)
+        try:
+            os.ftruncate(self.fd, 0); _os_unlock(self.fd)
+        finally:
+            os.close(self.fd)
+
+
+if os.name == 'nt':
+    import msvcrt
+
+    def _os_lock(fd):
+        os.lseek(fd, 1 << 30, os.SEEK_SET)  # lock one byte far past the PID, so the PID can still be written
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        finally:
+            os.lseek(fd, 0, os.SEEK_SET)
+
+    def _os_unlock(fd):
+        os.lseek(fd, 1 << 30, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        finally:
+            os.lseek(fd, 0, os.SEEK_SET)
+else:
+    import fcntl
+
+    def _os_lock(fd):
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _os_unlock(fd):
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def _event(job, now, what, detail=''):
@@ -247,7 +289,7 @@ def run(now=None, publishers=None, max_jobs: int | None = None, dry_run=False):
     The queue file is never held across a platform call: each step re-reads it under the write lock and
     changes only the job being worked on, so jobs added, cancelled or resolved meanwhile are kept (#199)."""
     now = now or _now(); publishers = publishers or default_publishers(); done = []
-    with Lock(data_dir() / 'publish-queue.lock'):
+    with Lock(data_dir() / 'publish-queue.lock') as lock:
         with editing() as q:
             for job in q['jobs']:
                 if job['state'] == 'RUNNING':  # a previous worker died mid-call: the upload may have happened
@@ -283,7 +325,10 @@ def run(now=None, publishers=None, max_jobs: int | None = None, dry_run=False):
             job = _update(jid, lambda j: _settle(j, now, result, unit))
             if job is not None:
                 done.append({'id': jid, 'platform': job['platform'], 'unit': job['unit'], 'state': job['state'], 'error': job.get('last_error')})
-    return {'ok': not any(d.get('state') in ('FAILED', 'NEEDS_CHECK') for d in done), 'processed': done, 'dry_run': dry_run}
+    r = {'ok': not any(d.get('state') in ('FAILED', 'NEEDS_CHECK') for d in done), 'processed': done, 'dry_run': dry_run}
+    if lock.took_over:
+        r['note'] = 'the previous queue worker stopped without finishing; its lock was taken over'
+    return r
 
 
 def slot_times(platform, day, tz):

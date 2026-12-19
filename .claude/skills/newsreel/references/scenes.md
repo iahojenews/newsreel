@@ -191,7 +191,7 @@ The edit has an arc, not a flat rhythm (`newsreel/rhythm.py`). `nr edit-plan <un
 | more than `reset_seconds` pass without an `interrupt` or a `rehook` | 120 s |
 | every gap between changes falls inside `monotony_band` | 1 s |
 
-It prints a text timeline of the edit (one character a second: `.` nothing, `:` one change, `|` more, a beat's letter where it starts) and writes `video/rhythm-report.json`, with `arc.ratio` (changes per second in the hook over the body; the demo's automatic scenes: 3.0). `video.rhythm.check`: `fail` stops `produce`, `warn` (default for now) lists the problems, `off` skips the check; it becomes `fail` once the new edit (milestone #193) is in the engine.
+It prints a text timeline of the edit (one character a second: `.` nothing, `:` one change, `|` more, a beat's letter where it starts) and writes `video/rhythm-report.json`, with `arc.ratio` (changes per second in the hook over the body; the demo's automatic scenes: 3.0). `video.rhythm.check`: `auto` (default) follows who approves (`checks.gate`): when the channel publishes without a person (`schedule.approve_before_publishing: false`) a problem is listed and the edition goes on; otherwise it stops and waits for a person, who fixes the edition or accepts it for this edition ("Accept and go on" in the app, or `nr make --resume <episode.json> --accept-checks`, which records `review.accepted_checks`; the edition's Shorts inherit it); `fail` always stops `produce`, `warn` lists the problems, `off` skips the check.
 
 ## Inspection
 
@@ -215,7 +215,7 @@ The manifest does not prove the pixels, so the pixels are measured: `nr check-ed
 
 Motion energy ignores changes of at most 2 levels per pixel between frames (`check_edit.NOISE_LEVELS`): film grain, dither and encoder noise are not motion.
 
-A declared hold (a still the edit wants) is a shot with `"hold": true` in the scene report's timeline (a Short's end card is one; its loop tail is a shot with entrance `loop`) or an entry of the unit's `holds` (`[{"start": 12.0, "end": 14.0}]`). `video.check.release`: `warn` (default for now) lists the problems under `warnings` without failing; `block` fails the release on any problem. The default becomes `block` once the new edit (milestone #193) is in the engine, because today's engine fails sameness and variety by design. Thresholds are never loosened to pass: fix the edit. They tighten as the engine improves.
+A declared hold (a still the edit wants) is a shot with `"hold": true` in the scene report's timeline (a Short's end card is one; its loop tail is a shot with entrance `loop`) or an entry of the unit's `holds` (`[{"start": 12.0, "end": 14.0}]`). `video.check.release`: `auto` (default) follows who approves (`checks.gate`): when the channel publishes without a person (`schedule.approve_before_publishing: false`) a problem is listed and the edition goes on; otherwise it stops and waits for a person, who fixes the edition or accepts it for this edition ("Accept and go on" in the app, or `nr make --resume <episode.json> --accept-checks`, which records `review.accepted_checks`; the edition's Shorts inherit it); `block` always fails the release on any problem; `warn` lists the problems under `warnings` without failing; `off` skips it. Thresholds are never loosened to pass: fix the edit. They tighten as the engine improves.
 
 Each problem reads like the other checks, with the timecode and the fix: `14.0–19.5 s: nothing moves for 5.5 s; add a shot or a camera move.`
 
