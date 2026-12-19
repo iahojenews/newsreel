@@ -45,7 +45,7 @@
    "scenes": [
     {
      "type": "counter",
-     "title": "*3* open programs",
+     "title": "*3* open programs, one video",
      "on": [
       "video"
      ],

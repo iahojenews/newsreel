@@ -187,7 +187,9 @@ def test_the_research_fetcher_reads_only_the_public_web(monkeypatch):
     with pytest.raises(urllib.error.URLError, match='public'):
         make._get('https://router.example/')  # a name that points into the local network
     bomb = gzip.compress(b'\0' * 50_000_000)
-    assert len(make.inflate(bomb)) == make.MAX_INFLATED
+    with pytest.raises(make.Incomplete):
+        make.inflate(bomb)
+    assert make.inflate(gzip.compress(b'page')) == b'page'
 
 
 def test_a_page_video_is_read_only_as_mp4_or_webm(tmp_path):

@@ -65,6 +65,14 @@ because both providers version their APIs — confirm the current endpoint, the 
 and the AI-label behaviour against the provider's docs when contracting, and record the outcome
 in the issue.
 
+Buffer's fields (#203): the video goes in `media[video]` and a picture in `media[photo]` (with
+`media[thumbnail]`); `media[link]` is only a link card. Buffer treats a post as either a media post
+or a link card, so a post with both keeps the video and carries the link at the end of its text.
+Buffer's current API is GraphQL (`api.buffer.com`, `createPost` with `assets` uploaded through
+`uploads.buffer.com`; attaching media by URL is deprecated). The adapter still speaks the older
+REST call: move it to `createPost` before relying on Buffer, and check the dry run's request
+against Buffer's docs on the day you contract.
+
 ## Recommendation
 
 Start with the own publishers. Turn the scheduler on only for the networks where app approval or

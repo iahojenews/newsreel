@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,15 +63,33 @@ def build(provider, channel_id, text, scheduled_at, media_url=None, link=None, a
     when = scheduled_at.isoformat() if isinstance(scheduled_at, datetime) else str(scheduled_at)
     if provider == 'buffer':
         body = {'profile_ids[]': channel_id, 'text': text, 'scheduled_at': when, 'now': False}
-        if media_url:
-            body['media[link]'] = media_url
-        if link:
-            body['media[link]'] = link
+        body.update(_buffer_media(media_url, link, body))
     else:
         body = {'blogId': channel_id, 'text': text, 'publicationDate': when, 'autoPublish': True,
                 'media': [media_url] if media_url else [], 'link': link}
     return {'provider': provider, 'channel_id': channel_id, 'scheduled_at': when,
             'ai_generated': bool(ai_generated), 'body': body}
+
+
+VIDEO_EXT = ('.mp4', '.mov', '.m4v', '.webm')
+
+
+def _buffer_media(media_url, link, body):
+    """Buffer's media fields (#203). `media[link]` is a link card, not a picture or a video, so the file goes in
+    `media[video]`, or in `media[photo]` with `media[thumbnail]`. Buffer takes a post as either a media post or a
+    link card, never both: when a post has a file and a link, the file is attached and the link goes at the end of
+    the text, so neither is lost."""
+    out = {}
+    if media_url:
+        if urllib.parse.urlsplit(media_url).path.lower().endswith(VIDEO_EXT):
+            out['media[video]'] = media_url
+        else:
+            out['media[photo]'] = media_url; out['media[thumbnail]'] = media_url
+        if link and link not in body['text']:
+            out['text'] = f"{body['text'].rstrip()}\n\n{link}"
+    elif link:
+        out['media[link]'] = link
+    return out
 
 
 def _http(method, url, headers, data):

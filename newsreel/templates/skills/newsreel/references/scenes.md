@@ -36,10 +36,34 @@ Full list, with fields, at the top of `newsreel/scenes.py`. Choose by what the s
 | step by step, a process | `flow` |
 | a value that changed | `strike` |
 | pros and cons, weight on each side | `weigh` |
-| opening, CTA, legal notice | `brand` |
+| the stories to come, in quick shots (the loop turn) | `teaser` (`shots: [{label, icon \| img}]`, `images`) |
+| the identification sting, mid-video CTA, legal notice | `brand` (never the opening) |
+
+## The cold open (the first seconds)
+
+The picture proves the title's promise from frame 0, the same way the script does ([script.md](script.md) §Episode structure). `nr validate` checks it (`checks.hook`, code `hook`):
+- **The first scene is content, never `brand`.** Turn 0 gets the scene of the edition's strongest fact (the number, the before and after, the official photo or the product), picked like any other turn. Its on-screen text shares at least one keyword (a number or a word of 4 letters or more) with the title.
+- **It moves from frame 0.** The build opens the first scene at `scenes.SETTLE` (1.22×) and settles it to its size in 0.9 s, under a short riser; the first motion must come within 0.3 s (`first_motion` in `video/scene-report.json`). No fade from black, no logo card.
+- **The logo card comes back as a sting** of 1.2–1.8 s (`"sting": true`) at the identification turn: the turn marked `"part": "identification"`, else the first turn that says the channel's or the narrator's name. Never before the first content scene, never in the first 30 s (`checks.HOOK_SECONDS`); if the voice brings it earlier, `pace` drops it. Channel identity in the opening is the small persistent logo in the corner.
+- **The teaser strip** opens the loop turn (`"part": "loop"`, else the first turn between 10 and 40 s that asks a question or says one of the locale's `hook.loop_cues`): 2–3 shots of the objects of the stories to come (the official photo, else the number or the name), 0.6–0.9 s each, hard cuts. The turn's own scene follows.
+- In a Short, the first frame has a headline and an object (a card, a value or a photo).
+
+## Official photos and clips with the visual pack
+
+The official media scenes (`photo`, `clip`, `gallery`, `spotlight`, `compare`, and a photo or video inside a drawn object) get more from the optional visual pack (`nr setup-install vision`, `newsreel/vision.py`). The models run once per media file before the build (`vision.prepare`, called by `nr build`; `nr vision <unit>` runs them ahead and reports what each found and how long it took) and cache their answer next to the file (`images/<file>.vision.json`, plus `<stem>.cutout.png`, `<stem>.depth.png`, `<stem>.layer0..2.png`, `<stem>.private.png`). Without a model the scene keeps the flat look and the edition builds exactly as without the pack.
+
+| Found | Look |
+|---|---|
+| the subject cut out (BEN2), covering 4% to 85% of the photo | **cutout hero** on the unit's first photo scene: the photo dimmed behind, the scene title's words behind the subject, the subject standing with a contact shadow |
+| a depth map (Depth Anything V2 Small) | **depth**: three planes of the photo move apart while the camera pushes and pans; the far plane is out of focus |
+| a face (YuNet) | **focus**: the push-in ends on the subject's face; in the Short the card is filled and cropped so the face stays whole (`vision.crop`) |
+| the clip's shots (PySceneDetect) | the clip starts on a shot boundary: the first shot with a face, else the first that is not a title card, a fade or a flash, from which the whole turn can play (`vision.pick_start`) |
+
+A photo scene may set `"look": "flat"` (today's look, only the face focus), `"depth"` or `"cutout"` to ask for one; `video.vision: false` in the configuration turns the pack off for the channel. Privacy: the largest face is the subject, with any face at least half its area; every other face (a bystander) is blurred in the copy the video shows, and that photo keeps its blurred copy whole (no planes, no cutout). When even the largest face is under 0.5% of the photo (a crowd behind a product), every face is blurred. The policy is unchanged: only official media, with its credit; a cutout or a depth move is still that photo, and nothing generates imagery of real people or products.
 
 ## Rules the build checks
 
+- The scene after a `brand` sting or a `teaser` enters when they end (1.2–1.8 s; 0.6–0.9 s a shot), earlier than its `at` word if needed (`scenes.holds`).
 - At most 3.6 s without any action (outside `brand` scenes): add a scene or words in `on`. A stretch up to twice that (a pause) gets a camera accent in its middle (`scenes.fill_gaps`); a longer one still fails.
 - Minimum variety of types (`video.min_scene_types_episode`, `..._short`); in the episode, two equal types in a row fail. The automatic scenes (`make.auto_scenes` with `need`) swap a repeated type for one not used yet until that minimum shows, making the cards from the turn's own short words when its labels are too long for the narrow types; a Short written by an earlier run gets the same pass before its build.
 - Text that does not fit fails: shorten it (values up to ~12 letters in `price` and `counter`).

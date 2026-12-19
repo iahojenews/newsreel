@@ -1,0 +1,39 @@
+{
+  "checked": "2026-12-19",
+  "note": "The visual pack (#194): small open models run once per official photo or clip before the build, never per frame. Every entry is optional: without it the scene keeps its flat look. Sizes are the download in MB as published (the installer reads the real Content-Length before it downloads and says it). A licence outside `license_allow` is never downloaded (vision.plan refuses it).",
+  "license_allow": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+  "runtimes": {
+    "opencv": {"pip": "opencv-python-headless>=4.9", "module": "cv2", "license": "Apache-2.0", "size_mb": 50},
+    "onnxruntime": {"pip": "onnxruntime>=1.18", "module": "onnxruntime", "license": "MIT", "size_mb": 15},
+    "scenedetect": {"pip": "scenedetect>=0.6.4", "module": "scenedetect", "license": "BSD-3-Clause", "size_mb": 1},
+    "sam2": {"pip": "sam2>=1.1", "module": "sam2", "license": "Apache-2.0", "size_mb": 2500}
+  },
+  "models": [
+    {"id": "yunet-2023mar", "task": "faces", "name": "YuNet face detector", "version": "2023mar",
+     "license": "MIT", "source": "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet",
+     "url": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+     "file": "face_detection_yunet_2023mar.onnx", "size_mb": 0.23, "runtime": ["opencv"], "tier": "basic"},
+    {"id": "ben2-base", "task": "cutout", "name": "BEN2 background erase (Base)", "version": "base",
+     "license": "MIT", "source": "https://github.com/PramaLLC/BEN2",
+     "url": "https://huggingface.co/PramaLLC/BEN2/resolve/main/BEN2_Base.onnx",
+     "file": "BEN2_Base.onnx", "size_mb": 220, "runtime": ["opencv", "onnxruntime"], "tier": "basic",
+     "input": {"size": 1024, "mean": [0, 0, 0], "std": [1, 1, 1]}},
+    {"id": "depth-anything-v2-small", "task": "depth", "name": "Depth Anything V2 Small", "version": "v2-small",
+     "license": "Apache-2.0", "source": "https://github.com/DepthAnything/Depth-Anything-V2",
+     "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx",
+     "file": "depth_anything_v2_small.onnx", "size_mb": 99, "runtime": ["opencv", "onnxruntime"], "tier": "basic",
+     "input": {"size": 518, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}},
+    {"id": "pyscenedetect", "task": "shots", "name": "PySceneDetect content detector", "version": "0.6",
+     "license": "BSD-3-Clause", "source": "https://github.com/Breakthrough/PySceneDetect",
+     "url": null, "file": null, "size_mb": 0, "runtime": ["opencv", "scenedetect"], "tier": "basic"},
+    {"id": "sam2.1-hiera-tiny", "task": "track", "name": "SAM 2.1 (Hiera tiny)", "version": "2.1-tiny",
+     "license": "Apache-2.0", "source": "https://github.com/facebookresearch/sam2",
+     "url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt",
+     "file": "sam2.1_hiera_tiny.pt", "size_mb": 156, "runtime": ["sam2"], "tier": "capable"}
+  ],
+  "excluded": [
+    {"name": "Depth Anything V2 Base, Large and Giant", "license": "CC-BY-NC-4.0", "why": "non-commercial: never downloaded"},
+    {"name": "MediaPipe (hands, pose, face mesh)", "license": "Apache-2.0", "why": "serves presenter footage, which this channel type does not have; revisit with avatar.py"},
+    {"name": "Real-ESRGAN or another upscaler", "license": "BSD-3-Clause", "why": "to be evaluated in a follow-up"}
+  ]
+}

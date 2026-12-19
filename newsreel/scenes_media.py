@@ -11,6 +11,7 @@ Types (number of words in `on`):
 from html import escape
 
 from . import i18n
+from . import vision
 from .scenes import BH, BW, CYAN, GOLD, MINT, PINK, POP, box, mk, txt
 
 C4 = (CYAN, PINK, GOLD, MINT)
@@ -24,7 +25,7 @@ def clip(p, s, t, e, js):
     W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src'])
     x, y, w, h = (300, 100, 1320, 650) if W_ > BW else (20, 40, BW - 40, BH - 140)  # the episode: the frame itself, as photo()
     out = (f'<div class="pbg" style="left:-120px;top:-120px;width:{W_ + 240}px;height:{H_ + 240}px;background:#070B24"></div>' + box(f'{p}c', x, y, w, h, f'<video class="pim" id="{p}v" src="{src}" muted playsinline data-start="{t:.3f}" data-duration="{max(e - t, .5):.3f}" '
-                                   f'data-media-start="0"></video>', 'card pcard') + _credit(p, s, x, y + h + 14, w))
+                                   f'data-media-start="{s.get("_media_start") or 0:g}"></video>', 'card pcard') + _credit(p, s, x, y + h + 14, w))
     js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
     js.f(f'#{p}v', dict(scale=1), dict(scale=1.05), t, max(e - t, .8), '"none"')
     for k in range(len(s['marks'])):
@@ -71,6 +72,52 @@ def compare(p, s, t, e, js):
     return out + _credit(p, s, 20, 670, BW - 40)
 
 
+def photo_look(p, s, t, e, js):
+    """The official photo with what the visual pack found (vision.prepare): `depth` planes that move apart while the
+    camera pushes in, the background out of focus; a `cutout` hero, the subject standing on the stage with a contact
+    shadow and the headline's words behind it; or `focus`, the flat photo whose push-in ends on the subject's face
+    (in the Short the card is filled, cropped so the face stays whole). Still that photo, with its credit."""
+    W_, H_ = s.get('_frame') or (BW, BH); src = escape(s['src']); look = s['_look']
+    x, y, w, h = (300, 100, 1320, 650) if W_ > BW else (20, 40, BW - 40, BH - 140)
+    wh = s.get('_wh') or (w, h); f = s.get('_focus'); fit, pos = 'contain', (50., 50.)
+    if f and look == 'focus' and W_ <= BW:  # the Short: fill the card, cropped around the face
+        fit = 'cover'; pos = tuple(float(v[:-1]) for v in vision.object_position(wh, w / h, f).split())
+    fx, fy, fw, fh = vision.placed(f, wh, (w, h), fit, pos) if f else (w / 2, h / 2, 0, 0)
+    origin = f'{(fx + fw / 2) / w * 100:.1f}% {(fy + fh / 2) / h * 100:.1f}%'
+    style = f'object-fit:{fit};object-position:{pos[0]:.1f}% {pos[1]:.1f}%;transform-origin:{origin}'
+    out = f'<div class="pbg" id="{p}bg" style="left:-120px;top:-120px;width:{W_ + 240}px;height:{H_ + 240}px;background-image:url(\'{src}\')"></div>'
+    inner = f'<img class="pimb" src="{src}">'
+    dur = max(e - t, .8)
+    if look == 'depth':
+        for k, layer in enumerate(s['_layers']):
+            inner += f'<img class="pim" id="{p}l{k}" src="{escape(layer)}" style="{style}">'
+            js.f(f'#{p}l{k}', dict(scale=1, x=0), dict(scale=1.04 + .05 * k, x=-(12 + 22 * k)), t, dur, '"sine.inOut"')
+    elif look == 'cutout':
+        inner = f'<img class="pim" id="{p}im" src="{src}" style="{style};filter:brightness(.42) blur(6px)">'
+        words = (s.get('title') or '').replace('*', '')
+        if words:
+            inner += f'<div class="cbk" id="{p}w" style="top:{h * .18:.0f}px;width:{w}px">{txt(words, w - 60, 150 if W_ > BW else 110, "color:#fff")}</div>'
+            js.f(f'#{p}w', dict(opacity=0, y=90), dict(opacity=.92, y=0), t + .25, .7)
+        b = s.get('_bbox')
+        if b:
+            bx, by, bw, bh = vision.placed(b, wh, (w, h))
+            inner += f'<i class="csh" id="{p}sh" style="left:{bx + bw * .1:.0f}px;top:{by + bh - 26:.0f}px;width:{bw * .8:.0f}px"></i>'
+            js.f(f'#{p}sh', dict(opacity=0, scaleX=.5), dict(opacity=1, scaleX=1), t + .35, .6)
+        inner += f'<img class="pim cut" id="{p}co" src="{escape(s["_cutout"])}" style="{style}">'
+        js.f(f'#{p}co', dict(opacity=0, scale=.9, y=40), dict(opacity=1, scale=1, y=0), t + .2, .6, 'B')
+        js.f(f'#{p}im', dict(scale=1.06), dict(scale=1), t, dur, '"none"')
+        js.to(f'#{p}co', dict(scale=1.05), t + .8, max(e - t - .8, .4), '"none"')
+    else:
+        inner += f'<img class="pim" id="{p}im" src="{src}" style="{style}">'
+        js.f(f'#{p}im', dict(scale=1), dict(scale=1.14 if f else 1.07), t, dur, '"sine.inOut"' if f else '"none"')
+    out += box(f'{p}c', x, y, w, h, inner, 'card pcard') + _credit(p, s, x, y + h + 14, w)
+    js.f(f'#{p}bg', dict(opacity=0), dict(opacity=1), t, .6)
+    js.f(f'#{p}c', dict(opacity=0, scale=.86, rotationX=10, z=-300), POP, t, .8, 'B')
+    for k in range(len(s['marks'])):
+        js.pulse(f'#{p}c', mk(s['marks'], k, t, e), 1.025)
+    return out
+
+
 MORE = (clip, gallery, spotlight, compare)
 SOUND = dict(clip='pass', gallery='flip', spotlight='pop', compare='flip')
 FIXED_MARKS = {'compare': 2}
@@ -79,6 +126,9 @@ CSS = """
 .spd{position:absolute;width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 8px rgba(255,255,255,.25),0 0 30px rgba(255,255,255,.6)}
 .spl{position:absolute;width:4px;transform-origin:50% 0}
 video.pim{object-fit:cover}
+.cbk{position:absolute;left:0;display:flex;justify-content:center;text-shadow:0 10px 40px rgba(2,4,24,.6)}
+.csh{position:absolute;height:52px;border-radius:50%;background:radial-gradient(closest-side,rgba(2,4,24,.75),rgba(2,4,24,0))}
+img.cut{filter:drop-shadow(0 30px 40px rgba(2,4,24,.55))}
 """
 
 
@@ -88,7 +138,7 @@ def dress(html: str, s: dict, p: str) -> str:
     src = s.get('src')
     if not src:
         return html
-    media = (f'<video class="dmed" src="{escape(src)}" muted playsinline data-start="{s["_t"]:.3f}" data-duration="{s["_d"]:.3f}" data-media-start="0"></video>'
+    media = (f'<video class="dmed" src="{escape(src)}" muted playsinline data-start="{s["_t"]:.3f}" data-duration="{s["_d"]:.3f}" data-media-start="{s.get("_media_start") or 0:g}"></video>'
              if src.endswith('.mp4') else f'<img class="dmed" src="{escape(src)}">')
     phone = '<div class="scr" id="' + p + 'f0s"></div>'
     if phone in html:  # inside the first phone's screen: the photo lights up with it
