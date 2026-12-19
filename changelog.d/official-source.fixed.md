@@ -1,0 +1,1 @@
+- A source that is itself the company's announcement now gives the story its official photo.

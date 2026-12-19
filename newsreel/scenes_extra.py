@@ -285,7 +285,8 @@ def code(p, s, t, e, js):
 def browser(p, s, t, e, js):
     it = s['items']; n = len(it); url = fit(s.get('name') or '', 560, 32)
     h = box(f'{p}c', 30, 70, 820, 660, f'<div class="bar"><i class="dot3" style="background:{RED}"></i><i class="dot3" style="background:{GOLD}"></i><i class="dot3" style="background:{MINT}"></i>'
-            f'<div class="url">{ico("lucide:lock", 30, MINT)}<span class="t" style="font-size:{size(url, 520, 32)}px">{escape(url)}</span></div></div>', 'card win')
+            f'<div class="url">{ico("lucide:lock", 30, MINT)}<span class="t" style="font-size:{size(url, 520, 32)}px">{escape(url)}</span></div></div>'
+            '<div class="bd-media"></div>', 'card win')
     _enter(js, f'#{p}c', t, 1)
     rh = min(150, (520 - (n - 1) * 22) / n)
     for k, i in enumerate(it):

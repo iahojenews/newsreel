@@ -659,7 +659,7 @@ def layouts(scenes):
     others take turns so that two scenes in a row never stand the same way."""
     prev, k = None, 0
     for s in scenes:
-        if s['type'] == 'photo':
+        if s['type'] in ('photo', 'clip'):
             s['layout'] = 'full'
         elif s['type'] == 'brand':
             s.setdefault('layout', 'right')
@@ -692,9 +692,13 @@ def stage(js, scenes, speech, hd, fmt='short', W=W):
         t = s['t']; end = scenes[i + 1]['t'] if i + 1 < len(scenes) else speech; sid, hid = f's{i}', f'h{i}'
         js.first = i == 0
         fr = FRAMES[s['layout']] if fmt == 'episode' else None
-        if s['type'] == 'photo':
+        if s['type'] in ('photo', 'clip'):
             s['_frame'] = (fr['cam']['width'], fr['cam']['height']) if fr else (BW, BH)
-        body += f'<section class="sc" id="{sid}">{SCENES[s["type"]](sid, s, t, end, js)}</section>'
+        s['_t'], s['_d'] = t, max(end - t, .5)
+        html = SCENES[s["type"]](sid, s, t, end, js)
+        if s.get('src') and s['type'] in DRESSABLE:  # the story's official photo or video inside the drawn object
+            html = _media.dress(html, s, sid)
+        body += f'<section class="sc" id="{sid}">{html}</section>'
         heads += headline(hid, s['title'], **(fr['hd_box'] if fr else hd), style=fr['hd'] if fr else '')
         first = js.first
         if fr and (i == 0 or scenes[i - 1].get('layout') != s['layout']):
@@ -874,12 +878,17 @@ def build(unit: Path):
         js.append(f'tl.to("#st{k}",{{y:{-200 * z:.0f},x:{rnd.randint(-60, 60)},duration:{duration},ease:"none"}},0);')
     js.append(f'tl.to("#ga",{{x:300,y:140,duration:{duration},ease:"none"}},0);tl.to("#gb",{{x:-280,y:-200,duration:{duration},ease:"none"}},0);')
     USED.clear()
-    for s in scenes:  # an official photo goes with the project
-        if s['type'] == 'photo':
-            f = (unit.parent / s['image']).resolve()
-            if not f.is_file() or unit.parent.resolve() not in f.parents:
-                raise SystemExit(f'Photo not found in the episode folder: {s["image"]}')
-            (assets / 'photos').mkdir(exist_ok=True); shutil.copy2(f, assets / 'photos' / f.name); s['src'] = f'assets/photos/{f.name}'
+    def bring(rel: str) -> str:  # an official photo or video goes with the project
+        f = (unit.parent / rel).resolve()
+        if not f.is_file() or unit.parent.resolve() not in f.parents:
+            raise SystemExit(f'Photo not found in the episode folder: {rel}')
+        (assets / 'photos').mkdir(exist_ok=True); shutil.copy2(f, assets / 'photos' / f.name)
+        return f'assets/photos/{f.name}'
+    for s in scenes:
+        if s.get('video') or s.get('image'):
+            s['src'] = bring(s.get('video') or s['image'])
+        if s.get('images'):
+            s['srcs'] = [bring(x) for x in s['images']]
     body, heads = stage(js, scenes, speech, L['hd'], fmt, Wd)
     mix(project, unit.parent / 'audio' / 'final.wav', scenes, duration, music if music and music.exists() else None, min(mg, 1.0))  # after the scenes: their sounds follow what moves
     # source credit of each turn (stays until the next turn with other sources)
@@ -1037,3 +1046,13 @@ from . import scenes_extra as _extra  # noqa: E402
 SCENES.update({f.__name__: f for f in _extra.MORE})
 SOUND.update(_extra.SOUND)
 PIECES_CSS += _extra.CSS
+
+# and the scenes made of the story's official media (clip, gallery, spotlight, compare)
+from . import scenes_media as _media  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _media.MORE})
+SOUND.update(_media.SOUND)
+PIECES_CSS += _media.CSS + """
+.dmed{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.6;border-radius:inherit;pointer-events:none}
+"""
+DRESSABLE = {'device', 'phones', 'browser', 'video'}
