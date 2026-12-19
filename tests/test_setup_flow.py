@@ -484,11 +484,18 @@ def test_official_photo_comes_from_the_companys_own_page(tmp_path):
     def png(w, h):
         def ch(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
         return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', b'x' * 30000) + ch(b'IEND', b'')
+
+    def real_png(w, h):  # a PNG that decodes in full (noise, so it stays over MIN_BYTES)
+        import random
+        rnd = random.Random(1)
+        raw = b''.join(b'\x00' + rnd.randbytes(w * 3) for _ in range(h))
+        def ch(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+        return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
     pages = {
         'https://techcrunch.com/amazon-watch': b'<a href="https://techcrunch.com/other">x</a><a href="https://twitter.com/amazon">t</a>'
                                                b'<a href="https://www.aboutamazon.com/news/devices/echo-time">the announcement</a>',
         'https://www.aboutamazon.com/news/devices/echo-time': b'<meta property="og:image" content="https://m.media-amazon.com/echo.png">',
-        'https://m.media-amazon.com/echo.png': png(1600, 900),
+        'https://m.media-amazon.com/echo.png': real_png(800, 450),
     }
     unit = tmp_path / 'episode.json'
     util.write(unit, {'sources': [{'id': 's1', 'url': 'https://techcrunch.com/amazon-watch', 'excerpt': ''}],
