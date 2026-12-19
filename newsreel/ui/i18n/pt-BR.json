@@ -1635,5 +1635,8 @@
   "Connect Threads on another computer, or on this one over another network (a phone hotspot, for example). Newsreel cannot lift the block.": "Conecte o Threads em outro computador, ou neste por outra rede (o roteador do celular, por exemplo). O Newsreel não consegue desfazer o bloqueio.",
   "Nobody signed in within 5 minutes. If the Threads page showed error 429 or did not load, Threads is refusing this computer or network.": "Ninguém entrou em 5 minutos. Se a página do Threads mostrou o erro 429 ou não carregou, o Threads está recusando este computador ou esta rede.",
   "Threads is refusing connections from this computer or network (error 429), so its sign-in page does not open here. Connect Threads on another computer, or on this one over another network (a phone hotspot, for example). Newsreel cannot lift that block.": "O Threads está recusando conexões deste computador ou desta rede (erro 429), por isso a página de entrada dele não abre aqui. Conecte o Threads em outro computador, ou neste por outra rede (o roteador do celular, por exemplo). O Newsreel não consegue desfazer esse bloqueio.",
-  "Translating the sentences written in another language": "Traduzindo as frases escritas em outro idioma"
+  "Translating the sentences written in another language": "Traduzindo as frases escritas em outro idioma",
+  "Male voice": "Voz masculina",
+  "Female voice": "Voz feminina",
+  "Voice without a recording": "Voz sem gravação"
 }

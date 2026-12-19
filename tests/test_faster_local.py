@@ -96,7 +96,9 @@ def test_house_voice_is_made_once_and_kept(tmp_path, monkeypatch):
 def test_portuguese_channel_uses_the_bundled_voice(monkeypatch):
     from newsreel import tts
     monkeypatch.setattr(tts, 'cfg', lambda k, d=None: 'pt-BR' if k == 'channel.language' else d)
-    assert tts.house_voice(None).name == 'house-pt.wav'
+    assert tts.house_voice(None).name == 'house-pt-male.wav'
+    monkeypatch.setattr(tts, 'cfg', lambda k, d=None: {'channel.language': 'pt-BR', 'voice.default_voice': 'female'}.get(k, d))
+    assert tts.house_voice(None).name == 'house-pt-female.wav'
 
 
 def test_draft_without_ids_gets_one_headline_per_turn():
