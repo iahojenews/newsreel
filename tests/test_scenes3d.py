@@ -60,6 +60,29 @@ class Scenes3DTest(unittest.TestCase):
         data = json.loads(html.split('id="nr3d">')[1].split('</script>')[0].replace('<\\/', '</'))
         self.assertEqual(data['scenes'][0]['kind'], 'swarm')
 
+    def test_they_wear_the_story_accent_and_material(self):
+        j = js(); s = dict(name='X', icon='lucide:cpu', items=[dict(icon='lucide:star', label='a')], marks=[1.0],
+                           _accent=('#123456', '#654321'), _material='paper')
+        scenes.SCENES['spin']('s1', s, 0, 3, j)
+        self.assertEqual((j.three[0]['acc'], j.three[0]['material']), (['#123456', '#654321'], 'paper'))
+        j = js(); scenes.SCENES['swarm']('s0', dict(icon='lucide:cpu', marks=[1.0]), 0, 3, j)
+        self.assertEqual(j.three[0]['material'], 'solid')  # without the look: the brand's primary and accent
+        self.assertEqual(len(j.three[0]['acc']), 2)
+
+    def test_columns_stand_like_a_diagram(self):
+        j = js(); s = dict(items=[dict(label='A', value='1,300')], marks=[1.0], source='GitHub')
+        html = scenes.SCENES['columns']('s2', s, .5, 4.0, j)
+        self.assertIn('id="s2src"', html)  # the source under the chart (#189)
+        self.assertTrue(any('#disc' in x and 'opacity(0)' in x for x in j))  # no studio disc under a chart
+
+    def test_columns_numbers_must_be_backed(self):
+        from newsreel import scenes_diagram
+        s = dict(type='columns', items=[dict(label='A', value='1,306')], t=1.0, reframes=[[2.5, 'close']])
+        turns = [dict(text='1,300 stars in a day')]
+        self.assertTrue(scenes_diagram.check_data([s], {}, turns))
+        s['items'][0]['value'] = '1,300'
+        self.assertEqual(scenes_diagram.check_data([s], {}, turns), [])
+
     def test_engine_pins_three(self):
         for p in ('engine/package.json', 'newsreel/engine/package.json'):
             deps = json.loads((Path(__file__).parents[1] / p).read_text(encoding='utf-8'))['dependencies']

@@ -15,7 +15,14 @@ They speak the motion language (newsreel/motion.py): the same named eases (read 
 and durations, an entrance family each (spin: from-source, columns: grow, swarm: assemble) whose sound plays on the
 action word, and a drifting idle. They frame their own shot size (wide, medium, close; director.py) and each reframe
 by moving the 3D camera instead of scaling the canvas; an `insert` stays a small card over the previous shot.
-Colors come from the channel palette (the reference colors are swapped in recolor()).
+They wear the look of the edit (newsreel/look.py, #188): the story's accent pair (`s['_accent']`) colours the rim
+lights, the hot edge of a card, the focus column and the particles (in the headline's gradient, acc to acc2); the cards
+are drawn like the stage's `.card` in the scene's material (glass, solid, paper); light sweeps over them on arrival and
+on each accent (the stage's specular sweep), and their contact shadow lengthens with height (`--lift`). `columns` is
+drawn like the diagrams (#195): hairlines that draw themselves, one accent on the column in focus, the others quiet,
+body-font labels, no disc under it, its source under it (#189), and its numbers must be in the dossier or the
+narration (scenes_diagram.check_data). Colors come from the channel palette (the reference colors are swapped in
+recolor()).
 """
 import json
 import shutil
@@ -48,13 +55,19 @@ def _label(text, most=22):
     return text
 
 
+def _look(s):
+    """The story's accent pair and the scene's material (look.plan); the brand's primary and accent without the look."""
+    a, b = s.get('_accent') or (S.CYAN, S.PINK)
+    return dict(acc=[a, b], material=s.get('_material') or 'solid')
+
+
 def _add(js, p, s, t, e, kind, **extra):
     size = s.get('size') or 'medium'
     if size != 'insert':
         s['_own_frame'] = True  # director.frame leaves the canvas alone: the 3D camera frames the size
     reframes = [(round(a, 3), z) for a, z in (s.get('reframes') or []) if z in SIZES]
     _specs(js).append(dict(id=p, kind=kind, fmt=getattr(getattr(js, 'rig', None), 'fmt', 'short'), t=round(t, 3), end=round(e, 3), marks=s['marks'], first=bool(js.first and t < .2),
-                           size=size if size in SIZES else 'medium', reframes=reframes, **extra))
+                           size=size if size in SIZES else 'medium', reframes=reframes, **_look(s), **extra))
     # the canvas only fades in: the 3D object itself enters in the family inside it (scenes3d.js)
     js.arrive(f'#{p}g', t, from_=dict(opacity=0, x=0, y=0, z=0, scale=1, rotationX=0, rotationY=0, rotationZ=0), d='quick', cascade=False)
 
@@ -71,8 +84,10 @@ def spin(p, s, t, e, js):
     for k in range(max(len(items), 1)): _cue(js, 'arrive' if items else 'emphasize', S.mk(s['marks'], k, t, e))
     shape = s.get('shape', 'phone')
     if shape not in ('phone', 'chip'): raise SystemExit('spin: shape must be "phone" or "chip".')
-    _add(js, p, s, t, e, 'spin', shape=shape, name=_label(s['name'], 18), icon=S.icon(s['icon'], 256, S.INK if shape == 'phone' else S.GOLD),
-         items=[dict(icon=S.icon(i['icon'], 176, S.CYAN), label=_label(i['label'], 16)) for i in items])
+    acc = _look(s)['acc'][0]
+    ink = '#070B24' if _look(s)['material'] == 'paper' else acc  # a paper card takes dark ink, like .m-paper .card
+    _add(js, p, s, t, e, 'spin', shape=shape, name=_label(s['name'], 18), icon=S.icon(s['icon'], 256, acc),
+         items=[dict(icon=S.icon(i['icon'], 176, ink), label=_label(i['label'], 16)) for i in items])
     return _canvas(p)
 
 
@@ -88,7 +103,11 @@ def columns(p, s, t, e, js):
         v, pre, suf, dec, _ = n
         out.append(dict(label=_label(i['label'], 16), num=v, pre=pre, suf=_label(suf, 10), dec=dec))
     _add(js, p, s, t, e, 'columns', items=out)
-    return _canvas(p)
+    # a chart stands on the background like a diagram: the studio's disc steps out while it is on screen
+    # (a filter, so the layout's own autoAlpha on the disc stays as the framing preset left it)
+    js.append(f'tl.to("#disc",{{filter:"opacity(0)",duration:{motion.DUR["quick"]}}},{max(t - .2, 0):.3f});'
+              f'tl.to("#disc",{{filter:"opacity(1)",duration:{motion.DUR["quick"]}}},{max(e - .2, 0):.3f});')
+    return _canvas(p) + S.source_line(p, s)
 
 
 @enters('assemble')

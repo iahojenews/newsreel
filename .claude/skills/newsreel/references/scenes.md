@@ -64,12 +64,13 @@ Unrelated metaphors (`weigh`, `stairs`, `funnel`, `puzzle`, `orbit`, `podium`, `
 ```json
 {"type": "spin", "title": "Where it *runs*", "shape": "phone", "icon": "lucide:layout-dashboard", "name": "OpenUI",
  "items": [{"icon": "simple-icons:whatsapp", "label": "WhatsApp"}, {"icon": "simple-icons:slack", "label": "Slack"}], "on": ["WhatsApp", "Slack"]}
-{"type": "columns", "title": "Stars *in a day*", "items": [{"label": "OpenUI", "value": "1,306"}], "on": ["1,300"]}
+{"type": "columns", "title": "Stars *in a day*", "items": [{"label": "OpenUI", "value": "1,300"}], "source": "GitHub Trending", "on": ["1,300"]}
 {"type": "swarm", "title": "AI *builds the screen*", "icon": "lucide:layout-dashboard", "label": "chart · table · button", "on": ["builds", "chart"]}
 ```
 - `spin` (family `from-source`): `shape` is `phone` or `chip`; it rises with a turn, and up to 4 items come out of it to their place beside it, each on its word (no items: 1 word, it lights up).
-- `columns` (family `grow`): 1 to 5 real values from the sources; each column grows on its word and counts up to its value, never past it. Never a made-up comparison.
+- `columns` (family `grow`): 1 to 5 real values from the sources; each column grows on its word and counts up to its value, never past it. Never a made-up comparison: like the diagrams, every value must be in the story's dossier or its narration, or the build stops. Give `source` (the publisher) and it shows under the chart.
 - `swarm` (family `assemble`): particles assemble into the icon on the 1st word while the camera dives in; each further word is an accent.
+- They wear the look of the edit (`look.py`): the story's accent pair lights the rim, the hot edge of a card on its word and the column in focus, and the particles take the headline's gradient; the cards are the stage's cards in the scene's material (glass, solid, paper; `spin` is glass by default); light sweeps over them on arrival and on each accent, and the shadow lengthens with height. `columns` is drawn like a diagram: hairlines that draw themselves, one accent column, the others quiet, small body-font labels, and no studio disc under it.
 - They use the motion language inside the canvas: the same CustomEase curves and durations as `motion.py`, read from GSAP at render time, and their action sounds play on the words (`js.cue`).
 - They frame their own shot size: `wide`, `medium`, `close` and each reframe move the 3D camera instead of scaling the canvas (`director.frame` leaves them alone); `insert` stays the stage's small card.
 - Labels on the 3D canvas are short (16 to 24 characters); a longer one fails the build.
