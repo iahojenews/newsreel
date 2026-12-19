@@ -648,7 +648,7 @@ SCENE_TEXT = {'type': 'object', 'additionalProperties': False, 'required': ['tur
                   'properties': {'id': {'type': 'string'}, 'title': {'type': 'string'},
                                  'labels': {'type': 'array', 'items': {'type': 'string'}},
                                  'kind': {'type': 'string', 'enum': ['flow', 'terminal', 'merge', 'network', 'switches', 'replace', 'device',
-                                                                     'phones', 'counter', 'towers', 'price', 'strike', 'weigh', 'split', 'timeline', 'checklist', 'alert', 'chat', 'search', 'globe', 'calendar', 'bars', 'gauge', 'lock', 'stairs', 'deck', 'quote', 'funnel', 'launch', 'orbit', 'podium', 'versus', 'grid', 'clock']}}}}}}
+                                                                     'phones', 'counter', 'towers', 'price', 'strike', 'weigh', 'split', 'timeline', 'checklist', 'alert', 'chat', 'search', 'globe', 'calendar', 'bars', 'gauge', 'lock', 'stairs', 'deck', 'quote', 'funnel', 'launch', 'orbit', 'podium', 'versus', 'grid', 'clock', 'pie', 'linechart', 'thermometer', 'battery', 'progress', 'scoreboard', 'coin', 'cart', 'receipt', 'envelope', 'bell', 'upload', 'cloud', 'server', 'chip', 'brain', 'robot', 'code', 'browser', 'magnifier', 'target', 'trophy', 'puzzle', 'gears', 'conveyor', 'shield', 'eye', 'idcard', 'route', 'sliders', 'folder', 'megaphone', 'rating', 'video']}}}}}}
 # the scene each turn shows, picked by what the turn is about (the model's pick, else these word cues), never a fixed order
 KIND_MENU = {'flow': 'steps or a process in order', 'terminal': 'an address, date, version, command or name typed out',
              'merge': 'things that join, integrate or partner', 'network': 'one thing that becomes many, a team or agents working together',
@@ -665,8 +665,53 @@ KIND_MENU = {'flow': 'steps or a process in order', 'terminal': 'an address, dat
              'deck': 'a set of features, tools or options', 'quote': 'what someone said (the first label is who said it)',
              'funnel': 'many things narrowed or gathered into one', 'launch': 'a launch, release or arrival of a product',
              'orbit': 'a product and the apps or services around it', 'podium': 'a ranking, who leads (labels in order)',
-             'versus': 'two rivals face to face (two labels)', 'grid': 'several apps or services at once', 'clock': 'time, hours or speed (a label with the time)'}
-KIND_CUES = (('quote', 'disse afirmou afirma declarou segundo said says'),
+             'versus': 'two rivals face to face (two labels)', 'grid': 'several apps or services at once', 'clock': 'time, hours or speed (a label with the time)',
+             'pie': 'shares of a whole (labels with percents)', 'linechart': 'a number growing over time (labels with numbers)',
+             'thermometer': 'how hot or intense something is (a label with %)', 'battery': 'battery, energy or how much is left (a label with %)',
+             'progress': 'scores or progress of a few things (labels with percents)', 'scoreboard': 'two rivals with their scores (two labels with numbers)',
+             'coin': 'one price or amount of money (a label with the value)', 'cart': 'shopping, buying online', 'receipt': 'a bill, fees or what it costs',
+             'envelope': 'an e-mail or message', 'bell': 'notifications or alerts on the phone', 'upload': 'sending or saving a file',
+             'cloud': 'cloud services or online storage', 'server': 'data centers, servers or infrastructure', 'chip': 'a chip, processor or hardware',
+             'brain': 'how a model learns or thinks', 'robot': 'an AI agent doing tasks for you', 'code': 'code, programming or developers',
+             'browser': 'a website or web app', 'magnifier': 'inspecting, checking or analyzing things', 'target': 'a goal or target',
+             'trophy': 'a win, award or best in class', 'puzzle': 'parts that fit together', 'gears': 'how a process works step by step',
+             'conveyor': 'automation that turns inputs into a result', 'shield': 'protection against attacks or threats',
+             'eye': 'watching, tracking or seeing (camera, vision)', 'idcard': 'identity, verification or an account',
+             'route': 'a path, trip or places in order', 'sliders': 'settings or options to adjust', 'folder': 'files and documents',
+             'megaphone': 'an announcement', 'rating': 'a rating or review (a label with the score)', 'video': 'a video, film or video tool'}
+KIND_CUES = (('robot', 'agente agentes assistente assistentes robo robos agent agents assistant'),
+             ('code', 'codigo programacao programador programadores desenvolvedor desenvolvedores code coding developer developers'),
+             ('chip', 'chip chips processador processadores gpu gpus hardware'),
+             ('server', 'servidor servidores datacenter datacenters infraestrutura server servers'),
+             ('cloud', 'nuvem cloud armazenamento storage'),
+             ('shield', 'ataque ataques hacker hackers ciberseguranca attack attacks'),
+             ('envelope', 'email emails mensagem mensagens inbox message'),
+             ('bell', 'notificacao notificacoes avisos notification notifications'),
+             ('video', 'video videos filme filmes youtube'),
+             ('cart', 'compra compras comprar loja lojas shopping'),
+             ('receipt', 'conta fatura taxa taxas cobranca bill fee fees'),
+             ('coin', 'preco custa custo dinheiro reais price cost money'),
+             ('brain', 'aprende aprendizado treino treinamento treinado learns training'),
+             ('eye', 'camera cameras visao enxerga vigilancia monitora vision camera'),
+             ('idcard', 'identidade conta contas cadastro verificacao identity account'),
+             ('trophy', 'vence venceu vencedor premio melhor wins winner award best'),
+             ('target', 'meta metas objetivo objetivos goal target'),
+             ('megaphone', 'anuncia anunciou anuncio comunicado announces announced'),
+             ('battery', 'bateria energia battery energy'),
+             ('browser', 'site sites navegador pagina website browser'),
+             ('folder', 'arquivo arquivos documento documentos pasta files documents'),
+             ('upload', 'envia enviar upload sobe'),
+             ('route', 'caminho rota viagem path route trip'),
+             ('sliders', 'configura configuracao ajuste ajustes settings'),
+             ('gears', 'processo funciona etapas process works'),
+             ('conveyor', 'automatiza automacao automatico automate automation'),
+             ('magnifier', 'analisa analise investiga inspeciona analyzes inspects'),
+             ('puzzle', 'combina juntas encaixa combines fits'),
+             ('rating', 'nota avaliacao estrelas rating stars'),
+             ('linechart', 'cresceu crescimento subiu aumentou grew growth rose'),
+             ('pie', 'fatia parcela participacao share'),
+             ('scoreboard', 'placar pontos pontuacao score points'),
+             ('quote', 'disse afirmou afirma declarou segundo said says'),
              ('alert', 'risco riscos perigo perigoso golpe golpes alerta ameaca vazamento risk danger scam warning threat'),
              ('lock', 'seguranca privacidade protege proteger protecao senha senhas criptografia security privacy password'),
              ('launch', 'lanca lancou lancamento lancado estreia chega chegou launch launched release'),
@@ -696,9 +741,12 @@ KIND_CUES = (('quote', 'disse afirmou afirma declarou segundo said says'),
              ('device', 'computador notebook arquivo dados sistema codigo computer laptop file data system code'),
              ('terminal', 'site endereco versao github comando address version website command'),
              ('flow', 'passo passos etapa etapas processo fluxo fluxos step steps process flow pasos'))
-NUMERIC = {'counter', 'towers', 'price', 'strike', 'bars', 'gauge', 'calendar', 'clock'}
+NUMERIC = {'counter', 'towers', 'price', 'strike', 'bars', 'gauge', 'calendar', 'clock', 'pie', 'linechart', 'thermometer', 'battery', 'progress',
+           'scoreboard', 'coin', 'rating'}
 LISTED = {'weigh', 'split', 'timeline', 'checklist', 'alert', 'chat', 'search', 'globe', 'lock', 'stairs', 'deck', 'quote', 'funnel', 'launch',
-          'orbit', 'podium', 'versus', 'grid'}  # built from the cards by _rich_scene
+          'orbit', 'podium', 'versus', 'grid', 'cart', 'receipt', 'envelope', 'bell', 'upload', 'cloud', 'server', 'chip', 'brain', 'robot', 'code',
+          'browser', 'magnifier', 'target', 'trophy', 'puzzle', 'gears', 'conveyor', 'shield', 'eye', 'idcard', 'route', 'sliders', 'folder',
+          'megaphone', 'video'}  # built from the cards by _rich_scene
 DANGLING = {'nesta', 'neste', 'nos', 'nas', 'pelo', 'pela', 'mas', 'é', 'seu', 'sua', 'seus', 'suas', 'como', 'quando', 'que', 'de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na', 'para', 'por', 'com', 'um', 'uma',
             'sem', 'ao', 'the', 'of', 'and', 'to', 'in', 'for', 'with', 'a', 'an', 'el', 'la', 'los', 'y', 'del', 'en'}
 
@@ -1135,8 +1183,18 @@ def pick_kind(asked: str | None, text: str, labels: list[str], prev: str, k: int
             return len(digits) >= 2
         if kind == 'price':
             return len(digits) >= 1 and bool(re.search(r'R\$|US\$|\$|€|reais|d[oó]lar', ' '.join(digits), re.I))
-        if kind in ('bars',):
+        if kind in ('bars', 'linechart', 'scoreboard'):
             return len(digits) >= 2
+        if kind in ('pie', 'progress'):
+            return sum('%' in d for d in digits) >= 2
+        if kind in ('thermometer', 'battery'):
+            return any('%' in d for d in digits)
+        if kind == 'coin':
+            return any(re.search(r'R\$|US\$|\$|€|reais|dólar', d) for d in digits)
+        if kind == 'rating':
+            return any(re.fullmatch(r'[0-5]([,.]\d)?( estrelas?)?', d.strip()) for d in digits)
+        if kind in ('envelope', 'upload', 'chip', 'target', 'trophy', 'megaphone', 'video', 'receipt'):
+            return len(labels) >= 1
         if kind == 'gauge':
             return any('%' in d for d in digits)
         if kind == 'calendar':
@@ -1161,6 +1219,41 @@ def _rich_scene(kind: str, head: str, labels: list[str], names: set, text: str =
     words = [lb for lb in labels if lb not in digits]
     items = [{'icon': topic_icon(lb, names), 'label': headline(lb, 22)} for lb in labels[:3]]
     short = headline(head, 30)
+    words_items = [{'icon': topic_icon(lb, names), 'label': headline(lb, 22)} for lb in words[:3]]
+    if kind in ('pie', 'progress'):
+        pc = [d for d in digits if '%' in d][:3]
+        return {'type': kind, 'items': [{'value': d, 'label': headline(words[k], 16) if k < len(words) else ''} for k, d in enumerate(pc)]} if len(pc) >= 2 else None
+    if kind == 'linechart' and len(digits) >= 2:
+        return {'type': 'linechart', 'items': [{'value': d, 'label': ''} for d in digits[:4]]}
+    if kind == 'scoreboard' and len(digits) >= 2:
+        nm = words + ['', '']
+        return {'type': 'scoreboard', 'left': {'label': headline(nm[0], 14), 'value': digits[0]}, 'right': {'label': headline(nm[1], 14), 'value': digits[1]}}
+    if kind in ('thermometer', 'battery'):
+        pc = next((d for d in digits if '%' in d), None)
+        return {'type': kind, 'pct': pc, 'label': headline(words[0] if words else head, 36)} if pc else None
+    if kind == 'coin':
+        v = next((d for d in digits if re.search(r'R\$|US\$|\$|€|reais|dólar', d)), None)
+        return {'type': 'coin', 'value': v, 'label': headline(words[0] if words else head, 36)} if v else None
+    if kind == 'rating':
+        v = next((d for d in digits if re.fullmatch(r'[0-5]([,.]\d)?( estrelas?)?', d.strip())), None)
+        return {'type': 'rating', 'value': v.split()[0], 'label': headline(words[0] if words else head, 36)} if v else None
+    if kind in ('envelope', 'upload', 'chip', 'target', 'trophy', 'megaphone', 'video') and labels:
+        return {'type': kind, 'name': headline(labels[0], 22), 'label': headline(labels[1] if len(labels) > 1 else head, 40)}
+    if kind == 'receipt' and labels:
+        rows = [{'label': headline(w, 16), 'value': digits[k] if k < len(digits) else ''} for k, w in enumerate((words or labels)[:3])]
+        return {'type': 'receipt', 'name': short, 'items': rows}
+    if kind in ('cart', 'cloud', 'browser', 'magnifier', 'puzzle', 'eye', 'folder', 'conveyor') and len(items) >= 2:
+        sc = {'type': kind, 'items': items}
+        if kind in ('browser', 'folder', 'conveyor'):
+            sc['name'] = short
+        return sc
+    if kind in ('bell', 'server', 'brain', 'gears', 'route') and len(items) >= 2:
+        return {'type': kind, 'items': [{'label': i['label']} for i in items]}
+    if kind in ('robot', 'code', 'shield', 'idcard') and len(items) >= 2:
+        return {'type': kind, 'name': short, 'items': [{'label': i['label']} for i in items]}
+    if kind == 'sliders' and len(items) >= 2:
+        return {'type': 'sliders', 'items': [{'label': i['label'], 'value': str(80 - 20 * k)} for k, i in enumerate(items)]}
+    _ = words_items
     if kind in ('timeline', 'checklist', 'stairs', 'deck', 'grid', 'podium', 'globe', 'chat') and len(items) >= 2:
         if kind in ('checklist', 'globe', 'chat'):
             return {'type': kind, 'items': [{'label': i['label']} for i in items]}
@@ -1288,8 +1381,9 @@ def pace(unit: Path, every: float = 2.4) -> int:
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))
         else:  # counter, strike, weigh, split, calendar...: a fixed number of actions, each on its own word
+            from .scenes_extra import FIXED_MARKS as FIXED2
             from .scenes_more import FIXED_MARKS
-            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS}.get(sc['type'], 0)
+            need = {'counter': 1, 'strike': 2, 'weigh': 2, 'split': 2, **FIXED_MARKS, **FIXED2}.get(sc['type'], 0)
             while len(pick) < min(need, len(cand)):
                 times = [start] + [cand[i][0] for i in pick]
                 pick.append(max((i for i in range(len(cand)) if i not in pick), key=lambda i: min(abs(cand[i][0] - x) for x in times)))

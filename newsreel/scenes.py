@@ -1030,3 +1030,10 @@ from . import scenes_more as _more  # noqa: E402
 SCENES.update({f.__name__: f for f in _more.MORE})
 SOUND.update(_more.SOUND)
 PIECES_CSS += _more.CSS
+
+# and the 34 of scenes_extra (pie, linechart, battery, coin, cart, envelope, cloud, chip, robot, code, target, shield...)
+from . import scenes_extra as _extra  # noqa: E402
+
+SCENES.update({f.__name__: f for f in _extra.MORE})
+SOUND.update(_extra.SOUND)
+PIECES_CSS += _extra.CSS

@@ -116,7 +116,7 @@ def test_scene_kind_follows_the_turn():
     from newsreel import make
     assert make.pick_kind('counter', 'Vendeu seiscentos mil aparelhos.', ['600 mil', 'aparelhos'], 'flow', 3) == 'counter'
     assert make.pick_kind('counter', 'Vendeu muito.', ['aparelhos'], 'flow', 3) != 'counter'  # no number on a card
-    assert make.pick_kind(None, 'O plano custa noventa reais.', ['R$ 90'], 'flow', 3) == 'price'
+    assert make.pick_kind(None, 'O plano custa noventa reais.', ['R$ 90'], 'flow', 3) in ('price', 'coin')
     assert make.pick_kind(None, 'A lei proíbe o uso.', ['lei'], 'flow', 3) == 'switches'
     assert make.pick_kind('switches', 'A lei proíbe o uso.', ['lei'], 'switches', 3) != 'switches'  # never twice in a row
     sc = make._rich_scene('strike', 'Preço caiu', ['R$ 90', 'R$ 60'], set())
@@ -131,3 +131,11 @@ def test_more_scene_kinds_are_registered_and_built():
     assert sc['type'] == 'alert' and len(sc['items']) == 2
     assert make._rich_scene('gauge', 'Mais barato', ['58%', 'Opus'], set())['pct'] == '58%'
     assert make._rich_scene('calendar', 'Votação', ['17 de dezembro', 'Senado'], set())['to'] == '17'
+
+
+def test_sixty_eight_scene_kinds():
+    from newsreel import make, scenes
+    assert len(set(scenes.SCENES) - {'brand', 'photo'}) >= 68
+    assert make.pick_kind(None, 'O agente marca sua reunião sozinho.', ['agente', 'reunião'], 'flow', 2) == 'robot'
+    assert make._rich_scene('coin', 'Preço', ['R$ 99', 'Plus'], set())['value'] == 'R$ 99'
+    assert make._rich_scene('pie', 'Uso', ['55%', '45%', 'Celular', 'PC'], set())['type'] == 'pie'

@@ -1,0 +1,1 @@
+- 34 more scene kinds (pie, line chart, thermometer, battery, progress, scoreboard, coin, cart, receipt, envelope, bell, upload, cloud, server, chip, brain, robot, code, browser, magnifier, target, trophy, puzzle, gears, conveyor, shield, eye, ID card, route, sliders, folder, megaphone, rating, video): 68 in all.
